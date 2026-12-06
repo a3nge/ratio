@@ -25,7 +25,7 @@ export function demoData() {
     ev({ title: 'Anniversaire de Maman', category_id: id('c2'), all_day: true, start_date: d(9), end_date: d(9) }),
     ev({ title: 'Vacances', category_id: id('c2'), all_day: true, start_date: d(12), end_date: d(26) }),
     ev({ title: 'Lisbonne', category_id: null, all_day: true, start_date: d(22), end_date: d(27), countdown: true, trip_id: id('t1'), external_uid: 'trip:' + id('t1') }),
-    ev({ title: 'Vol pour Lisbonne', category_id: id('c2'), trip_id: id('t1'), starts_at: at(22, 7, 45), ends_at: at(22, 10, 20), reminder_minutes: 180, transport_mode: 'avion', from_label: 'Paris-Orly (ORY)', from_lat: 48.7262, from_lon: 2.3652, to_label: 'Lisbonne (LIS)', to_lat: 38.7742, to_lon: -9.1342 }),
+    ev({ title: 'Vol pour Lisbonne', category_id: id('c2'), trip_id: id('t1'), starts_at: at(22, 5, 30), ends_at: at(22, 11), depart_at: at(22, 7, 45), arrive_at: at(22, 10, 20), reminder_minutes: 180, transport_mode: 'avion', from_label: 'Paris-Orly (ORY)', from_lat: 48.7262, from_lon: 2.3652, to_label: 'Lisbonne (LIS)', to_lat: 38.7742, to_lon: -9.1342 }),
     ev({ title: 'Check-in hôtel, Alfama', category_id: null, trip_id: id('t1'), starts_at: at(22, 14), ends_at: at(22, 15) }),
     ev({ title: 'Coucher de soleil au miradouro', category_id: null, trip_id: id('t1'), starts_at: at(22, 18), ends_at: at(22, 19, 30), location: 'Miradouro da Graça' }),
     ev({ title: 'Visite guidée de Belém', category_id: null, trip_id: id('t1'), starts_at: at(24, 10), ends_at: at(24, 12, 30) }),

@@ -79,7 +79,7 @@ export default function PlaceInput({ label, sub = null, value, onPick, onClear, 
           {(value.context || (value.name && value.label !== value.name)) && <span className="place-context">{value.context || value.label}</span>}
         </span>
         <button type="button" className="link" onClick={() => setEditing(true)}>Modifier</button>
-        <button type="button" className="icon-btn ghost" aria-label={`Retirer ${label.toLowerCase()}`} onClick={() => { onClear(); setEditing(true); }} style={{ width: 36, height: 36, color: 'var(--faint)', marginRight: -8 }}>
+        <button type="button" className="icon-btn ghost" aria-label={`Retirer le lieu (${label})`} onClick={() => { onClear(); setEditing(true); }} style={{ width: 36, height: 36, color: 'var(--faint)', marginRight: -8 }}>
           <Icon name="close" size={16} />
         </button>
       </div>
@@ -116,7 +116,7 @@ export default function PlaceInput({ label, sub = null, value, onPick, onClear, 
         </button>
       )}
       {results.length > 0 && (
-        <ul className="place-results" role="listbox" aria-label={`Lieux trouvés pour ${label.toLowerCase()}`}>
+        <ul className="place-results" role="listbox" aria-label={`Lieux trouvés (${label})`}>
           {results.map((r, i) => (
             <li key={i}>
               <button type="button" role="option" aria-selected="false" onClick={() => pick(r)}>

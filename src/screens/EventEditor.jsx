@@ -40,6 +40,8 @@ function initialForm(ev, query, categories) {
       to: ev.to_lat != null ? { label: ev.to_label, lat: ev.to_lat, lon: ev.to_lon } : ev.to_label ? { label: ev.to_label } : null,
       trip_id: ev.trip_id || '',
       line: ev.transport_line || '',
+      depart: ev.depart_at ? toLocalInput(new Date(ev.depart_at)) : '',
+      arrive: ev.arrive_at ? toLocalInput(new Date(ev.arrive_at)) : '',
     };
   }
   const day = query.jour || ymd(new Date());
@@ -49,6 +51,8 @@ function initialForm(ev, query, categories) {
     reminder: '', countdown: query.rebours === '1', place: null, notes: '', mode: '', from: null, to: null,
     trip_id: query.voyage || '',
     line: '',
+    depart: '',
+    arrive: '',
   };
 }
 
@@ -115,6 +119,14 @@ export default function EventEditor({ id, query }) {
     // colonnes ajoutées par 008_categories_lieu.sql : envoyées seulement si utiles
     if (f.place?.lat != null || ev?.location_lat != null) { row.location_lat = f.place?.lat ?? null; row.location_lon = f.place?.lon ?? null; }
     if (line || ev?.transport_line) row.transport_line = line; // colonne ajoutée par 007_listes_prix_ligne.sql
+    // Horaires du transport, indépendants du début et de la fin (colonnes de 009_horaires_transport.sql)
+    const dep = f.mode && f.depart ? new Date(f.depart) : null;
+    const arr = f.mode && f.arrive ? new Date(f.arrive) : null;
+    if (dep && arr && arr < dep) { toast('L’arrivée doit être après le départ.'); return; }
+    if (dep || arr || ev?.depart_at || ev?.arrive_at) {
+      row.depart_at = dep && !isNaN(dep) ? dep.toISOString() : null;
+      row.arrive_at = arr && !isNaN(arr) ? arr.toISOString() : null;
+    }
     if (ev) await update('events', ev.id, row);
     else await insert('events', row);
     back('/agenda');
@@ -185,9 +197,9 @@ export default function EventEditor({ id, query }) {
             </>
           ) : (
             <>
-              <label className="form-row"><span>{f.mode ? 'Heure de départ' : 'Début'}</span>
+              <label className="form-row"><span>Début</span>
                 <input type="datetime-local" value={f.start} onChange={(e) => changeStart(e.target.value)} /></label>
-              <label className="form-row"><span>{f.mode ? 'Heure d’arrivée' : 'Fin'}</span>
+              <label className="form-row"><span>Fin</span>
                 <input type="datetime-local" value={f.end} min={f.start} onChange={(e) => set({ end: e.target.value })} /></label>
             </>
           )}
@@ -222,9 +234,19 @@ export default function EventEditor({ id, query }) {
                     <div style={{ borderTop: '1px solid var(--line-soft)' }} />
                   </>
                 )}
-                <PlaceInput label="Départ" sub={!f.all_day && f.start ? f.start.slice(11, 16) : null} value={f.from} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
+                <label className="place-search">
+                  <span className="place-tag">Départ</span>
+                  <input type="datetime-local" value={f.depart} aria-label="Heure de départ du transport"
+                    onChange={(e) => set({ depart: e.target.value, arrive: f.arrive && e.target.value > f.arrive ? '' : f.arrive })} />
+                </label>
+                <PlaceInput label="De" value={f.from} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
                 <div style={{ borderTop: '1px solid var(--line-soft)' }} />
-                <PlaceInput label="Arrivée" sub={!f.all_day && f.end ? f.end.slice(11, 16) : null} value={f.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
+                <label className="place-search" style={{ borderTop: '1px solid var(--line-soft)' }}>
+                  <span className="place-tag">Arrivée</span>
+                  <input type="datetime-local" value={f.arrive} min={f.depart || undefined} aria-label="Heure d’arrivée du transport"
+                    onChange={(e) => set({ arrive: e.target.value })} />
+                </label>
+                <PlaceInput label="À" value={f.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
               </div>
               {km != null && (
                 <p className="small" style={{ margin: 0, padding: '8px 14px', borderTop: '1px solid var(--line-soft)' }}>

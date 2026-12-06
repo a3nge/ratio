@@ -36,11 +36,11 @@ function Programme({ trip }) {
             </div>
             {list.map((e) => (
               <a key={e.id} className="event-row" href={href('/evenement/' + e.id)}>
-                <span className="time">{e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}{e.transport_mode && !e.all_day ? <span className="muted" style={{ display: 'block', fontWeight: 500 }}>→ {hhmm(new Date(e.ends_at))}</span> : null}</span>
+                <span className="time">{e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
                 <span className="dot" style={{ background: lookup.color(e) }} />
                 <span className="grow">
                   <span className="title" style={{ display: 'block' }}>{e.title}</span>
-                  <span className="meta">{[e.transport_line, e.transport_mode && e.from_label && e.to_label ? `${e.from_label} → ${e.to_label}` : null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
+                  <span className="meta">{[e.transport_line, e.transport_mode ? [[e.depart_at && hhmm(new Date(e.depart_at)), e.from_label].filter(Boolean).join(' '), [e.arrive_at && hhmm(new Date(e.arrive_at)), e.to_label].filter(Boolean).join(' ')].filter(Boolean).join(' → ') || null : null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
                 </span>
               </a>
             ))}

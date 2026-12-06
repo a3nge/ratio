@@ -6,6 +6,13 @@ import { makeLookup, eventsOnDay, spanOf, cellBackground } from '../lib/events.j
 import { inkFor } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
 
+/** « Départ 07:45 Orly → arrivée 10:20 Lisbonne » en version courte */
+function transportLine(e) {
+  const dep = [e.depart_at && hhmm(new Date(e.depart_at)), e.from_label?.split(',')[0]].filter(Boolean).join(' ');
+  const arr = [e.arrive_at && hhmm(new Date(e.arrive_at)), e.to_label?.split(',')[0]].filter(Boolean).join(' ');
+  return [dep, arr].filter(Boolean).join(' → ');
+}
+
 function short(t) {
   return t.length > 22 ? t.slice(0, 21) + '…' : t;
 }
@@ -131,8 +138,8 @@ export default function Agenda({ query }) {
                     <span className="meta">
                       {lookup.source(e)}
                       {multi ? ` · du ${parseYmd(a).getDate()} ${MOIS_COURT[parseYmd(a).getMonth()]} au ${parseYmd(b).getDate()} ${MOIS_COURT[parseYmd(b).getMonth()]}` : ''}
-                      {!e.all_day && !multi && e.ends_at ? (e.transport_mode ? ` · arrivée ${hhmm(new Date(e.ends_at))}` : ` · jusqu’à ${hhmm(new Date(e.ends_at))}`) : ''}
-                      {e.transport_mode && e.from_label && e.to_label ? ` · ${e.from_label.split(',')[0]} → ${e.to_label.split(',')[0]}` : ''}
+                      {!e.all_day && !multi && e.ends_at ? ` · jusqu’à ${hhmm(new Date(e.ends_at))}` : ''}
+                      {e.transport_mode && (e.from_label || e.depart_at) ? ` · ${transportLine(e)}` : ''}
                     </span>
                   </span>
                 </a>
@@ -163,7 +170,7 @@ export default function Agenda({ query }) {
                   {timed.map((e) => (
                     <a key={e.id} className="timed" href={href('/evenement/' + e.id)}
                       style={longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? undefined : { background: lookup.color(e), color: inkFor(lookup.color(e)) }}>
-                      {hhmm(new Date(e.starts_at))}{e.transport_mode ? ` → ${hhmm(new Date(e.ends_at))}` : ''}  {e.title}
+                      {hhmm(new Date(e.starts_at))}  {e.title}
                     </a>
                   ))}
                   {!longs.length && !timed.length && (

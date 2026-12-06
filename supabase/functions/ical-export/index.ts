@@ -71,7 +71,10 @@ Deno.serve(async (req) => {
     if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
     const desc: string[] = [];
     if (e.transport_mode) {
-      desc.push(`${MODES[e.transport_mode] ?? e.transport_mode}${e.transport_line ? ' ' + e.transport_line : ''}${e.from_label ? ' : ' + e.from_label : ''}${e.to_label ? ' → ' + e.to_label : ''}`);
+      const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+      const dep = [e.depart_at ? 'départ ' + hm(e.depart_at) : '', e.from_label || ''].filter(Boolean).join(' ');
+      const arr = [e.arrive_at ? 'arrivée ' + hm(e.arrive_at) : '', e.to_label || ''].filter(Boolean).join(' ');
+      desc.push(`${MODES[e.transport_mode] ?? e.transport_mode}${e.transport_line ? ' ' + e.transport_line : ''}${dep || arr ? ' : ' + [dep, arr].filter(Boolean).join(' → ') : ''}`);
     }
     if (e.notes) desc.push(e.notes);
     if (desc.length) lines.push(`DESCRIPTION:${esc(desc.join('\n'))}`);

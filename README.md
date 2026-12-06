@@ -64,6 +64,10 @@ Dans **SQL Editor → New query**, colle `supabase/migrations/008_categories_lie
 - supprime les anciennes catégories Voyage et Santé : leurs événements passent en « Aucune » ;
 - ajoute la position sur la carte du lieu d'un événement.
 
+## 2 quinquies. Horaires des transports
+
+Dans **SQL Editor → New query**, colle `supabase/migrations/009_horaires_transport.sql` et clique sur **Run**. Ce fichier ajoute les heures de départ et d'arrivée d'un transport, indépendantes du début et de la fin de l'événement.
+
 ## 3. Créer les deux fonctions iCal
 
 Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.

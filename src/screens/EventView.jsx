@@ -18,6 +18,14 @@ function duration(a, b) {
   return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`;
 }
 
+/** Heure d'un départ ou d'une arrivée ; la date est ajoutée si elle diffère du jour de l'événement */
+function legTime(iso, ev) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const day = ev.all_day ? parseYmd(ev.start_date) : new Date(ev.starts_at);
+  return sameDay(d, day) ? hhmm(d) : `${d.getDate()}/${d.getMonth() + 1} ${hhmm(d)}`;
+}
+
 function Row({ icon, label, children }) {
   return (
     <div className="view-row">
@@ -97,16 +105,16 @@ export default function EventView({ id }) {
           <div className="row" style={{ gap: 10, marginBottom: 4 }}>
             <span className="view-icon" style={{ background: 'var(--pink)', color: 'var(--ink)' }} aria-hidden="true"><Icon name={mode.d} size={18} stroke={1.7} /></span>
             <b>{mode.label}{ev.transport_line ? ` · ${ev.transport_line}` : ''}</b>
-            {!ev.all_day && <span className="muted small" style={{ marginLeft: 'auto' }}>{duration(new Date(ev.starts_at), new Date(ev.ends_at))}</span>}
+            {ev.depart_at && ev.arrive_at && <span className="muted small" style={{ marginLeft: 'auto' }}>{duration(new Date(ev.depart_at), new Date(ev.arrive_at))}</span>}
           </div>
           <div className="trip-legs">
             <div className="leg">
-              <span className="leg-time">{ev.all_day ? '—' : hhmm(new Date(ev.starts_at))}</span>
+              <span className="leg-time">{legTime(ev.depart_at, ev)}</span>
               <span className="leg-dot" aria-hidden="true" />
               <span className="grow"><span className="muted small">Départ</span><br /><b>{ev.from_label || 'Lieu non précisé'}</b></span>
             </div>
             <div className="leg">
-              <span className="leg-time">{ev.all_day ? '—' : hhmm(new Date(ev.ends_at))}</span>
+              <span className="leg-time">{legTime(ev.arrive_at, ev)}</span>
               <span className="leg-dot filled" aria-hidden="true" />
               <span className="grow"><span className="muted small">Arrivée</span><br /><b>{ev.to_label || 'Lieu non précisé'}</b></span>
             </div>
