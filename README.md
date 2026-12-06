@@ -15,7 +15,7 @@ Les menus, les voyages, les notifications et les widgets arriveront dans les pha
 **Comment ça marche :**
 
 - le **site** est hébergé gratuitement sur **GitHub Pages** ;
-- tes **données** sont stockées sur **Supabase**, avec une connexion par e-mail et mot de passe ;
+- tes **données** sont stockées sur **Supabase**, avec une connexion par e-mail, mot de passe et code Google Authenticator ;
 - deux **fonctions Supabase** s'occupent de l'iCal : `ical-export` crée ton lien de partage, et `ical-sync` lit tes abonnements toutes les 30 minutes.
 
 Compte environ 20 minutes la première fois. Les étapes sont à suivre dans l'ordre.
@@ -39,9 +39,14 @@ Ratio se connecte avec un **e-mail et un mot de passe**. Aucun e-mail n'est envo
 
 1. Ouvre **Authentication → Sign In / Providers**, puis **Email**.
 2. Désactive **Confirm email** et enregistre. Sans ça, Supabase voudrait envoyer un lien de confirmation par e-mail.
-3. Plus tard, une fois ton compte créé (étape 6), garde Ratio pour toi seul·e : sur la même page, désactive **Allow new users to sign up**.
+3. Ouvre **SQL Editor → New query**, colle le contenu de `supabase/migrations/003_double_authentification.sql` et clique sur **Run**. Cela rend obligatoire le **code Google Authenticator** : sans lui, tes données restent inaccessibles, même avec ton mot de passe.
+4. Plus tard, une fois ton compte créé (étape 6), garde Ratio pour toi seul·e : sur la page de l'étape 1, désactive **Allow new users to sign up**.
 
-> Mot de passe oublié ? Dans **Authentication → Users**, tu peux supprimer ton utilisateur pour en recréer un. Tes données seraient alors perdues : garde ton mot de passe dans le trousseau de l'iPhone, qui le propose automatiquement.
+> **Double authentification.** Ratio demande ton mot de passe, puis le code à 6 chiffres de Google Authenticator. La double authentification de Supabase est gratuite et activée par défaut : il n'y a rien à régler dans Supabase en dehors du fichier SQL ci-dessus.
+>
+> **Téléphone perdu ou Google Authenticator effacé ?** Dans **SQL Editor**, exécute `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'TON-EMAIL');`. À la connexion suivante, Ratio te proposera de configurer Google Authenticator à nouveau.
+>
+> **Mot de passe oublié ?** Garde-le dans le trousseau de l'iPhone, qui le propose automatiquement : il n'y a pas de récupération par e-mail.
 
 ## 3. Créer les deux fonctions iCal
 
@@ -85,7 +90,13 @@ Il faut ensuite un **secret** pour la synchronisation automatique :
 
 1. Ouvre l'adresse dans **Safari**.
 2. Touche le bouton **Partager**, puis **Sur l'écran d'accueil**, puis **Ajouter**.
-3. Ouvre Ratio depuis l'icône, choisis **Créer mon compte** et saisis ton e-mail et un mot de passe. Ta session reste ouverte ensuite. Pense ensuite à fermer les inscriptions (étape 2.3).
+3. Ouvre Ratio depuis l'icône, choisis **Créer mon compte** et saisis ton e-mail et un mot de passe.
+4. Ratio te guide ensuite pour ajouter ton compte dans **Google Authenticator** :
+   - le plus simple : le bouton **Ouvrir dans Google Authenticator** ;
+   - sinon : dans Google Authenticator, **+** puis **Saisir une clé de configuration**, et colle la clé affichée par Ratio.
+
+   Saisis ensuite le code à 6 chiffres. Aux connexions suivantes, Ratio demandera le mot de passe puis le code.
+5. Pense ensuite à fermer les inscriptions (étape 2.4).
 
 ---
 

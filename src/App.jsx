@@ -2,6 +2,7 @@ import { useStore } from './lib/store.js';
 import { useRoute } from './lib/router.js';
 import { GrainDefs, TabBar } from './components/ui.jsx';
 import Login from './screens/Login.jsx';
+import TwoFactor from './screens/TwoFactor.jsx';
 import Home from './screens/Home.jsx';
 import Agenda from './screens/Agenda.jsx';
 import EventEditor from './screens/EventEditor.jsx';
@@ -15,15 +16,22 @@ export default function App() {
   const session = useStore((s) => s.session);
   const ready = useStore((s) => s.ready);
   const toastMsg = useStore((s) => s.toast);
+  const mfa = useStore((s) => s.mfa);
   const { parts, query } = useRoute();
 
   let content;
   let tabs = true;
-  if (session === undefined || (session && !ready)) {
+  if (session === undefined) {
     content = <div className="screen" aria-busy="true"><p className="eyebrow">Chargement…</p></div>;
     tabs = false;
   } else if (!session) {
     content = <Login />;
+    tabs = false;
+  } else if (mfa && mfa.step !== 'ok') {
+    content = <TwoFactor />;
+    tabs = false;
+  } else if (!mfa || !ready) {
+    content = <div className="screen" aria-busy="true"><p className="eyebrow">Chargement…</p></div>;
     tabs = false;
   } else {
     switch (parts[0]) {

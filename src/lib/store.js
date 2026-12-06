@@ -8,6 +8,7 @@ const DEMO_KEY = 'ratio-demo-v1';
 let state = {
   ready: false,
   session: undefined, // undefined = en cours, null = déconnecté
+  mfa: null, // { step: 'ok' | 'enroll' | 'challenge' | 'error' }
   profile: null,
   toast: null,
   categories: [],
@@ -100,25 +101,52 @@ export async function loadAll() {
   }
 }
 
+/** Vérifie la double authentification (Google Authenticator) avant de charger les données. */
+async function gate(session) {
+  if (!session) {
+    const empty = { ready: false, profile: null, mfa: null };
+    TABLES.forEach((t) => { empty[t] = []; });
+    set(empty);
+    return;
+  }
+  try {
+    const { data: aal, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error) throw error;
+    if (aal.currentLevel === 'aal2') {
+      set({ mfa: { step: 'ok' } });
+      if (!state.ready) await loadAll();
+      return;
+    }
+    const { data: f } = await supabase.auth.mfa.listFactors();
+    const verified = (f?.totp || []).find((x) => x.status === 'verified');
+    set({ mfa: verified ? { step: 'challenge', factorId: verified.id } : { step: 'enroll' } });
+  } catch (e) {
+    console.error(e);
+    set({ mfa: { step: 'error', message: e.message } });
+  }
+}
+
 export async function initAuth() {
   if (isDemo) {
-    set({ session: { demo: true } });
+    set({ session: { demo: true }, mfa: { step: 'ok' } });
     await loadAll();
     return;
   }
   const { data } = await supabase.auth.getSession();
   set({ session: data.session });
-  if (data.session) await loadAll();
+  await gate(data.session);
   supabase.auth.onAuthStateChange((event, session) => {
-    const had = !!state.session;
     set({ session });
-    if (session && !had) loadAll();
-    if (!session) {
-      const empty = { ready: false, profile: null };
-      TABLES.forEach((t) => { empty[t] = []; });
-      set(empty);
+    // Appels Supabase hors du rappel, pour éviter un blocage connu de supabase-js
+    if (['SIGNED_IN', 'SIGNED_OUT', 'MFA_CHALLENGE_VERIFIED', 'USER_UPDATED'].includes(event)) {
+      setTimeout(() => gate(session), 0);
     }
   });
+}
+
+/** À appeler après la validation d'un code Google Authenticator */
+export function recheckMfa() {
+  return supabase.auth.getSession().then(({ data }) => gate(data.session));
 }
 
 export async function signOut() {
