@@ -1,59 +1,126 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './ui.jsx';
 
-/** Champ de lieu avec suggestions OpenStreetMap (Nominatim). */
-export default function PlaceInput({ label, value, filled, onPick, onClear }) {
-  const [q, setQ] = useState(value || '');
+const ICONS = {
+  avion: 'M12 2.5c.8 0 1.5.7 1.5 1.5v5.5l7.5 4.5v2l-7.5-2.5V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5L3 16v-2l7.5-4.5V4c0-.8.7-1.5 1.5-1.5z',
+  train: 'M8 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 10h12M9 16l-2.5 5M15 16l2.5 5',
+  bus: 'M7 3h10a2 2 0 0 1 2 2v12H5V5a2 2 0 0 1 2-2zM5 11h14M8 17v3M16 17v3',
+  port: 'M3 15h18l-2 5H5zM6 15V9h12v6M12 9V4',
+  ville: 'M4 21V9l5-3v15M9 21V4l6 3v14M15 21v-9l5 2v7M3 21h18',
+  lieu: 'pin',
+};
+
+/** Type de lieu d'après OpenStreetMap, pour afficher une icône parlante */
+function kindOf(r) {
+  const c = r.category || r.class, t = r.type || '';
+  if (c === 'aeroway' || t === 'aerodrome') return 'avion';
+  if (c === 'railway' || t === 'station' || t === 'halt') return 'train';
+  if (t === 'bus_station' || t === 'bus_stop' || c === 'highway' && t === 'bus_stop') return 'bus';
+  if (t === 'ferry_terminal' || t === 'harbour' || t === 'port') return 'port';
+  if (c === 'place' || c === 'boundary') return 'ville';
+  return 'lieu';
+}
+
+function describe(r) {
+  const a = r.address || {};
+  const name = r.name || r.display_name.split(', ')[0];
+  const city = a.city || a.town || a.village || a.municipality || a.county || '';
+  const context = [city !== name ? city : '', a.state && a.state !== city ? a.state : '', a.country]
+    .filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i).join(', ');
+  return { name, context, kind: kindOf(r), lat: Number(r.lat), lon: Number(r.lon), label: [name, city !== name ? city : ''].filter(Boolean).join(', ') };
+}
+
+/** Choix d'un lieu : recherche OpenStreetMap (Nominatim), résultats lisibles, lieu choisi bien visible */
+export default function PlaceInput({ label, value, onPick, onClear }) {
+  const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState('idle'); // idle | loading | done | error
+  const [editing, setEditing] = useState(!value?.label);
   const timer = useRef();
   const ctrl = useRef();
 
-  useEffect(() => { setQ(value || ''); }, [value]);
+  useEffect(() => { if (value?.label) setEditing(false); }, [value?.label]);
 
   function search(text) {
     setQ(text);
     clearTimeout(timer.current);
-    if (text.trim().length < 3) { setResults([]); return; }
+    if (text.trim().length < 3) { setResults([]); setState('idle'); return; }
+    setState('loading');
     timer.current = setTimeout(async () => {
       ctrl.current?.abort();
       ctrl.current = new AbortController();
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fr&q=${encodeURIComponent(text)}`;
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=fr&q=${encodeURIComponent(text)}`;
         const res = await fetch(url, { signal: ctrl.current.signal });
         const data = await res.json();
-        setResults(data.map((r) => ({
-          label: r.display_name.split(', ').slice(0, 3).join(', '),
-          full: r.display_name,
-          lat: Number(r.lat),
-          lon: Number(r.lon),
-        })));
-        setOpen(true);
-      } catch { /* recherche annulée ou hors ligne */ }
-    }, 600);
+        setResults(data.map(describe));
+        setState('done');
+      } catch (e) {
+        if (e.name !== 'AbortError') setState('error');
+      }
+    }, 550);
+  }
+
+  function pick(r) {
+    onPick(r);
+    setQ('');
+    setResults([]);
+    setState('idle');
+    setEditing(false);
+  }
+
+  if (!editing && value?.label) {
+    return (
+      <div className="place-chosen">
+        <span className="place-tag">{label}</span>
+        <span className="place-icon" aria-hidden="true"><Icon name={ICONS[value.kind] || 'pin'} size={18} /></span>
+        <span className="grow" style={{ minWidth: 0 }}>
+          <span className="place-name">{value.name || value.label}</span>
+          {(value.context || (value.name && value.label !== value.name)) && <span className="place-context">{value.context || value.label}</span>}
+        </span>
+        <button type="button" className="link" onClick={() => setEditing(true)}>Modifier</button>
+        <button type="button" className="icon-btn ghost" aria-label={`Retirer ${label.toLowerCase()}`} onClick={() => { onClear(); setEditing(true); }} style={{ width: 36, height: 36, color: 'var(--faint)', marginRight: -8 }}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+    );
   }
 
   return (
     <div className="place">
-      <div className="place-row">
-        <span aria-hidden="true" className="dot" style={filled ? { background: 'var(--pink)' } : { border: '2px solid var(--pink)' }} />
-        <label className="row grow" style={{ gap: 10 }}>
-        <span className="muted" style={{ width: 58, fontSize: 13, flexShrink: 0 }}>{label}</span>
-        <input value={q} placeholder="Ville, gare, aéroport…" autoComplete="off"
-          onChange={(e) => search(e.target.value)} onFocus={() => results.length && setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 200)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }} />
-        </label>
-        {q && <button type="button" className="link" onClick={() => { setQ(''); setResults([]); onClear(); }} aria-label={`Effacer ${label.toLowerCase()}`}>Effacer</button>}
-      </div>
-      {open && results.length > 0 && (
-        <div className="suggest" role="listbox" aria-label={`Suggestions pour ${label.toLowerCase()}`}>
+      <label className="place-search">
+        <span className="place-tag">{label}</span>
+        <span className="row grow" style={{ gap: 8 }}>
+          <span style={{ display: 'flex', color: 'var(--muted)' }}><Icon name="M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM16 16l4 4" size={18} /></span>
+          <input value={q} placeholder="Ville, gare, aéroport, adresse…" autoComplete="off" enterKeyHint="search"
+            onChange={(e) => search(e.target.value)} autoFocus={!!value?.label}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (results[0]) pick(results[0]); } }} />
+        </span>
+        {q ? (
+          <button type="button" className="link" onClick={() => { setQ(''); setResults([]); setState('idle'); }}>Effacer</button>
+        ) : value?.label ? (
+          <button type="button" className="link" onClick={() => setEditing(false)}>Annuler</button>
+        ) : null}
+      </label>
+      {state === 'loading' && <p className="place-hint">Recherche…</p>}
+      {state === 'error' && <p className="place-hint">Recherche impossible (connexion ?). Réessaie dans un instant.</p>}
+      {state === 'done' && !results.length && <p className="place-hint">Aucun lieu trouvé. Essaie avec le nom de la ville.</p>}
+      {results.length > 0 && (
+        <ul className="place-results" role="listbox" aria-label={`Lieux trouvés pour ${label.toLowerCase()}`}>
           {results.map((r, i) => (
-            <button key={i} type="button" role="option" aria-selected="false" title={r.full}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { onPick(r); setQ(r.label); setOpen(false); }}>{r.label}</button>
+            <li key={i}>
+              <button type="button" role="option" aria-selected="false" onClick={() => pick(r)}>
+                <span className="place-icon" aria-hidden="true"><Icon name={ICONS[r.kind] || 'pin'} size={18} /></span>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="place-name">{r.name}</span>
+                  {r.context && <span className="place-context">{r.context}</span>}
+                </span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+      {value?.label && editing && !q && <p className="place-hint">Actuellement : {value.label}</p>}
     </div>
   );
 }

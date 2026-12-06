@@ -3,6 +3,7 @@ import { useStore, insert, insertMany, update, remove, toast, getState } from '.
 import { href } from '../lib/router.js';
 import { JOURS_COURT, MOIS_COURT, ymd, addDays, mondayOf, sameDay, cap, longDay } from '../lib/dates.js';
 import { Icon, Grain } from '../components/ui.jsx';
+import { guessAisle } from '../lib/aisles.js';
 
 const SLOTS = [
   { id: 'midi', label: 'Midi', bg: 'linear-gradient(140deg,#F3EEE8,#E4DDD3)' },
@@ -65,7 +66,7 @@ export async function sendToShopping(weekMeals) {
   const fresh = wanted.filter((t) => !existing.has(t.toLowerCase()));
   if (!fresh.length) { toast(`Tout est déjà dans « ${list.name} ».`); return; }
   const last = Math.max(0, ...getState().list_items.filter((i) => i.list_id === list.id).map((i) => i.position));
-  await insertMany('list_items', fresh.map((text, k) => ({ list_id: list.id, text, section: 'Pour les menus', detail: null, done: false, position: last + 1 + k })));
+  await insertMany('list_items', fresh.map((text, k) => ({ list_id: list.id, text, section: guessAisle(text) || 'Pour les menus', detail: null, done: false, position: last + 1 + k })));
   toast(`${fresh.length} ingrédient${fresh.length > 1 ? 's' : ''} ajouté${fresh.length > 1 ? 's' : ''} à « ${list.name} ».`);
 }
 

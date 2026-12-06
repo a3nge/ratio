@@ -39,7 +39,7 @@ function Programme({ trip }) {
                 <span className="dot" style={{ background: lookup.color(e) }} />
                 <span className="grow">
                   <span className="title" style={{ display: 'block' }}>{e.title}</span>
-                  <span className="meta">{[e.transport_mode && e.from_label && e.to_label ? `${e.from_label} → ${e.to_label}` : null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
+                  <span className="meta">{[e.transport_line, e.transport_mode && e.from_label && e.to_label ? `${e.from_label} → ${e.to_label}` : null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
                 </span>
               </a>
             ))}

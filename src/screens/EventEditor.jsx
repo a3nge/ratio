@@ -37,6 +37,7 @@ function initialForm(ev, query, categories) {
       from: ev.from_lat != null ? { label: ev.from_label, lat: ev.from_lat, lon: ev.from_lon } : ev.from_label ? { label: ev.from_label } : null,
       to: ev.to_lat != null ? { label: ev.to_label, lat: ev.to_lat, lon: ev.to_lon } : ev.to_label ? { label: ev.to_label } : null,
       trip_id: ev.trip_id || '',
+      line: ev.transport_line || '',
     };
   }
   const day = query.jour || ymd(new Date());
@@ -45,6 +46,7 @@ function initialForm(ev, query, categories) {
     start: `${day}T09:00`, end: `${day}T10:00`, startDate: day, endDate: day,
     reminder: '', countdown: query.rebours === '1', location: '', notes: '', mode: '', from: null, to: null,
     trip_id: query.voyage || '',
+    line: '',
   };
 }
 
@@ -106,6 +108,8 @@ export default function EventEditor({ id, query }) {
       if (en < s) { toast('La fin doit être après le début.'); return; }
       Object.assign(row, { starts_at: s.toISOString(), ends_at: en.toISOString(), start_date: null, end_date: null });
     }
+    const line = (f.mode === 'bus' || f.mode === 'car') && f.line.trim() ? f.line.trim() : null;
+    if (line || ev?.transport_line) row.transport_line = line; // colonne ajoutée par 007_listes_prix_ligne.sql
     if (ev) await update('events', ev.id, row);
     else await insert('events', row);
     back('/agenda');
@@ -192,9 +196,19 @@ export default function EventEditor({ id, query }) {
           {f.mode && (
             <div style={{ background: 'var(--surface)', borderRadius: 18 }}>
               <div style={{ padding: '0 14px' }}>
-                <PlaceInput label="Départ" value={f.from?.label} filled={false} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
+                {(f.mode === 'bus' || f.mode === 'car') && (
+                  <>
+                    <label className="place-search">
+                      <span className="place-tag">Ligne</span>
+                      <input value={f.line} onChange={(e) => set({ line: e.target.value })}
+                        placeholder={f.mode === 'bus' ? 'Bus 38, ligne 2…' : 'FlixBus N 123, BlaBlaCar Bus…'} />
+                    </label>
+                    <div style={{ borderTop: '1px solid var(--line-soft)' }} />
+                  </>
+                )}
+                <PlaceInput label="Départ" value={f.from} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
                 <div style={{ borderTop: '1px solid var(--line-soft)' }} />
-                <PlaceInput label="Arrivée" value={f.to?.label} filled onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
+                <PlaceInput label="Arrivée" value={f.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
               </div>
               {km != null && (
                 <p className="small" style={{ margin: 0, padding: '8px 14px', borderTop: '1px solid var(--line-soft)' }}>

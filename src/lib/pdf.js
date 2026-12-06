@@ -78,7 +78,7 @@ export function buildTripPdf(trip) {
     if (!list.length) { font('italic', 9.5, MUTED); text('Libre', M + 4); y += 6; return; }
     list.forEach((e) => {
       const route = e.transport_mode && e.from_label && e.to_label ? `${e.from_label} → ${e.to_label}` : null;
-      const detail = [route, e.location, e.notes].filter(Boolean).join(' · ');
+      const detail = [e.transport_line, route, e.location, e.notes].filter(Boolean).join(' · ');
       const body = wrap(e.title, R - M - 26);
       const sub = detail ? wrap(detail, R - M - 26) : [];
       ensure(5 * body.length + 4.5 * sub.length + 2);

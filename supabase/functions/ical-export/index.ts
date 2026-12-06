@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
     if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
     const desc: string[] = [];
     if (e.transport_mode) {
-      desc.push(`${MODES[e.transport_mode] ?? e.transport_mode}${e.from_label ? ' : ' + e.from_label : ''}${e.to_label ? ' → ' + e.to_label : ''}`);
+      desc.push(`${MODES[e.transport_mode] ?? e.transport_mode}${e.transport_line ? ' ' + e.transport_line : ''}${e.from_label ? ' : ' + e.from_label : ''}${e.to_label ? ' → ' + e.to_label : ''}`);
     }
     if (e.notes) desc.push(e.notes);
     if (desc.length) lines.push(`DESCRIPTION:${esc(desc.join('\n'))}`);

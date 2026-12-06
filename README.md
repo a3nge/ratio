@@ -53,6 +53,10 @@ Ratio se connecte avec un **e-mail et un mot de passe**. Aucun e-mail n'est envo
 
 Dans **SQL Editor → New query**, colle le contenu de `supabase/migrations/005_phase2.sql` et clique sur **Run**. Sans cette étape, les écrans Menus et Voyages ne peuvent pas enregistrer.
 
+## 2 ter. Prix des listes et ligne de bus / car
+
+Dans **SQL Editor → New query**, colle `supabase/migrations/007_listes_prix_ligne.sql` et clique sur **Run**. Sans cette étape, les prix des éléments de liste et la ligne d'un bus ou d'un car ne peuvent pas s'enregistrer.
+
 ## 3. Créer les deux fonctions iCal
 
 Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.
