@@ -24,7 +24,8 @@ export default function Agenda({ query }) {
   const events = useStore((s) => s.events);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
-  const lookup = useMemo(() => makeLookup(categories, calendars), [categories, calendars]);
+  const trips = useStore((s) => s.trips);
+  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
 
   const initial = query.jour ? parseYmd(query.jour) : new Date();
   const [view, setView] = useState(query.vue === 'semaine' ? 'semaine' : 'mois');
@@ -101,8 +102,12 @@ export default function Agenda({ query }) {
                     {labels.slice(0, 2).map((e) => (
                       <span key={e.id} lang="fr" className={mixed ? 'tchip' : 'label'} style={mixed ? { fontWeight: 700 } : undefined}>{short(e.title)}</span>
                     ))}
-                    {timed.slice(0, 2).map((e) => <span key={e.id} lang="fr" className="tchip">{short(e.title)}</span>)}
-                    {timed.length > 2 && <span className="more">+{timed.length - 2}</span>}
+                    {timed.slice(0, Math.max(1, 3 - Math.min(labels.length, 2))).map((e) => {
+                      const c = lookup.color(e);
+                      const clash = longs.some((l) => lookup.color(l).toUpperCase() === c.toUpperCase());
+                      return <span key={e.id} lang="fr" className="tchip" style={clash ? undefined : { background: c, color: inkFor(c) }}>{short(e.title)}</span>;
+                    })}
+                    {timed.length > Math.max(1, 3 - Math.min(labels.length, 2)) && <span className="more">+{timed.length - Math.max(1, 3 - Math.min(labels.length, 2))}</span>}
                   </button>
                 );
               })}
@@ -126,7 +131,8 @@ export default function Agenda({ query }) {
                     <span className="meta">
                       {lookup.source(e)}
                       {multi ? ` · du ${parseYmd(a).getDate()} ${MOIS_COURT[parseYmd(a).getMonth()]} au ${parseYmd(b).getDate()} ${MOIS_COURT[parseYmd(b).getMonth()]}` : ''}
-                      {!e.all_day && !multi && e.ends_at ? ` · jusqu’à ${hhmm(new Date(e.ends_at))}` : ''}
+                      {!e.all_day && !multi && e.ends_at ? (e.transport_mode ? ` · arrivée ${hhmm(new Date(e.ends_at))}` : ` · jusqu’à ${hhmm(new Date(e.ends_at))}`) : ''}
+                      {e.transport_mode && e.from_label && e.to_label ? ` · ${e.from_label.split(',')[0]} → ${e.to_label.split(',')[0]}` : ''}
                     </span>
                   </span>
                 </a>
@@ -155,7 +161,10 @@ export default function Agenda({ query }) {
                     return <a key={e.id} className={mixed ? 'timed' : 'long'} style={mixed ? { fontWeight: 700 } : undefined} href={href('/evenement/' + e.id)}>{e.title}{range}</a>;
                   })}
                   {timed.map((e) => (
-                    <a key={e.id} className="timed" href={href('/evenement/' + e.id)}>{hhmm(new Date(e.starts_at))}  {e.title}</a>
+                    <a key={e.id} className="timed" href={href('/evenement/' + e.id)}
+                      style={longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? undefined : { background: lookup.color(e), color: inkFor(lookup.color(e)) }}>
+                      {hhmm(new Date(e.starts_at))}{e.transport_mode ? ` → ${hhmm(new Date(e.ends_at))}` : ''}  {e.title}
+                    </a>
                   ))}
                   {!longs.length && !timed.length && (
                     <a className="none" href={href('/evenement/nouveau?jour=' + ymd(d))}>Rien de prévu · ajouter</a>

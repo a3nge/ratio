@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 /**
  * Carte OpenStreetMap (tuiles officielles, sans clé API) avec départ, arrivée et trajet.

@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go, back, href } from '../lib/router.js';
 import { ymd, toLocalInput } from '../lib/dates.js';
-import { TRANSPORTS, distanceKm, estimateDuration } from '../lib/events.js';
+import { TRANSPORTS, distanceKm, estimateDuration, isTripEvent } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Toggle } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
-import RouteMap from '../components/RouteMap.jsx';
+import { lazy, Suspense } from 'react';
+const LazyMap = lazy(() => import('../components/RouteMap.jsx'));
+const RouteMap = (props) => <Suspense fallback={<div className="map" aria-hidden="true" />}><LazyMap {...props} /></Suspense>;
 
 const REMINDERS = [
   { v: '', l: 'Aucun' },
@@ -31,7 +33,7 @@ function initialForm(ev, query, categories) {
       endDate: ev.all_day ? ev.end_date : ymd(e),
       reminder: ev.reminder_minutes == null ? '' : String(ev.reminder_minutes),
       countdown: ev.countdown,
-      location: ev.location || '',
+      place: ev.location ? { label: ev.location, name: ev.location.split(',')[0], lat: ev.location_lat ?? null, lon: ev.location_lon ?? null } : null,
       notes: ev.notes || '',
       mode: ev.transport_mode || '',
       from: ev.from_lat != null ? { label: ev.from_label, lat: ev.from_lat, lon: ev.from_lon } : ev.from_label ? { label: ev.from_label } : null,
@@ -42,9 +44,9 @@ function initialForm(ev, query, categories) {
   }
   const day = query.jour || ymd(new Date());
   return {
-    title: '', category_id: (query.voyage && categories.find((c) => c.name.toLowerCase() === 'voyage')?.id) || categories[0]?.id || '', all_day: false,
+    title: '', category_id: '', all_day: false,
     start: `${day}T09:00`, end: `${day}T10:00`, startDate: day, endDate: day,
-    reminder: '', countdown: query.rebours === '1', location: '', notes: '', mode: '', from: null, to: null,
+    reminder: '', countdown: query.rebours === '1', place: null, notes: '', mode: '', from: null, to: null,
     trip_id: query.voyage || '',
     line: '',
   };
@@ -58,7 +60,8 @@ export default function EventEditor({ id, query }) {
   const ev = id && id !== 'nouveau' ? events.find((e) => e.id === id) : null;
   const [f, setF] = useState(() => initialForm(ev, query, categories));
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
-  const readOnly = !!ev?.calendar_id;
+  const tripEvent = isTripEvent(ev || {});
+  const readOnly = !!ev?.calendar_id || tripEvent;
   const cal = ev?.calendar_id ? calendars.find((c) => c.id === ev.calendar_id) : null;
 
   const km = useMemo(() => (f.from?.lat != null && f.to?.lat != null ? distanceKm(f.from, f.to) : null), [f.from, f.to]);
@@ -89,7 +92,7 @@ export default function EventEditor({ id, query }) {
       all_day: f.all_day,
       reminder_minutes: f.reminder === '' ? null : Number(f.reminder),
       countdown: f.countdown,
-      location: f.location.trim() || null,
+      location: f.place?.label || null,
       notes: f.notes.trim() || null,
       transport_mode: f.mode || null,
       from_label: f.mode ? f.from?.label || null : null,
@@ -109,6 +112,8 @@ export default function EventEditor({ id, query }) {
       Object.assign(row, { starts_at: s.toISOString(), ends_at: en.toISOString(), start_date: null, end_date: null });
     }
     const line = (f.mode === 'bus' || f.mode === 'car') && f.line.trim() ? f.line.trim() : null;
+    // colonnes ajoutées par 008_categories_lieu.sql : envoyées seulement si utiles
+    if (f.place?.lat != null || ev?.location_lat != null) { row.location_lat = f.place?.lat ?? null; row.location_lon = f.place?.lon ?? null; }
     if (line || ev?.transport_line) row.transport_line = line; // colonne ajoutée par 007_listes_prix_ligne.sql
     if (ev) await update('events', ev.id, row);
     else await insert('events', row);
@@ -131,8 +136,11 @@ export default function EventEditor({ id, query }) {
         {readOnly ? <span style={{ width: 60 }} /> : <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>}
       </header>
 
-      {readOnly && (
+      {readOnly && !tripEvent && (
         <p className="banner">Cet événement vient du calendrier abonné « {cal?.name || 'sans nom'} » : il se modifie à la source.</p>
+      )}
+      {tripEvent && (
+        <p className="banner">Ce voyage s’affiche automatiquement dans l’agenda : modifie-le depuis <a className="link" href={href('/voyage/' + ev.trip_id)}>la page du voyage</a>.</p>
       )}
 
       <label>
@@ -142,13 +150,21 @@ export default function EventEditor({ id, query }) {
 
       <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
         <div className="card-rows">
-          <div className="form-row">
-            <span>Catégorie</span>
-            <select aria-label="Catégorie" value={f.category_id} onChange={(e) => set({ category_id: e.target.value })}
-              style={category ? { background: category.color, color: inkFor(category.color), fontWeight: 600 } : undefined}>
-              <option value="">Aucune</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+          <div className="field" style={{ padding: '12px 0' }}>
+            <span className="field-label">Catégorie</span>
+            <div className="chips" role="radiogroup" aria-label="Catégorie" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
+              <button type="button" role="radio" aria-checked={!f.category_id} aria-pressed={!f.category_id} onClick={() => set({ category_id: '' })}>Aucune</button>
+              {[...categories].sort((x, y) => x.position - y.position).map((c) => {
+                const on = f.category_id === c.id;
+                return (
+                  <button type="button" key={c.id} role="radio" aria-checked={on} aria-pressed={on} onClick={() => set({ category_id: c.id })}
+                    style={on ? { background: c.color, color: inkFor(c.color), borderColor: 'transparent' } : undefined}>
+                    <span aria-hidden="true" className="dot" style={{ width: 9, height: 9, background: c.color, marginRight: 6, display: on ? 'none' : 'inline-block' }} />
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           {(trips.length > 0 || f.trip_id) && (
             <div className="form-row">
@@ -169,9 +185,9 @@ export default function EventEditor({ id, query }) {
             </>
           ) : (
             <>
-              <label className="form-row"><span>Début</span>
+              <label className="form-row"><span>{f.mode ? 'Heure de départ' : 'Début'}</span>
                 <input type="datetime-local" value={f.start} onChange={(e) => changeStart(e.target.value)} /></label>
-              <label className="form-row"><span>Fin</span>
+              <label className="form-row"><span>{f.mode ? 'Heure d’arrivée' : 'Fin'}</span>
                 <input type="datetime-local" value={f.end} min={f.start} onChange={(e) => set({ end: e.target.value })} /></label>
             </>
           )}
@@ -206,9 +222,9 @@ export default function EventEditor({ id, query }) {
                     <div style={{ borderTop: '1px solid var(--line-soft)' }} />
                   </>
                 )}
-                <PlaceInput label="Départ" value={f.from} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
+                <PlaceInput label="Départ" sub={!f.all_day && f.start ? f.start.slice(11, 16) : null} value={f.from} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
                 <div style={{ borderTop: '1px solid var(--line-soft)' }} />
-                <PlaceInput label="Arrivée" value={f.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
+                <PlaceInput label="Arrivée" sub={!f.all_day && f.end ? f.end.slice(11, 16) : null} value={f.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
               </div>
               {km != null && (
                 <p className="small" style={{ margin: 0, padding: '8px 14px', borderTop: '1px solid var(--line-soft)' }}>
@@ -221,11 +237,9 @@ export default function EventEditor({ id, query }) {
         </section>
 
         <div className="card-rows">
-          <label className="form-row" style={{ gap: 10 }}>
-            <span style={{ display: 'flex', color: 'var(--muted)' }}><Icon name="pin" size={20} /></span>
-            <input className="grow" value={f.location} placeholder="Lieu" onChange={(e) => set({ location: e.target.value })}
-              style={{ border: 'none', background: 'transparent', outline: 'none', height: 44, fontSize: 15 }} />
-          </label>
+          <PlaceInput label="Lieu" value={f.place} allowFreeText placeholder="Adresse, lieu, ou un simple texte"
+            onPick={(p) => set({ place: p })} onClear={() => set({ place: null })} />
+          {f.place?.lat != null && !f.mode && <div style={{ margin: '0 -14px' }}><RouteMap from={null} to={f.place} /></div>}
           <label style={{ display: 'block', padding: '10px 0' }}>
             <span className="sr-only">Notes</span>
             <textarea value={f.notes} placeholder="Notes" rows={3} onChange={(e) => set({ notes: e.target.value })}

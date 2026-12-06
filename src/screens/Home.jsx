@@ -21,11 +21,12 @@ export default function Home() {
   const events = useStore((s) => s.events);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
+  const trips = useStore((s) => s.trips);
   const lists = useStore((s) => s.lists);
   const items = useStore((s) => s.list_items);
   const meals = useStore((s) => s.meals);
   const now = new Date();
-  const lookup = useMemo(() => makeLookup(categories, calendars), [categories, calendars]);
+  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
 
   const countdowns = useMemo(() => nextCountdowns(events), [events]);
   const next = countdowns[0];

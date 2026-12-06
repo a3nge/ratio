@@ -15,7 +15,8 @@ function Programme({ trip }) {
   const events = useStore((s) => s.events);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
-  const lookup = useMemo(() => makeLookup(categories, calendars), [categories, calendars]);
+  const trips = useStore((s) => s.trips);
+  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
   const mine = events.filter((e) => e.trip_id === trip.id && !isSpanEvent(e, trip));
   const days = tripDays(trip);
   const extra = [...new Set(mine.map((e) => spanOf(e)[0]).filter((d) => d < trip.start_date || d > trip.end_date))].map(parseYmd);
@@ -35,7 +36,7 @@ function Programme({ trip }) {
             </div>
             {list.map((e) => (
               <a key={e.id} className="event-row" href={href('/evenement/' + e.id)}>
-                <span className="time">{e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
+                <span className="time">{e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}{e.transport_mode && !e.all_day ? <span className="muted" style={{ display: 'block', fontWeight: 500 }}>→ {hhmm(new Date(e.ends_at))}</span> : null}</span>
                 <span className="dot" style={{ background: lookup.color(e) }} />
                 <span className="grow">
                   <span className="title" style={{ display: 'block' }}>{e.title}</span>

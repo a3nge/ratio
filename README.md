@@ -57,6 +57,13 @@ Dans **SQL Editor → New query**, colle le contenu de `supabase/migrations/005_
 
 Dans **SQL Editor → New query**, colle `supabase/migrations/007_listes_prix_ligne.sql` et clique sur **Run**. Sans cette étape, les prix des éléments de liste et la ligne d'un bus ou d'un car ne peuvent pas s'enregistrer.
 
+## 2 quater. Catégories et lieu sur la carte
+
+Dans **SQL Editor → New query**, colle `supabase/migrations/008_categories_lieu.sql` et clique sur **Run**. Ce fichier :
+- règle les catégories sur **Perso**, **Rendez-vous** et **Travail** (plus « Aucune ») ;
+- supprime les anciennes catégories Voyage et Santé : leurs événements passent en « Aucune » ;
+- ajoute la position sur la carte du lieu d'un événement.
+
 ## 3. Créer les deux fonctions iCal
 
 Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.

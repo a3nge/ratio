@@ -47,8 +47,7 @@ export async function syncTripEvent(trip) {
   const ev = st.events.find((e) => e.external_uid === 'trip:' + trip.id);
   const row = { title: trip.name, all_day: true, start_date: trip.start_date, end_date: trip.end_date, starts_at: null, ends_at: null, trip_id: trip.id, location: trip.destination || null };
   if (ev) return update('events', ev.id, row);
-  const cat = st.categories.find((c) => c.name.toLowerCase() === 'voyage');
-  return insert('events', { ...row, countdown: true, category_id: cat?.id || null, external_uid: 'trip:' + trip.id });
+  return insert('events', { ...row, countdown: true, category_id: null, external_uid: 'trip:' + trip.id });
 }
 
 /** Lignes du budget : dépenses saisies + réservations qui ont un montant */

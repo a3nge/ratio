@@ -31,7 +31,7 @@ function describe(r) {
 }
 
 /** Choix d'un lieu : recherche OpenStreetMap (Nominatim), résultats lisibles, lieu choisi bien visible */
-export default function PlaceInput({ label, value, onPick, onClear }) {
+export default function PlaceInput({ label, sub = null, value, onPick, onClear, allowFreeText = false, placeholder = 'Ville, gare, aéroport, adresse…' }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
   const [state, setState] = useState('idle'); // idle | loading | done | error
@@ -72,7 +72,7 @@ export default function PlaceInput({ label, value, onPick, onClear }) {
   if (!editing && value?.label) {
     return (
       <div className="place-chosen">
-        <span className="place-tag">{label}</span>
+        <span className="place-tag">{label}{sub && <span className="place-time">{sub}</span>}</span>
         <span className="place-icon" aria-hidden="true"><Icon name={ICONS[value.kind] || 'pin'} size={18} /></span>
         <span className="grow" style={{ minWidth: 0 }}>
           <span className="place-name">{value.name || value.label}</span>
@@ -89,12 +89,17 @@ export default function PlaceInput({ label, value, onPick, onClear }) {
   return (
     <div className="place">
       <label className="place-search">
-        <span className="place-tag">{label}</span>
+        <span className="place-tag">{label}{sub && <span className="place-time">{sub}</span>}</span>
         <span className="row grow" style={{ gap: 8 }}>
           <span style={{ display: 'flex', color: 'var(--muted)' }}><Icon name="M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM16 16l4 4" size={18} /></span>
-          <input value={q} placeholder="Ville, gare, aéroport, adresse…" autoComplete="off" enterKeyHint="search"
+          <input value={q} placeholder={placeholder} autoComplete="off" enterKeyHint="search"
             onChange={(e) => search(e.target.value)} autoFocus={!!value?.label}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (results[0]) pick(results[0]); } }} />
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              if (results[0]) pick(results[0]);
+              else if (allowFreeText && q.trim()) pick({ label: q.trim(), name: q.trim(), lat: null, lon: null, kind: 'lieu' });
+            }} />
         </span>
         {q ? (
           <button type="button" className="link" onClick={() => { setQ(''); setResults([]); setState('idle'); }}>Effacer</button>
@@ -104,7 +109,12 @@ export default function PlaceInput({ label, value, onPick, onClear }) {
       </label>
       {state === 'loading' && <p className="place-hint">Recherche…</p>}
       {state === 'error' && <p className="place-hint">Recherche impossible (connexion ?). Réessaie dans un instant.</p>}
-      {state === 'done' && !results.length && <p className="place-hint">Aucun lieu trouvé. Essaie avec le nom de la ville.</p>}
+      {state === 'done' && !results.length && !allowFreeText && <p className="place-hint">Aucun lieu trouvé. Essaie avec le nom de la ville.</p>}
+      {allowFreeText && q.trim().length > 0 && (
+        <button type="button" className="place-free" onClick={() => pick({ label: q.trim(), name: q.trim(), lat: null, lon: null, kind: 'lieu' })}>
+          Utiliser « {q.trim()} » sans le situer sur la carte
+        </button>
+      )}
       {results.length > 0 && (
         <ul className="place-results" role="listbox" aria-label={`Lieux trouvés pour ${label.toLowerCase()}`}>
           {results.map((r, i) => (

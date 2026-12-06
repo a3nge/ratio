@@ -1,5 +1,6 @@
 import { ymd, parseYmd, addDays, startOfDay } from './dates.js';
-import { DEFAULT_COLOR } from './colors.js';
+/** Couleur des événements « Aucune » catégorie : taupe neutre (nuance harmonisée) */
+export const NO_CATEGORY = '#9C8B76';
 
 const DAY = 86400000;
 
@@ -21,19 +22,25 @@ export function eventStart(e) {
   return e.all_day ? parseYmd(e.start_date) : new Date(e.starts_at);
 }
 
-export function makeLookup(categories, calendars) {
+/** Événement qui représente un voyage (créé et mis à jour depuis le voyage) */
+export const isTripEvent = (e) => typeof e.external_uid === 'string' && e.external_uid.startsWith('trip:');
+
+export function makeLookup(categories, calendars, trips = []) {
   const cat = new Map(categories.map((c) => [c.id, c]));
   const cal = new Map(calendars.map((c) => [c.id, c]));
+  const trip = new Map(trips.map((t) => [t.id, t]));
   return {
-    cat, cal,
+    cat, cal, trip,
     color(e) {
+      if (isTripEvent(e) && trip.get(e.trip_id)) return trip.get(e.trip_id).color;
       if (e.category_id && cat.get(e.category_id)) return cat.get(e.category_id).color;
       if (e.calendar_id && cal.get(e.calendar_id)) return cal.get(e.calendar_id).color;
-      return DEFAULT_COLOR;
+      return NO_CATEGORY;
     },
     source(e) {
+      if (isTripEvent(e)) return 'Voyage';
       if (e.calendar_id) return cal.get(e.calendar_id)?.name || 'Calendrier abonné';
-      return e.category_id ? cat.get(e.category_id)?.name || 'Ratio' : 'Ratio';
+      return e.category_id ? cat.get(e.category_id)?.name || 'Ratio' : 'Sans catégorie';
     },
     visible(e) {
       return !e.calendar_id || cal.get(e.calendar_id)?.visible !== false;

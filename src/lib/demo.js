@@ -9,28 +9,26 @@ export function demoData() {
   const now = new Date().toISOString();
 
   const categories = [
-    { id: id('c1'), name: 'Voyage', color: '#FCCCDC', position: 0, created_at: now },
-    { id: id('c2'), name: 'Perso', color: '#E4DDD3', position: 1, created_at: now },
+    { id: id('c2'), name: 'Perso', color: '#E4DDD3', position: 0, created_at: now },
+    { id: id('c6'), name: 'Rendez-vous', color: '#FCCCDC', position: 1, created_at: now },
     { id: id('c3'), name: 'Travail', color: '#702F3B', position: 2, created_at: now },
-    { id: id('c4'), name: 'Santé', color: '#8DB051', position: 3, created_at: now },
-    { id: id('c5'), name: 'Famille', color: '#C76B86', position: 4, created_at: now },
   ];
   const calendars = [
     { id: id('k1'), name: 'Planning boulot', color: '#5E7D35', url: 'https://exemple.com/planning.ics', visible: true, widget: true, last_synced_at: now, last_error: null, created_at: now },
   ];
   const ev = (o) => ({ id: id('e' + Math.random().toString(16).slice(2, 10)), calendar_id: null, trip_id: null, category_id: null, all_day: false, starts_at: null, ends_at: null, start_date: null, end_date: null, location: null, notes: null, reminder_minutes: null, countdown: false, transport_mode: null, from_label: null, from_lat: null, from_lon: null, to_label: null, to_lat: null, to_lon: null, external_uid: null, created_at: now, ...o });
   const events = [
-    ev({ title: 'Dîner chez Léa', category_id: id('c2'), starts_at: at(0, 19, 30), ends_at: at(0, 22), reminder_minutes: 60 }),
+    ev({ title: 'Dîner chez Léa', category_id: id('c2'), starts_at: at(0, 19, 30), ends_at: at(0, 22), reminder_minutes: 60, location: 'Rue Oberkampf, Paris', location_lat: 48.8656, location_lon: 2.3780 }),
     ev({ title: 'Formation', category_id: id('c3'), all_day: true, start_date: d(2), end_date: d(4) }),
     ev({ title: 'Déjeuner équipe', category_id: id('c3'), starts_at: at(3, 12, 30), ends_at: at(3, 14), location: 'Bistrot du coin' }),
-    ev({ title: 'Yoga', category_id: id('c4'), starts_at: at(1, 18), ends_at: at(1, 19), reminder_minutes: 30 }),
-    ev({ title: 'Anniversaire de Maman', category_id: id('c5'), all_day: true, start_date: d(9), end_date: d(9) }),
+    ev({ title: 'Yoga', category_id: id('c6'), starts_at: at(1, 18), ends_at: at(1, 19), reminder_minutes: 30 }),
+    ev({ title: 'Anniversaire de Maman', category_id: id('c2'), all_day: true, start_date: d(9), end_date: d(9) }),
     ev({ title: 'Vacances', category_id: id('c2'), all_day: true, start_date: d(12), end_date: d(26) }),
-    ev({ title: 'Lisbonne', category_id: id('c1'), all_day: true, start_date: d(22), end_date: d(27), countdown: true, trip_id: id('t1'), external_uid: 'trip:' + id('t1') }),
-    ev({ title: 'Vol pour Lisbonne', category_id: id('c1'), trip_id: id('t1'), starts_at: at(22, 7, 45), ends_at: at(22, 10, 20), reminder_minutes: 180, transport_mode: 'avion', from_label: 'Paris-Orly (ORY)', from_lat: 48.7262, from_lon: 2.3652, to_label: 'Lisbonne (LIS)', to_lat: 38.7742, to_lon: -9.1342 }),
-    ev({ title: 'Check-in hôtel, Alfama', category_id: id('c1'), trip_id: id('t1'), starts_at: at(22, 14), ends_at: at(22, 15) }),
-    ev({ title: 'Coucher de soleil au miradouro', category_id: id('c1'), trip_id: id('t1'), starts_at: at(22, 18), ends_at: at(22, 19, 30), location: 'Miradouro da Graça' }),
-    ev({ title: 'Visite guidée de Belém', category_id: id('c1'), trip_id: id('t1'), starts_at: at(24, 10), ends_at: at(24, 12, 30) }),
+    ev({ title: 'Lisbonne', category_id: null, all_day: true, start_date: d(22), end_date: d(27), countdown: true, trip_id: id('t1'), external_uid: 'trip:' + id('t1') }),
+    ev({ title: 'Vol pour Lisbonne', category_id: id('c2'), trip_id: id('t1'), starts_at: at(22, 7, 45), ends_at: at(22, 10, 20), reminder_minutes: 180, transport_mode: 'avion', from_label: 'Paris-Orly (ORY)', from_lat: 48.7262, from_lon: 2.3652, to_label: 'Lisbonne (LIS)', to_lat: 38.7742, to_lon: -9.1342 }),
+    ev({ title: 'Check-in hôtel, Alfama', category_id: null, trip_id: id('t1'), starts_at: at(22, 14), ends_at: at(22, 15) }),
+    ev({ title: 'Coucher de soleil au miradouro', category_id: null, trip_id: id('t1'), starts_at: at(22, 18), ends_at: at(22, 19, 30), location: 'Miradouro da Graça' }),
+    ev({ title: 'Visite guidée de Belém', category_id: null, trip_id: id('t1'), starts_at: at(24, 10), ends_at: at(24, 12, 30) }),
     ev({ title: 'Journée', calendar_id: id('k1'), starts_at: at(1, 9), ends_at: at(1, 17), external_uid: 'demo-1' }),
     ev({ title: 'Inventaire', calendar_id: id('k1'), starts_at: at(10, 8), ends_at: at(10, 14), external_uid: 'demo-2' }),
   ];

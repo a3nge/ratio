@@ -7,6 +7,7 @@ import TwoFactor from './screens/TwoFactor.jsx';
 import Home from './screens/Home.jsx';
 import Agenda from './screens/Agenda.jsx';
 import EventEditor from './screens/EventEditor.jsx';
+import EventView from './screens/EventView.jsx';
 import Categories from './screens/Categories.jsx';
 import Calendars from './screens/Calendars.jsx';
 import Lists from './screens/Lists.jsx';
@@ -40,7 +41,12 @@ export default function App() {
   } else {
     switch (parts[0]) {
       case 'agenda': content = <Agenda key={`${query.vue || ''}${query.jour || ''}`} query={query} />; break;
-      case 'evenement': content = <EventEditor key={parts[1] + JSON.stringify(query)} id={parts[1]} query={query} />; tabs = false; break;
+      case 'evenement':
+        content = parts[1] === 'nouveau' || parts[2] === 'modifier'
+          ? <EventEditor key={parts.join('/') + JSON.stringify(query)} id={parts[1]} query={query} />
+          : <EventView key={parts[1]} id={parts[1]} />;
+        tabs = false;
+        break;
       case 'categories': content = <Categories />; tabs = false; break;
       case 'calendriers': content = <Calendars />; tabs = false; break;
       case 'listes': content = <Lists key={query.type || ''} query={query} />; break;

@@ -76,7 +76,7 @@ async function upcoming(admin: any, userId: string, tz: string, days: number, ca
   if (calendarIds) { timedQ = timedQ.in('calendar_id', calendarIds); allQ = allQ.in('calendar_id', calendarIds); }
   const [{ data: timed }, { data: allDay }] = await Promise.all([timedQ, allQ]);
 
-  const color = (e: any): string => (catColor.get(e.category_id) || calColor.get(e.calendar_id) || '#FCCCDC') as string;
+  const color = (e: any): string => (catColor.get(e.category_id) || calColor.get(e.calendar_id) || '#9C8B76') as string;
   const keep = (e: any) => calendarIds || !e.calendar_id || !hidden.has(e.calendar_id);
   const items: Item[] = [];
   for (const e of (allDay ?? []).filter(keep)) {
