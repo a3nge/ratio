@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go, back, href } from '../lib/router.js';
 import { ymd, toLocalInput } from '../lib/dates.js';
-import { TRANSPORTS, distanceKm, estimateDuration, isTripEvent } from '../lib/events.js';
+import { isTripEvent, legsOf } from '../lib/events.js';
+import LegsEditor, { legToForm, legFromForm, legsError } from '../components/LegsEditor.jsx';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Toggle } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
@@ -35,24 +36,15 @@ function initialForm(ev, query, categories) {
       countdown: ev.countdown,
       place: ev.location ? { label: ev.location, name: ev.location.split(',')[0], lat: ev.location_lat ?? null, lon: ev.location_lon ?? null } : null,
       notes: ev.notes || '',
-      mode: ev.transport_mode || '',
-      from: ev.from_lat != null ? { label: ev.from_label, lat: ev.from_lat, lon: ev.from_lon } : ev.from_label ? { label: ev.from_label } : null,
-      to: ev.to_lat != null ? { label: ev.to_label, lat: ev.to_lat, lon: ev.to_lon } : ev.to_label ? { label: ev.to_label } : null,
-      trip_id: ev.trip_id || '',
-      line: ev.transport_line || '',
-      depart: ev.depart_at ? toLocalInput(new Date(ev.depart_at)) : '',
-      arrive: ev.arrive_at ? toLocalInput(new Date(ev.arrive_at)) : '',
+      legs: legsOf(ev).map(legToForm),
     };
   }
   const day = query.jour || ymd(new Date());
   return {
     title: '', category_id: '', all_day: false,
     start: `${day}T09:00`, end: `${day}T10:00`, startDate: day, endDate: day,
-    reminder: '', countdown: query.rebours === '1', place: null, notes: '', mode: '', from: null, to: null,
+    reminder: '', countdown: query.rebours === '1', place: null, notes: '', legs: [],
     trip_id: query.voyage || '',
-    line: '',
-    depart: '',
-    arrive: '',
   };
 }
 
@@ -68,7 +60,7 @@ export default function EventEditor({ id, query }) {
   const readOnly = !!ev?.calendar_id || tripEvent;
   const cal = ev?.calendar_id ? calendars.find((c) => c.id === ev.calendar_id) : null;
 
-  const km = useMemo(() => (f.from?.lat != null && f.to?.lat != null ? distanceKm(f.from, f.to) : null), [f.from, f.to]);
+  const mapLegs = useMemo(() => f.legs.map(legFromForm), [f.legs]);
 
   if (id && id !== 'nouveau' && !ev) {
     return (
@@ -98,13 +90,6 @@ export default function EventEditor({ id, query }) {
       countdown: f.countdown,
       location: f.place?.label || null,
       notes: f.notes.trim() || null,
-      transport_mode: f.mode || null,
-      from_label: f.mode ? f.from?.label || null : null,
-      from_lat: f.mode ? f.from?.lat ?? null : null,
-      from_lon: f.mode ? f.from?.lon ?? null : null,
-      to_label: f.mode ? f.to?.label || null : null,
-      to_lat: f.mode ? f.to?.lat ?? null : null,
-      to_lon: f.mode ? f.to?.lon ?? null : null,
     };
     if (f.all_day) {
       if (f.endDate < f.startDate) { toast('La fin doit être après le début.'); return; }
@@ -115,18 +100,30 @@ export default function EventEditor({ id, query }) {
       if (en < s) { toast('La fin doit être après le début.'); return; }
       Object.assign(row, { starts_at: s.toISOString(), ends_at: en.toISOString(), start_date: null, end_date: null });
     }
-    const line = (f.mode === 'bus' || f.mode === 'car') && f.line.trim() ? f.line.trim() : null;
     // colonnes ajoutées par 008_categories_lieu.sql : envoyées seulement si utiles
     if (f.place?.lat != null || ev?.location_lat != null) { row.location_lat = f.place?.lat ?? null; row.location_lon = f.place?.lon ?? null; }
-    if (line || ev?.transport_line) row.transport_line = line; // colonne ajoutée par 007_listes_prix_ligne.sql
-    // Horaires du transport, indépendants du début et de la fin (colonnes de 009_horaires_transport.sql)
-    const dep = f.mode && f.depart ? new Date(f.depart) : null;
-    const arr = f.mode && f.arrive ? new Date(f.arrive) : null;
-    if (dep && arr && arr < dep) { toast('L’arrivée doit être après le départ.'); return; }
-    if (dep || arr || ev?.depart_at || ev?.arrive_at) {
-      row.depart_at = dep && !isNaN(dep) ? dep.toISOString() : null;
-      row.arrive_at = arr && !isNaN(arr) ? arr.toISOString() : null;
+
+    // Trajets à étapes (aller / retour), horaires indépendants du début et de la fin de l'événement
+    const err = legsError(f.legs);
+    if (err) { toast(err); return; }
+    const legs = f.legs.map(legFromForm);
+    const outbound = legs.filter((l) => l.direction === 'aller');
+    const main = outbound[0] || legs[0] || null;
+    const endLeg = outbound.length ? outbound[outbound.length - 1] : main;
+    // Anciennes colonnes remplies avec le trajet principal (widgets, rappels, versions précédentes)
+    Object.assign(row, {
+      transport_mode: main?.mode || null,
+      from_label: main?.from?.label || null, from_lat: main?.from?.lat ?? null, from_lon: main?.from?.lon ?? null,
+      to_label: endLeg?.to?.label || null, to_lat: endLeg?.to?.lat ?? null, to_lon: endLeg?.to?.lon ?? null,
+    });
+    const line = main?.line || null;
+    if (line || ev?.transport_line) row.transport_line = line; // 007_listes_prix_ligne.sql
+    if (main?.depart_at || endLeg?.arrive_at || ev?.depart_at || ev?.arrive_at) { // 009_horaires_transport.sql
+      row.depart_at = main?.depart_at || null;
+      row.arrive_at = endLeg?.arrive_at || null;
     }
+    const multi = legs.length > 1 || legs.some((l) => l.direction === 'retour');
+    if (multi || (legs.length && ev?.legs) || ev?.legs?.length) row.legs = legs.length ? legs : null; // 010_trajets_etapes.sql
     if (ev) await update('events', ev.id, row);
     else await insert('events', row);
     back('/agenda');
@@ -211,57 +208,15 @@ export default function EventEditor({ id, query }) {
           <Toggle label="Compte à rebours sur l’accueil" checked={f.countdown} onChange={(v) => set({ countdown: v })} />
         </div>
 
-        <section className="stack" style={{ gap: 8 }}>
-          <h2 className="caps">Transport</h2>
-          <div className="transports" role="radiogroup" aria-label="Mode de transport">
-            {TRANSPORTS.map((t) => (
-              <button key={t.id} type="button" role="radio" aria-checked={f.mode === t.id} onClick={() => set({ mode: f.mode === t.id ? '' : t.id })}>
-                <Icon name={t.d} size={22} stroke={1.7} />
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {f.mode && (
-            <div style={{ background: 'var(--surface)', borderRadius: 18 }}>
-              <div style={{ padding: '0 14px' }}>
-                {(f.mode === 'bus' || f.mode === 'car') && (
-                  <>
-                    <label className="place-search">
-                      <span className="place-tag">Ligne</span>
-                      <input value={f.line} onChange={(e) => set({ line: e.target.value })}
-                        placeholder={f.mode === 'bus' ? 'Bus 38, ligne 2…' : 'FlixBus N 123, BlaBlaCar Bus…'} />
-                    </label>
-                    <div style={{ borderTop: '1px solid var(--line-soft)' }} />
-                  </>
-                )}
-                <label className="place-search">
-                  <span className="place-tag">Départ</span>
-                  <input type="datetime-local" value={f.depart} aria-label="Heure de départ du transport"
-                    onChange={(e) => set({ depart: e.target.value, arrive: f.arrive && e.target.value > f.arrive ? '' : f.arrive })} />
-                </label>
-                <PlaceInput label="De" value={f.from} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
-                <div style={{ borderTop: '1px solid var(--line-soft)' }} />
-                <label className="place-search" style={{ borderTop: '1px solid var(--line-soft)' }}>
-                  <span className="place-tag">Arrivée</span>
-                  <input type="datetime-local" value={f.arrive} min={f.depart || undefined} aria-label="Heure d’arrivée du transport"
-                    onChange={(e) => set({ arrive: e.target.value })} />
-                </label>
-                <PlaceInput label="À" value={f.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
-              </div>
-              {km != null && (
-                <p className="small" style={{ margin: 0, padding: '8px 14px', borderTop: '1px solid var(--line-soft)' }}>
-                  ≈ {Math.round(km).toLocaleString('fr-FR')} km à vol d’oiseau · durée estimée {estimateDuration(f.mode, km)}
-                </p>
-              )}
-              <RouteMap from={f.from} to={f.to} />
-            </div>
-          )}
-        </section>
+        <LegsEditor legs={f.legs} onChange={(legs) => set({ legs })} />
+        {mapLegs.some((l) => l.from?.lat != null || l.to?.lat != null) && (
+          <div className="rounded-map"><RouteMap legs={mapLegs} /></div>
+        )}
 
         <div className="card-rows">
           <PlaceInput label="Lieu" value={f.place} allowFreeText placeholder="Adresse, lieu, ou un simple texte"
             onPick={(p) => set({ place: p })} onClear={() => set({ place: null })} />
-          {f.place?.lat != null && !f.mode && <div style={{ margin: '0 -14px' }}><RouteMap from={null} to={f.place} /></div>}
+          {f.place?.lat != null && !f.legs.length && <div style={{ margin: '0 -14px' }}><RouteMap from={null} to={f.place} /></div>}
           <label style={{ display: 'block', padding: '10px 0' }}>
             <span className="sr-only">Notes</span>
             <textarea value={f.notes} placeholder="Notes" rows={3} onChange={(e) => set({ notes: e.target.value })}

@@ -2,16 +2,9 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
-import { makeLookup, eventsOnDay, spanOf, cellBackground } from '../lib/events.js';
+import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
-
-/** « Départ 07:45 Orly → arrivée 10:20 Lisbonne » en version courte */
-function transportLine(e) {
-  const dep = [e.depart_at && hhmm(new Date(e.depart_at)), e.from_label?.split(',')[0]].filter(Boolean).join(' ');
-  const arr = [e.arrive_at && hhmm(new Date(e.arrive_at)), e.to_label?.split(',')[0]].filter(Boolean).join(' ');
-  return [dep, arr].filter(Boolean).join(' → ');
-}
 
 function short(t) {
   return t.length > 22 ? t.slice(0, 21) + '…' : t;
@@ -139,7 +132,7 @@ export default function Agenda({ query }) {
                       {lookup.source(e)}
                       {multi ? ` · du ${parseYmd(a).getDate()} ${MOIS_COURT[parseYmd(a).getMonth()]} au ${parseYmd(b).getDate()} ${MOIS_COURT[parseYmd(b).getMonth()]}` : ''}
                       {!e.all_day && !multi && e.ends_at ? ` · jusqu’à ${hhmm(new Date(e.ends_at))}` : ''}
-                      {e.transport_mode && (e.from_label || e.depart_at) ? ` · ${transportLine(e)}` : ''}
+                      {legsOf(e).length ? ` · ${transportSummary(e)}` : ''}
                     </span>
                   </span>
                 </a>

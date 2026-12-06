@@ -70,11 +70,24 @@ Deno.serve(async (req) => {
     lines.push(`SUMMARY:${esc(e.title)}`);
     if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
     const desc: string[] = [];
-    if (e.transport_mode) {
+    const legs: any[] = Array.isArray(e.legs) && e.legs.length ? e.legs : e.transport_mode ? [{
+      direction: 'aller', mode: e.transport_mode, line: e.transport_line, depart_at: e.depart_at, arrive_at: e.arrive_at,
+      from: e.from_label ? { label: e.from_label } : null, to: e.to_label ? { label: e.to_label } : null,
+    }] : [];
+    if (legs.length) {
       const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
-      const dep = [e.depart_at ? 'départ ' + hm(e.depart_at) : '', e.from_label || ''].filter(Boolean).join(' ');
-      const arr = [e.arrive_at ? 'arrivée ' + hm(e.arrive_at) : '', e.to_label || ''].filter(Boolean).join(' ');
-      desc.push(`${MODES[e.transport_mode] ?? e.transport_mode}${e.transport_line ? ' ' + e.transport_line : ''}${dep || arr ? ' : ' + [dep, arr].filter(Boolean).join(' → ') : ''}`);
+      const legLine = (l: any) => {
+        const dep = [l.depart_at ? 'départ ' + hm(l.depart_at) : '', l.from?.label || ''].filter(Boolean).join(' ');
+        const arr = [l.arrive_at ? 'arrivée ' + hm(l.arrive_at) : '', l.to?.label || ''].filter(Boolean).join(' ');
+        return `${MODES[l.mode] ?? l.mode}${l.line ? ' ' + l.line : ''}${dep || arr ? ' : ' + [dep, arr].filter(Boolean).join(' → ') : ''}`;
+      };
+      const hasReturn = legs.some((l) => l.direction === 'retour');
+      for (const [dir, title] of [['aller', 'Trajet aller'], ['retour', 'Trajet retour']]) {
+        const list = legs.filter((l) => (l.direction === 'retour') === (dir === 'retour'));
+        if (!list.length) continue;
+        if (hasReturn || list.length > 1) desc.push(hasReturn ? title + ' :' : 'Trajet :');
+        for (const l of list) desc.push((hasReturn || list.length > 1 ? '• ' : '') + legLine(l));
+      }
     }
     if (e.notes) desc.push(e.notes);
     if (desc.length) lines.push(`DESCRIPTION:${esc(desc.join('\n'))}`);

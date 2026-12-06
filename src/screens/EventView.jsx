@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useStore } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, hhmm, parseYmd, sameDay } from '../lib/dates.js';
-import { makeLookup, spanOf, isTripEvent, TRANSPORTS, distanceKm } from '../lib/events.js';
+import { makeLookup, spanOf, isTripEvent, TRANSPORTS, legsOf, legsByDirection, minutesLabel } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { BackButton, Icon, Grain } from '../components/ui.jsx';
 import { lazy, Suspense } from 'react';
@@ -13,9 +13,57 @@ const REMINDERS = { 10: '10 min avant', 30: '30 min avant', 60: '1 h avant', 180
 
 function duration(a, b) {
   const min = Math.round((b - a) / 60000);
-  if (min <= 0) return null;
-  const h = Math.floor(min / 60), m = min % 60;
-  return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`;
+  return min > 0 ? minutesLabel(min) : null;
+}
+
+/** Frise d'un trajet (aller ou retour) : chaque étape avec son moyen, ses heures et ses lieux */
+function Journey({ title, dir, legs, ev }) {
+  const first = legs[0], last = legs[legs.length - 1];
+  const total = first.depart_at && last.arrive_at ? duration(new Date(first.depart_at), new Date(last.arrive_at)) : null;
+  const modes = [...new Set(legs.map((l) => TRANSPORTS.find((t) => t.id === l.mode)?.label || l.mode))].join(' + ');
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <h3 className="dir-head"><span className={`dir-dot ${dir}`} aria-hidden="true" /><b>{title}</b>
+        <span className="muted small" style={{ marginLeft: 'auto', fontWeight: 400 }}>{[modes, total].filter(Boolean).join(' · ')}</span>
+      </h3>
+      <div className={`trip-legs ${dir}`}>
+        {legs.map((l, i) => {
+          const mode = TRANSPORTS.find((t) => t.id === l.mode);
+          const prev = legs[i - 1];
+          const wait = prev?.arrive_at && l.depart_at ? Math.round((new Date(l.depart_at) - new Date(prev.arrive_at)) / 60000) : null;
+          const sameStop = prev && prev.to?.label && prev.to.label === l.from?.label;
+          return (
+            <div key={l.id || i} className="stack" style={{ gap: 14 }}>
+              {prev && (
+                <div className="leg-wait">
+                  {wait != null && wait >= 0 ? `Correspondance · ${minutesLabel(wait)}` : 'Correspondance'}
+                  {sameStop ? '' : l.from?.label ? ` · repartir de ${l.from.label.split(',')[0]}` : ''}
+                </div>
+              )}
+              {!sameStop && (
+                <div className="leg">
+                  <span className="leg-time">{legTime(l.depart_at, ev)}</span>
+                  <span className="leg-dot" aria-hidden="true" />
+                  <span className="grow"><span className="muted small">{i === 0 ? 'Départ' : 'Départ de l’étape ' + (i + 1)}</span><br /><b>{l.from?.label || 'Lieu non précisé'}</b></span>
+                </div>
+              )}
+              {sameStop && l.depart_at && <div className="leg-wait" style={{ fontStyle: 'normal' }}>Départ à {legTime(l.depart_at, ev)}</div>}
+              <div className="leg-mode">
+                <span className="view-icon" aria-hidden="true">{mode && <Icon name={mode.d} size={15} stroke={1.8} />}</span>
+                {mode?.label || l.mode}{l.line ? ` · ${l.line}` : ''}
+                {l.depart_at && l.arrive_at && <span style={{ fontWeight: 400 }}>· {duration(new Date(l.depart_at), new Date(l.arrive_at))}</span>}
+              </div>
+              <div className="leg">
+                <span className="leg-time">{legTime(l.arrive_at, ev)}</span>
+                <span className={`leg-dot${i === legs.length - 1 ? ' filled' : ''}`} aria-hidden="true" />
+                <span className="grow"><span className="muted small">{i === legs.length - 1 ? 'Arrivée' : 'Arrivée de l’étape ' + (i + 1)}</span><br /><b>{l.to?.label || 'Lieu non précisé'}</b></span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 /** Heure d'un départ ou d'une arrivée ; la date est ajoutée si elle diffère du jour de l'événement */
@@ -62,7 +110,8 @@ export default function EventView({ id }) {
   const subscribed = ev.calendar_id ? calendars.find((c) => c.id === ev.calendar_id) : null;
   const editable = !tripEvent && !ev.calendar_id;
   const category = ev.category_id ? categories.find((c) => c.id === ev.category_id) : null;
-  const mode = TRANSPORTS.find((t) => t.id === ev.transport_mode);
+  const legs = legsOf(ev);
+  const { aller, retour } = legsByDirection(legs);
 
   const [a, b] = spanOf(ev);
   let when;
@@ -75,10 +124,8 @@ export default function EventView({ id }) {
       : `Du ${longDay(s)} ${hhmm(s)} au ${longDay(e)} ${hhmm(e)}`;
   }
 
-  const from = ev.from_lat != null ? { lat: ev.from_lat, lon: ev.from_lon, name: ev.from_label?.split(',')[0], label: ev.from_label } : null;
-  const to = ev.to_lat != null ? { lat: ev.to_lat, lon: ev.to_lon, name: ev.to_label?.split(',')[0], label: ev.to_label } : null;
   const place = ev.location_lat != null ? { lat: ev.location_lat, lon: ev.location_lon, name: ev.location?.split(',')[0], label: ev.location } : null;
-  const km = from && to ? distanceKm(from, to) : null;
+  const mappable = legs.some((l) => l.from?.lat != null || l.to?.lat != null);
 
   return (
     <main className="screen no-tabs" style={{ gap: 16 }}>
@@ -100,27 +147,11 @@ export default function EventView({ id }) {
       {tripEvent && <p className="banner">Ce voyage s’affiche automatiquement dans l’agenda. Ses dates se modifient depuis le voyage.</p>}
       {subscribed && <p className="banner">Événement du calendrier abonné « {subscribed.name || 'sans nom'} » : il se modifie à la source.</p>}
 
-      {mode && (
-        <section className="view-card">
-          <div className="row" style={{ gap: 10, marginBottom: 4 }}>
-            <span className="view-icon" style={{ background: 'var(--pink)', color: 'var(--ink)' }} aria-hidden="true"><Icon name={mode.d} size={18} stroke={1.7} /></span>
-            <b>{mode.label}{ev.transport_line ? ` · ${ev.transport_line}` : ''}</b>
-            {ev.depart_at && ev.arrive_at && <span className="muted small" style={{ marginLeft: 'auto' }}>{duration(new Date(ev.depart_at), new Date(ev.arrive_at))}</span>}
-          </div>
-          <div className="trip-legs">
-            <div className="leg">
-              <span className="leg-time">{legTime(ev.depart_at, ev)}</span>
-              <span className="leg-dot" aria-hidden="true" />
-              <span className="grow"><span className="muted small">Départ</span><br /><b>{ev.from_label || 'Lieu non précisé'}</b></span>
-            </div>
-            <div className="leg">
-              <span className="leg-time">{legTime(ev.arrive_at, ev)}</span>
-              <span className="leg-dot filled" aria-hidden="true" />
-              <span className="grow"><span className="muted small">Arrivée</span><br /><b>{ev.to_label || 'Lieu non précisé'}</b></span>
-            </div>
-          </div>
-          {km != null && <p className="muted small" style={{ margin: '8px 0 0' }}>≈ {Math.round(km).toLocaleString('fr-FR')} km à vol d’oiseau</p>}
-          {(from || to) && <div className="view-map"><RouteMap from={from} to={to} /></div>}
+      {legs.length > 0 && (
+        <section className="view-card stack" style={{ gap: 18 }}>
+          {aller.length > 0 && <Journey title={retour.length ? 'Trajet aller' : 'Trajet'} dir="aller" legs={aller} ev={ev} />}
+          {retour.length > 0 && <Journey title="Trajet retour" dir="retour" legs={retour} ev={ev} />}
+          {mappable && <div className="view-map" style={{ marginTop: 0 }}><RouteMap legs={legs} /></div>}
         </section>
       )}
 

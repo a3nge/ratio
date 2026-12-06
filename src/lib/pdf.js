@@ -2,7 +2,7 @@
 import { jsPDF } from 'jspdf';
 import { getState } from './store.js';
 import { parseYmd, longDay, hhmm, cap, shortDay, ymd } from './dates.js';
-import { spanOf } from './events.js';
+import { spanOf, transportSummary } from './events.js';
 import { kindOf, catOf, eur, tripDays, isSpanEvent, budgetLines } from './trips.js';
 import { dateRange } from '../screens/Trips.jsx';
 
@@ -77,8 +77,8 @@ export function buildTripPdf(trip) {
     font('bold', 10.5, INK); text(`Jour ${i + 1} · ${cap(longDay(d))}`, M); y += 5.5;
     if (!list.length) { font('italic', 9.5, MUTED); text('Libre', M + 4); y += 6; return; }
     list.forEach((e) => {
-      const route = e.transport_mode ? [[e.depart_at && 'départ ' + hhmm(new Date(e.depart_at)), e.from_label].filter(Boolean).join(' '), [e.arrive_at && 'arrivée ' + hhmm(new Date(e.arrive_at)), e.to_label].filter(Boolean).join(' ')].filter(Boolean).join(' → ') || null : null;
-      const detail = [e.transport_line, route, e.location, e.notes].filter(Boolean).join(' · ');
+      const route = transportSummary(e) || null;
+      const detail = [route, e.location, e.notes].filter(Boolean).join(' · ');
       const body = wrap(e.title, R - M - 26);
       const sub = detail ? wrap(detail, R - M - 26) : [];
       ensure(5 * body.length + 4.5 * sub.length + 2);

@@ -3,7 +3,7 @@ import { useStore, insert, insertMany, update, remove, removeWhere, toast } from
 import { go, href } from '../lib/router.js';
 import { ymd, parseYmd, hhmm, cap, longDay, shortDay } from '../lib/dates.js';
 import { inkFor } from '../lib/colors.js';
-import { makeLookup, spanOf } from '../lib/events.js';
+import { makeLookup, spanOf, transportSummary } from '../lib/events.js';
 import { BOOKING_KINDS, kindOf, EXPENSE_CATS, catOf, PACKING_TEMPLATES, eur, tripDays, isSpanEvent, budgetLines } from '../lib/trips.js';
 import { Icon, Grain, BackButton, Toggle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
@@ -40,7 +40,7 @@ function Programme({ trip }) {
                 <span className="dot" style={{ background: lookup.color(e) }} />
                 <span className="grow">
                   <span className="title" style={{ display: 'block' }}>{e.title}</span>
-                  <span className="meta">{[e.transport_line, e.transport_mode ? [[e.depart_at && hhmm(new Date(e.depart_at)), e.from_label].filter(Boolean).join(' '), [e.arrive_at && hhmm(new Date(e.arrive_at)), e.to_label].filter(Boolean).join(' ')].filter(Boolean).join(' → ') || null : null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
+                  <span className="meta">{[transportSummary(e) || null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
                 </span>
               </a>
             ))}

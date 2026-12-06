@@ -116,3 +116,50 @@ export function dayRange(from, to) {
   for (let d = startOfDay(from); d <= to; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/* ---------- Trajets à étapes (aller / retour) ---------- */
+const hm = (iso) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+const shortPlace = (p) => p?.label?.split(',')[0] || '';
+
+/** Étapes d'un événement ; un ancien transport unique devient la 1re étape de l'aller */
+export function legsOf(e) {
+  if (Array.isArray(e.legs) && e.legs.length) return e.legs;
+  if (!e.transport_mode) return [];
+  return [{
+    id: 'l0', direction: 'aller', mode: e.transport_mode, line: e.transport_line || '',
+    depart_at: e.depart_at || null, arrive_at: e.arrive_at || null,
+    from: e.from_label ? { label: e.from_label, lat: e.from_lat, lon: e.from_lon } : null,
+    to: e.to_label ? { label: e.to_label, lat: e.to_lat, lon: e.to_lon } : null,
+  }];
+}
+export const legsByDirection = (legs) => ({
+  aller: legs.filter((l) => l.direction !== 'retour'),
+  retour: legs.filter((l) => l.direction === 'retour'),
+});
+
+export function minutesLabel(min) {
+  if (min == null || min < 0) return null;
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`;
+}
+
+/** « Train + Bus · 09:12 Paris → 13:40 Annecy » */
+export function legSummary(legs) {
+  if (!legs.length) return '';
+  const modes = [...new Set(legs.map((l) => TRANSPORTS.find((t) => t.id === l.mode)?.label || l.mode))].join(' + ');
+  const first = legs[0], last = legs[legs.length - 1];
+  const dep = [first.depart_at && hm(first.depart_at), shortPlace(first.from)].filter(Boolean).join(' ');
+  const arr = [last.arrive_at && hm(last.arrive_at), shortPlace(last.to)].filter(Boolean).join(' ');
+  const route = [dep, arr].filter(Boolean).join(' → ');
+  return [modes, route].filter(Boolean).join(' · ');
+}
+
+/** Résumé complet : « Aller : … · Retour : … » (ou juste le trajet s'il n'y a qu'un aller) */
+export function transportSummary(e) {
+  const { aller, retour } = legsByDirection(legsOf(e));
+  if (!retour.length) return legSummary(aller);
+  return [aller.length && `Aller : ${legSummary(aller)}`, `Retour : ${legSummary(retour)}`].filter(Boolean).join(' — ');
+}
