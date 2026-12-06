@@ -13,6 +13,7 @@ import ListDetail from './screens/ListDetail.jsx';
 import Menus from './screens/Menus.jsx';
 import Trips from './screens/Trips.jsx';
 import Trip from './screens/Trip.jsx';
+import Settings from './screens/Settings.jsx';
 
 export default function App() {
   const session = useStore((s) => s.session);
@@ -43,6 +44,7 @@ export default function App() {
       case 'calendriers': content = <Calendars />; tabs = false; break;
       case 'listes': content = <Lists key={query.type || ''} query={query} />; break;
       case 'liste': content = <ListDetail id={parts[1]} />; break;
+      case 'reglages': content = <Settings />; tabs = false; break;
       case 'menus': content = <Menus />; break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;

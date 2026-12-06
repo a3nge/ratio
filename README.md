@@ -10,7 +10,7 @@ Ratio est ton organiseur personnel. On l'installe sur l'iPhone comme une applica
 - le lien iCal pour partager ton agenda ;
 - les listes : à faire, achats, courses, chansons, ou tout autre type.
 
-La **phase 2** ajoute les menus (midi et dîner, envoi des ingrédients dans les courses) et les voyages (programme relié à l'agenda, réservations, budget, valise, export PDF). Les notifications et les widgets arriveront ensuite.
+La **phase 2** ajoute les menus (midi et dîner, envoi des ingrédients dans les courses) et les voyages (programme relié à l'agenda, réservations, budget, valise, export PDF). La **phase 3** ajoute les notifications (rappels d'événements, réservations à faire, résumé du matin) et les widgets d'écran d'accueil via l'app Scriptable.
 
 **Comment ça marche :**
 
@@ -76,6 +76,18 @@ Il faut ensuite un **secret** pour la synchronisation automatique :
 2. Remplace `VOTRE-PROJET` par l'identifiant de ton projet (le `xxxx` de l'URL) et `VOTRE-SECRET` par la valeur de `CRON_SECRET`.
 3. Clique sur **Run**.
 
+## 4 bis. Notifications et widgets (phase 3)
+
+1. **Deux nouvelles fonctions**, à créer comme à l'étape 3, avec **Verify JWT désactivé** :
+   - `push` : colle le contenu de `supabase/functions/push/index.ts` ;
+   - `widget` : colle le contenu de `supabase/functions/widget/index.ts`.
+2. **SQL** : dans **SQL Editor → New query**, colle `supabase/migrations/006_phase3.sql`. Remplace en bas `VOTRE-PROJET` et `VOTRE-SECRET` (le même `CRON_SECRET`), puis clique sur **Run**. Une tâche vérifie alors les rappels chaque minute.
+3. **Dans Ratio**, sur l'iPhone, ouvre l'app installée (pas Safari), puis l'icône d'engrenage sur l'accueil (**Réglages**) :
+   - **Activer les notifications**, puis **Tester** ;
+   - **Widgets** : installe l'app gratuite *Scriptable*, touche **Copier le script**, colle-le dans Scriptable (bouton **+**) sous le nom « Ratio ». Ajoute ensuite un widget Scriptable sur l'écran d'accueil et choisis un paramètre (`agenda`, `rebours`, `courses`, `liste:Nom`, `calendrier:Nom`).
+
+> Les clés de chiffrement des notifications sont créées automatiquement au premier appel de la fonction `push`. Il n'y a rien à générer.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.
@@ -132,7 +144,7 @@ src/
   lib/          données (Supabase ou démo), dates, couleurs, logique des événements
 supabase/
   migrations/   SQL à exécuter dans Supabase
-  functions/    ical-export, ical-sync
+  functions/    ical-export, ical-sync, push (notifications), widget (données des widgets)
 public/         icônes, manifeste de l'application, service worker (hors connexion)
 .github/        publication automatique sur GitHub Pages
 ```

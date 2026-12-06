@@ -225,6 +225,13 @@ export async function removeWhere(table, predicate) {
   return remote(() => supabase.from(table).delete().in('id', gone.map((r) => r.id)));
 }
 
+/** Modifie le profil (réglages) */
+export async function updateProfile(patch) {
+  const profile = { ...state.profile, ...patch };
+  set({ profile });
+  return remote(() => supabase.from('profiles').update(patch).eq('id', profile.id));
+}
+
 /** Appelle une fonction Supabase (ex. synchronisation iCal). */
 export async function callFunction(name, body) {
   if (isDemo) return { error: { message: 'Indisponible en mode démo' } };

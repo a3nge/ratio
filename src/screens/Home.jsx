@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useStore, update, signOut, resetDemo } from '../lib/store.js';
+import { useStore, update } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
@@ -41,12 +41,6 @@ export default function Home() {
     countText = n > 1 ? { big: n, unit: 'jours' } : n === 1 ? { big: 1, unit: 'jour' } : { big: '0', unit: n === 0 ? 'c’est aujourd’hui' : 'en cours' };
   }
 
-  async function logout() {
-    if (window.confirm(isDemo ? 'Remettre les données de démonstration à zéro ?' : 'Se déconnecter de Ratio ?')) {
-      if (isDemo) resetDemo(); else await signOut();
-    }
-  }
-
   return (
     <main className="screen">
       <header className="between" style={{ alignItems: 'flex-end' }}>
@@ -54,9 +48,9 @@ export default function Home() {
           <p className="eyebrow">{cap(longDay(now))}</p>
           <h1 style={{ fontSize: 34 }}>{greeting(now)}</h1>
         </div>
-        <button className="icon-btn" aria-label={isDemo ? 'Réinitialiser la démo' : 'Se déconnecter'} onClick={logout}>
-          <Icon name={isDemo ? 'sync' : 'logout'} size={20} />
-        </button>
+        <a className="icon-btn" href={href('/reglages')} aria-label="Réglages : notifications, widgets, compte">
+          <Icon name="gear" size={20} />
+        </a>
       </header>
 
       {isDemo && <p className="banner">Mode démo : les données restent dans ce navigateur. Configure Supabase pour les synchroniser.</p>}
