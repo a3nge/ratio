@@ -87,6 +87,12 @@ create table if not exists public.list_items (
 );
 create index if not exists list_items_list_idx on public.list_items (list_id);
 
+-- Accès depuis l'application (requis sur les projets créés depuis mai 2026)
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on
+  public.profiles, public.categories, public.calendars, public.events, public.lists, public.list_items
+to authenticated, service_role;
+
 -- Sécurité : chacun ne voit et ne modifie que ses propres lignes
 alter table public.profiles enable row level security;
 alter table public.categories enable row level security;

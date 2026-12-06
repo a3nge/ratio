@@ -29,6 +29,7 @@ Compte environ 20 minutes la première fois. Les étapes sont à suivre dans l'o
    - Région : choisis-en une en Europe, par exemple *West EU (Paris)* ou *Central EU (Frankfurt)*.
    - Choisis un mot de passe pour la base de données et garde-le de côté.
 2. Une fois le projet prêt, ouvre **SQL Editor** puis **New query**. Copie tout le contenu de `supabase/migrations/001_ratio.sql`, colle-le et clique sur **Run**. Le message attendu est « Success. No rows returned ».
+   > Si tu avais exécuté une version plus ancienne de ce fichier et que Ratio affiche « Impossible de charger tes données », exécute aussi `supabase/migrations/004_acces_tables.sql`.
 3. Ouvre **Project Settings → API Keys** et note deux valeurs :
    - l'**URL du projet**, de la forme `https://xxxx.supabase.co` ;
    - la **clé publique**, appelée *publishable key* (elle commence par `sb_publishable_`) ou *anon key*.
