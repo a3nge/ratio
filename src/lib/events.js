@@ -1,0 +1,111 @@
+import { ymd, parseYmd, addDays, startOfDay } from './dates.js';
+import { DEFAULT_COLOR } from './colors.js';
+
+const DAY = 86400000;
+
+/** Un événement est « long » s'il dure toute la journée ou plus de 24 h. */
+export function isLong(e) {
+  if (e.all_day) return true;
+  return new Date(e.ends_at) - new Date(e.starts_at) >= DAY;
+}
+
+/** Premier et dernier jour ('AAAA-MM-JJ', inclus) couverts par l'événement */
+export function spanOf(e) {
+  if (e.all_day) return [e.start_date, e.end_date || e.start_date];
+  const s = new Date(e.starts_at);
+  const end = new Date(Math.max(new Date(e.ends_at) - 1, s));
+  return [ymd(s), ymd(end)];
+}
+
+export function eventStart(e) {
+  return e.all_day ? parseYmd(e.start_date) : new Date(e.starts_at);
+}
+
+export function makeLookup(categories, calendars) {
+  const cat = new Map(categories.map((c) => [c.id, c]));
+  const cal = new Map(calendars.map((c) => [c.id, c]));
+  return {
+    cat, cal,
+    color(e) {
+      if (e.category_id && cat.get(e.category_id)) return cat.get(e.category_id).color;
+      if (e.calendar_id && cal.get(e.calendar_id)) return cal.get(e.calendar_id).color;
+      return DEFAULT_COLOR;
+    },
+    source(e) {
+      if (e.calendar_id) return cal.get(e.calendar_id)?.name || 'Calendrier abonné';
+      return e.category_id ? cat.get(e.category_id)?.name || 'Ratio' : 'Ratio';
+    },
+    visible(e) {
+      return !e.calendar_id || cal.get(e.calendar_id)?.visible !== false;
+    },
+  };
+}
+
+/** Événements d'un jour, séparés en longs (journée / plusieurs jours) et avec horaire */
+export function eventsOnDay(events, day, lookup) {
+  const key = ymd(day);
+  const longs = [];
+  const timed = [];
+  for (const e of events) {
+    if (!lookup.visible(e)) continue;
+    const [a, b] = spanOf(e);
+    if (key < a || key > b) continue;
+    if (isLong(e)) longs.push(e);
+    else timed.push(e);
+  }
+  longs.sort((x, y) => spanOf(x)[0].localeCompare(spanOf(y)[0]) || x.title.localeCompare(y.title));
+  timed.sort((x, y) => new Date(x.starts_at) - new Date(y.starts_at));
+  return { longs, timed };
+}
+
+/** Fond d'une case : couleur unie, ou dégradé vertical si plusieurs événements longs */
+export function cellBackground(colors) {
+  if (!colors.length) return null;
+  if (colors.length === 1) return colors[0];
+  return `linear-gradient(180deg, ${colors.join(', ')})`;
+}
+
+/** Prochain compte à rebours (événement marqué, à venir ou en cours) */
+export function nextCountdowns(events, now = new Date()) {
+  const today = ymd(now);
+  return events
+    .filter((e) => e.countdown && spanOf(e)[1] >= today)
+    .sort((a, b) => eventStart(a) - eventStart(b));
+}
+
+/** Distance à vol d'oiseau en km */
+export function distanceKm(a, b) {
+  const R = 6371;
+  const toRad = (x) => (x * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export const TRANSPORTS = [
+  { id: 'bus', label: 'Bus', speed: 25, d: 'M7 3h10a2 2 0 0 1 2 2v12H5V5a2 2 0 0 1 2-2zM5 11h14M8 17v3M16 17v3M8.5 14h.01M15.5 14h.01' },
+  { id: 'car', label: 'Car', speed: 65, d: 'M3 6h16a2 2 0 0 1 2 2v8H3zM3 11h18M7 6v5M12 6v5M16 6v5M6 16v2.5M18 16v2.5' },
+  { id: 'train', label: 'Train', speed: 110, d: 'M8 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 10h12M9 13h.01M15 13h.01M9 16l-2.5 5M15 16l2.5 5' },
+  { id: 'avion', label: 'Avion', speed: 650, d: 'M12 2.5c.8 0 1.5.7 1.5 1.5v5.5l7.5 4.5v2l-7.5-2.5V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5L3 16v-2l7.5-4.5V4c0-.8.7-1.5 1.5-1.5z' },
+  { id: 'bateau', label: 'Bateau', speed: 30, d: 'M3 15h18l-2 5H5zM6 15V9h12v6M12 9V4M9.5 6.5h5' },
+  { id: 'voiture', label: 'Voiture', speed: 75, d: 'M4 16v-4l2.2-5h11.6l2.2 5v4zM4 12h16M7.5 16v2.5M16.5 16v2.5' },
+];
+
+/** Durée estimée (texte) selon le mode et la distance à vol d'oiseau */
+export function estimateDuration(mode, km) {
+  const t = TRANSPORTS.find((x) => x.id === mode);
+  if (!t || !km) return null;
+  // Facteur de détour au sol ; l'avion ajoute décollage et atterrissage
+  const hours = mode === 'avion' ? km / t.speed + 0.5 : (km * 1.25) / t.speed;
+  const total = Math.max(5, Math.round(hours * 60 / 5) * 5);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`;
+}
+
+export function dayRange(from, to) {
+  const out = [];
+  for (let d = startOfDay(from); d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}

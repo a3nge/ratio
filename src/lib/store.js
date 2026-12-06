@@ -1,0 +1,191 @@
+import { useSyncExternalStore } from 'react';
+import { supabase, isDemo } from './supabase.js';
+import { demoData } from './demo.js';
+
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items'];
+const DEMO_KEY = 'ratio-demo-v1';
+
+let state = {
+  ready: false,
+  session: undefined, // undefined = en cours, null = déconnecté
+  profile: null,
+  toast: null,
+  categories: [],
+  calendars: [],
+  events: [],
+  lists: [],
+  list_items: [],
+};
+const listeners = new Set();
+
+function set(patch) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+function subscribe(l) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+/** Lecture réactive d'une partie de l'état (le sélecteur doit renvoyer une référence stable). */
+export function useStore(selector) {
+  return useSyncExternalStore(subscribe, () => selector(state));
+}
+export const getState = () => state;
+
+let toastTimer;
+export function toast(message) {
+  clearTimeout(toastTimer);
+  set({ toast: message });
+  toastTimer = setTimeout(() => set({ toast: null }), 3500);
+}
+
+/* ---------- Mode démo : données dans le navigateur ---------- */
+function readDemo() {
+  try {
+    const raw = localStorage.getItem(DEMO_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch { /* stockage indisponible */ }
+  const seeded = demoData();
+  writeDemo(seeded);
+  return seeded;
+}
+function writeDemo(data) {
+  try { localStorage.setItem(DEMO_KEY, JSON.stringify(data)); } catch { /* ignoré */ }
+}
+function persistDemo() {
+  const data = {};
+  TABLES.forEach((t) => { data[t] = state[t]; });
+  data.profile = state.profile;
+  writeDemo(data);
+}
+export function resetDemo() {
+  try { localStorage.removeItem(DEMO_KEY); } catch { /* ignoré */ }
+  const data = readDemo();
+  set({ ...data });
+}
+
+/* ---------- Chargement ---------- */
+/** Lit toute une table, par pages de 1000 lignes (limite de Supabase) */
+async function fetchAll(table) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from(table).select('*').order('created_at').order('id').range(from, from + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+export async function loadAll() {
+  if (isDemo) {
+    set({ ...readDemo(), ready: true });
+    return;
+  }
+  try {
+    const results = await Promise.all(TABLES.map(fetchAll));
+    const patch = { ready: true };
+    results.forEach((rows, i) => { patch[TABLES[i]] = rows; });
+    let { data: profile } = await supabase.from('profiles').select('*').maybeSingle();
+    if (!profile) {
+      const uid = state.session?.user?.id;
+      const ins = await supabase.from('profiles').insert({ id: uid }).select().single();
+      profile = ins.data;
+    }
+    patch.profile = profile;
+    set(patch);
+  } catch (e) {
+    console.error(e);
+    set({ ready: true });
+    toast('Impossible de charger tes données. Vérifie ta connexion.');
+  }
+}
+
+export async function initAuth() {
+  if (isDemo) {
+    set({ session: { demo: true } });
+    await loadAll();
+    return;
+  }
+  const { data } = await supabase.auth.getSession();
+  set({ session: data.session });
+  if (data.session) await loadAll();
+  supabase.auth.onAuthStateChange((event, session) => {
+    const had = !!state.session;
+    set({ session });
+    if (session && !had) loadAll();
+    if (!session) {
+      const empty = { ready: false, profile: null };
+      TABLES.forEach((t) => { empty[t] = []; });
+      set(empty);
+    }
+  });
+}
+
+export async function signOut() {
+  if (supabase) await supabase.auth.signOut();
+}
+
+/* ---------- Écritures (optimistes) ---------- */
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+async function remote(fn) {
+  if (isDemo) { persistDemo(); return true; }
+  const { error } = await fn();
+  if (error) {
+    console.error(error);
+    toast('L’enregistrement a échoué. Les données ont été rechargées.');
+    await loadAll();
+    return false;
+  }
+  return true;
+}
+
+export async function insert(table, row) {
+  const full = { id: uuid(), created_at: new Date().toISOString(), ...row };
+  set({ [table]: [...state[table], full] });
+  const clean = { ...full };
+  delete clean.created_at;
+  await remote(() => supabase.from(table).insert(clean));
+  return full;
+}
+
+export async function insertMany(table, rows) {
+  const full = rows.map((r) => ({ id: uuid(), created_at: new Date().toISOString(), ...r }));
+  set({ [table]: [...state[table], ...full] });
+  await remote(() => supabase.from(table).insert(full.map(({ created_at, ...r }) => r)));
+  return full;
+}
+
+export async function update(table, id, patch) {
+  set({ [table]: state[table].map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+  return remote(() => supabase.from(table).update(patch).eq('id', id));
+}
+
+export async function remove(table, id) {
+  const patch = { [table]: state[table].filter((r) => r.id !== id) };
+  // Suppressions en cascade côté interface
+  if (table === 'lists') patch.list_items = state.list_items.filter((i) => i.list_id !== id);
+  if (table === 'calendars') patch.events = state.events.filter((e) => e.calendar_id !== id);
+  if (table === 'categories') patch.events = state.events.map((e) => (e.category_id === id ? { ...e, category_id: null } : e));
+  set(patch);
+  return remote(() => supabase.from(table).delete().eq('id', id));
+}
+
+export async function removeWhere(table, predicate) {
+  const gone = state[table].filter(predicate);
+  if (!gone.length) return true;
+  set({ [table]: state[table].filter((r) => !predicate(r)) });
+  return remote(() => supabase.from(table).delete().in('id', gone.map((r) => r.id)));
+}
+
+/** Appelle une fonction Supabase (ex. synchronisation iCal). */
+export async function callFunction(name, body) {
+  if (isDemo) return { error: { message: 'Indisponible en mode démo' } };
+  return supabase.functions.invoke(name, { body });
+}

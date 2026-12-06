@@ -1,0 +1,93 @@
+// Ratio — flux iCal du calendrier « Ratio » (lecture seule, protégé par un jeton secret).
+// URL : https://<projet>.supabase.co/functions/v1/ical-export?token=<jeton>
+// Réglage Supabase : désactiver « Verify JWT » pour cette fonction.
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+/** Clé d'administration : nouveau format (SUPABASE_SECRET_KEYS) ou ancien (SUPABASE_SERVICE_ROLE_KEY) */
+function adminKey(): string {
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (legacy) return legacy;
+  try {
+    const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    return keys.default ?? (Object.values(keys)[0] as string);
+  } catch {
+    return '';
+  }
+}
+
+
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const utc = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const dateOnly = (d: string) => d.replace(/-/g, '');
+function nextDay(d: string) {
+  const x = new Date(d + 'T00:00:00Z');
+  x.setUTCDate(x.getUTCDate() + 1);
+  return x.toISOString().slice(0, 10);
+}
+/** Plie les lignes à 75 octets comme l'exige la norme iCalendar */
+function fold(line: string) {
+  const bytes = new TextEncoder().encode(line);
+  if (bytes.length <= 75) return line;
+  const out: string[] = [];
+  let cur = '';
+  let len = 0;
+  for (const ch of line) {
+    const n = new TextEncoder().encode(ch).length;
+    if (len + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; len = 0; }
+    cur += ch; len += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+
+const MODES: Record<string, string> = { bus: 'Bus', car: 'Car', train: 'Train', avion: 'Avion', bateau: 'Bateau', voiture: 'Voiture' };
+
+Deno.serve(async (req) => {
+  const token = new URL(req.url).searchParams.get('token');
+  if (!token) return new Response('Lien incomplet', { status: 400 });
+
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, adminKey());
+  const { data: profile } = await admin.from('profiles').select('id').eq('ical_token', token).maybeSingle();
+  if (!profile) return new Response('Calendrier introuvable', { status: 404 });
+
+  const [{ data: events }, { data: cats }] = await Promise.all([
+    admin.from('events').select('*').eq('user_id', profile.id).is('calendar_id', null),
+    admin.from('categories').select('id,name').eq('user_id', profile.id),
+  ]);
+  const catName = new Map((cats ?? []).map((c) => [c.id, c.name]));
+
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ratio//Agenda//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:Ratio', 'X-WR-TIMEZONE:Europe/Paris', 'REFRESH-INTERVAL;VALUE=DURATION:PT30M', 'X-PUBLISHED-TTL:PT30M',
+  ];
+  for (const e of events ?? []) {
+    lines.push('BEGIN:VEVENT', `UID:${e.id}@ratio`, `DTSTAMP:${utc(e.updated_at || e.created_at)}`);
+    if (e.all_day) {
+      lines.push(`DTSTART;VALUE=DATE:${dateOnly(e.start_date)}`, `DTEND;VALUE=DATE:${dateOnly(nextDay(e.end_date))}`);
+    } else {
+      lines.push(`DTSTART:${utc(e.starts_at)}`, `DTEND:${utc(e.ends_at)}`);
+    }
+    lines.push(`SUMMARY:${esc(e.title)}`);
+    if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
+    const desc: string[] = [];
+    if (e.transport_mode) {
+      desc.push(`${MODES[e.transport_mode] ?? e.transport_mode}${e.from_label ? ' : ' + e.from_label : ''}${e.to_label ? ' → ' + e.to_label : ''}`);
+    }
+    if (e.notes) desc.push(e.notes);
+    if (desc.length) lines.push(`DESCRIPTION:${esc(desc.join('\n'))}`);
+    if (e.category_id && catName.get(e.category_id)) lines.push(`CATEGORIES:${esc(catName.get(e.category_id)!)}`);
+    if (e.reminder_minutes != null) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(e.title)}`, `TRIGGER:-PT${e.reminder_minutes}M`, 'END:VALARM');
+    }
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+
+  return new Response(lines.map(fold).join('\r\n') + '\r\n', {
+    headers: {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'inline; filename="ratio.ics"',
+      'Cache-Control': 'max-age=300',
+    },
+  });
+});

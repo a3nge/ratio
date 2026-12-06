@@ -1,1 +1,122 @@
-# ratio
+# Ratio
+
+Ratio est ton organiseur personnel. On l'installe sur l'iPhone comme une application. Cette **phase 1** contient :
+
+- l'accueil, avec le compte à rebours ;
+- l'agenda, en vue mois et en vue semaine ;
+- les événements, avec le transport et la carte ;
+- les catégories ;
+- les calendriers abonnés par lien iCal ;
+- le lien iCal pour partager ton agenda ;
+- les listes : à faire, achats, courses, chansons, ou tout autre type.
+
+Les menus, les voyages, les notifications et les widgets arriveront dans les phases suivantes.
+
+**Comment ça marche :**
+
+- le **site** est hébergé gratuitement sur **GitHub Pages** ;
+- tes **données** sont stockées sur **Supabase**, avec une connexion par e-mail et mot de passe ;
+- deux **fonctions Supabase** s'occupent de l'iCal : `ical-export` crée ton lien de partage, et `ical-sync` lit tes abonnements toutes les 30 minutes.
+
+Compte environ 20 minutes la première fois. Les étapes sont à suivre dans l'ordre.
+
+---
+
+## 1. Créer le projet Supabase
+
+1. Va sur [supabase.com](https://supabase.com), crée un compte, puis clique sur **New project**.
+   - Nom : `ratio`.
+   - Région : choisis-en une en Europe, par exemple *West EU (Paris)* ou *Central EU (Frankfurt)*.
+   - Choisis un mot de passe pour la base de données et garde-le de côté.
+2. Une fois le projet prêt, ouvre **SQL Editor** puis **New query**. Copie tout le contenu de `supabase/migrations/001_ratio.sql`, colle-le et clique sur **Run**. Le message attendu est « Success. No rows returned ».
+3. Ouvre **Project Settings → API Keys** et note deux valeurs :
+   - l'**URL du projet**, de la forme `https://xxxx.supabase.co` ;
+   - la **clé publique**, appelée *publishable key* (elle commence par `sb_publishable_`) ou *anon key*.
+
+## 2. Régler la connexion
+
+Ratio se connecte avec un **e-mail et un mot de passe**. Aucun e-mail n'est envoyé, donc tu n'as pas besoin de configurer d'envoi d'e-mails (SMTP).
+
+1. Ouvre **Authentication → Sign In / Providers**, puis **Email**.
+2. Désactive **Confirm email** et enregistre. Sans ça, Supabase voudrait envoyer un lien de confirmation par e-mail.
+3. Plus tard, une fois ton compte créé (étape 6), garde Ratio pour toi seul·e : sur la même page, désactive **Allow new users to sign up**.
+
+> Mot de passe oublié ? Dans **Authentication → Users**, tu peux supprimer ton utilisateur pour en recréer un. Tes données seraient alors perdues : garde ton mot de passe dans le trousseau de l'iPhone, qui le propose automatiquement.
+
+## 3. Créer les deux fonctions iCal
+
+Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.
+
+1. Ouvre **Edge Functions → Deploy a new function → Via Editor**.
+2. Donne exactement le nom `ical-export` (puis `ical-sync`).
+3. Efface le code d'exemple, puis colle le contenu du fichier correspondant : `supabase/functions/ical-export/index.ts` (puis `supabase/functions/ical-sync/index.ts`).
+4. Clique sur **Deploy function**.
+5. Dans les détails de la fonction, désactive **Verify JWT** (ou *Enforce JWT verification*).
+   - Pour `ical-export`, c'est nécessaire parce que le calendrier de ton téléphone ne peut pas se connecter : c'est le jeton secret du lien qui sert de protection.
+   - Pour `ical-sync`, c'est la fonction elle-même qui vérifie qui l'appelle.
+
+Il faut ensuite un **secret** pour la synchronisation automatique :
+
+1. Ouvre **Edge Functions → Secrets** et ajoute `CRON_SECRET`.
+2. Comme valeur, mets une longue suite de caractères au hasard, par exemple tirée d'un générateur de mots de passe, et garde-la de côté.
+
+## 4. Activer la synchronisation toutes les 30 minutes
+
+1. Ouvre **SQL Editor → New query** et colle le contenu de `supabase/migrations/002_cron_ical.sql`.
+2. Remplace `VOTRE-PROJET` par l'identifiant de ton projet (le `xxxx` de l'URL) et `VOTRE-SECRET` par la valeur de `CRON_SECRET`.
+3. Clique sur **Run**.
+
+## 5. Mettre le site en ligne sur GitHub Pages
+
+1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.
+   - Choisis **Public** : GitHub Pages est gratuit pour les dépôts publics.
+   - Seul le code est public. Tes données restent dans Supabase, protégées par ta connexion.
+2. Envoie tous les fichiers de ce dossier dans le dépôt. Deux façons de faire :
+   - avec **GitHub Desktop** : *Add existing repository*, puis *Publish* ;
+   - ou sur le site : **Add file → Upload files**, puis fais glisser le contenu du dossier. Attention, le dossier `.github` est caché sur Mac. Dans le Finder, appuie sur `Cmd + Maj + .` pour l'afficher, et n'oublie pas de l'envoyer.
+3. Dans le dépôt, ouvre **Settings → Secrets and variables → Actions → onglet Variables → New repository variable** et crée deux variables :
+   - `VITE_SUPABASE_URL` = l'URL du projet ;
+   - `VITE_SUPABASE_ANON_KEY` = la clé publique.
+4. Ouvre **Settings → Pages**. Dans **Source**, choisis **GitHub Actions**.
+5. Ouvre l'onglet **Actions** et lance le workflow « Publier Ratio sur GitHub Pages » avec **Run workflow**. Il tourne aussi tout seul à chaque mise à jour.
+6. Après une ou deux minutes, le site est en ligne à l'adresse `https://TON-PSEUDO.github.io/ratio/`.
+
+## 6. Installer Ratio sur l'iPhone
+
+1. Ouvre l'adresse dans **Safari**.
+2. Touche le bouton **Partager**, puis **Sur l'écran d'accueil**, puis **Ajouter**.
+3. Ouvre Ratio depuis l'icône, choisis **Créer mon compte** et saisis ton e-mail et un mot de passe. Ta session reste ouverte ensuite. Pense ensuite à fermer les inscriptions (étape 2.3).
+
+---
+
+## Utilisation
+
+- **Partager ton agenda** : va dans *Agenda*, touche l'icône de calques (Calendriers), puis **Copier le lien**. Ce lien `webcal://` s'ajoute dans Calendrier sur iPhone ou Mac, ou dans Google Agenda (*À partir de l'URL*), et suit tes mises à jour. Garde-le pour les personnes de confiance : toute personne qui a le lien voit ton calendrier Ratio.
+- **T'abonner à un autre calendrier** (travail, école, sport…) : dans *Calendriers*, colle son lien iCal. Il apparaît comme un calendrier à part, que tu peux renommer, masquer avec l'œil, ou proposer en widget avec le carré.
+  - Les événements de ces calendriers sont en lecture seule : on les modifie à la source.
+  - Ce sont tes propres événements Ratio qui sont partagés par ton lien, pas ceux de tes abonnements.
+- **Compte à rebours** : dans un événement, active « Compte à rebours sur l'accueil ».
+- **Transport** : choisis un mode, puis cherche le départ et l'arrivée. Les lieux viennent d'OpenStreetMap. La durée affichée est une estimation à partir de la distance à vol d'oiseau.
+
+## Tester sur un ordinateur (facultatif)
+
+```bash
+npm install
+npm run dev
+```
+
+Sans fichier `.env.local`, Ratio s'ouvre en **mode démo**, avec des données d'exemple qui restent dans le navigateur. Pour te connecter à Supabase pendant ce test, copie `.env.example` en `.env.local` et remplis les deux valeurs.
+
+## Structure
+
+```
+src/
+  screens/      écrans (Accueil, Agenda, Événement, Catégories, Calendriers, Listes…)
+  components/   éléments partagés (icônes, grain, carte, champ de lieu)
+  lib/          données (Supabase ou démo), dates, couleurs, logique des événements
+supabase/
+  migrations/   SQL à exécuter dans Supabase
+  functions/    ical-export, ical-sync
+public/         icônes, manifeste de l'application, service worker (hors connexion)
+.github/        publication automatique sur GitHub Pages
+```
