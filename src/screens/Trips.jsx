@@ -97,7 +97,7 @@ export default function Trips() {
         </button>
       </header>
       {creating && <TripForm onDone={(t) => { setCreating(false); if (t) go('/voyage/' + t.id); }} />}
-      {upcoming.map(card)}
+      <div className="trip-grid">{upcoming.map(card)}</div>
       {!upcoming.length && !creating && <p className="empty">Aucun voyage prévu. Crée-en un avec « Nouveau voyage ».</p>}
       {past.length > 0 && (
         <section className="stack">

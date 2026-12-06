@@ -381,7 +381,7 @@ export default function Trip({ id, query }) {
 
   return (
     <main className="screen" style={{ paddingTop: 0, gap: 16 }}>
-      <header className="pop" style={{ margin: '0 -20px', padding: 'calc(var(--safe-top) + 14px) 20px 18px', borderRadius: '0 0 32px 32px',
+      <header className="pop trip-hero" style={{
         background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${trip.color} 55%)`, color: ink }}>
         <Grain />
         <div className="between">

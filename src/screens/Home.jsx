@@ -55,6 +55,8 @@ export default function Home() {
 
       {isDemo && <p className="banner">Mode démo : les données restent dans ce navigateur. Configure Supabase pour les synchroniser.</p>}
 
+      <div className="home-grid">
+      <div className="stack" style={{ gap: 18 }}>
       {next ? (
         <a className="hero" href={href('/evenement/' + next.id)}>
           <Grain />
@@ -105,6 +107,7 @@ export default function Home() {
         {!todayList.length && !todos.length && !todayMeals.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
       </section>
 
+      </div>
       <section className="stack" style={{ gap: 12 }}>
         <h2>Mes outils</h2>
         <div className="tools">
@@ -119,6 +122,7 @@ export default function Home() {
           ))}
         </div>
       </section>
+      </div>
     </main>
   );
 }

@@ -75,9 +75,13 @@ const TABS = [
   { to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
 ];
 
-export function TabBar({ parts }) {
+export function TabBar({ parts, hideOnMobile }) {
   return (
-    <nav className="tabbar" aria-label="Navigation principale">
+    <nav className={'tabbar' + (hideOnMobile ? ' hide-mobile' : '')} aria-label="Navigation principale">
+      <a className="brand" href={href('/')} aria-label="Ratio, accueil">
+        <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="32" height="32" style={{ borderRadius: 9 }} />
+        Ratio
+      </a>
       {TABS.map((t) => {
         const on = t.match(parts);
         return (
@@ -87,6 +91,10 @@ export function TabBar({ parts }) {
           </a>
         );
       })}
+      <a className={'tab-extra' + (parts[0] === 'reglages' ? ' on' : '')} href={href('/reglages')} aria-current={parts[0] === 'reglages' ? 'page' : undefined}>
+        <Icon name="gear" size={22} />
+        Réglages
+      </a>
     </nav>
   );
 }
@@ -124,7 +132,7 @@ export function Toggle({ checked, onChange, label }) {
   return (
     <label className="toggle-row">
       <span>{label}</span>
-      <input type="checkbox" role="switch" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" switch="" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="toggle" aria-hidden="true" />
     </label>
   );

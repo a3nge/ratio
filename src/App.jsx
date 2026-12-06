@@ -1,5 +1,6 @@
 import { useStore } from './lib/store.js';
-import { useRoute } from './lib/router.js';
+import { useRoute, isRoot } from './lib/router.js';
+import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
 import Login from './screens/Login.jsx';
 import TwoFactor from './screens/TwoFactor.jsx';
@@ -52,11 +53,14 @@ export default function App() {
     }
   }
 
+  const inApp = !!session && mfa?.step === 'ok' && ready;
   return (
     <>
       <GrainDefs />
-      {content}
-      {tabs && <TabBar parts={parts} />}
+      <div className={'app' + (inApp ? ' with-nav' : '')}>
+        <SwipeBack enabled={inApp && !isRoot(parts)}>{content}</SwipeBack>
+        {inApp && <TabBar parts={parts} hideOnMobile={!tabs} />}
+      </div>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </>
   );
