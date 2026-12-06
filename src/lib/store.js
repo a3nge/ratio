@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { supabase, isDemo } from './supabase.js';
 import { demoData } from './demo.js';
 
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items'];
-const DEMO_KEY = 'ratio-demo-v1';
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing'];
+const DEMO_KEY = 'ratio-demo-v2';
 
 let state = {
   ready: false,
@@ -16,6 +16,11 @@ let state = {
   events: [],
   lists: [],
   list_items: [],
+  meals: [],
+  trips: [],
+  bookings: [],
+  expenses: [],
+  packing: [],
 };
 const listeners = new Set();
 
@@ -79,7 +84,9 @@ async function fetchAll(table) {
 
 export async function loadAll() {
   if (isDemo) {
-    set({ ...readDemo(), ready: true });
+    const data = readDemo();
+    TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
+    set({ ...data, ready: true });
     return;
   }
   try {
@@ -200,6 +207,12 @@ export async function remove(table, id) {
   // Suppressions en cascade côté interface
   if (table === 'lists') patch.list_items = state.list_items.filter((i) => i.list_id !== id);
   if (table === 'calendars') patch.events = state.events.filter((e) => e.calendar_id !== id);
+  if (table === 'trips') {
+    patch.bookings = state.bookings.filter((x) => x.trip_id !== id);
+    patch.expenses = state.expenses.filter((x) => x.trip_id !== id);
+    patch.packing = state.packing.filter((x) => x.trip_id !== id);
+    patch.events = state.events.map((e) => (e.trip_id === id ? { ...e, trip_id: null } : e));
+  }
   if (table === 'categories') patch.events = state.events.map((e) => (e.category_id === id ? { ...e, category_id: null } : e));
   set(patch);
   return remote(() => supabase.from(table).delete().eq('id', id));

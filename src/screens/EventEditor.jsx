@@ -36,13 +36,15 @@ function initialForm(ev, query, categories) {
       mode: ev.transport_mode || '',
       from: ev.from_lat != null ? { label: ev.from_label, lat: ev.from_lat, lon: ev.from_lon } : ev.from_label ? { label: ev.from_label } : null,
       to: ev.to_lat != null ? { label: ev.to_label, lat: ev.to_lat, lon: ev.to_lon } : ev.to_label ? { label: ev.to_label } : null,
+      trip_id: ev.trip_id || '',
     };
   }
   const day = query.jour || ymd(new Date());
   return {
-    title: '', category_id: categories[0]?.id || '', all_day: false,
+    title: '', category_id: (query.voyage && categories.find((c) => c.name.toLowerCase() === 'voyage')?.id) || categories[0]?.id || '', all_day: false,
     start: `${day}T09:00`, end: `${day}T10:00`, startDate: day, endDate: day,
     reminder: '', countdown: query.rebours === '1', location: '', notes: '', mode: '', from: null, to: null,
+    trip_id: query.voyage || '',
   };
 }
 
@@ -50,6 +52,7 @@ export default function EventEditor({ id, query }) {
   const events = useStore((s) => s.events);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
+  const trips = useStore((s) => s.trips);
   const ev = id && id !== 'nouveau' ? events.find((e) => e.id === id) : null;
   const [f, setF] = useState(() => initialForm(ev, query, categories));
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
@@ -80,6 +83,7 @@ export default function EventEditor({ id, query }) {
     const row = {
       title: f.title.trim(),
       category_id: f.category_id || null,
+      trip_id: f.trip_id || null,
       all_day: f.all_day,
       reminder_minutes: f.reminder === '' ? null : Number(f.reminder),
       countdown: f.countdown,
@@ -142,6 +146,15 @@ export default function EventEditor({ id, query }) {
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
+          {(trips.length > 0 || f.trip_id) && (
+            <div className="form-row">
+              <span>Voyage</span>
+              <select aria-label="Voyage" value={f.trip_id} onChange={(e) => set({ trip_id: e.target.value })}>
+                <option value="">Aucun</option>
+                {trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </div>
+          )}
           <Toggle label="Toute la journée" checked={f.all_day} onChange={(v) => set({ all_day: v })} />
           {f.all_day ? (
             <>

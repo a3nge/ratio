@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { useStore, insert, update, toast } from '../lib/store.js';
+import { go, href } from '../lib/router.js';
+import { ymd, parseYmd, daysUntil, MOIS_COURT } from '../lib/dates.js';
+import { inkFor } from '../lib/colors.js';
+import { syncTripEvent, eur } from '../lib/trips.js';
+import { Icon, Grain, Swatches } from '../components/ui.jsx';
+
+export function dateRange(trip) {
+  const a = parseYmd(trip.start_date), b = parseYmd(trip.end_date);
+  const n = Math.round((b - a) / 86400000) + 1;
+  const left = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? `${a.getDate()}` : `${a.getDate()} ${MOIS_COURT[a.getMonth()]}`;
+  return `${left} → ${b.getDate()} ${MOIS_COURT[b.getMonth()]} · ${n} jour${n > 1 ? 's' : ''}`;
+}
+
+export function countdownLabel(trip) {
+  const n = daysUntil(parseYmd(trip.start_date));
+  if (n > 1) return `J-${n}`;
+  if (n === 1) return 'Demain';
+  if (n === 0) return 'Aujourd’hui';
+  return ymd(new Date()) <= trip.end_date ? 'En cours' : 'Terminé';
+}
+
+/** Formulaire de création / modification d'un voyage */
+export function TripForm({ trip, onDone }) {
+  const today = ymd(new Date());
+  const [name, setName] = useState(trip?.name || '');
+  const [destination, setDestination] = useState(trip?.destination || '');
+  const [start, setStart] = useState(trip?.start_date || today);
+  const [end, setEnd] = useState(trip?.end_date || today);
+  const [budget, setBudget] = useState(trip?.budget ?? '');
+  const [color, setColor] = useState(trip?.color || '#FCCCDC');
+
+  async function save(e) {
+    e.preventDefault();
+    if (!name.trim()) { toast('Donne un nom au voyage.'); return; }
+    if (end < start) { toast('Le retour doit être après le départ.'); return; }
+    const row = { name: name.trim(), destination: destination.trim() || null, start_date: start, end_date: end, budget: budget === '' ? null : Number(budget), color };
+    let saved;
+    if (trip) { await update('trips', trip.id, row); saved = { ...trip, ...row }; }
+    else saved = await insert('trips', row);
+    await syncTripEvent(saved);
+    onDone(saved);
+  }
+
+  return (
+    <form className="sheet" onSubmit={save}>
+      <h2>{trip ? 'Modifier le voyage' : 'Nouveau voyage'}</h2>
+      <label className="field"><span className="field-label">Nom</span>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Lisbonne, Week-end à Lyon…" autoFocus={!trip} /></label>
+      <label className="field"><span className="field-label">Destination (facultatif)</span>
+        <input className="input" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Ville, pays" /></label>
+      <div className="row" style={{ gap: 8 }}>
+        <label className="field grow"><span className="field-label">Départ</span>
+          <input className="input" type="date" value={start} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>
+        <label className="field grow"><span className="field-label">Retour</span>
+          <input className="input" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
+      </div>
+      <label className="field"><span className="field-label">Budget total en € (facultatif)</span>
+        <input className="input" type="number" inputMode="decimal" min="0" step="1" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
+      <Swatches value={color} onChange={setColor} />
+      <button className="btn primary block">{trip ? 'Enregistrer' : 'Créer le voyage'}</button>
+      <button type="button" className="link" style={{ color: 'var(--muted)', alignSelf: 'flex-start' }} onClick={() => onDone(null)}>Annuler</button>
+    </form>
+  );
+}
+
+export default function Trips() {
+  const trips = useStore((s) => s.trips);
+  const [creating, setCreating] = useState(false);
+  const today = ymd(new Date());
+  const upcoming = trips.filter((t) => t.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const past = trips.filter((t) => t.end_date < today).sort((a, b) => b.start_date.localeCompare(a.start_date));
+
+  const card = (t) => {
+    const ink = inkFor(t.color);
+    return (
+      <a key={t.id} className="pop" href={href('/voyage/' + t.id)}
+        style={{ display: 'block', borderRadius: 24, padding: '16px 18px', background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink }}>
+        <Grain />
+        <span className="between" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+          <span>{dateRange(t)}</span>
+          <span className="pill" style={{ background: 'rgba(20,18,19,0.14)', color: ink, fontSize: 12 }}>{countdownLabel(t)}</span>
+        </span>
+        <span style={{ display: 'block', fontFamily: 'var(--display)', fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.05, marginTop: 18 }}>{t.name}</span>
+        <span style={{ display: 'block', fontSize: 13, marginTop: 4 }}>{t.destination || ' '}{t.budget ? ` · budget ${eur(t.budget)}` : ''}</span>
+      </a>
+    );
+  };
+
+  return (
+    <main className="screen" style={{ gap: 16 }}>
+      <header className="between">
+        <h1 style={{ fontSize: 34 }}>Voyages</h1>
+        <button className="btn primary" onClick={() => setCreating((v) => !v)} aria-expanded={creating}>
+          <Icon name={creating ? 'close' : 'plus'} size={18} stroke={2} />{creating ? 'Fermer' : 'Nouveau voyage'}
+        </button>
+      </header>
+      {creating && <TripForm onDone={(t) => { setCreating(false); if (t) go('/voyage/' + t.id); }} />}
+      {upcoming.map(card)}
+      {!upcoming.length && !creating && <p className="empty">Aucun voyage prévu. Crée-en un avec « Nouveau voyage ».</p>}
+      {past.length > 0 && (
+        <section className="stack">
+          <h2 className="caps">Voyages passés</h2>
+          {past.map((t) => (
+            <a key={t.id} className="event-row" href={href('/voyage/' + t.id)}>
+              <span className="bar" style={{ background: t.color }} />
+              <span className="grow"><span className="title" style={{ display: 'block' }}>{t.name}</span><span className="meta">{dateRange(t)}</span></span>
+            </a>
+          ))}
+        </section>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,65 @@
+import { getState, insert, update } from './store.js';
+import { parseYmd, addDays, ymd } from './dates.js';
+
+export const BOOKING_KINDS = [
+  { id: 'vol', label: 'Vol', cat: 'transport', icon: 'M12 2.5c.8 0 1.5.7 1.5 1.5v5.5l7.5 4.5v2l-7.5-2.5V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5L3 16v-2l7.5-4.5V4c0-.8.7-1.5 1.5-1.5z' },
+  { id: 'train', label: 'Train', cat: 'transport', icon: 'M8 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 10h12M9 13h.01M15 13h.01M9 16l-2.5 5M15 16l2.5 5' },
+  { id: 'bus', label: 'Bus / car', cat: 'transport', icon: 'M7 3h10a2 2 0 0 1 2 2v12H5V5a2 2 0 0 1 2-2zM5 11h14M8 17v3M16 17v3M8.5 14h.01M15.5 14h.01' },
+  { id: 'hebergement', label: 'Hébergement', cat: 'logement', icon: 'M3 19V8M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z' },
+  { id: 'location', label: 'Location', cat: 'transport', icon: 'M4 16v-4l2.2-5h11.6l2.2 5v4zM4 12h16M7.5 16v2.5M16.5 16v2.5' },
+  { id: 'activite', label: 'Activité', cat: 'activites', icon: 'M4 9a2 2 0 0 0 0 4v5h16v-5a2 2 0 0 0 0-4V6H4zM14 6v12' },
+  { id: 'autre', label: 'Autre', cat: 'divers', icon: 'M12 5v14M5 12h14' },
+];
+export const kindOf = (id) => BOOKING_KINDS.find((k) => k.id === id) || BOOKING_KINDS[6];
+
+export const EXPENSE_CATS = [
+  { id: 'transport', label: 'Transport', color: '#FCCCDC' },
+  { id: 'logement', label: 'Logement', color: '#E4DDD3' },
+  { id: 'repas', label: 'Repas', color: '#8DB051' },
+  { id: 'activites', label: 'Activités', color: '#C76B86' },
+  { id: 'divers', label: 'Divers', color: '#9C8B76' },
+];
+export const catOf = (id) => EXPENSE_CATS.find((c) => c.id === id) || EXPENSE_CATS[4];
+
+export const PACKING_TEMPLATES = [
+  { id: 'essentiels', label: 'Essentiels', items: [['Carte d’identité ou passeport', 'Documents'], ['Billets et réservations', 'Documents'], ['Carte bancaire', 'Documents'], ['Chargeur de téléphone', 'Divers'], ['Batterie externe', 'Divers'], ['Trousse de toilette', 'Toilette'], ['Médicaments', 'Toilette']] },
+  { id: 'hiver', label: 'Ville en hiver', items: [['Manteau chaud', 'Vêtements'], ['Écharpe et bonnet', 'Vêtements'], ['Gants', 'Vêtements'], ['Pulls', 'Vêtements'], ['Chaussures de marche imperméables', 'Vêtements'], ['Parapluie pliable', 'Divers'], ['Baume à lèvres', 'Toilette']] },
+  { id: 'plage', label: 'Plage', items: [['Maillot de bain', 'Vêtements'], ['Serviette de plage', 'Divers'], ['Crème solaire', 'Toilette'], ['Lunettes de soleil', 'Divers'], ['Chapeau', 'Vêtements'], ['Sandales', 'Vêtements'], ['Après-soleil', 'Toilette']] },
+  { id: 'weekend', label: 'Week-end', items: [['Tenues pour 2 jours', 'Vêtements'], ['Pyjama', 'Vêtements'], ['Chargeur de téléphone', 'Divers'], ['Trousse de toilette', 'Toilette']] },
+  { id: 'rando', label: 'Randonnée', items: [['Chaussures de randonnée', 'Vêtements'], ['Veste de pluie', 'Vêtements'], ['Gourde', 'Divers'], ['Sac à dos', 'Divers'], ['Trousse de secours', 'Divers'], ['Lampe frontale', 'Divers'], ['Carte ou appli hors ligne', 'Divers']] },
+];
+
+export function eur(n) {
+  return Number(n || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: Number(n) % 1 ? 2 : 0 });
+}
+
+export function tripDays(trip) {
+  const out = [];
+  for (let d = parseYmd(trip.start_date); ymd(d) <= trip.end_date; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+export const isSpanEvent = (e, trip) => e.external_uid === 'trip:' + trip.id;
+
+/** Événement « journée entière » qui représente le voyage dans l'agenda (compte à rebours compris) */
+export async function syncTripEvent(trip) {
+  const st = getState();
+  const ev = st.events.find((e) => e.external_uid === 'trip:' + trip.id);
+  const row = { title: trip.name, all_day: true, start_date: trip.start_date, end_date: trip.end_date, starts_at: null, ends_at: null, trip_id: trip.id, location: trip.destination || null };
+  if (ev) return update('events', ev.id, row);
+  const cat = st.categories.find((c) => c.name.toLowerCase() === 'voyage');
+  return insert('events', { ...row, countdown: true, category_id: cat?.id || null, external_uid: 'trip:' + trip.id });
+}
+
+/** Lignes du budget : dépenses saisies + réservations qui ont un montant */
+export function budgetLines(trip, bookings, expenses) {
+  const fromBookings = bookings
+    .filter((b) => b.trip_id === trip.id && b.amount != null)
+    .map((b) => ({ id: b.id, label: b.title, category: kindOf(b.kind).cat, amount: Number(b.amount), paid: b.paid, booking: true }));
+  const own = expenses.filter((x) => x.trip_id === trip.id).map((x) => ({ ...x, amount: Number(x.amount), booking: false }));
+  const lines = [...fromBookings, ...own];
+  const planned = lines.reduce((s, l) => s + l.amount, 0);
+  const paid = lines.filter((l) => l.paid).reduce((s, l) => s + l.amount, 0);
+  const byCat = EXPENSE_CATS.map((c) => ({ ...c, total: lines.filter((l) => l.category === c.id).reduce((s, l) => s + l.amount, 0) })).filter((c) => c.total > 0);
+  return { lines, planned, paid, byCat };
+}

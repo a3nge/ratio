@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useStore, update, signOut, resetDemo } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
-import { cap, longDay, greeting, daysUntil, hhmm, shortDay } from '../lib/dates.js';
+import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
 import { Icon, Grain } from '../components/ui.jsx';
 
@@ -23,6 +23,7 @@ export default function Home() {
   const calendars = useStore((s) => s.calendars);
   const lists = useStore((s) => s.lists);
   const items = useStore((s) => s.list_items);
+  const meals = useStore((s) => s.meals);
   const now = new Date();
   const lookup = useMemo(() => makeLookup(categories, calendars), [categories, calendars]);
 
@@ -32,6 +33,7 @@ export default function Home() {
   const todayList = [...today.longs, ...today.timed].slice(0, 4);
   const todoIds = new Set(lists.filter((l) => l.kind === 'todo').map((l) => l.id));
   const todos = items.filter((i) => todoIds.has(i.list_id) && !i.done).slice(0, 3);
+  const todayMeals = ['midi', 'diner'].map((slot) => meals.find((m) => m.date === ymd(now) && m.slot === slot)).filter(Boolean);
 
   let countText = null;
   if (next) {
@@ -100,7 +102,13 @@ export default function Home() {
             <span className="grow"><span className="title" style={{ display: 'block' }}>{i.text}</span><span className="meta">À faire · {lists.find((l) => l.id === i.list_id)?.name}</span></span>
           </label>
         ))}
-        {!todayList.length && !todos.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
+        {todayMeals.map((m) => (
+          <a key={m.id} className="event-row" href={href('/menus')}>
+            <span className="time" style={{ color: 'var(--green)' }}>{m.slot === 'midi' ? 'Midi' : 'Dîner'}</span>
+            <span className="grow"><span className="title" style={{ display: 'block' }}>{m.title}</span><span className="meta">Menus{m.tags ? ' · ' + m.tags : ''}</span></span>
+          </a>
+        ))}
+        {!todayList.length && !todos.length && !todayMeals.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
       </section>
 
       <section className="stack" style={{ gap: 12 }}>

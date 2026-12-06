@@ -10,7 +10,7 @@ Ratio est ton organiseur personnel. On l'installe sur l'iPhone comme une applica
 - le lien iCal pour partager ton agenda ;
 - les listes : à faire, achats, courses, chansons, ou tout autre type.
 
-Les menus, les voyages, les notifications et les widgets arriveront dans les phases suivantes.
+La **phase 2** ajoute les menus (midi et dîner, envoi des ingrédients dans les courses) et les voyages (programme relié à l'agenda, réservations, budget, valise, export PDF). Les notifications et les widgets arriveront ensuite.
 
 **Comment ça marche :**
 
@@ -48,6 +48,10 @@ Ratio se connecte avec un **e-mail et un mot de passe**. Aucun e-mail n'est envo
 > **Téléphone perdu ou Google Authenticator effacé ?** Dans **SQL Editor**, exécute `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'TON-EMAIL');`. À la connexion suivante, Ratio te proposera de configurer Google Authenticator à nouveau.
 >
 > **Mot de passe oublié ?** Garde-le dans le trousseau de l'iPhone, qui le propose automatiquement : il n'y a pas de récupération par e-mail.
+
+## 2 bis. Ajouter les menus et les voyages (phase 2)
+
+Dans **SQL Editor → New query**, colle le contenu de `supabase/migrations/005_phase2.sql` et clique sur **Run**. Sans cette étape, les écrans Menus et Voyages ne peuvent pas enregistrer.
 
 ## 3. Créer les deux fonctions iCal
 

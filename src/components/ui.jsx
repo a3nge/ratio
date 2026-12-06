@@ -71,7 +71,7 @@ const TABS = [
   { to: '/agenda', label: 'Agenda', icon: 'calendar', match: (p) => ['agenda', 'evenement', 'categories', 'calendriers'].includes(p[0]) },
   { to: '/listes', label: 'Listes', icon: 'list', match: (p) => ['listes', 'liste'].includes(p[0]) },
   { to: '/menus', label: 'Menus', icon: 'menus', match: (p) => p[0] === 'menus' },
-  { to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => p[0] === 'voyages' },
+  { to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
 ];
 
 export function TabBar({ parts }) {

@@ -18,7 +18,7 @@ export function demoData() {
   const calendars = [
     { id: id('k1'), name: 'Planning boulot', color: '#5E7D35', url: 'https://exemple.com/planning.ics', visible: true, widget: true, last_synced_at: now, last_error: null, created_at: now },
   ];
-  const ev = (o) => ({ id: id('e' + Math.random().toString(16).slice(2, 10)), calendar_id: null, category_id: null, all_day: false, starts_at: null, ends_at: null, start_date: null, end_date: null, location: null, notes: null, reminder_minutes: null, countdown: false, transport_mode: null, from_label: null, from_lat: null, from_lon: null, to_label: null, to_lat: null, to_lon: null, external_uid: null, created_at: now, ...o });
+  const ev = (o) => ({ id: id('e' + Math.random().toString(16).slice(2, 10)), calendar_id: null, trip_id: null, category_id: null, all_day: false, starts_at: null, ends_at: null, start_date: null, end_date: null, location: null, notes: null, reminder_minutes: null, countdown: false, transport_mode: null, from_label: null, from_lat: null, from_lon: null, to_label: null, to_lat: null, to_lon: null, external_uid: null, created_at: now, ...o });
   const events = [
     ev({ title: 'Dîner chez Léa', category_id: id('c2'), starts_at: at(0, 19, 30), ends_at: at(0, 22), reminder_minutes: 60 }),
     ev({ title: 'Formation', category_id: id('c3'), all_day: true, start_date: d(2), end_date: d(4) }),
@@ -26,8 +26,11 @@ export function demoData() {
     ev({ title: 'Yoga', category_id: id('c4'), starts_at: at(1, 18), ends_at: at(1, 19), reminder_minutes: 30 }),
     ev({ title: 'Anniversaire de Maman', category_id: id('c5'), all_day: true, start_date: d(9), end_date: d(9) }),
     ev({ title: 'Vacances', category_id: id('c2'), all_day: true, start_date: d(12), end_date: d(26) }),
-    ev({ title: 'Lisbonne', category_id: id('c1'), all_day: true, start_date: d(22), end_date: d(27), countdown: true }),
-    ev({ title: 'Vol pour Lisbonne', category_id: id('c1'), starts_at: at(22, 7, 45), ends_at: at(22, 10, 20), reminder_minutes: 180, transport_mode: 'avion', from_label: 'Paris-Orly (ORY)', from_lat: 48.7262, from_lon: 2.3652, to_label: 'Lisbonne (LIS)', to_lat: 38.7742, to_lon: -9.1342 }),
+    ev({ title: 'Lisbonne', category_id: id('c1'), all_day: true, start_date: d(22), end_date: d(27), countdown: true, trip_id: id('t1'), external_uid: 'trip:' + id('t1') }),
+    ev({ title: 'Vol pour Lisbonne', category_id: id('c1'), trip_id: id('t1'), starts_at: at(22, 7, 45), ends_at: at(22, 10, 20), reminder_minutes: 180, transport_mode: 'avion', from_label: 'Paris-Orly (ORY)', from_lat: 48.7262, from_lon: 2.3652, to_label: 'Lisbonne (LIS)', to_lat: 38.7742, to_lon: -9.1342 }),
+    ev({ title: 'Check-in hôtel, Alfama', category_id: id('c1'), trip_id: id('t1'), starts_at: at(22, 14), ends_at: at(22, 15) }),
+    ev({ title: 'Coucher de soleil au miradouro', category_id: id('c1'), trip_id: id('t1'), starts_at: at(22, 18), ends_at: at(22, 19, 30), location: 'Miradouro da Graça' }),
+    ev({ title: 'Visite guidée de Belém', category_id: id('c1'), trip_id: id('t1'), starts_at: at(24, 10), ends_at: at(24, 12, 30) }),
     ev({ title: 'Journée', calendar_id: id('k1'), starts_at: at(1, 9), ends_at: at(1, 17), external_uid: 'demo-1' }),
     ev({ title: 'Inventaire', calendar_id: id('k1'), starts_at: at(10, 8), ends_at: at(10, 14), external_uid: 'demo-2' }),
   ];
@@ -52,5 +55,35 @@ export function demoData() {
     it('l3', 'Écharpe pour Maman', { detail: '40 €' }),
     it('l4', 'Chanson n° 1', { detail: 'Artiste' }),
   ];
-  return { categories, calendars, events, lists, list_items, profile: { id: 'demo', ical_token: null, widget_token: null } };
+  const meal = (n, slot, title, tags, ingredients = '') => ({ id: id('m' + n + slot), date: d(n), slot, title, tags, ingredients, notes: null, created_at: now });
+  const meals = [
+    meal(0, 'midi', 'Bowl quinoa, légumes rôtis', 'Végé · 25 min', 'Quinoa\nCourgette\nPois chiches'),
+    meal(1, 'midi', 'Salade de lentilles et feta', 'Végé · 15 min', 'Lentilles\nFeta\nÉchalote'),
+    meal(1, 'diner', 'Soupe de potimarron', 'Végé · 40 min', 'Potimarron\nCrème fraîche\nOignon'),
+    meal(2, 'diner', 'Curry de pois chiches', '30 min', 'Pois chiches\nLait de coco\nCurry\nRiz'),
+    meal(3, 'midi', 'Déjeuner d’équipe', 'Dehors'),
+    meal(3, 'diner', 'Omelette aux champignons', '15 min', 'Œufs\nChampignons'),
+    meal(4, 'diner', 'Pizza maison', '1 h', 'Pâte à pizza\nMozzarella\nTomates'),
+  ];
+  const t1 = id('t1');
+  const trips = [{ id: t1, name: 'Lisbonne', destination: 'Lisbonne, Portugal', start_date: d(22), end_date: d(27), budget: 1200, color: '#FCCCDC', notes: null, created_at: now }];
+  const bookings = [
+    { id: id('b1'), trip_id: t1, kind: 'vol', title: 'Vol aller · ORY → LIS', date: d(22), time: '07:45', details: 'Arrivée 09:20', reference: 'ABC123', status: 'confirme', deadline: null, amount: 105, paid: true, created_at: now },
+    { id: id('b2'), trip_id: t1, kind: 'hebergement', title: 'Hôtel, Alfama', date: d(22), time: '14:00', details: '5 nuits · annulation gratuite 7 jours avant', reference: 'H-88412', status: 'confirme', deadline: null, amount: 380, paid: true, created_at: now },
+    { id: id('b3'), trip_id: t1, kind: 'vol', title: 'Vol retour · LIS → ORY', date: d(27), time: null, details: 'Horaire à choisir', reference: null, status: 'a_reserver', deadline: d(4), amount: 105, paid: false, created_at: now },
+    { id: id('b4'), trip_id: t1, kind: 'activite', title: 'Visite guidée de Belém', date: d(24), time: '10:00', details: '2 billets', reference: null, status: 'a_reserver', deadline: null, amount: 60, paid: false, created_at: now },
+  ];
+  const expenses = [
+    { id: id('x1'), trip_id: t1, label: 'Repas (estimation)', category: 'repas', amount: 250, paid: false, created_at: now },
+    { id: id('x2'), trip_id: t1, label: 'Navigo Lisboa (transports)', category: 'transport', amount: 40, paid: false, created_at: now },
+    { id: id('x3'), trip_id: t1, label: 'Souvenirs', category: 'divers', amount: 60, paid: false, created_at: now },
+  ];
+  let q = 0;
+  const pk = (text, section, done = false) => ({ id: id('p' + (++q)), trip_id: t1, text, section, done, position: q, created_at: now });
+  const packing = [
+    pk('Carte d’identité', 'Documents', true), pk('Billets d’avion', 'Documents', true),
+    pk('Manteau léger', 'Vêtements'), pk('Chaussures de marche', 'Vêtements', true), pk('Parapluie pliable', 'Vêtements'),
+    pk('Chargeur et batterie', 'Divers'), pk('Trousse de toilette', 'Divers'),
+  ];
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, profile: { id: 'demo', ical_token: null, widget_token: null } };
 }

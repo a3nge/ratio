@@ -10,7 +10,9 @@ import Categories from './screens/Categories.jsx';
 import Calendars from './screens/Calendars.jsx';
 import Lists from './screens/Lists.jsx';
 import ListDetail from './screens/ListDetail.jsx';
-import Soon from './screens/Soon.jsx';
+import Menus from './screens/Menus.jsx';
+import Trips from './screens/Trips.jsx';
+import Trip from './screens/Trip.jsx';
 
 export default function App() {
   const session = useStore((s) => s.session);
@@ -41,8 +43,9 @@ export default function App() {
       case 'calendriers': content = <Calendars />; tabs = false; break;
       case 'listes': content = <Lists key={query.type || ''} query={query} />; break;
       case 'liste': content = <ListDetail id={parts[1]} />; break;
-      case 'menus': content = <Soon title="Menus" text="La planification des repas (midi et dîner) arrive en phase 2, avec l’envoi des ingrédients dans tes courses." />; break;
-      case 'voyages': content = <Soon title="Voyages" text="Programme, réservations, budget, valise et export PDF arrivent en phase 2." />; break;
+      case 'menus': content = <Menus />; break;
+      case 'voyages': content = <Trips />; break;
+      case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;
       default: content = <Home />;
     }
   }
