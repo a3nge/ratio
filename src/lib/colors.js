@@ -40,3 +40,15 @@ export function inkFor(hex) {
 export function colorName(hex) {
   return ALL_COLORS.find((x) => x.c.toUpperCase() === (hex || '').toUpperCase())?.name || hex;
 }
+
+/** Mélange deux couleurs (t = 0 → a, t = 1 → b) */
+export function mix(a, b, t) {
+  const p = (h) => [0, 2, 4].map((i) => parseInt(h.replace('#', '').slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+/** Nuance n° i d'une couleur, pour les sous-catégories : alternativement plus claire et plus foncée */
+export function shadeOf(hex, i) {
+  const step = 0.22 + Math.floor(i / 2) * 0.14;
+  return i % 2 === 0 ? mix(hex, '#FFFFFF', Math.min(step, 0.7)) : mix(hex, '#1A1214', Math.min(step, 0.6));
+}

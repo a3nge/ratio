@@ -138,7 +138,7 @@ export default function EventView({ id }) {
       <section className="pop view-hero" style={{ background: `linear-gradient(140deg, ${color}, ${color}E0)`, color: ink }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="caps" style={{ color: ink, opacity: 0.85 }}>
-          {tripEvent ? 'Voyage' : subscribed ? (subscribed.name || 'Calendrier abonné') : (category?.name || 'Sans catégorie')}
+          {tripEvent ? 'Voyage' : subscribed ? (subscribed.name || 'Calendrier abonné') : (category ? lookup.categoryName(category.id) : 'Sans catégorie')}
         </span>
         <h1 style={{ fontSize: 32, marginTop: 6, overflowWrap: 'anywhere' }}>{ev.title}</h1>
         <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 500 }}>{when}</p>

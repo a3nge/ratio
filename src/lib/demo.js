@@ -12,16 +12,20 @@ export function demoData() {
     { id: id('c2'), name: 'Perso', color: '#E4DDD3', position: 0, created_at: now },
     { id: id('c6'), name: 'Rendez-vous', color: '#FCCCDC', position: 1, created_at: now },
     { id: id('c3'), name: 'Travail', color: '#702F3B', position: 2, created_at: now },
+    { id: id('c3a'), name: 'Réunions', color: '#A24A5B', parent_id: id('c3'), position: 0, created_at: now },
+    { id: id('c3b'), name: 'Déplacements', color: '#4A1F28', parent_id: id('c3'), position: 1, created_at: now },
+    { id: id('c2a'), name: 'Sport', color: '#C3D7A0', parent_id: id('c2'), position: 0, created_at: now },
+    { id: id('c2b'), name: 'Amis', color: '#F3EEE8', parent_id: id('c2'), position: 1, created_at: now },
   ];
   const calendars = [
     { id: id('k1'), name: 'Planning boulot', color: '#5E7D35', url: 'https://exemple.com/planning.ics', visible: true, widget: true, last_synced_at: now, last_error: null, created_at: now },
   ];
   const ev = (o) => ({ id: id('e' + Math.random().toString(16).slice(2, 10)), calendar_id: null, trip_id: null, category_id: null, all_day: false, starts_at: null, ends_at: null, start_date: null, end_date: null, location: null, notes: null, reminder_minutes: null, countdown: false, transport_mode: null, from_label: null, from_lat: null, from_lon: null, to_label: null, to_lat: null, to_lon: null, external_uid: null, created_at: now, ...o });
   const events = [
-    ev({ title: 'Dîner chez Léa', category_id: id('c2'), starts_at: at(0, 19, 30), ends_at: at(0, 22), reminder_minutes: 60, location: 'Rue Oberkampf, Paris', location_lat: 48.8656, location_lon: 2.3780 }),
+    ev({ title: 'Dîner chez Léa', category_id: id('c2b'), starts_at: at(0, 19, 30), ends_at: at(0, 22), reminder_minutes: 60, location: 'Rue Oberkampf, Paris', location_lat: 48.8656, location_lon: 2.3780 }),
     ev({ title: 'Formation', category_id: id('c3'), all_day: true, start_date: d(2), end_date: d(4) }),
-    ev({ title: 'Déjeuner équipe', category_id: id('c3'), starts_at: at(3, 12, 30), ends_at: at(3, 14), location: 'Bistrot du coin' }),
-    ev({ title: 'Yoga', category_id: id('c6'), starts_at: at(1, 18), ends_at: at(1, 19), reminder_minutes: 30 }),
+    ev({ title: 'Déjeuner équipe', category_id: id('c3a'), starts_at: at(3, 12, 30), ends_at: at(3, 14), location: 'Bistrot du coin' }),
+    ev({ title: 'Yoga', category_id: id('c2a'), starts_at: at(1, 18), ends_at: at(1, 19), reminder_minutes: 30 }),
     ev({ title: 'Anniversaire de Maman', category_id: id('c2'), all_day: true, start_date: d(9), end_date: d(9) }),
     ev({ title: 'Vacances', category_id: id('c2'), all_day: true, start_date: d(12), end_date: d(26) }),
     ev({ title: 'Lisbonne', category_id: null, all_day: true, start_date: d(22), end_date: d(27), countdown: true, trip_id: id('t1'), external_uid: 'trip:' + id('t1') }),

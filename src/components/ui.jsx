@@ -59,9 +59,9 @@ export function Grain({ blend = 'multiply', opacity = 0.5 }) {
   );
 }
 
-export function BackButton({ to = '/' }) {
+export function BackButton({ to = '/', onClick }) {
   return (
-    <button className="icon-btn ghost back-btn" aria-label="Retour" onClick={() => back(to)}>
+    <button className="icon-btn ghost back-btn" aria-label="Retour" onClick={onClick || (() => back(to))}>
       <Icon name="back" />
     </button>
   );
@@ -75,14 +75,19 @@ const TABS = [
   { to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
 ];
 
-export function TabBar({ parts, hideOnMobile }) {
+const BANK_TAB = { to: '/comptes', label: 'Comptes', icon: 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01', match: (p) => ['comptes', 'compte', 'operation'].includes(p[0]) };
+
+/** Onglets : « Comptes » remplace « Menus » dès qu'une banque est reliée (les Menus restent sur l'accueil et, sur ordinateur, dans la barre) */
+export function TabBar({ parts, hideOnMobile, banked = false }) {
+  const tabs = banked ? TABS.map((t) => (t.to === '/menus' ? BANK_TAB : t)) : TABS;
+  const menus = TABS.find((t) => t.to === '/menus');
   return (
     <nav className={'tabbar' + (hideOnMobile ? ' hide-mobile' : '')} aria-label="Navigation principale">
       <a className="brand" href={href('/')} aria-label="Ratio, accueil">
         <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="32" height="32" style={{ borderRadius: 9 }} />
         Ratio
       </a>
-      {TABS.map((t) => {
+      {tabs.map((t) => {
         const on = t.match(parts);
         return (
           <a key={t.to} href={href(t.to)} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
@@ -91,6 +96,12 @@ export function TabBar({ parts, hideOnMobile }) {
           </a>
         );
       })}
+      {banked && (
+        <a className={'tab-extra' + (menus.match(parts) ? ' on' : '')} href={href('/menus')} aria-current={menus.match(parts) ? 'page' : undefined}>
+          <Icon name={menus.icon} size={22} />
+          Menus
+        </a>
+      )}
       <a className={'tab-extra' + (parts[0] === 'reglages' ? ' on' : '')} href={href('/reglages')} aria-current={parts[0] === 'reglages' ? 'page' : undefined}>
         <Icon name="gear" size={22} />
         Réglages
@@ -130,10 +141,12 @@ export function Chip({ color, children }) {
 
 export function Toggle({ checked, onChange, label }) {
   return (
-    <label className="toggle-row">
+    // L'apparence suit directement l'état (classe « on ») : Safari sur iPhone ne redessinait pas toujours
+    // l'interrupteur via :checked, il fallait quitter la page pour voir le changement.
+    <label className={'toggle-row' + (checked ? ' on' : '')}>
       <span>{label}</span>
-      <input type="checkbox" role="switch" switch="" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="toggle" aria-hidden="true" />
+      <input type="checkbox" role="switch" aria-checked={!!checked} checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className={'toggle' + (checked ? ' on' : '')} aria-hidden="true" />
     </label>
   );
 }

@@ -2,8 +2,11 @@ import { useSyncExternalStore } from 'react';
 import { supabase, isDemo } from './supabase.js';
 import { demoData } from './demo.js';
 
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing'];
-const DEMO_KEY = 'ratio-demo-v8';
+export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_rules', 'bank_budgets'];
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES];
+// Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
+const OPTIONAL = new Set(BANK_TABLES);
+const DEMO_KEY = 'ratio-demo-v9';
 
 let state = {
   ready: false,
@@ -86,13 +89,13 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true });
+    set({ ...data, ready: true, bankAvailable: true });
     return;
   }
   try {
-    const results = await Promise.all(TABLES.map(fetchAll));
-    const patch = { ready: true };
-    results.forEach((rows, i) => { patch[TABLES[i]] = rows; });
+    const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t))));
+    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null };
+    results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
     let { data: profile } = await supabase.from('profiles').select('*').maybeSingle();
     if (!profile) {
       const uid = state.session?.user?.id;
@@ -234,6 +237,15 @@ export async function updateProfile(patch) {
 }
 
 /** Appelle une fonction Supabase (ex. synchronisation iCal). */
+/** Recharge les tables bancaires (après une synchronisation côté serveur) */
+export async function reloadBank() {
+  if (isDemo) return;
+  const results = await Promise.all(BANK_TABLES.map((t) => fetchAll(t).catch(() => null)));
+  const patch = {};
+  results.forEach((rows, i) => { if (rows) patch[BANK_TABLES[i]] = rows; });
+  set(patch);
+}
+
 export async function callFunction(name, body) {
   if (isDemo) return { error: { message: 'Indisponible en mode démo' } };
   return supabase.functions.invoke(name, { body });

@@ -84,6 +84,10 @@ Dans **SQL Editor → New query**, colle `supabase/migrations/012_sous_taches.sq
 
 Dans **SQL Editor → New query**, colle `supabase/migrations/013_couvertures_liens.sql` et clique sur **Run**. Ce fichier ajoute la photo de couverture et le lien (site web ou e-mail) des éléments de liste.
 
+## 2 decies. Sous-catégories de l'agenda
+
+Dans **SQL Editor → New query**, colle `supabase/migrations/014_sous_categories.sql` et clique sur **Run**. Les sous-catégories (ex. Travail → Réunions) se créent ensuite dans **Agenda → Calendriers → Catégories**.
+
 ## 3. Créer les deux fonctions iCal
 
 Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.
@@ -118,6 +122,29 @@ Il faut ensuite un **secret** pour la synchronisation automatique :
    - **Widgets** : installe l'app gratuite *Scriptable*, touche **Copier le script**, colle-le dans Scriptable (bouton **+**) sous le nom « Ratio ». Ajoute ensuite un widget Scriptable sur l'écran d'accueil et choisis un paramètre (`agenda`, `rebours`, `courses`, `liste:Nom`, `calendrier:Nom`).
 
 > Les clés de chiffrement des notifications sont créées automatiquement au premier appel de la fonction `push`. Il n'y a rien à générer.
+
+## 4 ter. Comptes bancaires (Enable Banking, lecture seule)
+
+Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiaire agréé (open banking européen). Gratuit en usage personnel. Aucune opération ne peut être faite depuis Ratio.
+
+**A. Enable Banking (sur un ordinateur)**
+1. Crée un compte sur [enablebanking.com](https://enablebanking.com/cp) et connecte-toi au **Control Panel**.
+2. **API applications → Add a new application** :
+   - Environment : **Production** ;
+   - Application name : `Ratio` ;
+   - Allowed redirect URLs : `https://a3nge.github.io/ratio/` (exactement, avec la barre finale) ;
+   - Description, e-mail, conditions : ce que tu veux (usage personnel).
+   Choisis **Generate private key in the browser** : un fichier `.pem` se télécharge. Son nom (sans `.pem`) est l'**identifiant de l'application**. Garde ce fichier pour toi.
+3. Sur la fiche de l'application, clique sur **Activate by linking accounts**, choisis **Crédit Agricole** (ta caisse régionale) puis valide dans Ma Banque ; recommence avec **Revolut**. Seuls les comptes liés ici seront lisibles (mode gratuit « restricted »).
+
+**B. Supabase**
+1. **SQL** : dans **SQL Editor → New query**, colle `supabase/migrations/015_comptes_bancaires.sql`. En bas, remplace `VOTRE-PROJET` et `VOTRE-SECRET` (le même `CRON_SECRET` que pour l'iCal), puis **Run**. Les comptes s'actualisent ensuite 4 fois par jour.
+2. **Fonction** : **Edge Functions → Deploy a new function → Via Editor**, nom `bank`, colle `supabase/functions/bank/index.ts`, **Deploy**, puis désactive **Verify JWT**.
+3. **Secrets** (**Edge Functions → Secrets**) :
+   - `ENABLEBANKING_APPLICATION_ID` : l'identifiant de l'application (le nom du fichier `.pem`) ;
+   - `ENABLEBANKING_PRIVATE_KEY` : tout le contenu du fichier `.pem` (ouvre-le avec TextEdit et colle tout, lignes `-----BEGIN…` et `-----END…` comprises).
+
+**C. Dans Ratio** : sur l'accueil, touche **Connecter ma banque**, choisis ta banque et valide dans son application. L'onglet **Menus** devient **Comptes** (les menus restent sur l'accueil). L'accès se renouvelle au plus tous les 180 jours : Ratio te propose « Renouveler » quand l'échéance approche.
 
 ## 5. Mettre le site en ligne sur GitHub Pages
 

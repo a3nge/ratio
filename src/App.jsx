@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { useStore } from './lib/store.js';
+import { completeFromUrl } from './lib/bankApi.js';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
@@ -17,6 +19,9 @@ import Menus from './screens/Menus.jsx';
 import Trips from './screens/Trips.jsx';
 import Trip from './screens/Trip.jsx';
 import Settings from './screens/Settings.jsx';
+import Bank from './screens/Bank.jsx';
+import BankAccount from './screens/BankAccount.jsx';
+import Transaction from './screens/Transaction.jsx';
 
 export default function App() {
   const session = useStore((s) => s.session);
@@ -24,6 +29,7 @@ export default function App() {
   const toastMsg = useStore((s) => s.toast);
   const mfa = useStore((s) => s.mfa);
   const { parts, query } = useRoute();
+  const banked = useStore((s) => s.bank_accounts?.length > 0);
 
   let content;
   let tabs = true;
@@ -55,6 +61,9 @@ export default function App() {
       case 'element': content = <ItemView key={parts[1]} id={parts[1]} />; tabs = false; break;
       case 'reglages': content = <Settings />; tabs = false; break;
       case 'menus': content = <Menus />; break;
+      case 'comptes': content = <Bank query={query} />; break;
+      case 'compte': content = <BankAccount key={parts[1]} id={parts[1]} />; tabs = false; break;
+      case 'operation': content = <Transaction key={parts[1]} id={parts[1]} />; tabs = false; break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;
       default: content = <Home />;
@@ -62,12 +71,14 @@ export default function App() {
   }
 
   const inApp = !!session && mfa?.step === 'ok' && ready;
+  // Retour de la banque après l'autorisation (?code=…&state=…)
+  useEffect(() => { if (inApp) completeFromUrl(); }, [inApp]);
   return (
     <>
       <GrainDefs />
       <div className={'app' + (inApp ? ' with-nav' : '')}>
         <SwipeBack enabled={inApp && !isRoot(parts)}>{content}</SwipeBack>
-        {inApp && <TabBar parts={parts} hideOnMobile={!tabs} />}
+        {inApp && <TabBar parts={parts} hideOnMobile={!tabs} banked={banked} />}
       </div>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </>

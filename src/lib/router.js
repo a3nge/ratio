@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { haptic } from './haptics.js';
 
-const ROOTS = ['', 'agenda', 'listes', 'menus', 'voyages'];
+const ROOTS = ['', 'agenda', 'listes', 'menus', 'voyages', 'comptes'];
 
 function parse(hash) {
   const raw = (hash || '').replace(/^#\/?/, '');

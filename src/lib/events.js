@@ -25,7 +25,7 @@ export function eventStart(e) {
 /** Événement qui représente un voyage (créé et mis à jour depuis le voyage) */
 export const isTripEvent = (e) => typeof e.external_uid === 'string' && e.external_uid.startsWith('trip:');
 
-export function makeLookup(categories, calendars, trips = []) {
+export function makeLookup(categories, calendars, trips = [], filter = null) {
   const cat = new Map(categories.map((c) => [c.id, c]));
   const cal = new Map(calendars.map((c) => [c.id, c]));
   const trip = new Map(trips.map((t) => [t.id, t]));
@@ -37,15 +37,32 @@ export function makeLookup(categories, calendars, trips = []) {
       if (e.calendar_id && cal.get(e.calendar_id)) return cal.get(e.calendar_id).color;
       return NO_CATEGORY;
     },
+    /** « Travail · Réunions » pour une sous-catégorie */
+    categoryName(id) {
+      const c = cat.get(id);
+      if (!c) return '';
+      const p = c.parent_id ? cat.get(c.parent_id) : null;
+      return p ? `${p.name} · ${c.name}` : c.name;
+    },
     source(e) {
       if (isTripEvent(e)) return 'Voyage';
       if (e.calendar_id) return cal.get(e.calendar_id)?.name || 'Calendrier abonné';
-      return e.category_id ? cat.get(e.category_id)?.name || 'Ratio' : 'Sans catégorie';
+      return e.category_id ? this.categoryName(e.category_id) || 'Ratio' : 'Sans catégorie';
     },
     visible(e) {
-      return !e.calendar_id || cal.get(e.calendar_id)?.visible !== false;
+      if (e.calendar_id && cal.get(e.calendar_id)?.visible === false) return false;
+      return !filter || filter.size === 0 || filterKeys(e, cat).some((k) => filter.has(k));
     },
   };
+}
+
+/** Clés de filtre d'un événement : sa catégorie et la catégorie parente, ou voyage / abonné / sans catégorie */
+export function filterKeys(e, cat) {
+  if (isTripEvent(e)) return ['voyages'];
+  if (e.calendar_id) return ['cal:' + e.calendar_id];
+  const c = e.category_id && cat.get(e.category_id);
+  if (!c) return ['aucune'];
+  return c.parent_id ? [c.id, c.parent_id] : [c.id];
 }
 
 /** Événements d'un jour, séparés en longs (journée / plusieurs jours) et avec horaire */

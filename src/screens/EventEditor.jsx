@@ -136,6 +136,10 @@ export default function EventEditor({ id, query }) {
   }
 
   const category = categories.find((c) => c.id === f.category_id);
+  // Catégorie principale choisie (celle de la sous-catégorie si besoin), puis ses sous-catégories
+  const topId = category ? category.parent_id || category.id : '';
+  const tops = categories.filter((c) => !c.parent_id).sort((x, y) => x.position - y.position);
+  const subs = topId ? categories.filter((c) => c.parent_id === topId).sort((x, y) => x.position - y.position) : [];
 
   return (
     <form className="screen no-tabs" onSubmit={save} style={{ gap: 14 }}>
@@ -163,8 +167,8 @@ export default function EventEditor({ id, query }) {
             <span className="field-label">Catégorie</span>
             <div className="chips" role="radiogroup" aria-label="Catégorie" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
               <button type="button" role="radio" aria-checked={!f.category_id} aria-pressed={!f.category_id} onClick={() => set({ category_id: '' })}>Aucune</button>
-              {[...categories].sort((x, y) => x.position - y.position).map((c) => {
-                const on = f.category_id === c.id;
+              {tops.map((c) => {
+                const on = topId === c.id;
                 return (
                   <button type="button" key={c.id} role="radio" aria-checked={on} aria-pressed={on} onClick={() => set({ category_id: c.id })}
                     style={on ? { background: c.color, color: inkFor(c.color), borderColor: 'transparent' } : undefined}>
@@ -174,6 +178,21 @@ export default function EventEditor({ id, query }) {
                 );
               })}
             </div>
+            {subs.length > 0 && (
+              <div className="sub-chips chips" role="radiogroup" aria-label={`Sous-catégorie de ${categories.find((c) => c.id === topId)?.name}`} style={{ marginRight: 0, paddingRight: 0 }}>
+                <button type="button" role="radio" aria-checked={f.category_id === topId} aria-pressed={f.category_id === topId} onClick={() => set({ category_id: topId })}>Aucune</button>
+                {subs.map((c) => {
+                  const on = f.category_id === c.id;
+                  return (
+                    <button type="button" key={c.id} role="radio" aria-checked={on} aria-pressed={on} onClick={() => set({ category_id: c.id })}
+                      style={on ? { background: c.color, color: inkFor(c.color), borderColor: 'transparent' } : undefined}>
+                      <span aria-hidden="true" className="dot" style={{ width: 8, height: 8, background: c.color, marginRight: 6, display: on ? 'none' : 'inline-block' }} />
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           {(trips.length > 0 || f.trip_id) && (
             <div className="form-row">

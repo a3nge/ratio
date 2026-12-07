@@ -1,10 +1,56 @@
 import { useMemo, useState } from 'react';
+import Sheet from '../components/Sheet.jsx';
+import { haptic } from '../lib/haptics.js';
 import { useStore } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
+
+const FILTER_KEY = 'ratio-filtre-agenda';
+
+/** Filtre de l'agenda : catégories, sous-catégories, sans catégorie, voyages, calendriers abonnés */
+function FilterSheet({ categories, calendars, filter, onChange, onClose }) {
+  const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position);
+  const subsOf = (id) => categories.filter((c) => c.parent_id === id).sort((a, b) => a.position - b.position);
+  const toggle = (key) => {
+    haptic();
+    const next = new Set(filter);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    onChange(next);
+  };
+  const Chip = ({ k, label, color, sub }) => (
+    <button type="button" className={'filter-chip' + (sub ? ' sub' : '')} aria-pressed={filter.has(k)} onClick={() => toggle(k)}>
+      {color && <span className="dot" style={{ background: color }} aria-hidden="true" />}{label}
+    </button>
+  );
+  return (
+    <Sheet title="Filtrer l’agenda" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} disabled={!filter.size} onClick={() => onChange(new Set())}>Tout afficher</button>
+          <b>Filtrer</b>
+          <button type="button" className="btn primary" style={{ height: 40 }} onClick={onClose}>OK</button>
+        </div>
+        <p className="muted small" style={{ margin: 0 }}>
+          {filter.size ? 'Seuls les événements des éléments choisis s’affichent.' : 'Choisis ce que tu veux voir. Rien de choisi : tout s’affiche.'}
+        </p>
+        {tops.map((c) => (
+          <div key={c.id} className="filter-group">
+            <Chip k={c.id} label={c.name} color={c.color} />
+            {subsOf(c.id).map((x) => <Chip key={x.id} k={x.id} label={x.name} color={x.color} sub />)}
+          </div>
+        ))}
+        <div className="filter-group">
+          <Chip k="aucune" label="Sans catégorie" color="#9C8B76" />
+          <Chip k="voyages" label="Voyages" color="#FCCCDC" />
+          {calendars.map((c) => <Chip key={c.id} k={'cal:' + c.id} label={c.name} color={c.color} />)}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
 
 function short(t) {
   return t.length > 22 ? t.slice(0, 21) + '…' : t;
@@ -25,7 +71,15 @@ export default function Agenda({ query }) {
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
   const trips = useStore((s) => s.trips);
-  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
+  const [filter, setFilterState] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(FILTER_KEY) || '[]')); } catch { return new Set(); }
+  });
+  const [filtering, setFiltering] = useState(false);
+  const setFilter = (next) => {
+    setFilterState(next);
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify([...next])); } catch { /* stockage indisponible */ }
+  };
+  const lookup = useMemo(() => makeLookup(categories, calendars, trips, filter), [categories, calendars, trips, filter]);
 
   const initial = query.jour ? parseYmd(query.jour) : new Date();
   const [view, setView] = useState(query.vue === 'semaine' ? 'semaine' : 'mois');
@@ -58,6 +112,7 @@ export default function Agenda({ query }) {
 
   return (
     <main className="screen" style={{ gap: 14 }}>
+      {filtering && <FilterSheet categories={categories} calendars={calendars} filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} />}
       <header className="stack" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 6 }}>
           <div className="segmented light" role="tablist" aria-label="Vue" style={{ borderRadius: 22, padding: 3, marginRight: 'auto' }}>
@@ -65,8 +120,14 @@ export default function Agenda({ query }) {
               <button key={v} role="tab" aria-selected={view === v} onClick={() => switchView(v)} style={{ borderRadius: 19, padding: '0 11px' }}>{cap(v)}</button>
             ))}
           </div>
-          <button className="btn" style={{ padding: '0 12px', fontSize: 13 }}
-            onClick={() => { setSel(today); setCursor({ y: today.getFullYear(), m: today.getMonth() }); setWeek(mondayOf(today)); }}>Aujourd’hui</button>
+          <button className="btn today-btn" style={{ padding: '0 12px', fontSize: 13 }} aria-label="Aujourd’hui"
+            onClick={() => { setSel(today); setCursor({ y: today.getFullYear(), m: today.getMonth() }); setWeek(mondayOf(today)); }}>
+            <span className="long">Aujourd’hui</span><span className="short" aria-hidden="true">Auj.</span>
+          </button>
+          <button className={'icon-btn filter-btn' + (filter.size ? ' on' : '')} aria-label={filter.size ? `Filtre actif (${filter.size})` : 'Filtrer l’agenda'} onClick={() => setFiltering(true)}>
+            <Icon name="M4 6h16M7 12h10M10 18h4" size={20} />
+            {filter.size > 0 && <span className="badge" aria-hidden="true">{filter.size}</span>}
+          </button>
           <a className="icon-btn" href={href('/calendriers')} aria-label="Calendriers, lien iCal et catégories"><Icon name="layers" size={20} /></a>
           <a className="icon-btn primary" href={href('/evenement/nouveau?jour=' + ymd(sel))} aria-label="Nouvel événement"><Icon name="plus" size={20} stroke={2} /></a>
         </div>

@@ -5,6 +5,43 @@ import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
 import { Icon, Grain } from '../components/ui.jsx';
+import { useBank, WALLET } from './Bank.jsx';
+import { detectRecurring, leftToLive, money } from '../lib/bank.js';
+
+/** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
+function BankCard() {
+  const { accounts, txs, available } = useBank();
+  const visible = accounts.filter((a) => !a.hidden);
+  const ltl = useMemo(() => {
+    const ids = new Set(visible.map((a) => a.id));
+    return leftToLive(visible, detectRecurring(txs.filter((t) => ids.has(t.account_id))));
+  }, [visible, txs]);
+  if (!available) return null;
+  if (!accounts.length) {
+    return (
+      <a className="bank-cta" href={href('/comptes')}>
+        <span className="tile" style={{ background: 'linear-gradient(140deg,#E4DDD3,#FCCCDC)', color: '#1A1214' }}><Grain blend="multiply" /><span style={{ position: 'relative', display: 'flex' }}><Icon name={WALLET} size={22} /></span></span>
+        <span className="grow">
+          <b style={{ display: 'block' }}>Connecter ma banque</b>
+          <span className="muted small">Suis tes comptes, tes dépenses et ton reste à vivre. Lecture seule.</span>
+        </span>
+        <Icon name="right" size={18} />
+      </a>
+    );
+  }
+  const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+  return (
+    <a className="bank-cta" href={href('/comptes')}>
+      <span className="tile" style={{ background: 'linear-gradient(140deg,#E4DDD3,#FCCCDC)', color: '#1A1214' }}><Grain blend="multiply" /><span style={{ position: 'relative', display: 'flex' }}><Icon name={WALLET} size={22} /></span></span>
+      <span className="grow" style={{ minWidth: 0 }}>
+        <span className="muted small">Comptes · {money(total, 'EUR', true)}</span>
+        <b style={{ display: 'block' }}>{money(ltl.left, 'EUR', true)} de reste à vivre</b>
+        <span className="muted small">jusqu’au {new Date(ltl.until + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
+      </span>
+      <Icon name="right" size={18} />
+    </a>
+  );
+}
 
 const TOOLS = [
   { to: '/agenda', label: 'Agenda', icon: 'calendar', bg: 'linear-gradient(140deg,#FCCCDC,#E4DDD3)', ink: '#1A1214' },
@@ -108,6 +145,7 @@ export default function Home() {
         ))}
         {!todayList.length && !todos.length && !todayMeals.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
       </section>
+      <BankCard />
 
       </div>
       <section className="stack" style={{ gap: 12 }}>

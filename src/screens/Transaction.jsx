@@ -1,0 +1,109 @@
+import { useState } from 'react';
+import { useStore, update, insert, toast } from '../lib/store.js';
+import { money, signed, accountName, bankCat, BANK_CATEGORIES } from '../lib/bank.js';
+import { haptic } from '../lib/haptics.js';
+import { BackButton, Icon, Toggle } from '../components/ui.jsx';
+import { href } from '../lib/router.js';
+import { useBank } from './Bank.jsx';
+
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const longDate = (iso) => { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
+
+/**
+ * Une opération : libellé lisible, montant, catégorie modifiable d'un geste.
+ * « Toujours » enregistre une règle pour toutes les opérations du même marchand.
+ */
+export default function Transaction({ id }) {
+  const { txs, accounts, rules } = useBank();
+  const raw = useStore((s) => s.bank_transactions.find((t) => t.id === id));
+  const t = txs.find((x) => x.id === id);
+  const [always, setAlways] = useState(true);
+  const [label, setLabel] = useState(null);
+  const [note, setNote] = useState(null);
+
+  if (!t || !raw) {
+    return <main className="screen no-tabs"><header className="row"><BackButton to="/comptes" /></header><p className="empty">Cette opération n’existe plus.</p></main>;
+  }
+  const acc = accounts.find((a) => a.id === t.account_id);
+  const c = bankCat(t.category);
+  const same = txs.filter((x) => x.key === t.key && x.id !== t.id);
+  const rule = rules.find((r) => r.pattern === t.key);
+
+  async function setCategory(cat) {
+    haptic();
+    if (always && t.key) {
+      // Règle : s'applique à toutes les opérations de ce marchand, passées et futures
+      if (rule) await update('bank_rules', rule.id, { category: cat });
+      else await insert('bank_rules', { pattern: t.key, category: cat });
+      if (raw.custom_category) await update('bank_transactions', raw.id, { custom_category: null });
+      toast(`« ${t.label} » sera toujours classé dans ${bankCat(cat).label}.`);
+    } else {
+      await update('bank_transactions', raw.id, { custom_category: cat });
+    }
+  }
+  async function saveLabel() {
+    const v = (label ?? '').trim();
+    if (label == null || v === t.label) return;
+    if (always && t.key) {
+      if (rule) await update('bank_rules', rule.id, { label: v || null });
+      else await insert('bank_rules', { pattern: t.key, label: v || null });
+    } else await update('bank_transactions', raw.id, { custom_label: v || null });
+    setLabel(null);
+  }
+
+  return (
+    <main className="screen no-tabs" style={{ gap: 16 }}>
+      <header className="row"><BackButton to={acc ? '/compte/' + acc.id : '/comptes'} /></header>
+
+      <section className="view-card tx-hero">
+        <span className="cat-ico xl" aria-hidden="true"><Icon name={c.icon} size={24} /></span>
+        <b className={'tx-big' + (t.amount > 0 && !c.neutral ? ' plus' : '')}>{signed(t.amount)}</b>
+        <input className="tx-title" value={label ?? t.label} onChange={(e) => setLabel(e.target.value)} onBlur={saveLabel}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label="Libellé" />
+        <span className="muted small">{t.status === 'PDNG' ? 'À venir · ' : ''}{longDate(t.booking_date)}</span>
+        <span className="muted small">{acc ? `${acc.bank_name} · ${accountName(acc)}` : ''}</span>
+      </section>
+
+      <section className="stack" style={{ gap: 10 }}>
+        <h2 className="caps">Catégorie</h2>
+        <Toggle label={same.length ? `Toujours pour « ${t.label} » (${same.length + 1} opérations)` : `Toujours pour « ${t.label} »`} checked={always} onChange={setAlways} />
+        <div className="cat-grid" role="radiogroup" aria-label="Catégorie">
+          {BANK_CATEGORIES.map((x) => (
+            <button key={x.id} role="radio" aria-checked={t.category === x.id} className="cat-choice" onClick={() => setCategory(x.id)}>
+              <Icon name={x.icon} size={18} />
+              <span>{x.label}</span>
+            </button>
+          ))}
+        </div>
+        {c.neutral && <p className="muted small" style={{ margin: 0 }}>Cette opération n’est comptée ni comme une dépense ni comme un revenu.</p>}
+      </section>
+
+      <section className="stack" style={{ gap: 8 }}>
+        <h2 className="caps">Note</h2>
+        <input className="input" value={note ?? raw.note ?? ''} placeholder="Pour qui, pourquoi…" onChange={(e) => setNote(e.target.value)}
+          onBlur={() => { if (note != null && note !== (raw.note || '')) update('bank_transactions', raw.id, { note: note.trim() || null }); }} />
+      </section>
+
+      <section className="view-card stack" style={{ gap: 6 }}>
+        <span className="muted small">Libellé de la banque</span>
+        <code className="raw-label">{t.raw_label || '—'}</code>
+        {t.counterparty && <span className="muted small">Contrepartie : {t.counterparty}</span>}
+        {t.twin && <span className="muted small">Repéré comme un mouvement entre tes comptes.</span>}
+      </section>
+
+      {same.length > 0 && (
+        <section className="stack" style={{ gap: 8 }}>
+          <h2 className="caps">Autres opérations « {t.label} »</h2>
+          <div className="card-rows">
+            {same.slice(0, 6).map((x) => (
+              <a key={x.id} className="tx-row" href={href('/operation/' + x.id)}>
+                <span className="grow muted small">{new Date(x.booking_date + 'T12:00:00').getDate()} {MOIS[new Date(x.booking_date + 'T12:00:00').getMonth()]}</span>
+                <span className="tx-amount">{money(x.amount)}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
