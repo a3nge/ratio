@@ -599,3 +599,15 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .done-toggle.on .box { background: var(--ink); color: var(--bg); }
 .link-open { height: auto; min-height: 60px; padding: 10px 16px; gap: 12px; justify-content: flex-start; border-radius: 18px; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Photo de couverture d'un élément : à gauche de sa case, derrière le texte, en fondu jusqu'à 0 */
+.check-row.has-cover { position: relative; min-height: 76px; }
+.check-row.has-cover > *:not(.cover) { position: relative; z-index: 1; }
+.check-row.has-cover > .cover { left: -14px; width: 72%; }
+.check-row.sub-row.has-cover { min-height: 58px; }
+.check-row.sub-row.has-cover > .cover { left: -12px; }
+.group-card:has(.has-cover) { overflow: hidden; }
+.check-row.has-cover .item-main { min-height: 76px; }
+.check-row.has-cover .txt { font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .6); }
+.check-row.has-cover .meta-text { color: var(--text); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.check-row.has-cover.done .cover { opacity: .35; filter: grayscale(1); }

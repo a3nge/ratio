@@ -82,7 +82,7 @@ Dans **SQL Editor → New query**, colle `supabase/migrations/012_sous_taches.sq
 
 ## 2 nonies. Couvertures et liens
 
-Dans **SQL Editor → New query**, colle `supabase/migrations/013_couvertures_liens.sql` et clique sur **Run**. Ce fichier ajoute la photo de couverture des listes et le lien (site web ou e-mail) des éléments.
+Dans **SQL Editor → New query**, colle `supabase/migrations/013_couvertures_liens.sql` et clique sur **Run**. Ce fichier ajoute la photo de couverture et le lien (site web ou e-mail) des éléments de liste.
 
 ## 3. Créer les deux fonctions iCal
 

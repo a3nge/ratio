@@ -15,9 +15,40 @@ const priceOf = (i) => ({ min: i.price_min ?? null, max: i.price_max ?? null, ap
 const priceRow = (p) => ({ price_min: p.min, price_max: p.max ?? p.min, price_approx: !!p.approx && p.min != null });
 const accentText = (c) => (c === '#702F3B' || c === '#4A1F28' ? 'var(--pink)' : c);
 const CLOCK = 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z';
-const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '', link: '' };
+const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '', link: '', cover: null };
 export const LINK_ICON = 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1';
 const MAIL_ICON = 'M4 6h16v12H4zM4 7l8 6 8-6';
+
+/** Photo de couverture d'un élément : à gauche de sa case, derrière le texte, en fondu */
+function CoverField({ value, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const input = useRef(null);
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try { onChange(await fileToCover(file)); haptic(); } catch (err) { toast(err.message || 'Impossible de lire cette photo.'); }
+    setBusy(false);
+  }
+  return (
+    <div className="field">
+      <span className="field-label">Photo de couverture (facultatif)</span>
+      <div className="cover-picker">
+        {value
+          ? <span className="cover-thumb" style={{ backgroundImage: `url(${value})` }} aria-label="Couverture choisie" role="img" />
+          : <span className="cover-thumb empty" aria-hidden="true"><Icon name="M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01" size={22} /></span>}
+        <div className="stack grow" style={{ gap: 6 }}>
+          <button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? 'Préparation…' : value ? 'Changer la photo' : 'Choisir une photo'}
+          </button>
+          {value && <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => onChange(null)}>Retirer la photo</button>}
+        </div>
+        <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
+      </div>
+    </div>
+  );
+}
 
 /** Champs d'un élément, communs à l'ajout et à la modification */
 function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnter, parent = null, kidsMinutes = null }) {
@@ -42,6 +73,7 @@ function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnte
         </span>
         {normalizeLink(f.link) === false && <span className="small" style={{ color: '#F2A7B5' }}>Ce n’est ni une adresse web ni une adresse e-mail valide.</span>}
       </label>
+      <CoverField value={f.cover} onChange={(cover) => set({ cover })} />
       {hasTasks(list.kind) && (
         <>
           {kidsMinutes != null ? (
@@ -66,7 +98,8 @@ function toRow(list, f, item) {
   const row = { text: f.text.trim(), detail: hasPrices(list.kind) ? item?.detail ?? null : f.detail.trim() || null };
   if (hasPrices(list.kind)) Object.assign(row, priceRow(f.price));
   const link = normalizeLink(f.link);
-  if (link || item?.link) row.link = link || null; // colonne de 013_couvertures_liens.sql
+  if (link || item?.link) row.link = link || null; // colonnes de 013_couvertures_liens.sql
+  if (f.cover || item?.cover) row.cover = f.cover || null;
   if (hasTasks(list.kind) || item?.duration_minutes != null || item?.due_date) {
     if (f.duration != null || item?.duration_minutes != null) row.duration_minutes = hasTasks(list.kind) ? f.duration : null;
     if (f.due || item?.due_date) row.due_date = hasTasks(list.kind) ? f.due || null : null;
@@ -125,7 +158,7 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
 
 /** Modification d'un élément (et de ses sous-tâches) */
 export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDeleted }) {
-  const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '', link: linkInput(item.link) }));
+  const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '', link: linkInput(item.link), cover: item.cover || null }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(item.section || '');
   const parent = item.parent_id ? items.find((i) => i.id === item.parent_id) : null;
@@ -215,7 +248,8 @@ function Row({ i, list, items, onEdit, dragProps, sub = false, step = null, next
   const meta = metasOf(i, list, items);
   const accent = list.color;
   return (
-    <div className={'check-row item-row2' + (sub ? ' sub-row' : '') + (i.done ? ' done' : '') + (next ? ' next' : '')}>
+    <div className={'check-row item-row2' + (sub ? ' sub-row' : '') + (i.done ? ' done' : '') + (next ? ' next' : '') + (i.cover ? ' has-cover' : '')}>
+      {i.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${i.cover})` }} />}
       {step != null && <span className="step-num" aria-hidden="true">{step}</span>}
       <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
         onChange={() => toggleDone(i, items)} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />
@@ -262,43 +296,6 @@ function TaskBlock({ i, list, items, hideDone, onEdit, onAddSub, dnd, containers
           <button type="button" className="link add-sub" onClick={() => onAddSub(i)}><Icon name="plus" size={14} stroke={2.2} />Sous-tâche</button>
         </div>
       )}
-    </div>
-  );
-}
-
-/** Photo de couverture : affichée à gauche de la carte, derrière le texte, en fondu */
-function CoverPicker({ list }) {
-  const [busy, setBusy] = useState(false);
-  const input = useRef(null);
-  async function pick(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setBusy(true);
-    try {
-      const cover = await fileToCover(file);
-      await update('lists', list.id, { cover });
-      haptic();
-    } catch (err) {
-      toast(err.message || 'Impossible de lire cette photo.');
-    }
-    setBusy(false);
-  }
-  return (
-    <div className="field">
-      <span className="field-label">Photo de couverture</span>
-      <div className="cover-picker">
-        {list.cover
-          ? <span className="cover-thumb" style={{ backgroundImage: `url(${list.cover})` }} aria-label="Couverture actuelle" role="img" />
-          : <span className="cover-thumb empty" aria-hidden="true"><Icon name="M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01" size={22} /></span>}
-        <div className="stack grow" style={{ gap: 6 }}>
-          <button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
-            {busy ? 'Préparation…' : list.cover ? 'Changer la photo' : 'Choisir une photo'}
-          </button>
-          {list.cover && <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => update('lists', list.id, { cover: null })}>Retirer la photo</button>}
-        </div>
-        <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
-      </div>
     </div>
   );
 }
@@ -377,9 +374,8 @@ export default function ListDetail({ id }) {
         </div>
       </header>
 
-      <section className={'pop list-hero' + (list.cover ? ' has-cover ' + (ink === '#1A1214' ? 'ink-dark' : 'ink-light') : '')} style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink }}>
+      <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
-        {list.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${list.cover})` }} />}
         <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}</span>
         <h1>{list.name}</h1>
         <div className="list-hero-foot">
@@ -397,7 +393,6 @@ export default function ListDetail({ id }) {
             <span className="field-label">Nom de la liste</span>
             <input className="input" defaultValue={list.name} onBlur={(e) => e.target.value.trim() && update('lists', id, { name: e.target.value.trim() })} />
           </label>
-          <CoverPicker list={list} />
           <Swatches value={list.color} onChange={(c) => update('lists', id, { color: c })} />
           <button className="btn danger block" onClick={delList}><Icon name="trash" size={18} />Supprimer la liste</button>
         </div>

@@ -64,10 +64,10 @@ export default function ItemView({ id }) {
         <button className="btn primary" onClick={() => setEditing(true)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Modifier</button>
       </header>
 
-      <section className={'pop view-hero list-hero' + (list.cover && !parent ? ' has-cover ' + (ink === '#1A1214' ? 'ink-dark' : 'ink-light') : '')}
+      <section className={'pop view-hero list-hero' + (item.cover ? ' has-cover ' + (ink === '#1A1214' ? 'ink-dark' : 'ink-light') : '')}
         style={{ background: `linear-gradient(140deg, ${list.color}, ${list.color}E0)`, color: ink }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
-        {list.cover && !parent && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${list.cover})` }} />}
+        {item.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${item.cover})` }} />}
         <span className="caps" style={{ color: ink, opacity: 0.85 }}>
           {list.name}{item.section ? ` · ${item.section}` : ''}
         </span>
@@ -125,7 +125,8 @@ export default function ItemView({ id }) {
               {kids.map((x, n) => {
                 const d = !x.done ? dueInfo(x.due_date) : null;
                 return (
-                  <div key={x.id} className={'check-row item-row2 sub-row drag-row' + (x.done ? ' done' : '') + (x.id === nextId ? ' next' : '')}>
+                  <div key={x.id} className={'check-row item-row2 sub-row drag-row' + (x.done ? ' done' : '') + (x.id === nextId ? ' next' : '') + (x.cover ? ' has-cover' : '')}>
+                    {x.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${x.cover})` }} />}
                     {item.ordered && <span className="step-num" aria-hidden="true">{n + 1}</span>}
                     <input type="checkbox" checked={x.done} aria-label={`${x.done ? 'Décocher' : 'Cocher'} ${x.text}`}
                       onChange={() => toggleDone(x, items)} style={{ accentColor: accent }} />
