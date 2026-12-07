@@ -96,3 +96,61 @@ export function PriceField({ value, onChange }) {
     </div>
   );
 }
+
+/* ---------- Temps d'exécution ---------- */
+const DURATIONS = [5, 15, 30, 45, 60, 90, 120];
+const durLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) : ''}` : `${m} min`);
+
+/** Durée d'une tâche, en minutes (null = non précisée) */
+export function DurationField({ value, onChange }) {
+  const custom = value != null && !DURATIONS.includes(value);
+  const [open, setOpen] = useState(custom);
+  const h = value != null ? Math.floor(value / 60) : '';
+  const m = value != null ? value % 60 : '';
+  const setHM = (hh, mm) => {
+    const total = (Number(hh) || 0) * 60 + (Number(mm) || 0);
+    onChange(total > 0 ? total : null);
+  };
+  return (
+    <div className="field">
+      <span className="field-label">Temps d’exécution</span>
+      <div className="chips" role="radiogroup" aria-label="Temps d’exécution" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
+        <button type="button" role="radio" aria-checked={value == null} aria-pressed={value == null} onClick={() => { onChange(null); setOpen(false); }}>Aucun</button>
+        {DURATIONS.map((d) => (
+          <button type="button" key={d} role="radio" aria-checked={value === d && !open} aria-pressed={value === d && !open} onClick={() => { onChange(d); setOpen(false); }}>{durLabel(d)}</button>
+        ))}
+        <button type="button" role="radio" aria-checked={open} aria-pressed={open} onClick={() => setOpen(true)}>Autre</button>
+      </div>
+      {open && (
+        <div className="row" style={{ gap: 8, marginTop: 6 }}>
+          <label className="field grow"><span className="field-label">Heures</span>
+            <input className="input" type="number" inputMode="numeric" min="0" value={h} onChange={(e) => setHM(e.target.value, m)} /></label>
+          <label className="field grow"><span className="field-label">Minutes</span>
+            <input className="input" type="number" inputMode="numeric" min="0" max="59" value={m} onChange={(e) => setHM(h, e.target.value)} /></label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Date limite ---------- */
+const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** Date limite d'une tâche (AAAA-MM-JJ ou '') */
+export function DueField({ value, onChange }) {
+  const quick = [
+    { l: 'Aujourd’hui', v: plusDays(0) },
+    { l: 'Demain', v: plusDays(1) },
+    { l: 'Dans 1 semaine', v: plusDays(7) },
+  ];
+  return (
+    <div className="field">
+      <span className="field-label">Date limite</span>
+      <div className="chips" role="radiogroup" aria-label="Date limite" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
+        <button type="button" role="radio" aria-checked={!value} aria-pressed={!value} onClick={() => onChange('')}>Aucune</button>
+        {quick.map((q) => <button type="button" key={q.l} role="radio" aria-checked={value === q.v} aria-pressed={value === q.v} onClick={() => onChange(q.v)}>{q.l}</button>)}
+        <input className="input due-input" type="date" aria-label="Choisir la date limite" value={value || ''} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    </div>
+  );
+}

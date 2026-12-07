@@ -1,25 +1,36 @@
 import { useMemo, useState } from 'react';
+import LegsEditor, { legToForm, legFromForm, legsError } from '../components/LegsEditor.jsx';
+import PlaceInput from '../components/PlaceInput.jsx';
+import LazyMap from '../components/LazyMap.jsx';
 import { useStore, insert, insertMany, update, remove, removeWhere, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { ymd, parseYmd, hhmm, cap, longDay, shortDay } from '../lib/dates.js';
 import { inkFor } from '../lib/colors.js';
-import { makeLookup, spanOf, transportSummary } from '../lib/events.js';
-import { BOOKING_KINDS, kindOf, EXPENSE_CATS, catOf, PACKING_TEMPLATES, eur, tripDays, isSpanEvent, budgetLines } from '../lib/trips.js';
+import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
+import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, eur, tripDays, isSpanEvent, budgetLines } from '../lib/trips.js';
 import { Icon, Grain, BackButton, Toggle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 
 const TABS = ['Programme', 'Réservations', 'Budget', 'Valise'];
 
 /* ---------- Programme ---------- */
-function Programme({ trip }) {
+function Programme({ trip, onTab }) {
   const events = useStore((s) => s.events);
+  const bookings = useStore((s) => s.bookings);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
   const trips = useStore((s) => s.trips);
   const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
   const mine = events.filter((e) => e.trip_id === trip.id && !isSpanEvent(e, trip));
   const days = tripDays(trip);
-  const extra = [...new Set(mine.map((e) => spanOf(e)[0]).filter((d) => d < trip.start_date || d > trip.end_date))].map(parseYmd);
+  // Transports réservés : chaque trajet (aller, retour) apparaît le jour de son départ
+  const rides = bookings.filter((b) => b.trip_id === trip.id && isTransportBooking(b)).flatMap((b) => {
+    const { aller, retour } = legsByDirection(bookingLegs(b));
+    return [['Aller', aller], ['Retour', retour]].filter(([, l]) => l.length && l[0].depart_at).map(([dir, l]) => ({
+      key: b.id + dir, day: ymd(new Date(l[0].depart_at)), at: l[0].depart_at, title: aller.length && retour.length ? `${dir} · ${b.title}` : b.title, meta: legSummary(l), mode: l[0].mode,
+    }));
+  });
+  const extra = [...new Set([...mine.map((e) => spanOf(e)[0]), ...rides.map((r) => r.day)].filter((d) => d < trip.start_date || d > trip.end_date))].map(parseYmd);
   const all = [...days, ...extra].sort((a, b) => a - b);
 
   return (
@@ -34,7 +45,8 @@ function Programme({ trip }) {
               <h2 style={{ fontSize: 16 }}>{n >= 0 ? `Jour ${n + 1} · ` : ''}{longDay(d)}</h2>
               <a className="link" href={href(`/evenement/nouveau?jour=${key}&voyage=${trip.id}`)}>Ajouter</a>
             </div>
-            {list.map((e) => (
+            {[...list.map((e) => ({ e, at: e.all_day ? '' : e.starts_at })), ...rides.filter((r) => r.day === key).map((r) => ({ r, at: r.at }))]
+              .sort((x, y) => String(x.at).localeCompare(String(y.at))).map(({ e, r }) => (e ? (
               <a key={e.id} className="event-row" href={href('/evenement/' + e.id)}>
                 <span className="time">{e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
                 <span className="dot" style={{ background: lookup.color(e) }} />
@@ -43,8 +55,17 @@ function Programme({ trip }) {
                   <span className="meta">{[transportSummary(e) || null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
                 </span>
               </a>
-            ))}
-            {!list.length && <p className="muted small" style={{ margin: 0 }}>Rien de prévu ce jour-là.</p>}
+            ) : (
+              <button key={r.key} className="event-row" onClick={() => onTab(1)} style={{ width: '100%', border: 'none', textAlign: 'left' }}>
+                <span className="time">{hhmm(new Date(r.at))}</span>
+                <span className="ride-icon" aria-hidden="true"><Icon name={TRANSPORTS.find((t) => t.id === r.mode)?.d || 'plane'} size={14} stroke={1.8} /></span>
+                <span className="grow">
+                  <span className="title" style={{ display: 'block' }}>{r.title}</span>
+                  <span className="meta">{r.meta}</span>
+                </span>
+              </button>
+            )))}
+            {!list.length && !rides.some((r) => r.day === key) && <p className="muted small" style={{ margin: 0 }}>Rien de prévu ce jour-là.</p>}
           </div>
         );
       })}
@@ -53,22 +74,67 @@ function Programme({ trip }) {
 }
 
 /* ---------- Réservations ---------- */
+const LEGACY_MODE = { vol: 'avion', train: 'train', bus: 'bus' };
+
+/** Étapes d'une réservation ; un ancien vol / train / bus devient la 1re étape de l'aller */
+function bookingLegs(b) {
+  if (Array.isArray(b?.legs) && b.legs.length) return b.legs;
+  if (b && LEGACY_MODE[b.kind]) {
+    const d = b.date && b.time ? new Date(`${b.date}T${b.time}`) : null;
+    return [{ id: 'l0', direction: 'aller', mode: LEGACY_MODE[b.kind], line: '', depart_at: d && !isNaN(d) ? d.toISOString() : null, arrive_at: null, from: null, to: null }];
+  }
+  return [];
+}
+const shortName = (p) => p?.label?.split(',')[0] || '';
+
+/** Titre automatique d'un transport : « Paris → Lisbonne » */
+function autoTitle(legs) {
+  const aller = legs.filter((l) => l.direction !== 'retour');
+  const list = aller.length ? aller : legs;
+  const a = shortName(list[0]?.from), z = shortName(list[list.length - 1]?.to);
+  return a && z ? `${a} → ${z}` : '';
+}
+
 function BookingForm({ trip, booking, onDone }) {
+  const startKind = booking ? (LEGACY_MODE[booking.kind] ? 'transport' : booking.kind) : 'transport';
   const [f, setF] = useState(() => ({
-    kind: booking?.kind || 'vol', title: booking?.title || '', date: booking?.date || trip.start_date, time: booking?.time || '',
+    kind: startKind, title: booking?.title || '', date: booking?.date || trip.start_date, time: booking?.time || '',
     details: booking?.details || '', reference: booking?.reference || '', status: booking?.status || 'a_reserver',
     deadline: booking?.deadline || '', amount: booking?.amount ?? '', paid: booking?.paid || false,
+    legs: bookingLegs(booking).map(legToForm),
+    place: booking?.address ? { label: booking.address, name: booking.address.split(',')[0], lat: booking.address_lat ?? null, lon: booking.address_lon ?? null } : null,
   }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
+  const k = kindOf(f.kind);
+  const mapLegs = useMemo(() => f.legs.map(legFromForm), [f.legs]);
 
   async function save(e) {
     e.preventDefault();
-    if (!f.title.trim()) { toast('Donne un titre à la réservation.'); return; }
     const row = {
-      kind: f.kind, title: f.title.trim(), date: f.date || null, time: f.time || null, details: f.details.trim() || null,
+      kind: f.kind, details: f.details.trim() || null,
       reference: f.reference.trim() || null, status: f.status, deadline: f.status === 'a_reserver' && f.deadline ? f.deadline : null,
       amount: f.amount === '' ? null : Number(f.amount), paid: f.paid,
     };
+    if (k.legs) {
+      const err = legsError(f.legs);
+      if (err) { toast(err); return; }
+      const legs = f.legs.map(legFromForm);
+      const title = f.title.trim() || autoTitle(legs);
+      if (!title) { toast('Donne un titre ou indique au moins un départ et une arrivée.'); return; }
+      const first = legs.find((l) => l.depart_at);
+      const d = first ? new Date(first.depart_at) : null;
+      Object.assign(row, { title, legs: legs.length ? legs : null, date: d ? ymd(d) : f.date || null, time: d ? hhmm(d) : null });
+    } else {
+      if (!f.title.trim()) { toast('Donne un titre à la réservation.'); return; }
+      Object.assign(row, { title: f.title.trim(), date: f.date || null, time: f.time || null });
+      if (booking?.legs) row.legs = null;
+    }
+    // Adresse (colonnes de 011_listes_voyages.sql) : envoyée seulement si utile
+    if ((k.address && f.place) || booking?.address) {
+      row.address = k.address ? f.place?.label || null : null;
+      row.address_lat = k.address ? f.place?.lat ?? null : null;
+      row.address_lon = k.address ? f.place?.lon ?? null : null;
+    }
     if (booking) await update('bookings', booking.id, row);
     else await insert('bookings', { ...row, trip_id: trip.id });
     onDone();
@@ -79,22 +145,40 @@ function BookingForm({ trip, booking, onDone }) {
     onDone();
   }
 
+  const lodging = f.kind === 'hebergement';
   return (
     <form className="sheet" onSubmit={save}>
       <h2>{booking ? 'Modifier la réservation' : 'Nouvelle réservation'}</h2>
       <div className="chips" role="radiogroup" aria-label="Type" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-        {BOOKING_KINDS.map((k) => <button type="button" key={k.id} role="radio" aria-checked={f.kind === k.id} aria-pressed={f.kind === k.id} onClick={() => set({ kind: k.id })}>{k.label}</button>)}
+        {BOOKING_KINDS.map((x) => <button type="button" key={x.id} role="radio" aria-checked={f.kind === x.id} aria-pressed={f.kind === x.id} onClick={() => set({ kind: x.id })}>{x.label}</button>)}
       </div>
-      <label className="field"><span className="field-label">Titre</span>
-        <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Vol aller · ORY → LIS" /></label>
-      <div className="row" style={{ gap: 8 }}>
-        <label className="field grow"><span className="field-label">Date</span>
-          <input className="input" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
-        <label className="field" style={{ width: 120 }}><span className="field-label">Heure</span>
-          <input className="input" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></label>
-      </div>
+      <label className="field"><span className="field-label">{k.legs ? 'Titre (facultatif, sinon « départ → arrivée »)' : 'Titre'}</span>
+        <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })}
+          placeholder={k.legs ? (autoTitle(mapLegs) || 'Aller-retour Lisbonne') : lodging ? 'Hôtel, appartement…' : 'Visite, location…'} /></label>
+
+      {k.legs ? (
+        <>
+          <LegsEditor legs={f.legs} onChange={(legs) => set({ legs })} />
+          {mapLegs.some((l) => l.from?.lat != null || l.to?.lat != null) && <div className="rounded-map"><LazyMap legs={mapLegs} /></div>}
+        </>
+      ) : (
+        <>
+          <div className="row" style={{ gap: 8 }}>
+            <label className="field grow"><span className="field-label">{lodging ? 'Arrivée le' : 'Date'}</span>
+              <input className="input" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
+            <label className="field" style={{ width: 120 }}><span className="field-label">{lodging ? 'Check-in' : 'Heure'}</span>
+              <input className="input" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></label>
+          </div>
+          <div className="card-rows" style={{ background: 'var(--surface-2)' }}>
+            <PlaceInput label="Adresse" value={f.place} allowFreeText placeholder={lodging ? 'Adresse du logement' : 'Adresse, lieu…'}
+              onPick={(p) => set({ place: p })} onClear={() => set({ place: null })} />
+          </div>
+          {f.place?.lat != null && <div className="rounded-map"><LazyMap from={null} to={f.place} /></div>}
+        </>
+      )}
+
       <label className="field"><span className="field-label">Détails (facultatif)</span>
-        <input className="input" value={f.details} onChange={(e) => set({ details: e.target.value })} placeholder="5 nuits, annulation gratuite jusqu’au…" /></label>
+        <input className="input" value={f.details} onChange={(e) => set({ details: e.target.value })} placeholder={lodging ? '5 nuits, annulation gratuite jusqu’au…' : 'Siège 12A, bagage en soute…'} /></label>
       <label className="field"><span className="field-label">Référence (facultatif)</span>
         <input className="input" value={f.reference} onChange={(e) => set({ reference: e.target.value })} autoCapitalize="characters" /></label>
       <div className="segmented" role="radiogroup" aria-label="Statut">
@@ -117,11 +201,67 @@ function BookingForm({ trip, booking, onDone }) {
   );
 }
 
+function BookingCard({ b, onEdit }) {
+  const k = kindOf(b.kind);
+  const legs = bookingLegs(b);
+  const { aller, retour } = legsByDirection(legs);
+  const mode = legs.length ? TRANSPORTS.find((t) => t.id === legs[0].mode) : null;
+  const tile = k.cat === 'logement' ? '#E4DDD3' : k.cat === 'activites' ? '#C76B86' : '#FCCCDC';
+  return (
+    <div className="card booking-card">
+      <button className="row grow" onClick={onEdit} aria-label={`Modifier ${b.title}`}>
+        <span aria-hidden="true" className="booking-tile" style={{ background: tile }}>
+          <Icon name={mode?.d || k.icon} size={20} stroke={1.7} />
+        </span>
+        <span className="grow" style={{ minWidth: 0 }}>
+          <span className="between" style={{ alignItems: 'flex-start', gap: 8 }}>
+            <span style={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{b.title}</span>
+            {b.status === 'confirme'
+              ? <span className="pill" style={{ background: 'rgba(141,176,81,0.16)', color: '#A9C878', flexShrink: 0 }}>Confirmé</span>
+              : <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink)', flexShrink: 0 }}>À réserver</span>}
+          </span>
+          {legs.length > 0 ? (
+            <>
+              {aller.length > 0 && <span className="booking-line"><span className="dir-dot aller" aria-hidden="true" />{retour.length ? 'Aller · ' : ''}{bookingDay(aller) || (b.date ? `${cap(shortDay(parseYmd(b.date)))} · ` : '')}{legSummary(aller)}</span>}
+              {retour.length > 0 && <span className="booking-line"><span className="dir-dot retour" aria-hidden="true" />Retour · {bookingDay(retour)}{legSummary(retour)}</span>}
+            </>
+          ) : (
+            <span className="muted small" style={{ display: 'block', marginTop: 2 }}>
+              {b.date ? cap(shortDay(parseYmd(b.date))) : 'Date à définir'}{b.time ? ` · ${b.time}` : ''}
+            </span>
+          )}
+          {b.address && <span className="booking-line"><Icon name="pin" size={13} />{b.address}</span>}
+          {(b.details || b.reference || b.amount != null) && (
+            <span className="muted small" style={{ display: 'block', marginTop: 2 }}>{[b.amount != null && eur(b.amount), b.reference && `Réf. ${b.reference}`, b.details].filter(Boolean).join(' · ')}</span>
+          )}
+          {b.status === 'a_reserver' && b.deadline && <span className="small" style={{ display: 'block', color: '#F2A7B5', marginTop: 2 }}>À réserver avant le {shortDay(parseYmd(b.deadline))}</span>}
+        </span>
+      </button>
+      {b.address && (
+        <a className="booking-maps" target="_blank" rel="noopener"
+          href={`https://maps.apple.com/?q=${encodeURIComponent(b.address)}${b.address_lat != null ? `&ll=${b.address_lat},${b.address_lon}` : ''}`}>
+          <Icon name="M3 11l18-8-8 18-2-8z" size={15} />Itinéraire
+        </a>
+      )}
+    </div>
+  );
+}
+/** « Sam. 22 déc. · » devant le résumé d'un trajet */
+function bookingDay(legs) {
+  const d = legs.find((l) => l.depart_at)?.depart_at;
+  return d ? `${cap(shortDay(new Date(d)))} · ` : '';
+}
+
 function Bookings({ trip }) {
   const all = useStore((s) => s.bookings);
   const [editing, setEditing] = useState(null); // id, 'new' ou null
   const list = all.filter((b) => b.trip_id === trip.id).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.time).localeCompare(String(b.time)));
   const ok = list.filter((b) => b.status === 'confirme').length;
+  const groups = [
+    { id: 'transport', label: 'Transports', items: list.filter((b) => isTransportBooking(b)) },
+    { id: 'logement', label: 'Logement', items: list.filter((b) => !isTransportBooking(b) && b.kind === 'hebergement') },
+    { id: 'autres', label: 'Sur place', items: list.filter((b) => !isTransportBooking(b) && b.kind !== 'hebergement') },
+  ];
 
   return (
     <section className="stack">
@@ -130,30 +270,15 @@ function Bookings({ trip }) {
         <button className="icon-btn primary" aria-label="Ajouter une réservation" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2} /></button>
       </div>
       {editing === 'new' && <BookingForm trip={trip} onDone={() => setEditing(null)} />}
-      {list.map((b) => {
-        if (editing === b.id) return <BookingForm key={b.id} trip={trip} booking={b} onDone={() => setEditing(null)} />;
-        const k = kindOf(b.kind);
-        const tile = k.cat === 'logement' ? '#E4DDD3' : k.cat === 'activites' ? '#C76B86' : '#FCCCDC';
-        return (
-          <button key={b.id} className="card row" onClick={() => setEditing(b.id)} style={{ alignItems: 'flex-start', gap: 12, border: 'none', textAlign: 'left', width: '100%' }}>
-            <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 12, background: tile, color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Icon name={k.icon} size={20} stroke={1.7} />
-            </span>
-            <span className="grow">
-              <span style={{ display: 'block', fontWeight: 500 }}>{b.title}</span>
-              <span className="muted small" style={{ display: 'block', marginTop: 2 }}>
-                {b.date ? cap(shortDay(parseYmd(b.date))) : 'Date à définir'}{b.time ? ` · ${b.time}` : ''}{b.amount != null ? ` · ${eur(b.amount)}` : ''}
-              </span>
-              {(b.details || b.reference) && <span className="muted small" style={{ display: 'block' }}>{[b.reference && `Réf. ${b.reference}`, b.details].filter(Boolean).join(' · ')}</span>}
-              {b.status === 'a_reserver' && b.deadline && <span className="small" style={{ display: 'block', color: '#F2A7B5' }}>À réserver avant le {shortDay(parseYmd(b.deadline))}</span>}
-            </span>
-            {b.status === 'confirme'
-              ? <span className="pill" style={{ background: 'rgba(141,176,81,0.16)', color: '#A9C878' }}>Confirmé</span>
-              : <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink)' }}>À réserver</span>}
-          </button>
-        );
-      })}
-      {!list.length && editing !== 'new' && <p className="empty">Aucune réservation. Ajoute tes vols, trains, hébergements et activités.</p>}
+      {groups.filter((g) => g.items.length).map((g) => (
+        <div key={g.id} className="stack" style={{ gap: 8 }}>
+          <h3 className="caps">{g.label}</h3>
+          {g.items.map((b) => (editing === b.id
+            ? <BookingForm key={b.id} trip={trip} booking={b} onDone={() => setEditing(null)} />
+            : <BookingCard key={b.id} b={b} onEdit={() => setEditing(b.id)} />))}
+        </div>
+      ))}
+      {!list.length && editing !== 'new' && <p className="empty">Aucune réservation. Ajoute tes transports, ton logement et tes activités.</p>}
     </section>
   );
 }
@@ -412,7 +537,7 @@ export default function Trip({ id, query }) {
         {TABS.map((t, i) => <button key={t} role="tab" aria-selected={tab === i} onClick={() => setTab(i)} style={{ padding: '0 4px', fontSize: 12.5 }}>{t}</button>)}
       </div>
 
-      {tab === 0 && <Programme trip={trip} />}
+      {tab === 0 && <Programme trip={trip} onTab={setTab} />}
       {tab === 1 && <Bookings trip={trip} />}
       {tab === 2 && <Budget trip={trip} onTab={setTab} />}
       {tab === 3 && <Packing trip={trip} />}

@@ -5,6 +5,7 @@ import { ymd, parseYmd, daysUntil, MOIS_COURT } from '../lib/dates.js';
 import { inkFor } from '../lib/colors.js';
 import { syncTripEvent, eur } from '../lib/trips.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
+import PlaceInput from '../components/PlaceInput.jsx';
 
 export function dateRange(trip) {
   const a = parseYmd(trip.start_date), b = parseYmd(trip.end_date);
@@ -25,7 +26,7 @@ export function countdownLabel(trip) {
 export function TripForm({ trip, onDone }) {
   const today = ymd(new Date());
   const [name, setName] = useState(trip?.name || '');
-  const [destination, setDestination] = useState(trip?.destination || '');
+  const [destination, setDestination] = useState(trip?.destination ? { label: trip.destination, name: trip.destination.split(',')[0], lat: trip.destination_lat ?? null, lon: trip.destination_lon ?? null, kind: 'ville' } : null);
   const [start, setStart] = useState(trip?.start_date || today);
   const [end, setEnd] = useState(trip?.end_date || today);
   const [budget, setBudget] = useState(trip?.budget ?? '');
@@ -35,7 +36,9 @@ export function TripForm({ trip, onDone }) {
     e.preventDefault();
     if (!name.trim()) { toast('Donne un nom au voyage.'); return; }
     if (end < start) { toast('Le retour doit être après le départ.'); return; }
-    const row = { name: name.trim(), destination: destination.trim() || null, start_date: start, end_date: end, budget: budget === '' ? null : Number(budget), color };
+    const row = { name: name.trim(), destination: destination?.label || null, start_date: start, end_date: end, budget: budget === '' ? null : Number(budget), color };
+    // Coordonnées OpenStreetMap (colonnes de 011_listes_voyages.sql) : envoyées seulement si utiles
+    if (destination?.lat != null || trip?.destination_lat != null) { row.destination_lat = destination?.lat ?? null; row.destination_lon = destination?.lon ?? null; }
     let saved;
     if (trip) { await update('trips', trip.id, row); saved = { ...trip, ...row }; }
     else saved = await insert('trips', row);
@@ -48,8 +51,10 @@ export function TripForm({ trip, onDone }) {
       <h2>{trip ? 'Modifier le voyage' : 'Nouveau voyage'}</h2>
       <label className="field"><span className="field-label">Nom</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Lisbonne, Week-end à Lyon…" autoFocus={!trip} /></label>
-      <label className="field"><span className="field-label">Destination (facultatif)</span>
-        <input className="input" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Ville, pays" /></label>
+      <div className="card-rows" style={{ background: 'var(--bg)' }}>
+        <PlaceInput label="Où" value={destination} allowFreeText placeholder="Ville, pays (facultatif)"
+          onPick={setDestination} onClear={() => setDestination(null)} />
+      </div>
       <div className="row" style={{ gap: 8 }}>
         <label className="field grow"><span className="field-label">Départ</span>
           <input className="input" type="date" value={start} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>

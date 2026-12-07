@@ -54,9 +54,10 @@ export function demoData() {
     it('l1', 'Potimarron', { section: 'Fruits et légumes' }),
     it('l1', 'Clémentines', { section: 'Fruits et légumes', done: true }),
     it('l1', 'Pâtes', { section: 'Épicerie' }),
-    it('l2', 'Réserver l’hôtel à Lisbonne'),
-    it('l2', 'Appeler le plombier'),
-    it('l2', 'Trier les papiers', { done: true }),
+    it('l2', 'Réserver l’hôtel à Lisbonne', { duration_minutes: 30, due_date: d(-1) }),
+    it('l2', 'Appeler le plombier pour la fuite sous l’évier de la cuisine', { detail: 'Demander un devis avant d’accepter l’intervention, et vérifier si l’assurance habitation couvre les dégâts', duration_minutes: 15, due_date: d(0) }),
+    it('l2', 'Monter l’étagère du salon', { duration_minutes: 90, due_date: d(5) }),
+    it('l2', 'Trier les papiers', { done: true, duration_minutes: 60 }),
     it('l3', 'Livre pour Sam', { detail: '25 €' }),
     it('l3', 'Écharpe pour Maman', { detail: '40 €' }),
     it('l4', 'Chanson n° 1', { detail: 'Artiste' }),
@@ -72,10 +73,15 @@ export function demoData() {
     meal(4, 'diner', 'Pizza maison', '1 h', 'Pâte à pizza\nMozzarella\nTomates'),
   ];
   const t1 = id('t1');
-  const trips = [{ id: t1, name: 'Lisbonne', destination: 'Lisbonne, Portugal', start_date: d(22), end_date: d(27), budget: 1200, color: '#FCCCDC', notes: null, created_at: now }];
+  const trips = [{ id: t1, name: 'Lisbonne', destination: 'Lisbonne, Portugal', destination_lat: 38.7223, destination_lon: -9.1393, start_date: d(22), end_date: d(27), budget: 1200, color: '#FCCCDC', notes: null, created_at: now }];
   const bookings = [
-    { id: id('b1'), trip_id: t1, kind: 'vol', title: 'Vol aller · ORY → LIS', date: d(22), time: '07:45', details: 'Arrivée 09:20', reference: 'ABC123', status: 'confirme', deadline: null, amount: 105, paid: true, created_at: now },
-    { id: id('b2'), trip_id: t1, kind: 'hebergement', title: 'Hôtel, Alfama', date: d(22), time: '14:00', details: '5 nuits · annulation gratuite 7 jours avant', reference: 'H-88412', status: 'confirme', deadline: null, amount: 380, paid: true, created_at: now },
+    { id: id('b1'), trip_id: t1, kind: 'transport', title: 'Paris → Lisbonne', date: d(22), time: '05:40', details: 'Bagage cabine', reference: 'ABC123', status: 'confirme', deadline: null, amount: 105, paid: true, created_at: now,
+      legs: [
+        { id: 'x1', direction: 'aller', mode: 'bus', line: 'Orlybus', depart_at: at(22, 5, 40), arrive_at: at(22, 6, 15), from: { label: 'Denfert-Rochereau, Paris', lat: 48.8338, lon: 2.3324 }, to: { label: 'Paris-Orly (ORY)', lat: 48.7262, lon: 2.3652 } },
+        { id: 'x2', direction: 'aller', mode: 'avion', line: '', depart_at: at(22, 7, 45), arrive_at: at(22, 10, 20), from: { label: 'Paris-Orly (ORY)', lat: 48.7262, lon: 2.3652 }, to: { label: 'Lisbonne (LIS)', lat: 38.7742, lon: -9.1342 } },
+        { id: 'x3', direction: 'aller', mode: 'bus', line: 'Aerobus 1', depart_at: at(22, 10, 50), arrive_at: at(22, 11, 30), from: { label: 'Lisbonne (LIS)', lat: 38.7742, lon: -9.1342 }, to: { label: 'Alfama, Lisbonne', lat: 38.7118, lon: -9.1301 } },
+      ] },
+    { id: id('b2'), trip_id: t1, kind: 'hebergement', title: 'Hôtel, Alfama', address: 'Rua de São Miguel 20, 1100-544 Lisboa', address_lat: 38.7116, address_lon: -9.1295, date: d(22), time: '14:00', details: '5 nuits · annulation gratuite 7 jours avant', reference: 'H-88412', status: 'confirme', deadline: null, amount: 380, paid: true, created_at: now },
     { id: id('b3'), trip_id: t1, kind: 'vol', title: 'Vol retour · LIS → ORY', date: d(27), time: null, details: 'Horaire à choisir', reference: null, status: 'a_reserver', deadline: d(4), amount: 105, paid: false, created_at: now },
     { id: id('b4'), trip_id: t1, kind: 'activite', title: 'Visite guidée de Belém', date: d(24), time: '10:00', details: '2 billets', reference: null, status: 'a_reserver', deadline: null, amount: 60, paid: false, created_at: now },
   ];

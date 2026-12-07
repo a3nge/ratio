@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import { useStore } from '../lib/store.js';
+import { useStore, update } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, hhmm, parseYmd, sameDay } from '../lib/dates.js';
 import { makeLookup, spanOf, isTripEvent, TRANSPORTS, legsOf, legsByDirection, minutesLabel } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
-import { BackButton, Icon, Grain } from '../components/ui.jsx';
+import { BackButton, Icon, Grain, Swatches } from '../components/ui.jsx';
 import { lazy, Suspense } from 'react';
 const LazyMap = lazy(() => import('../components/RouteMap.jsx'));
 const RouteMap = (props) => <Suspense fallback={<div className="map" aria-hidden="true" />}><LazyMap {...props} /></Suspense>;
@@ -145,6 +145,11 @@ export default function EventView({ id }) {
       </section>
 
       {tripEvent && <p className="banner">Ce voyage s’affiche automatiquement dans l’agenda. Ses dates se modifient depuis le voyage.</p>}
+      {tripEvent && trip && (
+        <section className="view-card">
+          <Swatches label="Couleur du voyage dans l’agenda" value={trip.color} onChange={(c) => update('trips', trip.id, { color: c })} />
+        </section>
+      )}
       {subscribed && <p className="banner">Événement du calendrier abonné « {subscribed.name || 'sans nom'} » : il se modifie à la source.</p>}
 
       {legs.length > 0 && (

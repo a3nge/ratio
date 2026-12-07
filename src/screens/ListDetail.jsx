@@ -1,52 +1,167 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useStore, insert, update, remove, removeWhere, getState } from '../lib/store.js';
+import { useStore, insert, update, remove, removeWhere, getState, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
-import { kindOf, formatPrice, priceTotal, hasPrices } from '../lib/lists.js';
+import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo } from '../lib/lists.js';
 import { guessAisle } from '../lib/aisles.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
-import { BackButton, Icon, Swatches } from '../components/ui.jsx';
-import { GroupPicker, PriceField } from '../components/ListParts.jsx';
+import { BackButton, Icon, Swatches, Grain } from '../components/ui.jsx';
+import { GroupPicker, PriceField, DurationField, DueField } from '../components/ListParts.jsx';
 
-const accentText = (c) => (c === '#702F3B' || c === '#4A1F28' ? 'var(--pink)' : c);
 const priceOf = (i) => ({ min: i.price_min ?? null, max: i.price_max ?? null, approx: !!i.price_approx });
 const priceRow = (p) => ({ price_min: p.min, price_max: p.max ?? p.min, price_approx: !!p.approx && p.min != null });
+const accentText = (c) => (c === '#702F3B' || c === '#4A1F28' ? 'var(--pink)' : c);
+const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '' };
 
-/** Modification d'un élément (texte, détail ou prix, groupe) */
-function ItemEditor({ item, list, groups, onDone }) {
+/** Champs d'un élément, communs à l'ajout et à la modification */
+function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnter }) {
   const k = kindOf(list.kind);
-  const [text, setText] = useState(item.text);
-  const [detail, setDetail] = useState(item.detail || '');
-  const [section, setSection] = useState(item.section || '');
-  const [price, setPrice] = useState(priceOf(item));
+  return (
+    <>
+      <label className="field"><span className="field-label">{list.kind === 'chansons' ? 'Titre' : list.kind === 'todo' ? 'Tâche' : 'Élément'}</span>
+        <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done"
+          onChange={(e) => set({ text: e.target.value })}
+          onKeyDown={(e) => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }}
+          placeholder={list.kind === 'chansons' ? 'Titre de la chanson' : list.kind === 'courses' ? 'Lait, pommes, pain…' : list.kind === 'todo' ? 'Appeler le plombier…' : 'Nouvel élément'} />
+      </label>
+      {hasPrices(list.kind)
+        ? <PriceField value={f.price} onChange={(price) => set({ price })} />
+        : <label className="field"><span className="field-label">{k.detail} (facultatif)</span>
+            <input className="input" value={f.detail} onChange={(e) => set({ detail: e.target.value })} /></label>}
+      {hasTasks(list.kind) && (
+        <>
+          <DurationField value={f.duration} onChange={(duration) => set({ duration })} />
+          <DueField value={f.due} onChange={(due) => set({ due })} />
+        </>
+      )}
+      <GroupPicker groups={groups} value={section} label={k.section + (list.kind === 'courses' ? ' (choisi automatiquement)' : '')} accent={list.color}
+        onChange={onSection} />
+    </>
+  );
+}
 
-  async function save(e) {
-    e.preventDefault();
-    if (!text.trim()) return;
-    const patch = { text: text.trim(), detail: detail.trim() || null, section: section || null };
-    if (hasPrices(list.kind)) Object.assign(patch, priceRow(price));
-    await update('list_items', item.id, patch);
+/** Champs → ligne de la base (les colonnes de 011 ne sont envoyées que si elles servent) */
+function toRow(list, f, item) {
+  const row = { text: f.text.trim(), detail: hasPrices(list.kind) ? item?.detail ?? null : f.detail.trim() || null };
+  if (hasPrices(list.kind)) Object.assign(row, priceRow(f.price));
+  if (hasTasks(list.kind) || item?.duration_minutes != null || item?.due_date) {
+    if (f.duration != null || item?.duration_minutes != null) row.duration_minutes = hasTasks(list.kind) ? f.duration : null;
+    if (f.due || item?.due_date) row.due_date = hasTasks(list.kind) ? f.due || null : null;
+  }
+  return row;
+}
+
+/** Feuille qui monte du bas de l'écran (centrée sur ordinateur) */
+function Sheet({ title, onClose, children }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  return (
+    <div className="overlay" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+      <div className="bottom-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <span className="grabber" aria-hidden="true" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Ajout d'éléments : la feuille reste ouverte pour en ajouter plusieurs d'affilée */
+function AddSheet({ list, items, groups, onClose }) {
+  const [f, setF] = useState(EMPTY);
+  const set = (p) => setF((x) => ({ ...x, ...p }));
+  const [section, setSection] = useState(items.at(-1)?.section || '');
+  const [manual, setManual] = useState(false);
+  const [added, setAdded] = useState(0);
+  const inputRef = useRef(null);
+  useEffect(() => { setTimeout(() => inputRef.current?.focus(), 350); }, []);
+
+  function setText(p) {
+    set(p);
+    if (list.kind === 'courses' && !manual && p.text != null) {
+      const g = guessAisle(p.text);
+      if (g) setSection(g);
+    }
+  }
+  async function add(e) {
+    e?.preventDefault();
+    if (!f.text.trim()) { inputRef.current?.focus(); return; }
+    const all = getState().list_items.filter((i) => i.list_id === list.id);
+    await insert('list_items', { ...toRow(list, f), list_id: list.id, section: section || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 });
     haptic();
-    onDone();
+    setAdded((n) => n + 1);
+    setF({ ...EMPTY, due: f.due }); // la date limite reste pour la tâche suivante
+    setManual(false);
+    inputRef.current?.focus();
   }
   return (
-    <form className="sheet item-editor" onSubmit={save} style={{ margin: '6px 0 10px' }}>
-      <label className="field"><span className="field-label">Élément</span>
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} autoFocus /></label>
-      {hasPrices(list.kind)
-        ? <PriceField value={price} onChange={setPrice} />
-        : <label className="field"><span className="field-label">{k.detail} (facultatif)</span>
-            <input className="input" value={detail} onChange={(e) => setDetail(e.target.value)} /></label>}
-      <GroupPicker groups={groups} value={section} onChange={(g) => setSection(g)} label={k.section} accent={list.color} />
-      <div className="row" style={{ gap: 8 }}>
-        <button className="btn primary grow">Enregistrer</button>
-        <button type="button" className="btn" onClick={onDone}>Annuler</button>
-        <button type="button" className="icon-btn" aria-label={`Supprimer ${item.text}`} onClick={async () => { await remove('list_items', item.id); onDone(); }} style={{ color: '#F2A7B5' }}>
-          <Icon name="trash" size={18} />
+    <Sheet title="Ajouter à la liste" onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={add}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>{added ? 'Terminé' : 'Annuler'}</button>
+          <b>{added ? `${added} ajouté${added > 1 ? 's' : ''}` : 'Ajouter'}</b>
+          <button className="btn primary" style={{ height: 40, background: list.color, color: inkFor(list.color) }}>Ajouter</button>
+        </div>
+        <ItemFields list={list} groups={groups} f={f} set={setText} section={section} inputRef={inputRef}
+          onSection={(g) => { setSection(g); setManual(true); }} />
+      </form>
+    </Sheet>
+  );
+}
+
+/** Modification d'un élément */
+function EditSheet({ item, list, groups, onClose }) {
+  const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '' }));
+  const set = (p) => setF((x) => ({ ...x, ...p }));
+  const [section, setSection] = useState(item.section || '');
+  async function save(e) {
+    e?.preventDefault();
+    if (!f.text.trim()) { toast('Le texte ne peut pas être vide.'); return; }
+    await update('list_items', item.id, { ...toRow(list, f, item), section: section || null });
+    haptic();
+    onClose();
+  }
+  return (
+    <Sheet title={`Modifier ${item.text}`} onClose={onClose}>
+      <form className="stack item-editor" style={{ gap: 14 }} onSubmit={save}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>Modifier</b>
+          <button className="btn primary" style={{ height: 40, background: list.color, color: inkFor(list.color) }}>Enregistrer</button>
+        </div>
+        <ItemFields list={list} groups={groups} f={f} set={set} section={section} onSection={(g) => setSection(g)} />
+        <button type="button" className="btn danger block" onClick={async () => { await remove('list_items', item.id); onClose(); }}>
+          <Icon name="trash" size={18} />Supprimer
         </button>
-      </div>
-    </form>
+      </form>
+    </Sheet>
+  );
+}
+
+/** Ligne d'un élément : titre sur toute la largeur, détails en dessous */
+function ItemRow({ i, list, onEdit, dragProps }) {
+  const meta = [];
+  const detail = hasPrices(list.kind) ? formatPrice(i) : i.detail;
+  if (detail) meta.push(<span key="d" className="meta-text">{detail}</span>);
+  if (i.duration_minutes > 0) meta.push(<span key="t" className="meta-chip"><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={12} />{durationLabel(i.duration_minutes)}</span>);
+  const due = !i.done ? dueInfo(i.due_date) : null;
+  if (due) meta.push(<span key="u" className={'meta-chip due ' + due.tone}><Icon name="calendar" size={12} />{due.text}</span>);
+  const accent = list.color;
+  return (
+    <div data-id={i.id} className={'drag-row check-row item-row2' + (i.done ? ' done' : '')}>
+      <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
+        onChange={() => { haptic(); update('list_items', i.id, { done: !i.done }); }} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />
+      <button className="item-main" onClick={onEdit} aria-label={`Modifier ${i.text}`}>
+        <span className="txt">{i.text}</span>
+        {meta.length > 0 && <span className="item-metas">{meta}</span>}
+      </button>
+      <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${i.text}`} {...dragProps}>
+        <Icon name="M5 9h14M5 15h14" size={18} />
+      </span>
+    </div>
   );
 }
 
@@ -107,15 +222,10 @@ function useDragSort(onDrop) {
 export default function ListDetail({ id }) {
   const list = useStore((s) => s.lists.find((l) => l.id === id));
   const all = useStore((s) => s.list_items);
-  const [text, setText] = useState('');
-  const [detail, setDetail] = useState('');
-  const [price, setPrice] = useState({ min: null, max: null, approx: false });
-  const [showPrice, setShowPrice] = useState(false);
-  const [section, setSection] = useState(null); // null = pas encore choisi
-  const [manual, setManual] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
   const [settings, setSettings] = useState(false);
-  const inputRef = useRef(null);
+  const [hideDone, setHideDone] = useState(false);
   const containers = useRef({});
 
   const items = useMemo(() => all.filter((i) => i.list_id === id).sort((a, b) => a.position - b.position), [all, id]);
@@ -144,36 +254,13 @@ export default function ListDetail({ id }) {
   }
   const k = kindOf(list.kind);
   const accent = list.color;
+  const ink = inkFor(accent);
   const done = items.filter((i) => i.done).length;
   const total = hasPrices(list.kind) ? priceTotal(items) : null;
-  const lastUsed = items.at(-1)?.section || '';
-  const currentSection = section ?? lastUsed;
-
-  function onText(v) {
-    setText(v);
-    if (list.kind === 'courses' && !manual) {
-      const g = guessAisle(v);
-      if (g) setSection(g);
-    }
-  }
-
-  async function add(e) {
-    e.preventDefault();
-    if (!text.trim()) { inputRef.current?.focus(); return; }
-    const row = {
-      list_id: id, text: text.trim(), detail: detail.trim() || null, section: currentSection || null,
-      done: false, position: Math.max(0, ...items.map((i) => i.position)) + 1,
-    };
-    if (hasPrices(list.kind) && showPrice) Object.assign(row, priceRow(price));
-    await insert('list_items', row);
-    haptic();
-    setText('');
-    setDetail('');
-    setPrice({ min: null, max: null, approx: false });
-    setManual(false);
-    setSection(currentSection); // le groupe reste sélectionné pour l'élément suivant
-    inputRef.current?.focus();
-  }
+  const time = hasTasks(list.kind) ? durationTotal(items) : '';
+  const late = hasTasks(list.kind) ? items.filter((i) => !i.done && dueInfo(i.due_date)?.tone === 'late').length : 0;
+  const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+  const editItem = editing && items.find((i) => i.id === editing);
 
   async function clearDone() {
     if (!done) return;
@@ -186,20 +273,36 @@ export default function ListDetail({ id }) {
     go('/listes');
   }
 
-  const sectionsShown = [...(items.some((i) => !i.section) ? [''] : []), ...groups];
+  const visible = hideDone ? items.filter((i) => !i.done) : items;
+  const sectionsShown = [...(visible.some((i) => !i.section) ? [''] : []), ...groups.filter((g) => visible.some((i) => i.section === g))];
 
   return (
     <main className="screen" style={{ gap: 14 }}>
-      <header className="row" style={{ gap: 8 }}>
+      <header className="between list-topbar">
         <BackButton to="/listes" />
-        <div className="grow">
-          <p className="eyebrow">{k.label}</p>
-          <h1 style={{ fontSize: 28 }}>{list.name}</h1>
+        <div className="row" style={{ gap: 8 }}>
+          <button className={'icon-btn' + (settings ? ' on' : '')} aria-expanded={settings} aria-label="Réglages de la liste" onClick={() => setSettings((v) => !v)}>
+            <Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={20} />
+          </button>
+          <button className="icon-btn add-btn" aria-label="Ajouter un élément" onClick={() => { haptic(); setAdding(true); }}
+            style={{ background: accent, color: ink, borderColor: 'transparent' }}>
+            <Icon name="plus" size={22} stroke={2.2} />
+          </button>
         </div>
-        <button className={'icon-btn' + (settings ? ' on' : '')} aria-expanded={settings} aria-label="Réglages de la liste" onClick={() => setSettings((v) => !v)}>
-          <Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={20} />
-        </button>
       </header>
+
+      <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink }}>
+        <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
+        <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}</span>
+        <h1>{list.name}</h1>
+        <div className="list-hero-foot">
+          <span className="list-ring" style={{ '--p': pct, '--ink': ink }} aria-hidden="true"><b>{pct}%</b></span>
+          <span className="grow">
+            <b>{items.length ? `${done} sur ${items.length}` : 'Liste vide'}</b>
+            <span>{[time && `≈ ${time} restantes`, total && `Total ${total}`, late && `${late} en retard`].filter(Boolean).join(' · ') || (items.length ? `${items.length - done} restant${items.length - done > 1 ? 's' : ''}` : 'Touche + pour commencer')}</span>
+          </span>
+        </div>
+      </section>
 
       {settings && (
         <div className="sheet">
@@ -212,19 +315,17 @@ export default function ListDetail({ id }) {
         </div>
       )}
 
-      {items.length > 0 && (
-        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>{done} / {items.length}</span>
-          <span className="grow" style={{ minWidth: 80, height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
-            <span style={{ display: 'block', height: '100%', width: `${(done / items.length) * 100}%`, background: accent, borderRadius: 3, transition: 'width .5s var(--ios)' }} />
-          </span>
-          {total && <span className="pill" style={{ background: 'var(--surface)', color: 'var(--text)', fontSize: 13 }}>Total : {total}</span>}
-          <button className="link" onClick={clearDone} disabled={!done} style={{ opacity: done ? 1 : 0.5 }}>Retirer les cochés</button>
+      {done > 0 && (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" style={{ height: 36, fontSize: 13 }} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
+            {hideDone ? `Afficher les cochés (${done})` : 'Masquer les cochés'}
+          </button>
+          <button className="link" onClick={clearDone} style={{ marginLeft: 'auto' }}>Retirer les cochés</button>
         </div>
       )}
 
       {sectionsShown.map((s) => {
-        const its = items.filter((i) => (i.section || '') === s);
+        const its = visible.filter((i) => (i.section || '') === s);
         return (
           <section key={s || '_'} className="group-card">
             {(s || groups.length > 0) && (
@@ -235,54 +336,27 @@ export default function ListDetail({ id }) {
               </header>
             )}
             <div ref={(el) => { containers.current[s] = el; }}>
-              {its.map((i) => (editing === i.id
-                ? <ItemEditor key={i.id} item={i} list={list} groups={groups} onDone={() => setEditing(null)} />
-                : (
-                  <div key={i.id} data-id={i.id} className={'drag-row check-row' + (i.done ? ' done' : '')}>
-                    <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
-                      onChange={() => update('list_items', i.id, { done: !i.done })} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />
-                    <button className="item-main" onClick={() => setEditing(i.id)} aria-label={`Modifier ${i.text}`}>
-                      <span className="txt">{i.text}</span>
-                      {(hasPrices(list.kind) ? formatPrice(i) : i.detail) && (
-                        <span className="item-meta">{hasPrices(list.kind) ? formatPrice(i) : i.detail}</span>
-                      )}
-                    </button>
-                    <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${i.text}`}
-                      onPointerDown={(e) => dnd.onPointerDown(e, i.id, containers.current[s])}
-                      onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                      <Icon name="M5 9h14M5 15h14" size={18} />
-                    </span>
-                  </div>
-                )))}
+              {its.map((i) => (
+                <ItemRow key={i.id} i={i} list={list} onEdit={() => setEditing(i.id)}
+                  dragProps={{
+                    onPointerDown: (e) => dnd.onPointerDown(e, i.id, containers.current[s]),
+                    onPointerMove: dnd.onPointerMove, onPointerUp: dnd.onPointerUp, onPointerCancel: dnd.onPointerUp,
+                  }} />
+              ))}
             </div>
           </section>
         );
       })}
-      {!items.length && <p className="empty">Liste vide : ajoute un premier élément ci-dessous.</p>}
+      {!items.length && (
+        <button className="empty list-empty" onClick={() => setAdding(true)}>
+          <span className="add-circle" style={{ background: accent, color: ink }}><Icon name="plus" size={22} stroke={2.2} /></span>
+          Ajoute un premier élément
+        </button>
+      )}
       {items.length > 1 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un élément pour le modifier, fais-le glisser par ≡ pour le déplacer.</p>}
 
-      <form className="sheet" onSubmit={add} style={{ gap: 12 }}>
-        <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
-          <label className="field grow">
-            <span className="field-label">Ajouter</span>
-            <input ref={inputRef} className="input" value={text} onChange={(e) => onText(e.target.value)}
-              placeholder={list.kind === 'chansons' ? 'Titre de la chanson' : list.kind === 'courses' ? 'Lait, pommes, pain…' : 'Nouvel élément'} />
-          </label>
-          <button className="icon-btn" aria-label="Ajouter l’élément" style={{ background: accent, color: inkFor(accent), border: 'none', width: 46, height: 46 }}>
-            <Icon name="plus" size={20} stroke={2.2} />
-          </button>
-        </div>
-        <GroupPicker groups={groups} value={currentSection} label={k.section + (list.kind === 'courses' ? ' (choisi automatiquement)' : '')} accent={accent}
-          onChange={(g) => { setSection(g); setManual(true); }} />
-        {hasPrices(list.kind) ? (
-          showPrice
-            ? <PriceField value={price} onChange={setPrice} />
-            : <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setShowPrice(true)}>+ Ajouter un prix</button>
-        ) : (
-          <label className="field"><span className="field-label">{k.detail} (facultatif)</span>
-            <input className="input" value={detail} onChange={(e) => setDetail(e.target.value)} /></label>
-        )}
-      </form>
+      {adding && <AddSheet list={list} items={items} groups={groups} onClose={() => setAdding(false)} />}
+      {editItem && <EditSheet item={editItem} list={list} groups={groups} onClose={() => setEditing(null)} />}
     </main>
   );
 }

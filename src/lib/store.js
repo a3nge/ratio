@@ -3,7 +3,7 @@ import { supabase, isDemo } from './supabase.js';
 import { demoData } from './demo.js';
 
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing'];
-const DEMO_KEY = 'ratio-demo-v5';
+const DEMO_KEY = 'ratio-demo-v6';
 
 let state = {
   ready: false,

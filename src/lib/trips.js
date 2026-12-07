@@ -1,16 +1,22 @@
 import { getState, insert, update } from './store.js';
 import { parseYmd, addDays, ymd } from './dates.js';
 
-export const BOOKING_KINDS = [
-  { id: 'vol', label: 'Vol', cat: 'transport', icon: 'M12 2.5c.8 0 1.5.7 1.5 1.5v5.5l7.5 4.5v2l-7.5-2.5V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5L3 16v-2l7.5-4.5V4c0-.8.7-1.5 1.5-1.5z' },
-  { id: 'train', label: 'Train', cat: 'transport', icon: 'M8 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 10h12M9 13h.01M15 13h.01M9 16l-2.5 5M15 16l2.5 5' },
-  { id: 'bus', label: 'Bus / car', cat: 'transport', icon: 'M7 3h10a2 2 0 0 1 2 2v12H5V5a2 2 0 0 1 2-2zM5 11h14M8 17v3M16 17v3M8.5 14h.01M15.5 14h.01' },
-  { id: 'hebergement', label: 'Hébergement', cat: 'logement', icon: 'M3 19V8M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z' },
-  { id: 'location', label: 'Location', cat: 'transport', icon: 'M4 16v-4l2.2-5h11.6l2.2 5v4zM4 12h16M7.5 16v2.5M16.5 16v2.5' },
-  { id: 'activite', label: 'Activité', cat: 'activites', icon: 'M4 9a2 2 0 0 0 0 4v5h16v-5a2 2 0 0 0 0-4V6H4zM14 6v12' },
-  { id: 'autre', label: 'Autre', cat: 'divers', icon: 'M12 5v14M5 12h14' },
+const LEGACY = [
+  { id: 'vol', label: 'Vol', cat: 'transport', legacy: true, icon: 'M12 2.5c.8 0 1.5.7 1.5 1.5v5.5l7.5 4.5v2l-7.5-2.5V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5L3 16v-2l7.5-4.5V4c0-.8.7-1.5 1.5-1.5z' },
+  { id: 'train', label: 'Train', cat: 'transport', legacy: true, icon: 'M8 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 10h12M9 13h.01M15 13h.01M9 16l-2.5 5M15 16l2.5 5' },
+  { id: 'bus', label: 'Bus / car', cat: 'transport', legacy: true, icon: 'M7 3h10a2 2 0 0 1 2 2v12H5V5a2 2 0 0 1 2-2zM5 11h14M8 17v3M16 17v3M8.5 14h.01M15.5 14h.01' },
 ];
-export const kindOf = (id) => BOOKING_KINDS.find((k) => k.id === id) || BOOKING_KINDS[6];
+/** Types proposés à la création. Un « Transport » se découpe en trajet aller / retour et en étapes, comme dans l'agenda. */
+export const BOOKING_KINDS = [
+  { id: 'transport', label: 'Transport', cat: 'transport', legs: true, icon: 'M8 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6 10h12M9 13h.01M15 13h.01M9 16l-2.5 5M15 16l2.5 5' },
+  { id: 'hebergement', label: 'Logement', cat: 'logement', address: true, icon: 'M3 19V8M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6M7 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z' },
+  { id: 'location', label: 'Location de voiture', cat: 'transport', address: true, icon: 'M4 16v-4l2.2-5h11.6l2.2 5v4zM4 12h16M7.5 16v2.5M16.5 16v2.5' },
+  { id: 'activite', label: 'Activité', cat: 'activites', address: true, icon: 'M4 9a2 2 0 0 0 0 4v5h16v-5a2 2 0 0 0 0-4V6H4zM14 6v12' },
+  { id: 'autre', label: 'Autre', cat: 'divers', address: true, icon: 'M12 5v14M5 12h14' },
+];
+export const kindOf = (id) => BOOKING_KINDS.find((k) => k.id === id) || LEGACY.find((k) => k.id === id) || BOOKING_KINDS[4];
+/** Une réservation à étapes (nouveau « Transport » ou ancien vol / train / bus) */
+export const isTransportBooking = (b) => b.kind === 'transport' || Array.isArray(b.legs) && b.legs.length > 0 || ['vol', 'train', 'bus'].includes(b.kind);
 
 export const EXPENSE_CATS = [
   { id: 'transport', label: 'Transport', color: '#FCCCDC' },
@@ -46,6 +52,7 @@ export async function syncTripEvent(trip) {
   const st = getState();
   const ev = st.events.find((e) => e.external_uid === 'trip:' + trip.id);
   const row = { title: trip.name, all_day: true, start_date: trip.start_date, end_date: trip.end_date, starts_at: null, ends_at: null, trip_id: trip.id, location: trip.destination || null };
+  if (trip.destination_lat != null || ev?.location_lat != null) { row.location_lat = trip.destination_lat ?? null; row.location_lon = trip.destination_lon ?? null; }
   if (ev) return update('events', ev.id, row);
   return insert('events', { ...row, countdown: true, category_id: null, external_uid: 'trip:' + trip.id });
 }

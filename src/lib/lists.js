@@ -1,5 +1,5 @@
 export const KINDS = [
-  { id: 'todo', label: 'À faire', plural: 'À faire', detail: 'Échéance ou note', section: 'Groupe' },
+  { id: 'todo', label: 'À faire', plural: 'À faire', detail: 'Note', section: 'Groupe' },
   { id: 'achats', label: 'Achats', plural: 'Achats', detail: 'Prix', section: 'Groupe' },
   { id: 'courses', label: 'Courses', plural: 'Courses', detail: 'Quantité', section: 'Rayon' },
   { id: 'chansons', label: 'Chansons', plural: 'Chansons', detail: 'Artiste', section: 'Groupe' },
@@ -12,7 +12,11 @@ export function summary(kind, items) {
   const left = items.filter((i) => !i.done).length;
   const done = items.length - left;
   if (!items.length) return 'Liste vide';
-  if (kind === 'todo') return `${done} sur ${items.length} faite${done > 1 ? 's' : ''}`;
+  if (kind === 'todo') {
+    const t = durationTotal(items);
+    const late = items.filter((i) => !i.done && dueInfo(i.due_date)?.tone === 'late').length;
+    return [`${done} sur ${items.length} faite${done > 1 ? 's' : ''}`, t && `≈ ${t}`, late && `${late} en retard`].filter(Boolean).join(' · ');
+  }
   if (kind === 'chansons') return `${left} titre${left > 1 ? 's' : ''} à chanter`;
   if (kind === 'achats') { const t = priceTotal(items); return `${left} idée${left > 1 ? 's' : ''} en attente${t ? ' · ' + t : ''}`; }
   return `${left} article${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}`;
@@ -43,3 +47,34 @@ export function priceTotal(items) {
 }
 
 export const hasPrices = (kind) => kind === 'achats' || kind === 'autre';
+
+/* ---------- Tâches : temps d'exécution et date limite ---------- */
+export const hasTasks = (kind) => kind === 'todo' || kind === 'autre';
+
+export function durationLabel(min) {
+  if (min == null || min <= 0) return '';
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`;
+}
+/** Temps restant : somme des durées des tâches non cochées */
+export function durationTotal(items) {
+  const t = items.filter((i) => !i.done && i.duration_minutes > 0).reduce((n, i) => n + i.duration_minutes, 0);
+  return t ? durationLabel(t) : '';
+}
+
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Date limite lisible : { text, tone } avec tone = late | today | soon | '' */
+export function dueInfo(due, now = new Date()) {
+  if (!due) return null;
+  const today = ymdOf(now);
+  const [y, m, d] = due.split('-').map(Number);
+  const days = Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  const date = `${d} ${MOIS[m - 1]}${y !== now.getFullYear() ? ' ' + y : ''}`;
+  if (due < today) return { text: days === -1 ? 'En retard · hier' : `En retard · ${date}`, tone: 'late', days };
+  if (days === 0) return { text: 'Aujourd’hui', tone: 'today', days };
+  if (days === 1) return { text: 'Demain', tone: 'soon', days };
+  if (days < 7) return { text: `Dans ${days} jours`, tone: 'soon', days };
+  return { text: `Avant le ${date}`, tone: '', days };
+}
+export { ymdOf };

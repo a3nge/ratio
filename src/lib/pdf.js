@@ -2,7 +2,8 @@
 import { jsPDF } from 'jspdf';
 import { getState } from './store.js';
 import { parseYmd, longDay, hhmm, cap, shortDay, ymd } from './dates.js';
-import { spanOf, transportSummary } from './events.js';
+import { spanOf, transportSummary, legsByDirection, legSummary } from './events.js';
+const legDay = (legs) => { const d = legs.find((l) => l.depart_at)?.depart_at; return d ? cap(shortDay(new Date(d))) + ' · ' : ''; };
 import { kindOf, catOf, eur, tripDays, isSpanEvent, budgetLines } from './trips.js';
 import { dateRange } from '../screens/Trips.jsx';
 
@@ -94,8 +95,10 @@ export function buildTripPdf(trip) {
   if (bookings.length) {
     section('Réservations');
     [...bookings].sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach((b) => {
-      const meta = [b.date ? cap(shortDay(parseYmd(b.date))) + (b.time ? ' ' + b.time : '') : null, b.reference ? 'Réf. ' + b.reference : null, b.details].filter(Boolean).join(' · ');
-      const metaLines = meta ? wrap(meta, R - M - 52) : [];
+      const { aller, retour } = legsByDirection(Array.isArray(b.legs) ? b.legs : []);
+      const route = [aller.length && (retour.length ? 'Aller : ' : '') + legDay(aller) + legSummary(aller), retour.length && 'Retour : ' + legDay(retour) + legSummary(retour)].filter(Boolean);
+      const meta = [route.length ? null : b.date ? cap(shortDay(parseYmd(b.date))) + (b.time ? ' ' + b.time : '') : null, b.address, b.reference ? 'Réf. ' + b.reference : null, b.details].filter(Boolean).join(' · ');
+      const metaLines = [...route.flatMap((r) => wrap(r, R - M - 52)), ...(meta ? wrap(meta, R - M - 52) : [])];
       ensure(8 + 4.5 * metaLines.length);
       const status = b.status === 'confirme' ? 'Confirmé' : 'À réserver';
       doc.setFillColor(...(b.status === 'confirme' ? GREEN : WINE)); doc.roundedRect(R - 26, y - 4, 26, 6, 2, 2, 'F');

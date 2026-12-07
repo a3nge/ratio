@@ -65,10 +65,12 @@ export default function Lists({ query }) {
           return (
             <a key={l.id} className="list-card" href={href('/liste/' + l.id)} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink }}>
               <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
-              <span style={{ fontSize: 12, fontWeight: 600 }}>{kindOf(l.kind).label}</span>
-              <span>
+              <span style={{ position: 'relative', fontSize: 12, fontWeight: 600 }}>{kindOf(l.kind).label}</span>
+              {its.some((i) => !i.done) && <span className="count" aria-hidden="true">{its.filter((i) => !i.done).length}</span>}
+              <span style={{ position: 'relative' }}>
                 <span className="name" style={{ display: 'block' }}>{l.name}</span>
                 <span style={{ display: 'block', fontSize: 12, marginTop: 2 }}>{summary(l.kind, its)}</span>
+                {its.length > 0 && <span className="progress" aria-hidden="true"><i style={{ width: `${(its.filter((i) => i.done).length / its.length) * 100}%` }} /></span>}
               </span>
             </a>
           );

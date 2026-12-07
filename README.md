@@ -72,6 +72,10 @@ Dans **SQL Editor → New query**, colle `supabase/migrations/009_horaires_trans
 
 Dans **SQL Editor → New query**, colle `supabase/migrations/010_trajets_etapes.sql` et clique sur **Run**. Ce fichier permet de découper le transport d'un événement en un trajet aller et un trajet retour, chacun avec plusieurs étapes (train puis bus, voiture puis avion…). Les transports déjà saisis deviennent la première étape de l'aller. Redéploie ensuite la fonction `ical-export` (même code que dans `supabase/functions/ical-export/index.ts`) pour que les étapes apparaissent dans le calendrier partagé.
 
+## 2 septies. Listes et voyages
+
+Dans **SQL Editor → New query**, colle `supabase/migrations/011_listes_voyages.sql` et clique sur **Run**. Ce fichier ajoute le temps d'exécution et la date limite des tâches, l'adresse des logements et activités, la position de la destination d'un voyage, et les transports de voyage en étapes aller / retour (les anciens vols, trains et bus sont convertis).
+
 ## 3. Créer les deux fonctions iCal
 
 Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.

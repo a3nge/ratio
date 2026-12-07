@@ -17,17 +17,24 @@ function kindOf(r) {
   if (c === 'railway' || t === 'station' || t === 'halt') return 'train';
   if (t === 'bus_station' || t === 'bus_stop' || c === 'highway' && t === 'bus_stop') return 'bus';
   if (t === 'ferry_terminal' || t === 'harbour' || t === 'port') return 'port';
-  if (c === 'place' || c === 'boundary') return 'ville';
+  if (c === 'boundary' || c === 'place' && ['city', 'town', 'village', 'hamlet', 'suburb', 'municipality', 'county', 'state', 'country', 'island'].includes(t)) return 'ville';
   return 'lieu';
 }
 
 function describe(r) {
   const a = r.address || {};
-  const name = r.name || r.display_name.split(', ')[0];
+  const kind = kindOf(r);
+  const street = [a.house_number, a.road || a.pedestrian || a.square].filter(Boolean).join(' ');
+  let name = r.name || r.display_name.split(', ')[0];
+  if (street && (!r.name || r.name === a.house_number)) name = street;
   const city = a.city || a.town || a.village || a.municipality || a.county || '';
   const context = [city !== name ? city : '', a.state && a.state !== city ? a.state : '', a.country]
     .filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i).join(', ');
-  return { name, context, kind: kindOf(r), lat: Number(r.lat), lon: Number(r.lon), label: [name, city !== name ? city : ''].filter(Boolean).join(', ') };
+  // Adresse complète pour un lieu précis (logement, restaurant…), nom court pour une gare ou une ville
+  const label = kind === 'lieu'
+    ? [name, street && street !== name ? street : '', [a.postcode, city !== name ? city : ''].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+    : [name, city !== name ? city : ''].filter(Boolean).join(', ');
+  return { name, context: kind === 'lieu' && street && street !== name ? [street, context].join(', ') : context, kind, lat: Number(r.lat), lon: Number(r.lon), label };
 }
 
 /** Choix d'un lieu : recherche OpenStreetMap (Nominatim), résultats lisibles, lieu choisi bien visible */

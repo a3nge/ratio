@@ -142,7 +142,7 @@ export default function Agenda({ query }) {
           </section>
         </div>
       ) : (
-        <section className={'stack ' + dir} key={ymd(week)} style={{ gap: 6 }} aria-label={'Semaine du ' + heading}>
+        <section className={'stack week-stack ' + dir} key={ymd(week)} style={{ gap: 1 }} aria-label={'Semaine du ' + heading}>
           {weekDays.map((d) => {
             const { longs, timed } = eventsOnDay(events, d, lookup);
             const { style, mixed } = dayStyle(longs, lookup);
