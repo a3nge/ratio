@@ -3,7 +3,8 @@ import Sheet from '../components/Sheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { useStore, insert, update, remove, removeWhere, getState, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
-import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes } from '../lib/lists.js';
+import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
+import { fileToCover } from '../lib/image.js';
 import { guessAisle } from '../lib/aisles.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
@@ -14,7 +15,9 @@ const priceOf = (i) => ({ min: i.price_min ?? null, max: i.price_max ?? null, ap
 const priceRow = (p) => ({ price_min: p.min, price_max: p.max ?? p.min, price_approx: !!p.approx && p.min != null });
 const accentText = (c) => (c === '#702F3B' || c === '#4A1F28' ? 'var(--pink)' : c);
 const CLOCK = 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z';
-const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '' };
+const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '', link: '' };
+export const LINK_ICON = 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1';
+const MAIL_ICON = 'M4 6h16v12H4zM4 7l8 6 8-6';
 
 /** Champs d'un élément, communs à l'ajout et à la modification */
 function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnter, parent = null, kidsMinutes = null }) {
@@ -31,6 +34,14 @@ function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnte
         ? <PriceField value={f.price} onChange={(price) => set({ price })} />
         : <label className="field"><span className="field-label">{k.detail} (facultatif)</span>
             <input className="input" value={f.detail} onChange={(e) => set({ detail: e.target.value })} /></label>}
+      <label className="field"><span className="field-label">Lien (facultatif) : site web ou adresse e-mail</span>
+        <span className="link-input">
+          <Icon name={/@/.test(f.link) && !/\//.test(f.link) ? MAIL_ICON : LINK_ICON} size={17} />
+          <input className="input" value={f.link} onChange={(e) => set({ link: e.target.value })} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            placeholder="exemple.fr ou prenom@mail.fr" aria-invalid={normalizeLink(f.link) === false} />
+        </span>
+        {normalizeLink(f.link) === false && <span className="small" style={{ color: '#F2A7B5' }}>Ce n’est ni une adresse web ni une adresse e-mail valide.</span>}
+      </label>
       {hasTasks(list.kind) && (
         <>
           {kidsMinutes != null ? (
@@ -54,6 +65,8 @@ function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnte
 function toRow(list, f, item) {
   const row = { text: f.text.trim(), detail: hasPrices(list.kind) ? item?.detail ?? null : f.detail.trim() || null };
   if (hasPrices(list.kind)) Object.assign(row, priceRow(f.price));
+  const link = normalizeLink(f.link);
+  if (link || item?.link) row.link = link || null; // colonne de 013_couvertures_liens.sql
   if (hasTasks(list.kind) || item?.duration_minutes != null || item?.due_date) {
     if (f.duration != null || item?.duration_minutes != null) row.duration_minutes = hasTasks(list.kind) ? f.duration : null;
     if (f.due || item?.due_date) row.due_date = hasTasks(list.kind) ? f.due || null : null;
@@ -62,7 +75,7 @@ function toRow(list, f, item) {
 }
 
 /** Ajout d'éléments : la feuille reste ouverte pour en ajouter plusieurs d'affilée */
-function AddSheet({ list, items, groups, parent = null, onClose }) {
+export function AddSheet({ list, items, groups, parent = null, onClose }) {
   const [f, setF] = useState(EMPTY);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(items.at(-1)?.section || '');
@@ -81,6 +94,7 @@ function AddSheet({ list, items, groups, parent = null, onClose }) {
   async function add(e) {
     e?.preventDefault();
     if (!f.text.trim()) { inputRef.current?.focus(); return; }
+    if (normalizeLink(f.link) === false) { toast('Vérifie le lien : site web ou adresse e-mail.'); return; }
     const all = getState().list_items.filter((i) => i.list_id === list.id);
     const row = { ...toRow(list, f), list_id: list.id, section: (parent ? parent.section : section) || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 };
     if (parent) {
@@ -110,8 +124,8 @@ function AddSheet({ list, items, groups, parent = null, onClose }) {
 }
 
 /** Modification d'un élément (et de ses sous-tâches) */
-function EditSheet({ item, list, items, groups, onClose, onAddSub }) {
-  const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '' }));
+export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDeleted }) {
+  const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '', link: linkInput(item.link) }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(item.section || '');
   const parent = item.parent_id ? items.find((i) => i.id === item.parent_id) : null;
@@ -121,6 +135,7 @@ function EditSheet({ item, list, items, groups, onClose, onAddSub }) {
   async function save(e) {
     e?.preventDefault();
     if (!f.text.trim()) { toast('Le texte ne peut pas être vide.'); return; }
+    if (normalizeLink(f.link) === false) { toast('Vérifie le lien : site web ou adresse e-mail.'); return; }
     const row = { ...toRow(list, f, item) };
     if (!parent) row.section = section || null;
     if (kids.length) {
@@ -135,7 +150,7 @@ function EditSheet({ item, list, items, groups, onClose, onAddSub }) {
     if (kids.length && !window.confirm(`Supprimer « ${item.text} » et ses ${kids.length} sous-tâche${kids.length > 1 ? 's' : ''} ?`)) return;
     await removeWhere('list_items', (i) => i.parent_id === item.id);
     await remove('list_items', item.id);
-    onClose();
+    (onDeleted || onClose)();
   }
   return (
     <Sheet title={`Modifier ${item.text}`} onClose={onClose}>
@@ -166,7 +181,7 @@ function EditSheet({ item, list, items, groups, onClose, onAddSub }) {
 }
 
 /** Coche une tâche (et toutes ses sous-tâches) ou une sous-tâche (la tâche se coche quand toutes le sont) */
-function toggleDone(i, items) {
+export function toggleDone(i, items) {
   haptic();
   const done = !i.done;
   update('list_items', i.id, { done });
@@ -181,7 +196,7 @@ function toggleDone(i, items) {
 }
 
 /** Puces sous le titre : détail, durée, date limite, avancement des sous-tâches */
-function metasOf(i, list, items) {
+export function metasOf(i, list, items) {
   const meta = [];
   const detail = hasPrices(list.kind) ? formatPrice(i) : i.detail;
   if (detail) meta.push(<span key="d" className="meta-text">{detail}</span>);
@@ -189,6 +204,8 @@ function metasOf(i, list, items) {
   const min = taskMinutes(i, items);
   if (min > 0) meta.push(<span key="t" className="meta-chip" title={kids.length ? 'Somme des sous-tâches' : undefined}><Icon name={CLOCK} size={12} />{durationLabel(min)}</span>);
   if (kids.length) meta.push(<span key="k" className="meta-chip"><Icon name="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01" size={12} />{kids.filter((k) => k.done).length}/{kids.length}</span>);
+  const lk = linkInfo(i.link);
+  if (lk) meta.push(<span key="l" className="meta-chip link-chip"><Icon name={lk.mail ? MAIL_ICON : LINK_ICON} size={12} />{lk.label}</span>);
   const due = !i.done ? dueInfo(i.due_date) : null;
   if (due) meta.push(<span key="u" className={'meta-chip due ' + due.tone}><Icon name="calendar" size={12} />{due.text}</span>);
   return meta;
@@ -202,7 +219,7 @@ function Row({ i, list, items, onEdit, dragProps, sub = false, step = null, next
       {step != null && <span className="step-num" aria-hidden="true">{step}</span>}
       <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
         onChange={() => toggleDone(i, items)} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />
-      <button className="item-main" onClick={onEdit} aria-label={`Modifier ${i.text}`}>
+      <button className="item-main" onClick={onEdit} aria-label={`Voir ${i.text}`}>
         <span className="txt">{i.text}</span>
         {(meta.length > 0 || next) && <span className="item-metas">{next && <span className="meta-chip next-chip">Étape suivante</span>}{meta}</span>}
       </button>
@@ -245,6 +262,43 @@ function TaskBlock({ i, list, items, hideDone, onEdit, onAddSub, dnd, containers
           <button type="button" className="link add-sub" onClick={() => onAddSub(i)}><Icon name="plus" size={14} stroke={2.2} />Sous-tâche</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Photo de couverture : affichée à gauche de la carte, derrière le texte, en fondu */
+function CoverPicker({ list }) {
+  const [busy, setBusy] = useState(false);
+  const input = useRef(null);
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      const cover = await fileToCover(file);
+      await update('lists', list.id, { cover });
+      haptic();
+    } catch (err) {
+      toast(err.message || 'Impossible de lire cette photo.');
+    }
+    setBusy(false);
+  }
+  return (
+    <div className="field">
+      <span className="field-label">Photo de couverture</span>
+      <div className="cover-picker">
+        {list.cover
+          ? <span className="cover-thumb" style={{ backgroundImage: `url(${list.cover})` }} aria-label="Couverture actuelle" role="img" />
+          : <span className="cover-thumb empty" aria-hidden="true"><Icon name="M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01" size={22} /></span>}
+        <div className="stack grow" style={{ gap: 6 }}>
+          <button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? 'Préparation…' : list.cover ? 'Changer la photo' : 'Choisir une photo'}
+          </button>
+          {list.cover && <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => update('lists', list.id, { cover: null })}>Retirer la photo</button>}
+        </div>
+        <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
+      </div>
     </div>
   );
 }
@@ -323,8 +377,9 @@ export default function ListDetail({ id }) {
         </div>
       </header>
 
-      <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink }}>
+      <section className={'pop list-hero' + (list.cover ? ' has-cover ' + (ink === '#1A1214' ? 'ink-dark' : 'ink-light') : '')} style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
+        {list.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${list.cover})` }} />}
         <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}</span>
         <h1>{list.name}</h1>
         <div className="list-hero-foot">
@@ -342,6 +397,7 @@ export default function ListDetail({ id }) {
             <span className="field-label">Nom de la liste</span>
             <input className="input" defaultValue={list.name} onBlur={(e) => e.target.value.trim() && update('lists', id, { name: e.target.value.trim() })} />
           </label>
+          <CoverPicker list={list} />
           <Swatches value={list.color} onChange={(c) => update('lists', id, { color: c })} />
           <button className="btn danger block" onClick={delList}><Icon name="trash" size={18} />Supprimer la liste</button>
         </div>
@@ -370,7 +426,7 @@ export default function ListDetail({ id }) {
             <div ref={(el) => { containers.current[s] = el; }}>
               {its.map((i) => (
                 <TaskBlock key={i.id} i={i} list={list} items={items} hideDone={hideDone} dnd={dnd} containers={containers}
-                  onEdit={setEditing} onAddSub={(p) => setAdding(p)}
+                  onEdit={(itemId) => go('/element/' + itemId)} onAddSub={(p) => setAdding(p)}
                   dragProps={{
                     onPointerDown: (e) => dnd.onPointerDown(e, i.id, containers.current[s]),
                     onPointerMove: dnd.onPointerMove, onPointerUp: dnd.onPointerUp, onPointerCancel: dnd.onPointerUp,

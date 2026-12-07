@@ -80,6 +80,10 @@ Dans **SQL Editor → New query**, colle `supabase/migrations/011_listes_voyages
 
 Dans **SQL Editor → New query**, colle `supabase/migrations/012_sous_taches.sql` et clique sur **Run**. Ce fichier permet d'ajouter des sous-tâches aux tâches d'une liste, avec un ordre d'exécution facultatif.
 
+## 2 nonies. Couvertures et liens
+
+Dans **SQL Editor → New query**, colle `supabase/migrations/013_couvertures_liens.sql` et clique sur **Run**. Ce fichier ajoute la photo de couverture des listes et le lien (site web ou e-mail) des éléments.
+
 ## 3. Créer les deux fonctions iCal
 
 Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.

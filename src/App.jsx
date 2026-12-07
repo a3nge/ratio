@@ -12,6 +12,7 @@ import Categories from './screens/Categories.jsx';
 import Calendars from './screens/Calendars.jsx';
 import Lists from './screens/Lists.jsx';
 import ListDetail from './screens/ListDetail.jsx';
+import ItemView from './screens/ItemView.jsx';
 import Menus from './screens/Menus.jsx';
 import Trips from './screens/Trips.jsx';
 import Trip from './screens/Trip.jsx';
@@ -51,6 +52,7 @@ export default function App() {
       case 'calendriers': content = <Calendars />; tabs = false; break;
       case 'listes': content = <Lists key={query.type || ''} query={query} />; break;
       case 'liste': content = <ListDetail id={parts[1]} />; break;
+      case 'element': content = <ItemView key={parts[1]} id={parts[1]} />; tabs = false; break;
       case 'reglages': content = <Settings />; tabs = false; break;
       case 'menus': content = <Menus />; break;
       case 'voyages': content = <Trips />; break;

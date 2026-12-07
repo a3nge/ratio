@@ -87,3 +87,32 @@ export function dueInfo(due, now = new Date()) {
   return { text: `Avant le ${date}`, tone: '', days };
 }
 export { ymdOf };
+
+/* ---------- Lien d'un élément : site web ou adresse e-mail ---------- */
+const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}$/;
+/** Texte saisi → lien utilisable (https://… ou mailto:…), null si vide, false si invalide */
+export function normalizeLink(raw) {
+  const v = (raw || '').trim();
+  if (!v) return null;
+  if (/^mailto:/i.test(v)) return EMAIL.test(v.slice(7)) ? v : false;
+  if (EMAIL.test(v)) return 'mailto:' + v;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : 'https://' + v;
+  try {
+    const u = new URL(withScheme);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return false;
+    return u.href;
+  } catch { return false; }
+}
+/** Lien → { href, label, mail } pour l'affichage */
+export function linkInfo(link) {
+  if (!link) return null;
+  if (/^mailto:/i.test(link)) return { href: link, label: link.slice(7), mail: true };
+  try {
+    const u = new URL(link);
+    const path = u.pathname === '/' ? '' : u.pathname.replace(/\/$/, '');
+    const label = u.hostname.replace(/^www\./, '') + (path.length > 24 ? path.slice(0, 22) + '…' : path);
+    return { href: u.href, label, mail: false };
+  } catch { return { href: link, label: link, mail: false }; }
+}
+/** Pour remplir le champ : on retire mailto: */
+export const linkInput = (link) => (link ? link.replace(/^mailto:/i, '') : '');

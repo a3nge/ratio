@@ -566,3 +566,36 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .add-sub { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-size: 13px; }
 .computed { margin: 0; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--bg); font-weight: 600; font-size: 15px; }
 .drag-row.task-block.dragging { border-radius: 14px; }
+
+/* ---------- Photo de couverture des listes : à gauche, derrière le texte, en fondu jusqu'à 0 ---------- */
+.list-card > *:not(.grain):not(.cover):not(.count) { position: relative; z-index: 1; }
+.list-card .count { position: absolute; z-index: 1; }
+.cover { position: absolute !important; z-index: 0; top: 0; bottom: 0; left: 0; width: 78%; pointer-events: none;
+  background-size: cover; background-position: center;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, .82) 28%, rgba(0, 0, 0, .35) 62%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, .82) 28%, rgba(0, 0, 0, .35) 62%, transparent 100%); }
+.pop > .cover { position: absolute; }
+.list-hero > *:not(.grain):not(.cover) { z-index: 1; }
+.list-hero .cover { width: 70%; }
+.list-hero .grain, .list-card .grain { z-index: 1; }
+/* Le texte reste lisible sur la photo */
+.has-cover.ink-light { text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 14px rgba(0, 0, 0, .45); }
+.has-cover.ink-dark { text-shadow: 0 0 2px rgba(255, 255, 255, .6), 0 0 14px rgba(255, 255, 255, .55); }
+.has-cover .list-ring b { text-shadow: none; }
+.cover-picker { display: flex; align-items: center; gap: 12px; }
+.cover-thumb { width: 92px; height: 64px; border-radius: 14px; flex-shrink: 0; background-size: cover; background-position: center; }
+.cover-thumb.empty { display: grid; place-items: center; background: var(--bg); color: var(--faint); border: 1.5px dashed var(--line); }
+
+/* Lien d'un élément */
+.link-input { position: relative; display: block; }
+.link-input svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.link-input .input { padding-left: 38px; }
+.link-input .input[aria-invalid="true"] { border-color: #F2A7B5; }
+.link-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--pink); }
+.view-parent { display: inline-block; margin-top: 6px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.done-toggle { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; height: 42px; padding: 0 16px 0 10px; border-radius: 21px; border: none;
+  background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); font-weight: 600; font-size: 15px; }
+.done-toggle .box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ink); display: grid; place-items: center; }
+.done-toggle.on .box { background: var(--ink); color: var(--bg); }
+.link-open { height: auto; min-height: 60px; padding: 10px 16px; gap: 12px; justify-content: flex-start; border-radius: 18px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

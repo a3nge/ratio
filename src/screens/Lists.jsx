@@ -64,8 +64,9 @@ export default function Lists({ query }) {
           const its = all.filter((i) => !i.parent_id);
           const ink = inkFor(l.color);
           return (
-            <a key={l.id} className="list-card" href={href('/liste/' + l.id)} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink }}>
+            <a key={l.id} className={'list-card' + (l.cover ? ' has-cover ' + (ink === '#1A1214' ? 'ink-dark' : 'ink-light') : '')} href={href('/liste/' + l.id)} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink }}>
               <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
+              {l.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${l.cover})` }} />}
               <span style={{ position: 'relative', fontSize: 12, fontWeight: 600 }}>{kindOf(l.kind).label}</span>
               {its.some((i) => !i.done) && <span className="count" aria-hidden="true">{its.filter((i) => !i.done).length}</span>}
               <span style={{ position: 'relative' }}>

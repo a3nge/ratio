@@ -70,7 +70,7 @@ export function BackButton({ to = '/' }) {
 const TABS = [
   { to: '/', label: 'Accueil', icon: 'home', match: (p) => !p[0] },
   { to: '/agenda', label: 'Agenda', icon: 'calendar', match: (p) => ['agenda', 'evenement', 'categories', 'calendriers'].includes(p[0]) },
-  { to: '/listes', label: 'Listes', icon: 'list', match: (p) => ['listes', 'liste'].includes(p[0]) },
+  { to: '/listes', label: 'Listes', icon: 'list', match: (p) => ['listes', 'liste', 'element'].includes(p[0]) },
   { to: '/menus', label: 'Menus', icon: 'menus', match: (p) => p[0] === 'menus' },
   { to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
 ];
