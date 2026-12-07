@@ -1,25 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import Sheet from '../components/Sheet.jsx';
+import { useDragSort } from '../lib/dragSort.js';
 import { useStore, insert, update, remove, removeWhere, getState, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
-import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo } from '../lib/lists.js';
+import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes } from '../lib/lists.js';
 import { guessAisle } from '../lib/aisles.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
-import { BackButton, Icon, Swatches, Grain } from '../components/ui.jsx';
+import { BackButton, Icon, Swatches, Grain, Toggle } from '../components/ui.jsx';
 import { GroupPicker, PriceField, DurationField, DueField } from '../components/ListParts.jsx';
 
 const priceOf = (i) => ({ min: i.price_min ?? null, max: i.price_max ?? null, approx: !!i.price_approx });
 const priceRow = (p) => ({ price_min: p.min, price_max: p.max ?? p.min, price_approx: !!p.approx && p.min != null });
 const accentText = (c) => (c === '#702F3B' || c === '#4A1F28' ? 'var(--pink)' : c);
+const CLOCK = 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z';
 const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '' };
 
 /** Champs d'un élément, communs à l'ajout et à la modification */
-function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnter }) {
+function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnter, parent = null, kidsMinutes = null }) {
   const k = kindOf(list.kind);
   return (
     <>
-      <label className="field"><span className="field-label">{list.kind === 'chansons' ? 'Titre' : list.kind === 'todo' ? 'Tâche' : 'Élément'}</span>
+      <label className="field"><span className="field-label">{parent ? `Sous-tâche de « ${parent.text} »` : list.kind === 'chansons' ? 'Titre' : list.kind === 'todo' ? 'Tâche' : 'Élément'}</span>
         <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done"
           onChange={(e) => set({ text: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }}
@@ -31,12 +33,19 @@ function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnte
             <input className="input" value={f.detail} onChange={(e) => set({ detail: e.target.value })} /></label>}
       {hasTasks(list.kind) && (
         <>
-          <DurationField value={f.duration} onChange={(duration) => set({ duration })} />
+          {kidsMinutes != null ? (
+            <div className="field">
+              <span className="field-label">Temps d’exécution</span>
+              <p className="computed"><Icon name={CLOCK} size={15} />{kidsMinutes ? durationLabel(kidsMinutes) : 'Aucune durée'} · somme des sous-tâches</p>
+            </div>
+          ) : <DurationField value={f.duration} onChange={(duration) => set({ duration })} />}
           <DueField value={f.due} onChange={(due) => set({ due })} />
         </>
       )}
-      <GroupPicker groups={groups} value={section} label={k.section + (list.kind === 'courses' ? ' (choisi automatiquement)' : '')} accent={list.color}
-        onChange={onSection} />
+      {!parent && (
+        <GroupPicker groups={groups} value={section} label={k.section + (list.kind === 'courses' ? ' (choisi automatiquement)' : '')} accent={list.color}
+          onChange={onSection} />
+      )}
     </>
   );
 }
@@ -52,42 +61,8 @@ function toRow(list, f, item) {
   return row;
 }
 
-/** Feuille qui monte du bas de l'écran (centrée sur ordinateur) */
-function Sheet({ title, onClose, children }) {
-  const overlay = useRef(null);
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    // Clavier de l'iPhone : la feuille remonte au-dessus au lieu d'être recouverte
-    const vv = window.visualViewport;
-    const fit = () => {
-      const el = overlay.current;
-      if (!el || !vv) return;
-      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      el.style.paddingBottom = kb ? kb + 'px' : '';
-      el.style.top = vv.offsetTop ? vv.offsetTop + 'px' : '';
-      el.firstElementChild.style.maxHeight = kb ? `${vv.height - 16}px` : '';
-    };
-    vv?.addEventListener('resize', fit);
-    vv?.addEventListener('scroll', fit);
-    return () => {
-      document.body.style.overflow = prev;
-      vv?.removeEventListener('resize', fit);
-      vv?.removeEventListener('scroll', fit);
-    };
-  }, []);
-  return (
-    <div ref={overlay} className="overlay" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
-      <div className="bottom-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <span className="grabber" aria-hidden="true" />
-        {children}
-      </div>
-    </div>
-  );
-}
-
 /** Ajout d'éléments : la feuille reste ouverte pour en ajouter plusieurs d'affilée */
-function AddSheet({ list, items, groups, onClose }) {
+function AddSheet({ list, items, groups, parent = null, onClose }) {
   const [f, setF] = useState(EMPTY);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(items.at(-1)?.section || '');
@@ -107,7 +82,12 @@ function AddSheet({ list, items, groups, onClose }) {
     e?.preventDefault();
     if (!f.text.trim()) { inputRef.current?.focus(); return; }
     const all = getState().list_items.filter((i) => i.list_id === list.id);
-    await insert('list_items', { ...toRow(list, f), list_id: list.id, section: section || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 });
+    const row = { ...toRow(list, f), list_id: list.id, section: (parent ? parent.section : section) || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 };
+    if (parent) {
+      row.parent_id = parent.id; // colonne de 012_sous_taches.sql
+      if (parent.done) await update('list_items', parent.id, { done: false });
+    }
+    await insert('list_items', row);
     haptic();
     setAdded((n) => n + 1);
     setF({ ...EMPTY, due: f.due }); // la date limite reste pour la tâche suivante
@@ -115,30 +95,46 @@ function AddSheet({ list, items, groups, onClose }) {
     inputRef.current?.focus();
   }
   return (
-    <Sheet title="Ajouter à la liste" onClose={onClose}>
+    <Sheet title={parent ? 'Ajouter une sous-tâche' : 'Ajouter à la liste'} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={add}>
         <div className="between">
           <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>{added ? 'Terminé' : 'Annuler'}</button>
-          <b>{added ? `${added} ajouté${added > 1 ? 's' : ''}` : 'Ajouter'}</b>
+          <b>{added ? `${added} ajouté${added > 1 ? 's' : ''}` : parent ? 'Sous-tâche' : 'Ajouter'}</b>
           <button className="btn primary" style={{ height: 40, background: list.color, color: inkFor(list.color) }}>Ajouter</button>
         </div>
-        <ItemFields list={list} groups={groups} f={f} set={setText} section={section} inputRef={inputRef}
+        <ItemFields list={list} groups={groups} f={f} set={setText} section={section} inputRef={inputRef} parent={parent}
           onSection={(g) => { setSection(g); setManual(true); }} />
       </form>
     </Sheet>
   );
 }
 
-/** Modification d'un élément */
-function EditSheet({ item, list, groups, onClose }) {
+/** Modification d'un élément (et de ses sous-tâches) */
+function EditSheet({ item, list, items, groups, onClose, onAddSub }) {
   const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '' }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(item.section || '');
+  const parent = item.parent_id ? items.find((i) => i.id === item.parent_id) : null;
+  const kids = childrenOf(items, item.id);
+  const canNest = hasTasks(list.kind) && !item.parent_id;
+
   async function save(e) {
     e?.preventDefault();
     if (!f.text.trim()) { toast('Le texte ne peut pas être vide.'); return; }
-    await update('list_items', item.id, { ...toRow(list, f, item), section: section || null });
+    const row = { ...toRow(list, f, item) };
+    if (!parent) row.section = section || null;
+    if (kids.length) {
+      delete row.duration_minutes; // la durée vient des sous-tâches
+      if (section !== (item.section || '')) kids.forEach((k) => update('list_items', k.id, { section: section || null }));
+    }
+    await update('list_items', item.id, row);
     haptic();
+    onClose();
+  }
+  async function del() {
+    if (kids.length && !window.confirm(`Supprimer « ${item.text} » et ses ${kids.length} sous-tâche${kids.length > 1 ? 's' : ''} ?`)) return;
+    await removeWhere('list_items', (i) => i.parent_id === item.id);
+    await remove('list_items', item.id);
     onClose();
   }
   return (
@@ -146,34 +142,69 @@ function EditSheet({ item, list, groups, onClose }) {
       <form className="stack item-editor" style={{ gap: 14 }} onSubmit={save}>
         <div className="between">
           <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>Modifier</b>
+          <b>{parent ? 'Sous-tâche' : 'Modifier'}</b>
           <button className="btn primary" style={{ height: 40, background: list.color, color: inkFor(list.color) }}>Enregistrer</button>
         </div>
-        <ItemFields list={list} groups={groups} f={f} set={set} section={section} onSection={(g) => setSection(g)} />
-        <button type="button" className="btn danger block" onClick={async () => { await remove('list_items', item.id); onClose(); }}>
-          <Icon name="trash" size={18} />Supprimer
+        <ItemFields list={list} groups={groups} f={f} set={set} section={section} onSection={(g) => setSection(g)}
+          parent={parent} kidsMinutes={kids.length ? taskMinutes(item, items) : null} />
+        {canNest && (
+          <div className="field">
+            <span className="field-label">Sous-tâches{kids.length ? ` · ${kids.filter((k) => k.done).length}/${kids.length} faites` : ''}</span>
+            {kids.length > 1 && (
+              <Toggle label="Dans l’ordre d’exécution (étapes numérotées)" checked={!!item.ordered}
+                onChange={(v) => update('list_items', item.id, { ordered: v })} />
+            )}
+            <button type="button" className="btn block" onClick={() => onAddSub(item)}><Icon name="plus" size={18} stroke={2} />Ajouter une sous-tâche</button>
+          </div>
+        )}
+        <button type="button" className="btn danger block" onClick={del}>
+          <Icon name="trash" size={18} />Supprimer{kids.length ? ' avec les sous-tâches' : ''}
         </button>
       </form>
     </Sheet>
   );
 }
 
-/** Ligne d'un élément : titre sur toute la largeur, détails en dessous */
-function ItemRow({ i, list, onEdit, dragProps }) {
+/** Coche une tâche (et toutes ses sous-tâches) ou une sous-tâche (la tâche se coche quand toutes le sont) */
+function toggleDone(i, items) {
+  haptic();
+  const done = !i.done;
+  update('list_items', i.id, { done });
+  const kids = childrenOf(items, i.id);
+  kids.forEach((k) => { if (k.done !== done) update('list_items', k.id, { done }); });
+  if (i.parent_id) {
+    const parent = items.find((p) => p.id === i.parent_id);
+    const siblings = childrenOf(items, i.parent_id).map((k) => (k.id === i.id ? { ...k, done } : k));
+    const all = siblings.every((k) => k.done);
+    if (parent && parent.done !== all) update('list_items', parent.id, { done: all });
+  }
+}
+
+/** Puces sous le titre : détail, durée, date limite, avancement des sous-tâches */
+function metasOf(i, list, items) {
   const meta = [];
   const detail = hasPrices(list.kind) ? formatPrice(i) : i.detail;
   if (detail) meta.push(<span key="d" className="meta-text">{detail}</span>);
-  if (i.duration_minutes > 0) meta.push(<span key="t" className="meta-chip"><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={12} />{durationLabel(i.duration_minutes)}</span>);
+  const kids = childrenOf(items, i.id);
+  const min = taskMinutes(i, items);
+  if (min > 0) meta.push(<span key="t" className="meta-chip" title={kids.length ? 'Somme des sous-tâches' : undefined}><Icon name={CLOCK} size={12} />{durationLabel(min)}</span>);
+  if (kids.length) meta.push(<span key="k" className="meta-chip"><Icon name="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01" size={12} />{kids.filter((k) => k.done).length}/{kids.length}</span>);
   const due = !i.done ? dueInfo(i.due_date) : null;
   if (due) meta.push(<span key="u" className={'meta-chip due ' + due.tone}><Icon name="calendar" size={12} />{due.text}</span>);
+  return meta;
+}
+
+function Row({ i, list, items, onEdit, dragProps, sub = false, step = null, next = false }) {
+  const meta = metasOf(i, list, items);
   const accent = list.color;
   return (
-    <div data-id={i.id} className={'drag-row check-row item-row2' + (i.done ? ' done' : '')}>
+    <div className={'check-row item-row2' + (sub ? ' sub-row' : '') + (i.done ? ' done' : '') + (next ? ' next' : '')}>
+      {step != null && <span className="step-num" aria-hidden="true">{step}</span>}
       <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
-        onChange={() => { haptic(); update('list_items', i.id, { done: !i.done }); }} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />
+        onChange={() => toggleDone(i, items)} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />
       <button className="item-main" onClick={onEdit} aria-label={`Modifier ${i.text}`}>
         <span className="txt">{i.text}</span>
-        {meta.length > 0 && <span className="item-metas">{meta}</span>}
+        {(meta.length > 0 || next) && <span className="item-metas">{next && <span className="meta-chip next-chip">Étape suivante</span>}{meta}</span>}
       </button>
       <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${i.text}`} {...dragProps}>
         <Icon name="M5 9h14M5 15h14" size={18} />
@@ -182,70 +213,53 @@ function ItemRow({ i, list, onEdit, dragProps }) {
   );
 }
 
-/** Réorganisation par glisser-déposer (poignée ≡), à la souris comme au doigt */
-function useDragSort(onDrop) {
-  const drag = useRef(null);
-
-  function onPointerDown(e, id, container) {
-    if (e.button && e.button !== 0) return;
-    const rows = [...container.querySelectorAll(':scope > .drag-row')];
-    const idx = rows.findIndex((r) => r.dataset.id === id);
-    if (idx < 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const rects = rows.map((r) => r.getBoundingClientRect());
-    drag.current = { id, rows, rects, idx, target: idx, startY: e.clientY, el: rows[idx] };
-    rows[idx].classList.add('dragging');
-    rows.forEach((r, i) => { if (i !== idx) r.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1)'; });
-    haptic();
-  }
-  function onPointerMove(e) {
-    const d = drag.current;
-    if (!d) return;
-    const dy = e.clientY - d.startY;
-    d.el.style.transform = `translateY(${dy}px) scale(1.02)`;
-    const center = d.rects[d.idx].top + d.rects[d.idx].height / 2 + dy;
-    let target = d.idx;
-    d.rects.forEach((r, i) => {
-      const mid = r.top + r.height / 2;
-      if (i < d.idx && center < mid) target = Math.min(target, i);
-      if (i > d.idx && center > mid) target = Math.max(target, i);
-    });
-    if (target !== d.target) haptic();
-    d.target = target;
-    const h = d.rects[d.idx].height;
-    d.rows.forEach((r, i) => {
-      if (i === d.idx) return;
-      let shift = 0;
-      if (d.idx < target && i > d.idx && i <= target) shift = -h;
-      if (d.idx > target && i < d.idx && i >= target) shift = h;
-      r.style.transform = shift ? `translateY(${shift}px)` : '';
-    });
-  }
-  function onPointerUp() {
-    const d = drag.current;
-    if (!d) return;
-    drag.current = null;
-    const ids = d.rows.map((r) => r.dataset.id);
-    const [moved] = ids.splice(d.idx, 1);
-    ids.splice(d.target, 0, moved);
-    flushSync(() => { if (d.target !== d.idx) onDrop(ids); });
-    d.rows.forEach((r) => { r.style.transition = 'none'; r.style.transform = ''; r.classList.remove('dragging'); });
-    requestAnimationFrame(() => d.rows.forEach((r) => { r.style.transition = ''; }));
-  }
-  return { onPointerDown, onPointerMove, onPointerUp };
+/** Tâche et ses sous-tâches (déplacées ensemble) */
+function TaskBlock({ i, list, items, hideDone, onEdit, onAddSub, dnd, containers, dragProps }) {
+  const kids = childrenOf(items, i.id);
+  const shown = hideDone ? kids.filter((k) => !k.done) : kids;
+  const nextId = i.ordered ? kids.find((k) => !k.done)?.id : null;
+  const key = 'sub:' + i.id;
+  return (
+    <div data-id={i.id} className="drag-row task-block">
+      <Row i={i} list={list} items={items} onEdit={() => onEdit(i.id)} dragProps={dragProps} />
+      {kids.length > 0 && (
+        <div className={'subtasks' + (i.ordered ? ' ordered' : '')}>
+          <div className="subtasks-head">
+            <span>{i.ordered ? 'Étapes dans l’ordre' : 'Sous-tâches'}</span>
+            {kids.length > 1 && (
+              <button type="button" className="link" onClick={() => { haptic(); update('list_items', i.id, { ordered: !i.ordered }); }}
+                aria-pressed={!!i.ordered}>{i.ordered ? 'Ordre libre' : 'Numéroter l’ordre'}</button>
+            )}
+          </div>
+          <div ref={(el) => { containers.current[key] = el; }}>
+            {shown.map((k) => (
+              <div key={k.id} data-id={k.id} className="drag-row">
+                <Row i={k} list={list} items={items} sub onEdit={() => onEdit(k.id)} step={i.ordered ? kids.indexOf(k) + 1 : null} next={k.id === nextId}
+                  dragProps={{
+                    onPointerDown: (e) => dnd.onPointerDown(e, k.id, containers.current[key]),
+                    onPointerMove: dnd.onPointerMove, onPointerUp: dnd.onPointerUp, onPointerCancel: dnd.onPointerUp,
+                  }} />
+              </div>
+            ))}
+          </div>
+          <button type="button" className="link add-sub" onClick={() => onAddSub(i)}><Icon name="plus" size={14} stroke={2.2} />Sous-tâche</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function ListDetail({ id }) {
   const list = useStore((s) => s.lists.find((l) => l.id === id));
   const all = useStore((s) => s.list_items);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false); // false, true, ou la tâche parente d'une sous-tâche
   const [editing, setEditing] = useState(null);
   const [settings, setSettings] = useState(false);
   const [hideDone, setHideDone] = useState(false);
   const containers = useRef({});
 
   const items = useMemo(() => all.filter((i) => i.list_id === id).sort((a, b) => a.position - b.position), [all, id]);
+  const top = useMemo(() => items.filter((i) => !i.parent_id), [items]);
   const groups = useMemo(() => {
     const out = [];
     items.forEach((i) => { if (i.section && !out.includes(i.section)) out.push(i.section); });
@@ -272,17 +286,18 @@ export default function ListDetail({ id }) {
   const k = kindOf(list.kind);
   const accent = list.color;
   const ink = inkFor(accent);
-  const done = items.filter((i) => i.done).length;
+  const done = top.filter((i) => i.done).length;
   const total = hasPrices(list.kind) ? priceTotal(items) : null;
   const time = hasTasks(list.kind) ? durationTotal(items) : '';
-  const late = hasTasks(list.kind) ? items.filter((i) => !i.done && dueInfo(i.due_date)?.tone === 'late').length : 0;
-  const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+  const late = hasTasks(list.kind) ? top.filter((i) => !i.done && dueInfo(i.due_date)?.tone === 'late').length : 0;
+  const pct = top.length ? Math.round((done / top.length) * 100) : 0;
   const editItem = editing && items.find((i) => i.id === editing);
 
   async function clearDone() {
     if (!done) return;
     if (!window.confirm(`Retirer les ${done} élément${done > 1 ? 's' : ''} coché${done > 1 ? 's' : ''} ?`)) return;
-    await removeWhere('list_items', (i) => i.list_id === id && i.done);
+    const gone = new Set(top.filter((i) => i.done).map((i) => i.id));
+    await removeWhere('list_items', (i) => i.list_id === id && (gone.has(i.id) || gone.has(i.parent_id) || (i.parent_id && i.done)));
   }
   async function delList() {
     if (!window.confirm(`Supprimer la liste « ${list.name} » et son contenu ?`)) return;
@@ -290,7 +305,7 @@ export default function ListDetail({ id }) {
     go('/listes');
   }
 
-  const visible = hideDone ? items.filter((i) => !i.done) : items;
+  const visible = hideDone ? top.filter((i) => !i.done) : top;
   const sectionsShown = [...(visible.some((i) => !i.section) ? [''] : []), ...groups.filter((g) => visible.some((i) => i.section === g))];
 
   return (
@@ -315,8 +330,8 @@ export default function ListDetail({ id }) {
         <div className="list-hero-foot">
           <span className="list-ring" style={{ '--p': pct, '--ink': ink }} aria-hidden="true"><b>{pct}%</b></span>
           <span className="grow">
-            <b>{items.length ? `${done} sur ${items.length}` : 'Liste vide'}</b>
-            <span>{[time && `≈ ${time} restantes`, total && `Total ${total}`, late && `${late} en retard`].filter(Boolean).join(' · ') || (items.length ? `${items.length - done} restant${items.length - done > 1 ? 's' : ''}` : 'Touche + pour commencer')}</span>
+            <b>{top.length ? `${done} sur ${top.length}` : 'Liste vide'}</b>
+            <span>{[time && `≈ ${time} restantes`, total && `Total ${total}`, late && `${late} en retard`].filter(Boolean).join(' · ') || (top.length ? `${top.length - done} restant${top.length - done > 1 ? 's' : ''}` : 'Touche + pour commencer')}</span>
           </span>
         </div>
       </section>
@@ -354,7 +369,8 @@ export default function ListDetail({ id }) {
             )}
             <div ref={(el) => { containers.current[s] = el; }}>
               {its.map((i) => (
-                <ItemRow key={i.id} i={i} list={list} onEdit={() => setEditing(i.id)}
+                <TaskBlock key={i.id} i={i} list={list} items={items} hideDone={hideDone} dnd={dnd} containers={containers}
+                  onEdit={setEditing} onAddSub={(p) => setAdding(p)}
                   dragProps={{
                     onPointerDown: (e) => dnd.onPointerDown(e, i.id, containers.current[s]),
                     onPointerMove: dnd.onPointerMove, onPointerUp: dnd.onPointerUp, onPointerCancel: dnd.onPointerUp,
@@ -364,16 +380,18 @@ export default function ListDetail({ id }) {
           </section>
         );
       })}
-      {!items.length && (
+      {!top.length && (
         <button className="empty list-empty" onClick={() => setAdding(true)}>
           <span className="add-circle" style={{ background: accent, color: ink }}><Icon name="plus" size={22} stroke={2.2} /></span>
           Ajoute un premier élément
         </button>
       )}
-      {items.length > 1 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un élément pour le modifier, fais-le glisser par ≡ pour le déplacer.</p>}
+      {top.length > 0 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un élément pour le modifier{hasTasks(list.kind) ? ' ou lui ajouter des sous-tâches' : ''}, fais-le glisser par ≡ pour le déplacer.</p>}
 
-      {adding && <AddSheet list={list} items={items} groups={groups} onClose={() => setAdding(false)} />}
-      {editItem && <EditSheet item={editItem} list={list} groups={groups} onClose={() => setEditing(null)} />}
+      {adding && <AddSheet key={adding === true ? 'top' : adding.id} list={list} items={adding === true ? top : childrenOf(items, adding.id)} groups={groups}
+        parent={adding === true ? null : adding} onClose={() => setAdding(false)} />}
+      {editItem && <EditSheet item={editItem} list={list} items={items} groups={groups} onClose={() => setEditing(null)}
+        onAddSub={(p) => { setEditing(null); setAdding(p); }} />}
     </main>
   );
 }

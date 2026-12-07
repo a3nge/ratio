@@ -8,12 +8,13 @@ export const KINDS = [
 export const kindOf = (id) => KINDS.find((k) => k.id === id) || KINDS[4];
 
 /** Résumé affiché sur la carte d'une liste */
-export function summary(kind, items) {
+export function summary(kind, all) {
+  const items = all.filter((i) => !i.parent_id); // les sous-tâches comptent dans leur tâche
   const left = items.filter((i) => !i.done).length;
   const done = items.length - left;
   if (!items.length) return 'Liste vide';
   if (kind === 'todo') {
-    const t = durationTotal(items);
+    const t = durationTotal(all);
     const late = items.filter((i) => !i.done && dueInfo(i.due_date)?.tone === 'late').length;
     return [`${done} sur ${items.length} faite${done > 1 ? 's' : ''}`, t && `≈ ${t}`, late && `${late} en retard`].filter(Boolean).join(' · ');
   }
@@ -56,9 +57,17 @@ export function durationLabel(min) {
   const h = Math.floor(min / 60), m = min % 60;
   return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`;
 }
-/** Temps restant : somme des durées des tâches non cochées */
+export const childrenOf = (items, id) => items.filter((i) => i.parent_id === id).sort((a, b) => a.position - b.position);
+
+/** Durée d'une tâche : la somme de ses sous-tâches si elle en a (seulement celles restantes si remaining), sinon la sienne */
+export function taskMinutes(item, items, remaining = false) {
+  const kids = childrenOf(items, item.id);
+  if (!kids.length) return item.duration_minutes > 0 ? item.duration_minutes : 0;
+  return kids.filter((k) => !remaining || !k.done).reduce((n, k) => n + (k.duration_minutes > 0 ? k.duration_minutes : 0), 0);
+}
+/** Temps restant de la liste : tâches non cochées, sous-tâches comprises */
 export function durationTotal(items) {
-  const t = items.filter((i) => !i.done && i.duration_minutes > 0).reduce((n, i) => n + i.duration_minutes, 0);
+  const t = items.filter((i) => !i.parent_id && !i.done).reduce((n, i) => n + taskMinutes(i, items, true), 0);
   return t ? durationLabel(t) : '';
 }
 

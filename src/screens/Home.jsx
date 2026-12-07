@@ -33,7 +33,8 @@ export default function Home() {
   const today = useMemo(() => eventsOnDay(events, now, lookup), [events, lookup]); // eslint-disable-line
   const todayList = [...today.longs, ...today.timed].slice(0, 4);
   const todoIds = new Set(lists.filter((l) => l.kind === 'todo').map((l) => l.id));
-  const todos = items.filter((i) => todoIds.has(i.list_id) && !i.done).slice(0, 3);
+  const todos = items.filter((i) => todoIds.has(i.list_id) && !i.done && !i.parent_id)
+    .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.position - b.position).slice(0, 3);
   const todayMeals = ['midi', 'diner'].map((slot) => meals.find((m) => m.date === ymd(now) && m.slot === slot)).filter(Boolean);
 
   let countText = null;

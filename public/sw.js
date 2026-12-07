@@ -1,6 +1,6 @@
 // Service worker de Ratio : l'application reste utilisable hors connexion
 // (les données affichées sont celles du dernier chargement).
-const CACHE = 'ratio-v5';
+const CACHE = 'ratio-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

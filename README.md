@@ -76,6 +76,10 @@ Dans **SQL Editor → New query**, colle `supabase/migrations/010_trajets_etapes
 
 Dans **SQL Editor → New query**, colle `supabase/migrations/011_listes_voyages.sql` et clique sur **Run**. Ce fichier ajoute le temps d'exécution et la date limite des tâches, l'adresse des logements et activités, la position de la destination d'un voyage, et les transports de voyage en étapes aller / retour (les anciens vols, trains et bus sont convertis).
 
+## 2 octies. Sous-tâches
+
+Dans **SQL Editor → New query**, colle `supabase/migrations/012_sous_taches.sql` et clique sur **Run**. Ce fichier permet d'ajouter des sous-tâches aux tâches d'une liste, avec un ordre d'exécution facultatif.
+
 ## 3. Créer les deux fonctions iCal
 
 Fais ces manipulations deux fois : une fois pour `ical-export`, une fois pour `ical-sync`.

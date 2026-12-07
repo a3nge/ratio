@@ -60,7 +60,8 @@ export default function Lists({ query }) {
 
       <div className="list-grid">
         {shown.map((l) => {
-          const its = items.filter((i) => i.list_id === l.id);
+          const all = items.filter((i) => i.list_id === l.id);
+          const its = all.filter((i) => !i.parent_id);
           const ink = inkFor(l.color);
           return (
             <a key={l.id} className="list-card" href={href('/liste/' + l.id)} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink }}>
@@ -69,7 +70,7 @@ export default function Lists({ query }) {
               {its.some((i) => !i.done) && <span className="count" aria-hidden="true">{its.filter((i) => !i.done).length}</span>}
               <span style={{ position: 'relative' }}>
                 <span className="name" style={{ display: 'block' }}>{l.name}</span>
-                <span style={{ display: 'block', fontSize: 12, marginTop: 2 }}>{summary(l.kind, its)}</span>
+                <span style={{ display: 'block', fontSize: 12, marginTop: 2 }}>{summary(l.kind, all)}</span>
                 {its.length > 0 && <span className="progress" aria-hidden="true"><i style={{ width: `${(its.filter((i) => i.done).length / its.length) * 100}%` }} /></span>}
               </span>
             </a>

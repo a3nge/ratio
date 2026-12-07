@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Sheet from '../components/Sheet.jsx';
+import { GroupPicker } from '../components/ListParts.jsx';
+import { useDragSort } from '../lib/dragSort.js';
+import { haptic } from '../lib/haptics.js';
 import LegsEditor, { legToForm, legFromForm, legsError } from '../components/LegsEditor.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import LazyMap from '../components/LazyMap.jsx';
-import { useStore, insert, insertMany, update, remove, removeWhere, toast } from '../lib/store.js';
+import { useStore, insert, insertMany, update, remove, removeWhere, toast, getState } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { ymd, parseYmd, hhmm, cap, longDay, shortDay } from '../lib/dates.js';
 import { inkFor } from '../lib/colors.js';
 import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
-import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, eur, tripDays, isSpanEvent, budgetLines } from '../lib/trips.js';
+import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines } from '../lib/trips.js';
 import { Icon, Grain, BackButton, Toggle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 
@@ -390,29 +394,84 @@ function Budget({ trip, onTab }) {
   );
 }
 
-/* ---------- Valise ---------- */
+/* ---------- Valise : même système de groupes que les listes ---------- */
+function PackingSheet({ trip, item, groups, lastGroup, onClose }) {
+  const [text, setText] = useState(item?.text || '');
+  const [section, setSection] = useState(item ? item.section || '' : lastGroup || '');
+  const [manual, setManual] = useState(!!item);
+  const [added, setAdded] = useState(0);
+  const inputRef = useRef(null);
+  useEffect(() => { if (!item) setTimeout(() => inputRef.current?.focus(), 350); }, []); // eslint-disable-line
+
+  function onText(v) {
+    setText(v);
+    if (!manual) { const g = guessPackingGroup(v); if (g) setSection(g); }
+  }
+  async function save(e) {
+    e?.preventDefault();
+    if (!text.trim()) { inputRef.current?.focus(); return; }
+    if (item) {
+      await update('packing', item.id, { text: text.trim(), section: section || null });
+      haptic();
+      onClose();
+      return;
+    }
+    const all = getState().packing.filter((i) => i.trip_id === trip.id);
+    await insert('packing', { trip_id: trip.id, text: text.trim(), section: section || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 });
+    haptic();
+    setAdded((n) => n + 1);
+    setText('');
+    setManual(false);
+    inputRef.current?.focus();
+  }
+  return (
+    <Sheet title={item ? `Modifier ${item.text}` : 'Ajouter à la valise'} onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>{added ? 'Terminé' : 'Annuler'}</button>
+          <b>{item ? 'Modifier' : added ? `${added} ajouté${added > 1 ? 's' : ''}` : 'Valise'}</b>
+          <button className="btn primary" style={{ height: 40 }}>{item ? 'Enregistrer' : 'Ajouter'}</button>
+        </div>
+        <label className="field"><span className="field-label">Objet</span>
+          <input ref={inputRef} className="input big-input" value={text} enterKeyHint="done" onChange={(e) => onText(e.target.value)} placeholder="Adaptateur, pull, chargeur…" /></label>
+        <GroupPicker groups={groups} value={section} label="Groupe (choisi automatiquement)" accent="#FCCCDC"
+          onChange={(g) => { setSection(g); setManual(true); }} />
+        {item && (
+          <button type="button" className="btn danger block" onClick={async () => { await remove('packing', item.id); onClose(); }}>
+            <Icon name="trash" size={18} />Retirer de la valise
+          </button>
+        )}
+      </form>
+    </Sheet>
+  );
+}
+
 function Packing({ trip }) {
   const all = useStore((s) => s.packing);
-  const [text, setText] = useState('');
-  const [section, setSection] = useState('');
+  const [sheet, setSheet] = useState(null); // 'new', un id, ou null
   const [templates, setTemplates] = useState(false);
+  const [hideDone, setHideDone] = useState(false);
+  const containers = useRef({});
   const items = all.filter((i) => i.trip_id === trip.id).sort((a, b) => a.position - b.position);
-  const sections = [];
-  items.forEach((i) => { const s = i.section || ''; if (!sections.includes(s)) sections.push(s); });
-  sections.sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0));
+  const groups = [];
+  items.forEach((i) => { if (i.section && !groups.includes(i.section)) groups.push(i.section); });
   const done = items.filter((i) => i.done).length;
-  const nextPos = () => Math.max(0, ...items.map((i) => i.position)) + 1;
+  const visible = hideDone ? items.filter((i) => !i.done) : items;
+  const sections = [...(visible.some((i) => !i.section) ? [''] : []), ...groups.filter((g) => visible.some((i) => i.section === g))];
+  const editing = sheet && sheet !== 'new' ? items.find((i) => i.id === sheet) : null;
 
-  async function add(e) {
-    e.preventDefault();
-    if (!text.trim()) return;
-    await insert('packing', { trip_id: trip.id, text: text.trim(), section: section.trim() || null, done: false, position: nextPos() });
-    setText('');
-  }
+  const dnd = useDragSort((ids) => {
+    const current = getState().packing.filter((i) => i.trip_id === trip.id).sort((a, b) => a.position - b.position);
+    const slots = current.map((i, n) => (ids.includes(i.id) ? n : -1)).filter((n) => n >= 0);
+    const order = [...current];
+    slots.forEach((slot, n) => { order[slot] = current.find((i) => i.id === ids[n]); });
+    order.forEach((it, n) => { if (it.position !== n + 1) update('packing', it.id, { position: n + 1 }); });
+  });
+
   async function useTemplate(t) {
     const have = new Set(items.map((i) => i.text.toLowerCase()));
     const fresh = t.items.filter(([x]) => !have.has(x.toLowerCase()));
-    const p = nextPos();
+    const p = Math.max(0, ...items.map((i) => i.position)) + 1;
     if (fresh.length) await insertMany('packing', fresh.map(([x, s], k) => ({ trip_id: trip.id, text: x, section: s, done: false, position: p + k })));
     toast(fresh.length ? `${fresh.length} objet${fresh.length > 1 ? 's' : ''} ajouté${fresh.length > 1 ? 's' : ''}.` : 'Tout y est déjà.');
     setTemplates(false);
@@ -423,9 +482,10 @@ function Packing({ trip }) {
       <div className="row" style={{ gap: 10 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{done} / {items.length} prêts</span>
         <span className="grow" style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
-          <span style={{ display: 'block', height: '100%', width: items.length ? `${(done / items.length) * 100}%` : 0, background: 'var(--green)', borderRadius: 3 }} />
+          <span style={{ display: 'block', height: '100%', width: items.length ? `${(done / items.length) * 100}%` : 0, background: 'var(--green)', borderRadius: 3, transition: 'width .5s var(--ios)' }} />
         </span>
         <button className="btn" style={{ height: 36, fontSize: 13 }} onClick={() => setTemplates((v) => !v)} aria-expanded={templates}>Modèles</button>
+        <button className="icon-btn primary add-btn" aria-label="Ajouter un objet" onClick={() => { haptic(); setSheet('new'); }}><Icon name="plus" size={20} stroke={2.2} /></button>
       </div>
       {templates && (
         <div className="sheet" style={{ gap: 10 }}>
@@ -436,36 +496,50 @@ function Packing({ trip }) {
           </div>
         </div>
       )}
-      {items.length > 0 && (
-        <div className="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
-          {sections.map((s) => (
-            <div key={s || '_'}>
-              {s && <p className="section-title" style={{ color: 'var(--pink)' }}>{s}</p>}
-              {items.filter((i) => (i.section || '') === s).map((i) => (
-                <div key={i.id} className={'check-row' + (i.done ? ' done' : '')} style={{ borderBottom: '1px solid var(--line-soft)' }}>
-                  <label className="row grow" style={{ gap: 12, minHeight: 44 }}>
-                    <input type="checkbox" checked={i.done} onChange={() => update('packing', i.id, { done: !i.done })} style={{ accentColor: '#FCCCDC' }} />
-                    <span className="txt grow">{i.text}</span>
-                  </label>
-                  <button className="icon-btn ghost" aria-label={`Retirer ${i.text}`} onClick={() => remove('packing', i.id)} style={{ color: 'var(--faint)', marginRight: -10 }}><Icon name="close" size={16} /></button>
+      {done > 0 && (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" style={{ height: 36, fontSize: 13 }} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
+            {hideDone ? `Afficher les objets prêts (${done})` : 'Masquer les objets prêts'}
+          </button>
+          <button className="link" style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Retirer les ${done} objets cochés de la valise ?`) && removeWhere('packing', (i) => i.trip_id === trip.id && i.done)}>Retirer les cochés</button>
+        </div>
+      )}
+      {sections.map((s) => {
+        const its = visible.filter((i) => (i.section || '') === s);
+        return (
+          <section key={s || '_'} className="group-card">
+            {(s || groups.length > 0) && (
+              <header className="group-head">
+                <span className="dot" style={{ width: 8, height: 8, background: s ? 'var(--pink)' : 'var(--faint)' }} aria-hidden="true" />
+                <h2 style={{ color: s ? 'var(--pink)' : 'var(--muted)' }}>{s || 'Sans groupe'}</h2>
+                <span className="muted small">{its.filter((i) => !i.done).length}</span>
+              </header>
+            )}
+            <div ref={(el) => { containers.current[s] = el; }}>
+              {its.map((i) => (
+                <div key={i.id} data-id={i.id} className={'drag-row check-row item-row2' + (i.done ? ' done' : '')}>
+                  <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
+                    onChange={() => { haptic(); update('packing', i.id, { done: !i.done }); }} style={{ accentColor: '#FCCCDC' }} />
+                  <button className="item-main" onClick={() => setSheet(i.id)} aria-label={`Modifier ${i.text}`}><span className="txt">{i.text}</span></button>
+                  <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${i.text}`}
+                    onPointerDown={(e) => dnd.onPointerDown(e, i.id, containers.current[s])}
+                    onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
+                    <Icon name="M5 9h14M5 15h14" size={18} />
+                  </span>
                 </div>
               ))}
             </div>
-          ))}
-        </div>
+          </section>
+        );
+      })}
+      {!items.length && (
+        <button className="empty list-empty" onClick={() => setSheet('new')}>
+          <span className="add-circle" style={{ background: 'var(--pink)', color: 'var(--ink)' }}><Icon name="plus" size={22} stroke={2.2} /></span>
+          Valise vide : ajoute un objet ou pars d’un modèle
+        </button>
       )}
-      {!items.length && <p className="empty">Valise vide. Ajoute des objets ou pars d’un modèle.</p>}
-      <form className="sheet" onSubmit={add} style={{ gap: 10 }}>
-        <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
-          <label className="field grow"><span className="field-label">Objet</span>
-            <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Adaptateur, livre…" /></label>
-          <label className="field" style={{ width: 120 }}><span className="field-label">Groupe</span>
-            <input className="input" list={'pk-' + trip.id} value={section} onChange={(e) => setSection(e.target.value)} />
-            <datalist id={'pk-' + trip.id}>{sections.filter(Boolean).map((s) => <option key={s} value={s} />)}</datalist></label>
-        </div>
-        <button className="btn primary block"><Icon name="plus" size={18} stroke={2} />Ajouter</button>
-        {done > 0 && <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => removeWhere('packing', (i) => i.trip_id === trip.id && i.done)}>Retirer les objets cochés</button>}
-      </form>
+      {items.length > 1 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un objet pour le modifier ou changer son groupe, fais-le glisser par ≡ pour le déplacer.</p>}
+      {sheet && <PackingSheet key={sheet} trip={trip} item={editing} groups={groups} lastGroup={items.at(-1)?.section} onClose={() => setSheet(null)} />}
     </section>
   );
 }

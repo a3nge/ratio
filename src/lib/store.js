@@ -3,7 +3,7 @@ import { supabase, isDemo } from './supabase.js';
 import { demoData } from './demo.js';
 
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing'];
-const DEMO_KEY = 'ratio-demo-v6';
+const DEMO_KEY = 'ratio-demo-v7';
 
 let state = {
   ready: false,
@@ -206,6 +206,7 @@ export async function remove(table, id) {
   const patch = { [table]: state[table].filter((r) => r.id !== id) };
   // Suppressions en cascade côté interface
   if (table === 'lists') patch.list_items = state.list_items.filter((i) => i.list_id !== id);
+  if (table === 'list_items') patch.list_items = patch.list_items.filter((i) => i.parent_id !== id); // sous-tâches
   if (table === 'calendars') patch.events = state.events.filter((e) => e.calendar_id !== id);
   if (table === 'trips') {
     patch.bookings = state.bookings.filter((x) => x.trip_id !== id);

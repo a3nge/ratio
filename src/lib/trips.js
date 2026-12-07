@@ -69,3 +69,18 @@ export function budgetLines(trip, bookings, expenses) {
   const byCat = EXPENSE_CATS.map((c) => ({ ...c, total: lines.filter((l) => l.category === c.id).reduce((s, l) => s + l.amount, 0) })).filter((c) => c.total > 0);
   return { lines, planned, paid, byCat };
 }
+
+/* ---------- Valise : groupe deviné à partir du nom de l'objet ---------- */
+const PACKING_GUESS = [
+  ['Documents', ['passeport', 'carte d’identité', "carte d'identité", 'identité', 'billet', 'réservation', 'visa', 'permis', 'carte bancaire', 'assurance', 'carte vitale', 'espèces', 'argent', 'portefeuille', 'ticket']],
+  ['Vêtements', ['pull', 'pantalon', 'jean', 'robe', 'jupe', 't-shirt', 'tee-shirt', 'chemise', 'short', 'manteau', 'veste', 'imperméable', 'chaussette', 'culotte', 'slip', 'caleçon', 'soutien', 'pyjama', 'maillot', 'chaussure', 'basket', 'sandale', 'tong', 'botte', 'écharpe', 'bonnet', 'gant', 'chapeau', 'casquette', 'ceinture', 'sweat', 'gilet', 'legging', 'collant']],
+  ['Toilette', ['brosse', 'dentifrice', 'shampo', 'gel douche', 'savon', 'déodorant', 'crème', 'solaire', 'rasoir', 'maquillage', 'mascara', 'parfum', 'médicament', 'doliprane', 'pansement', 'trousse', 'coton', 'lentille', 'peigne', 'baume', 'serviette hygiénique', 'tampon', 'cup menstruelle', 'après-soleil', 'démaquillant']],
+  ['Électronique', ['chargeur', 'câble', 'cable', 'batterie', 'adaptateur', 'écouteur', 'casque', 'téléphone', 'ordinateur', 'tablette', 'kindle', 'liseuse', 'appareil photo', 'prise', 'airpods', 'montre']],
+];
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'");
+export function guessPackingGroup(text) {
+  const t = ' ' + norm(text) + ' ';
+  if (t.trim().length < 2) return null;
+  for (const [group, words] of PACKING_GUESS) if (words.some((w) => t.includes(norm(w)))) return group;
+  return null;
+}
