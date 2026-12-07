@@ -4,18 +4,24 @@ import { isDemo } from '../lib/supabase.js';
 import { href, go } from '../lib/router.js';
 import {
   prepare, monthStats, detectRecurring, leftToLive, envelopes, balanceSeries, money, signed, monthOf, shiftMonth,
-  accountName, isSavings, bankCat, SPENDING,
+  accountName, isSavings, bankCat, SPENDING, regularItems, regularTotals, usualDailySpending, forecast, RECUR_KINDS, ymdOf,
 } from '../lib/bank.js';
 import { listBanks, connectBank, syncBanks, disconnectBank } from '../lib/bankApi.js';
 import { haptic } from '../lib/haptics.js';
-import { Icon, Grain, BackButton } from '../components/ui.jsx';
+import { Icon, Grain, BackButton, Toggle, Swatches } from '../components/ui.jsx';
+import { inkFor } from '../lib/colors.js';
 import Sheet from '../components/Sheet.jsx';
-import { Sparkline, CategoryBars, EnvelopeBar } from '../components/BankCharts.jsx';
+import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const monthName = (key) => { const [y, m] = key.split('-').map(Number); return `${MOIS[m - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; };
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const shortDate = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${MOIS_COURT[d.getMonth()]}`; };
+const ACCOUNT_COLORS = ['#FCCCDC', '#8DB051', '#E4DDD3', '#C76B86', '#C3D7A0', '#E8A3B8'];
+/** Couleur d'un compte (choisie, sinon une couleur par défaut selon sa place) */
+export const accountColor = (a) => a?.color || ACCOUNT_COLORS[(a?.position || 0) % ACCOUNT_COLORS.length];
+/** Couleur lisible sur fond sombre pour les tracés (les couleurs foncées passent au rose) */
+export const strokeOf = (c) => (inkFor(c) === '#1A1214' ? c : '#FCCCDC');
 export const WALLET = 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01';
 
 /** Il y a combien de temps */
@@ -38,10 +44,17 @@ export function useBank() {
   const rules = useStore((s) => s.bank_rules);
   const budgets = useStore((s) => s.bank_budgets);
   const available = useStore((s) => s.bankAvailable);
+  const overrides = useStore((s) => s.bank_recurring);
+  const plans = useStore((s) => s.bank_plans);
   const txs = useMemo(() => prepare(transactions, accounts, rules)
     .sort((a, b) => b.booking_date.localeCompare(a.booking_date) || (a.status === 'PDNG' ? -1 : 1)), [transactions, accounts, rules]);
   const sortedAccounts = useMemo(() => [...accounts].sort((a, b) => a.position - b.position), [accounts]);
-  return { connections, accounts: sortedAccounts, txs, rules, budgets, available };
+  // Charges et revenus réguliers des comptes suivis (non masqués)
+  const regular = useMemo(() => {
+    const ids = new Set(sortedAccounts.filter((a) => !a.hidden).map((a) => a.id));
+    return regularItems(txs.filter((t) => ids.has(t.account_id)), overrides);
+  }, [txs, sortedAccounts, overrides]);
+  return { connections, accounts: sortedAccounts, txs, rules, budgets, available, overrides, plans, regular };
 }
 
 /* ---------- Connexion d'une banque ---------- */
@@ -180,13 +193,15 @@ function CategorySheet({ cat, month, txs, onClose }) {
 
 export function TxRow({ t, account }) {
   const c = bankCat(t.category);
+  const accLabel = account && typeof account === 'object' ? accountName(account) : account;
   return (
     <a className="tx-row" href={href('/operation/' + t.id)}>
       <span className="cat-ico lg" aria-hidden="true"><Icon name={c.icon} size={17} /></span>
       <span className="grow" style={{ minWidth: 0 }}>
         <span className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{t.label}</span>
         <span className="muted small ellipsis" style={{ display: 'block' }}>
-          {t.status === 'PDNG' ? 'À venir · ' : ''}{c.label}{account ? ` · ${account}` : ''}{t.note ? ' · ' + t.note : ''}
+          {account && typeof account === 'object' && <span className="dot acc-dot" style={{ background: accountColor(account) }} aria-hidden="true" />}
+          {t.status === 'PDNG' ? 'À venir · ' : ''}{c.label}{accLabel ? ` · ${accLabel}` : ''}{t.note ? ' · ' + t.note : ''}
         </span>
       </span>
       <span className={'tx-amount' + (t.amount > 0 && !c.neutral ? ' plus' : '') + (c.neutral ? ' neutral' : '')}>{signed(t.amount)}</span>
@@ -194,18 +209,191 @@ export function TxRow({ t, account }) {
   );
 }
 
+/* ---------- Feuilles : charge régulière, dépense prévue ---------- */
+function RecurringSheet({ item, accounts, onClose }) {
+  const o = item?.override;
+  const [label, setLabel] = useState(item?.label || '');
+  const [amount, setAmount] = useState(item ? String(Math.abs(item.amount)) : '');
+  const [sign, setSign] = useState(item ? (item.amount > 0 ? 1 : -1) : -1);
+  const [day, setDay] = useState(item?.day || new Date().getDate());
+  const [kind, setKind] = useState(item?.kind || 'charge');
+  const [account, setAccount] = useState(item?.account_id || accounts.find((a) => !isSavings(a))?.id || '');
+  const isNew = !item;
+
+  async function save(e) {
+    e?.preventDefault();
+    const n = Math.abs(Number(String(amount).replace(',', '.')));
+    if (!label.trim() || !n) { toast('Indique un nom et un montant.'); return; }
+    const row = { label: label.trim(), amount: sign * n, day: Math.min(31, Math.max(1, Number(day) || 1)), kind: sign > 0 ? 'revenu' : kind, account_id: account || null };
+    if (o) await update('bank_recurring', o.id, row);
+    else if (isNew) await insert('bank_recurring', { ...row, manual: true });
+    else await insert('bank_recurring', { ...row, key: item.key });
+    haptic();
+    onClose();
+  }
+  async function hide() {
+    if (item.manual) await remove('bank_recurring', o.id);
+    else if (o) await update('bank_recurring', o.id, { ignored: true });
+    else await insert('bank_recurring', { key: item.key, ignored: true });
+    toast(item.manual ? 'Supprimé.' : `« ${item.label} » n’est plus compté comme régulier.`);
+    onClose();
+  }
+  return (
+    <Sheet title={isNew ? 'Ajouter une charge régulière' : item.label} onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>{isNew ? 'Nouvelle' : 'Modifier'}</b>
+          <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
+        </div>
+        <div className="segmented" role="radiogroup" aria-label="Sens">
+          <button type="button" role="radio" aria-checked={sign < 0} aria-selected={sign < 0} onClick={() => setSign(-1)}>Sortie</button>
+          <button type="button" role="radio" aria-checked={sign > 0} aria-selected={sign > 0} onClick={() => setSign(1)}>Revenu</button>
+        </div>
+        <label className="field"><span className="field-label">Nom</span>
+          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Loyer, Netflix, Salaire…" /></label>
+        <div className="row" style={{ gap: 8 }}>
+          <label className="field grow"><span className="field-label">Montant par mois (€)</span>
+            <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <label className="field" style={{ width: 110 }}><span className="field-label">Jour du mois</span>
+            <input className="input" type="number" inputMode="numeric" min="1" max="31" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+        </div>
+        {sign < 0 && (
+          <div className="field">
+            <span className="field-label">Type</span>
+            <div className="chips" role="radiogroup" aria-label="Type" style={{ marginRight: 0 }}>
+              {RECUR_KINDS.filter((k) => k.id !== 'revenu').map((k) => (
+                <button type="button" key={k.id} role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.one}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {accounts.length > 1 && (
+          <label className="form-row" style={{ background: 'var(--bg)', borderRadius: 14, padding: '0 14px' }}>
+            <span>Compte</span>
+            <select value={account} onChange={(e) => setAccount(e.target.value)}>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(a)} · {a.bank_name}</option>)}
+            </select>
+          </label>
+        )}
+        {!isNew && (
+          <button type="button" className="btn block" onClick={hide}>
+            <Icon name={item.manual ? 'trash' : 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 21 12a14 14 0 0 1-2.2 3.2M6.6 6.6A14 14 0 0 0 3 12a10 10 0 0 0 13.3 6'} size={18} />
+            {item.manual ? 'Supprimer' : 'Ce n’est pas régulier'}
+          </button>
+        )}
+      </form>
+    </Sheet>
+  );
+}
+
+function PlanSheet({ plan, onClose }) {
+  const [label, setLabel] = useState(plan?.label || '');
+  const [amount, setAmount] = useState(plan ? String(Math.abs(plan.amount)) : '');
+  const [sign, setSign] = useState(plan ? Math.sign(plan.amount) || -1 : -1);
+  const [date, setDate] = useState(plan?.date || ymdOf(new Date(Date.now() + 7 * 86400000)));
+  async function save(e) {
+    e?.preventDefault();
+    const n = Math.abs(Number(String(amount).replace(',', '.')));
+    if (!label.trim() || !n || !date) { toast('Indique un nom, un montant et une date.'); return; }
+    const row = { label: label.trim(), amount: sign * n, date };
+    if (plan) await update('bank_plans', plan.id, row);
+    else await insert('bank_plans', { ...row, active: true });
+    haptic();
+    onClose();
+  }
+  return (
+    <Sheet title={plan ? 'Modifier la prévision' : 'Prévoir une dépense'} onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>{plan ? 'Modifier' : 'Prévoir'}</b>
+          <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
+        </div>
+        <div className="segmented" role="radiogroup" aria-label="Sens">
+          <button type="button" role="radio" aria-checked={sign < 0} aria-selected={sign < 0} onClick={() => setSign(-1)}>Dépense</button>
+          <button type="button" role="radio" aria-checked={sign > 0} aria-selected={sign > 0} onClick={() => setSign(1)}>Rentrée</button>
+        </div>
+        <label className="field"><span className="field-label">Quoi</span>
+          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={sign < 0 ? 'Cadeaux de Noël, billet de train…' : 'Prime, remboursement…'} autoFocus={!plan} /></label>
+        <div className="row" style={{ gap: 8 }}>
+          <label className="field grow"><span className="field-label">Montant (€)</span>
+            <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <label className="field grow"><span className="field-label">Date</span>
+            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        </div>
+        {plan && (
+          <button type="button" className="btn danger block" onClick={async () => { await remove('bank_plans', plan.id); onClose(); }}>
+            <Icon name="trash" size={18} />Supprimer
+          </button>
+        )}
+      </form>
+    </Sheet>
+  );
+}
+
+/* ---------- Petites briques ---------- */
+function Stat({ label, value, sub, tone, onClick }) {
+  const Tag = onClick ? 'button' : 'span';
+  return (
+    <Tag className={'stat' + (onClick ? ' tappable' : '')} onClick={onClick}>
+      <span className="muted small">{label}</span>
+      <b className={tone || ''}>{value}</b>
+      {sub && <span className="muted small">{sub}</span>}
+    </Tag>
+  );
+}
+
+function RegularRow({ r, onClick }) {
+  const c = bankCat(r.category);
+  const status = r.done ? 'Payé ce mois' : `Le ${shortDate(r.next)}`;
+  return (
+    <button className="item-row recur-row" onClick={onClick} aria-label={`${r.label}, ${money(Math.abs(r.amount))}, ${status}`}>
+      <span className="cat-ico lg" aria-hidden="true"><Icon name={r.manual ? 'M12 5v14M5 12h14' : c.icon} size={17} /></span>
+      <span className="grow" style={{ minWidth: 0 }}>
+        <span className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{r.label}</span>
+        <span className="muted small">le {r.day} du mois{r.manual ? ' · ajouté à la main' : ''}</span>
+      </span>
+      <span className="stack" style={{ gap: 2, alignItems: 'flex-end' }}>
+        <span className={'tx-amount' + (r.income ? ' plus' : '')}>{signed(r.amount)}</span>
+        <span className={'status-chip' + (r.done ? ' done' : '')}>{r.done ? <Icon name="M5 12l5 5L20 7" size={11} stroke={2.6} /> : null}{status}</span>
+      </span>
+    </button>
+  );
+}
+
+const TABS = [
+  { id: 'resume', label: 'Résumé' },
+  { id: 'prevoir', label: 'Prévoir' },
+  { id: 'charges', label: 'Charges' },
+  { id: 'depenses', label: 'Dépenses' },
+];
+const HORIZONS = [
+  { id: 'mois', label: 'Fin du mois' },
+  { id: 'salaire', label: 'Prochain salaire' },
+  { id: '3mois', label: '3 mois' },
+];
+
 /* ---------- Écran Comptes ---------- */
 export default function Bank({ query }) {
-  const { connections, accounts, txs, budgets, available } = useBank();
+  const { connections, accounts, txs, budgets, available, plans, regular } = useBank();
+  const [tab, setTabState] = useState(TABS.some((t) => t.id === query.vue) ? query.vue : 'resume');
   const [month, setMonth] = useState(monthOf());
   const [adding, setAdding] = useState(!!query.ajouter);
   const [renew, setRenew] = useState(null);
-  const [editingBudgets, setEditingBudgets] = useState(false);
-  const [catOpen, setCatOpen] = useState(null);
+  const [sheet, setSheet] = useState(null); // { type, item }
   const [busy, setBusy] = useState(false);
+  const [horizon, setHorizon] = useState(() => { try { return localStorage.getItem('ratio-horizon') || 'mois'; } catch { return 'mois'; } });
+  const [usual, setUsual] = useState(() => { try { return localStorage.getItem('ratio-hyp-courant') !== '0'; } catch { return true; } });
+  const [showHidden, setShowHidden] = useState(false);
   const active = connections.filter((c) => accounts.some((a) => a.connection_id === c.id));
 
-  // Actualisation automatique à l'ouverture si la dernière date de plus d'une heure
+  const setTab = (t) => {
+    haptic();
+    setTabState(t);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/comptes' + (t === 'resume' ? '' : '?vue=' + t));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   useEffect(() => {
     if (!active.length || isDemo) return;
     const last = Math.max(...active.map((c) => Date.parse(c.last_sync_at || 0) || 0));
@@ -221,11 +409,24 @@ export default function Bank({ query }) {
 
   const visible = accounts.filter((a) => !a.hidden);
   const ids = new Set(visible.map((a) => a.id));
-  const scoped = txs.filter((t) => ids.has(t.account_id));
+  const scoped = useMemo(() => txs.filter((t) => ids.has(t.account_id)), [txs, accounts]); // eslint-disable-line
+  const items = regular.items;
+  const now = new Date();
   const stats = useMemo(() => monthStats(scoped, month), [scoped, month]);
-  const recurring = useMemo(() => detectRecurring(scoped), [scoped]);
-  const ltl = useMemo(() => leftToLive(visible, recurring), [visible, recurring]);
-  const envs = useMemo(() => envelopes(budgets, monthStats(scoped, monthOf())), [budgets, scoped]);
+  const prevStats = useMemo(() => monthStats(scoped, shiftMonth(month, -1)), [scoped, month]);
+  const thisMonth = useMemo(() => monthStats(scoped, monthOf()), [scoped]);
+  const ltl = useMemo(() => leftToLive(visible, items, now, plans), [visible, items, plans]); // eslint-disable-line
+  const envs = useMemo(() => envelopes(budgets, thisMonth), [budgets, thisMonth]);
+  const totals = useMemo(() => regularTotals(items), [items]);
+  const perDay = useMemo(() => usualDailySpending(scoped, items), [scoped, items]);
+  const until = horizon === 'salaire' && ltl.nextIncome ? ltl.nextIncome.next
+    : horizon === '3mois' ? ymdOf(new Date(now.getFullYear(), now.getMonth() + 3, 0)) : ymdOf(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  const fc = useMemo(() => forecast({ accounts: visible, items, plans, perDay: usual ? perDay : 0, until }), [visible, items, plans, perDay, usual, until]);
+  const history = useMemo(() => {
+    const cur = visible.filter((a) => !isSavings(a));
+    const all = cur.map((a) => balanceSeries(a.balance, txs.filter((t) => t.account_id === a.id), 30));
+    return all.length ? all[0].map((p, i) => ({ date: p.date, value: Math.round(all.reduce((s, ser) => s + ser[i].value, 0) * 100) / 100 })) : [];
+  }, [visible, txs]);
   const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const savings = visible.filter(isSavings).reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const lastSync = active.map((c) => c.last_sync_at).filter(Boolean).sort().pop();
@@ -251,8 +452,10 @@ export default function Bank({ query }) {
   }
 
   const byBank = active.map((c) => ({ c, accs: accounts.filter((a) => a.connection_id === c.id) }));
-  const upcoming = recurring.filter((r) => !r.done);
-  const regular = recurring.filter((r) => r.done);
+  const dueLeft = items.filter((i) => !i.income && !i.done).reduce((s, i) => s - i.amount, 0);
+  const paid = items.filter((i) => !i.income && i.done).reduce((s, i) => s - i.amount, 0);
+  const endLabel = until === ymdOf(new Date(now.getFullYear(), now.getMonth() + 1, 0)) ? `fin ${MOIS[now.getMonth()]}` : shortDate(until);
+  const chartSeries = [...history.slice(0, -1), ...fc.series];
 
   return (
     <main className="screen" style={{ gap: 16 }}>
@@ -266,146 +469,295 @@ export default function Bank({ query }) {
         </div>
       </header>
 
-      <section className="pop bank-total" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
-        <Grain blend="multiply" />
-        <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Total{visible.length < accounts.length ? ' des comptes suivis' : ''}</span>
-        <b className="big-money">{money(total)}</b>
-        <span className="small" style={{ position: 'relative' }}>
-          {savings ? `dont ${money(savings, 'EUR', true)} d’épargne · ` : ''}mis à jour {ago(lastSync)}
-        </span>
-      </section>
+      <div className="bank-tabs segmented light" role="tablist" aria-label="Espaces des comptes">
+        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      </div>
 
-      <section className="view-card ltl-card">
-        <div className="between" style={{ alignItems: 'flex-start' }}>
-          <div>
-            <span className="muted small">Reste à vivre jusqu’au {shortDate(ltl.until)}{ltl.nextIncome ? ` (${ltl.nextIncome.label})` : ''}</span>
-            <b className={'ltl-amount' + (ltl.left < 0 ? ' neg' : '')}>{money(ltl.left, 'EUR', true)}</b>
-            <span className="small muted">≈ {money(Math.max(0, ltl.perDay), 'EUR', true)} par jour pendant {ltl.days} jour{ltl.days > 1 ? 's' : ''}</span>
-          </div>
-          <span className="ltl-badge" aria-hidden="true"><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={20} /></span>
-        </div>
-        <p className="muted small" style={{ margin: '10px 0 0' }}>
-          Solde des comptes courants ({money(ltl.balance, 'EUR', true)}){ltl.due ? ` moins ${money(ltl.due, 'EUR', true)} encore à prélever` : ', aucun prélèvement attendu d’ici là'}.
-        </p>
-        {ltl.upcoming.length > 0 && (
-          <div className="upcoming">
-            {ltl.upcoming.map((r) => (
-              <span key={r.key} className="upcoming-item">
-                <span className="muted">{shortDate(r.next)}</span> {r.label} <b>{money(-r.amount, 'EUR', true)}</b>
-              </span>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {byBank.map(({ c, accs }) => {
-        const days = c.valid_until ? Math.round((Date.parse(c.valid_until) - Date.now()) / 86400000) : null;
-        const expired = c.status === 'expired' || (days != null && days < 0);
-        return (
-          <section key={c.id} className="stack" style={{ gap: 8 }}>
-            <div className="between">
-              <h2 className="caps">{c.aspsp_name}</h2>
-              {expired
-                ? <button className="link" style={{ color: '#F2A7B5' }} onClick={() => setRenew(c)}>Accès expiré · renouveler</button>
-                : days != null && days <= 14 ? <button className="link" onClick={() => setRenew(c)}>Expire dans {days} j · renouveler</button> : null}
-            </div>
-            <div className="account-grid">
-              {accs.map((a) => {
-                const series = balanceSeries(a.balance, txs.filter((t) => t.account_id === a.id), 30);
-                return (
-                  <a key={a.id} className={'account-card' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)}>
-                    <span className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                      <span className="muted small">{isSavings(a) ? 'Épargne' : 'Compte courant'}{a.hidden ? ' · masqué' : ''}</span>
-                      <Sparkline series={series} width={70} height={22} />
-                    </span>
-                    <b className="ellipsis" style={{ display: 'block', marginTop: 6 }}>{accountName(a)}</b>
-                    <span className={'acc-balance' + (Number(a.balance) < 0 ? ' neg' : '')}>{money(Number(a.balance), a.currency)}</span>
-                  </a>
-                );
-              })}
-            </div>
-            {c.last_error && !expired && <p className="muted small" style={{ margin: 0 }}>Dernière actualisation en échec : {c.last_error}</p>}
+      {/* ---------- Résumé ---------- */}
+      {tab === 'resume' && (
+        <>
+          <section className="pop bank-total" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
+            <Grain blend="multiply" />
+            <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Total{visible.length < accounts.length ? ' des comptes suivis' : ''}</span>
+            <b className="big-money">{money(total)}</b>
+            <span className="small">{savings ? `dont ${money(savings, 'EUR', true)} d’épargne · ` : ''}mis à jour {ago(lastSync)}</span>
           </section>
-        );
-      })}
 
-      <section className="view-card stack" style={{ gap: 12 }}>
-        <div className="between">
-          <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="left" size={18} /></button>
-          <h2 style={{ fontSize: 17, margin: 0 }}>Dépenses de {monthName(month)}</h2>
-          <button className="icon-btn ghost sm" aria-label="Mois suivant" disabled={month >= monthOf()} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="right" size={18} /></button>
-        </div>
-        <div className="month-sums">
-          <span><span className="muted small">Dépensé</span><b>{money(stats.spent, 'EUR', true)}</b></span>
-          <span><span className="muted small">Reçu</span><b className="plus">{money(stats.earned, 'EUR', true)}</b></span>
-          <span><span className="muted small">Solde du mois</span><b className={stats.earned - stats.spent < 0 ? 'minus' : 'plus'}>{signed(Math.round(stats.earned - stats.spent))}</b></span>
-        </div>
-        <CategoryBars cats={stats.cats} total={stats.spent} onPick={setCatOpen} />
-      </section>
+          <section className="view-card stack" style={{ gap: 12 }}>
+            <button className="ltl-main" onClick={() => setTab('prevoir')}>
+              <span className="muted small">Reste à vivre jusqu’au {shortDate(ltl.until)}</span>
+              <b className={'ltl-amount' + (ltl.left < 0 ? ' neg' : '')}>{money(ltl.left, 'EUR', true)}</b>
+              <span className="small muted">≈ {money(Math.max(0, ltl.perDay), 'EUR', true)} par jour · {ltl.days} jour{ltl.days > 1 ? 's' : ''}</span>
+            </button>
+            <div className="stats-3">
+              <Stat label="Dépensé ce mois" value={money(thisMonth.spent, 'EUR', true)} onClick={() => setTab('depenses')} />
+              <Stat label="Charges à venir" value={money(dueLeft, 'EUR', true)} sub={`${items.filter((i) => !i.income && !i.done).length} prélèvement${items.filter((i) => !i.income && !i.done).length > 1 ? 's' : ''}`} onClick={() => setTab('charges')} />
+              <Stat label={`Solde ${endLabel}`} value={money(fc.end, 'EUR', true)} sub="prévu" tone={fc.end < 0 ? 'minus' : ''} onClick={() => setTab('prevoir')} />
+            </div>
+          </section>
 
-      <section className="stack" style={{ gap: 8 }}>
-        <div className="between">
-          <h2 className="caps">Enveloppes de {monthName(monthOf())}</h2>
-          <button className="link" onClick={() => setEditingBudgets(true)}>{envs.length ? 'Modifier' : 'Définir'}</button>
-        </div>
-        {envs.length ? (
-          <div className="view-card stack" style={{ gap: 14 }}>{envs.map((e) => <EnvelopeBar key={e.id} e={e} />)}</div>
-        ) : (
-          <button className="empty list-empty" style={{ padding: 18 }} onClick={() => setEditingBudgets(true)}>
-            Fixe un montant par mois pour les courses, les sorties… et vois où tu en es.
-          </button>
-        )}
-      </section>
+          {byBank.map(({ c, accs }) => {
+            const days = c.valid_until ? Math.round((Date.parse(c.valid_until) - Date.now()) / 86400000) : null;
+            const expired = c.status === 'expired' || (days != null && days < 0);
+            return (
+              <section key={c.id} className="stack" style={{ gap: 8 }}>
+                <div className="between">
+                  <h2 className="caps">{c.aspsp_name}</h2>
+                  {expired
+                    ? <button className="link" style={{ color: '#F2A7B5' }} onClick={() => setRenew(c)}>Accès expiré · renouveler</button>
+                    : days != null && days <= 14 ? <button className="link" onClick={() => setRenew(c)}>Expire dans {days} j · renouveler</button> : null}
+                </div>
+                <div className="account-grid">
+                  {accs.map((a) => {
+                    const color = accountColor(a);
+                    const series = balanceSeries(a.balance, txs.filter((t) => t.account_id === a.id), 30);
+                    return (
+                      <a key={a.id} className={'account-card' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)}
+                        style={{ '--acc': color, background: `linear-gradient(160deg, color-mix(in srgb, ${color} 26%, var(--surface)) 0%, var(--surface) 70%)` }}>
+                        <span className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
+                          <span className="acc-type"><span className="dot" style={{ background: color }} aria-hidden="true" />{isSavings(a) ? 'Épargne' : 'Courant'}{a.hidden ? ' · masqué' : ''}</span>
+                          <Sparkline series={series} width={64} height={22} color={strokeOf(color)} />
+                        </span>
+                        <b className="ellipsis" style={{ display: 'block', marginTop: 6 }}>{accountName(a)}</b>
+                        <span className={'acc-balance' + (Number(a.balance) < 0 ? ' neg' : '')}>{money(Number(a.balance), a.currency)}</span>
+                      </a>
+                    );
+                  })}
+                </div>
+                {c.last_error && !expired && <p className="muted small" style={{ margin: 0 }}>Dernière actualisation en échec : {c.last_error}</p>}
+              </section>
+            );
+          })}
 
-      {(upcoming.length > 0 || regular.length > 0) && (
-        <section className="stack" style={{ gap: 8 }}>
-          <h2 className="caps">Revenus et prélèvements réguliers</h2>
-          <div className="card-rows">
-            {[...upcoming, ...regular].map((r) => (
-              <div key={r.key} className="item-row recur-row">
-                <span className="cat-ico lg" aria-hidden="true"><Icon name={bankCat(r.category).icon} size={17} /></span>
-                <span className="grow" style={{ minWidth: 0 }}>
-                  <span className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{r.label}</span>
-                  <span className="muted small">Vers le {r.day} du mois · {r.done ? `prochain le ${shortDate(r.next)}` : `attendu le ${shortDate(r.next)}`}</span>
-                </span>
-                <span className={'tx-amount' + (r.income ? ' plus' : '')}>{signed(r.amount)}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+          <section className="stack" style={{ gap: 8 }}>
+            <div className="between">
+              <h2 className="caps">Dernières opérations</h2>
+              <a className="link" href={href('/compte/tous')}>Tout voir</a>
+            </div>
+            <div className="card-rows">
+              {scoped.slice(0, 6).map((t) => <TxRow key={t.id} t={t} account={accounts.length > 1 ? accounts.find((a) => a.id === t.account_id) : null} />)}
+            </div>
+          </section>
+
+          <section className="stack" style={{ gap: 8 }}>
+            <h2 className="caps">Banques reliées</h2>
+            <div className="card-rows">
+              {active.map((c) => (
+                <div key={c.id} className="item-row" style={{ gap: 10 }}>
+                  <span className="grow" style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontWeight: 600 }}>{c.aspsp_name}</span>
+                    <span className="muted small">Accès jusqu’au {c.valid_until ? new Date(c.valid_until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '—'} · actualisé {ago(c.last_sync_at)}</span>
+                  </span>
+                  <button className="link" onClick={() => setRenew(c)}>Renouveler</button>
+                  <button className="link" style={{ color: 'var(--muted)' }} onClick={async () => {
+                    if (!window.confirm(`Déconnecter ${c.aspsp_name} ? Ses comptes et opérations seront retirés de Ratio.`)) return;
+                    try { await disconnectBank(c); toast('Banque déconnectée.'); if (connections.length <= 1) go('/'); } catch (e) { toast(e.message); }
+                  }}>Déconnecter</button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </>
       )}
 
-      <section className="stack" style={{ gap: 8 }}>
-        <div className="between">
-          <h2 className="caps">Dernières opérations</h2>
-          <a className="link" href={href('/compte/tous')}>Tout voir</a>
-        </div>
-        <div className="card-rows">
-          {scoped.slice(0, 8).map((t) => <TxRow key={t.id} t={t} account={accounts.length > 1 ? accountName(accounts.find((a) => a.id === t.account_id) || {}) : null} />)}
-        </div>
-      </section>
+      {/* ---------- Prévoir ---------- */}
+      {tab === 'prevoir' && (
+        <>
+          <div className="chips" role="radiogroup" aria-label="Horizon de la prévision">
+            {HORIZONS.map((h) => (
+              <button key={h.id} role="radio" aria-checked={horizon === h.id} aria-pressed={horizon === h.id} disabled={h.id === 'salaire' && !ltl.nextIncome}
+                onClick={() => { setHorizon(h.id); try { localStorage.setItem('ratio-horizon', h.id); } catch { /* */ } }}>{h.label}</button>
+            ))}
+          </div>
 
-      <section className="stack" style={{ gap: 8 }}>
-        <h2 className="caps">Banques reliées</h2>
-        <div className="card-rows">
-          {active.map((c) => (
-            <div key={c.id} className="item-row" style={{ gap: 10 }}>
-              <span className="grow" style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontWeight: 600 }}>{c.aspsp_name}</span>
-                <span className="muted small">Accès jusqu’au {c.valid_until ? new Date(c.valid_until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '—'} · actualisé {ago(c.last_sync_at)}</span>
+          <section className="view-card stack" style={{ gap: 10 }}>
+            <div className="between" style={{ alignItems: 'flex-end' }}>
+              <span>
+                <span className="muted small">Solde prévu {horizon === 'mois' ? `fin ${MOIS[now.getMonth()]}` : `au ${shortDate(until)}`}</span>
+                <b className={'ltl-amount' + (fc.end < 0 ? ' neg' : '')}>{money(fc.end, 'EUR', true)}</b>
               </span>
-              <button className="link" onClick={() => setRenew(c)}>Renouveler</button>
-              <button className="link" style={{ color: 'var(--muted)' }} onClick={async () => {
-                if (!window.confirm(`Déconnecter ${c.aspsp_name} ? Ses comptes et opérations seront retirés de Ratio.`)) return;
-                try { await disconnectBank(c); toast('Banque déconnectée.'); if (connections.length <= 1) go('/'); } catch (e) { toast(e.message); }
-              }}>Déconnecter</button>
+              <span className={'delta ' + (fc.end - fc.start < 0 ? 'minus' : 'plus')}>{signed(fc.end - fc.start, true)}</span>
             </div>
-          ))}
-        </div>
-      </section>
+            <BalanceChart series={chartSeries} projectedFrom={history.length - 1} label="Solde des comptes courants, passé et prévu" />
+            <div className="stats-3">
+              <Stat label="Aujourd’hui" value={money(fc.start, 'EUR', true)} />
+              <Stat label="Point le plus bas" value={money(fc.low.value, 'EUR', true)} sub={shortDate(fc.low.date)} tone={fc.low.value < 0 ? 'minus' : ''} />
+              <Stat label="Reste à vivre / jour" value={money(Math.max(0, ltl.perDay), 'EUR', true)} sub={`jusqu’au ${shortDate(ltl.until)}`} />
+            </div>
+          </section>
 
-      {editingBudgets && <BudgetSheet budgets={budgets} onClose={() => setEditingBudgets(false)} />}
-      {catOpen && <CategorySheet cat={catOpen} month={month} txs={scoped} onClose={() => setCatOpen(null)} />}
+          <section className="stack" style={{ gap: 8 }}>
+            <h2 className="caps">Hypothèses</h2>
+            <div className="view-card stack" style={{ gap: 4 }}>
+              <Toggle label={`Mes dépenses courantes habituelles (≈ ${money(perDay, 'EUR', true)} par jour)`} checked={usual}
+                onChange={(v) => { setUsual(v); try { localStorage.setItem('ratio-hyp-courant', v ? '1' : '0'); } catch { /* */ } }} />
+              <p className="muted small" style={{ margin: 0 }}>Calculé sur tes 90 derniers jours, hors charges régulières. Les charges et revenus réguliers sont toujours comptés.</p>
+            </div>
+            <div className="between" style={{ marginTop: 6 }}>
+              <h3 className="caps" style={{ margin: 0 }}>Dépenses et rentrées prévues</h3>
+              <button className="link" onClick={() => setSheet({ type: 'plan' })}>+ Prévoir</button>
+            </div>
+            {plans.length ? (
+              <div className="card-rows">
+                {[...plans].sort((a, b) => a.date.localeCompare(b.date)).map((p) => (
+                  <div key={p.id} className={'item-row plan-row' + (p.active ? '' : ' off')}>
+                    <button className="grow plan-main" onClick={() => setSheet({ type: 'plan', item: p })}>
+                      <span className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{p.label}</span>
+                      <span className="muted small">{shortDate(p.date)}{p.date < ymdOf(now) ? ' · passé' : ''}</span>
+                    </button>
+                    <span className={'tx-amount' + (p.amount > 0 ? ' plus' : '')}>{signed(Number(p.amount))}</span>
+                    <label className="mini-switch" aria-label={`Compter « ${p.label} » dans la prévision`}>
+                      <input type="checkbox" checked={p.active} onChange={() => update('bank_plans', p.id, { active: !p.active })} />
+                      <span className={'toggle' + (p.active ? ' on' : '')} aria-hidden="true" />
+                    </label>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <button className="empty list-empty" style={{ padding: 18 }} onClick={() => setSheet({ type: 'plan' })}>
+                Un achat à venir, un voyage, une prime ? Ajoute-le pour voir son effet sur ton solde.
+              </button>
+            )}
+          </section>
+
+          <section className="stack" style={{ gap: 8 }}>
+            <h2 className="caps">D’ici {horizon === 'mois' ? 'la fin du mois' : shortDate(until)}</h2>
+            <div className="card-rows">
+              {fc.events.length ? fc.events.map((e, i) => (
+                <div key={i} className="item-row timeline-row">
+                  <span className="tl-date">{shortDate(e.date)}</span>
+                  <span className="grow ellipsis">{e.label}<span className="muted small"> · {e.kind === 'prevu' ? 'prévu' : RECUR_KINDS.find((k) => k.id === e.kind)?.one.toLowerCase()}</span></span>
+                  <span className={'tx-amount' + (e.amount > 0 ? ' plus' : '')}>{signed(e.amount)}</span>
+                </div>
+              )) : <p className="muted" style={{ margin: 0, padding: '12px 0' }}>Aucun mouvement attendu.</p>}
+            </div>
+          </section>
+
+          <section className="stack" style={{ gap: 8 }}>
+            <div className="between">
+              <h2 className="caps">Enveloppes de {MOIS[now.getMonth()]}</h2>
+              <button className="link" onClick={() => setSheet({ type: 'budgets' })}>{envs.length ? 'Modifier' : 'Définir'}</button>
+            </div>
+            {envs.length ? (
+              <div className="view-card stack" style={{ gap: 14 }}>{envs.map((e) => <EnvelopeBar key={e.id} e={e} />)}</div>
+            ) : (
+              <button className="empty list-empty" style={{ padding: 18 }} onClick={() => setSheet({ type: 'budgets' })}>
+                Fixe un montant par mois pour les courses, les sorties… et vois où tu en es.
+              </button>
+            )}
+          </section>
+        </>
+      )}
+
+      {/* ---------- Charges ---------- */}
+      {tab === 'charges' && (
+        <>
+          <section className="view-card stack" style={{ gap: 12 }}>
+            <div className="stats-3">
+              <Stat label="Abonnements" value={money(totals.abonnement, 'EUR', true)} sub={`${money(totals.abonnement * 12, 'EUR', true)} / an`} />
+              <Stat label="Charges fixes" value={money(totals.charge, 'EUR', true)} sub={`${money(totals.charge * 12, 'EUR', true)} / an`} />
+              <Stat label="Revenus" value={money(totals.revenu, 'EUR', true)} sub="réguliers" tone="plus" />
+            </div>
+            <div className="charges-month">
+              <span className="small"><b>Ce mois-ci</b> · {money(paid, 'EUR', true)} déjà payés, {money(dueLeft, 'EUR', true)} à venir</span>
+              <span className="env-track" aria-hidden="true"><i style={{ width: `${paid + dueLeft ? (paid / (paid + dueLeft)) * 100 : 0}%`, background: 'var(--pink)' }} /></span>
+              {totals.revenu > 0 && <span className="muted small">Après charges et abonnements, il reste ≈ {money(totals.resteApresCharges, 'EUR', true)} par mois sur tes revenus réguliers.</span>}
+            </div>
+          </section>
+
+          {RECUR_KINDS.map((k) => {
+            const list = items.filter((i) => i.kind === k.id);
+            return (
+              <section key={k.id} className="stack" style={{ gap: 8 }}>
+                <div className="between">
+                  <h2 className="caps">{k.label}{list.length ? ` · ${money(list.reduce((s, i) => s + Math.abs(i.amount), 0), 'EUR', true)} / mois` : ''}</h2>
+                  <span className="muted small">{list.length}</span>
+                </div>
+                {list.length ? (
+                  <div className="card-rows">{list.map((r) => <RegularRow key={r.key} r={r} onClick={() => setSheet({ type: 'recurring', item: r })} />)}</div>
+                ) : <p className="muted small" style={{ margin: 0 }}>Rien de repéré pour l’instant.</p>}
+              </section>
+            );
+          })}
+          <button className="btn block" onClick={() => setSheet({ type: 'recurring' })}><Icon name="plus" size={18} stroke={2} />Ajouter une charge ou un revenu régulier</button>
+          <p className="muted small" style={{ margin: 0 }}>Repérés automatiquement : même marchand, montant proche et même période du mois, sur plusieurs mois. Touche une ligne pour corriger son nom, son montant ou son jour.</p>
+          {regular.ignored.length > 0 && (
+            <section className="stack" style={{ gap: 8 }}>
+              <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setShowHidden((v) => !v)}>
+                {showHidden ? 'Masquer' : 'Voir'} les éléments non réguliers ({regular.ignored.length})
+              </button>
+              {showHidden && (
+                <div className="card-rows">
+                  {regular.ignored.map((r) => (
+                    <div key={r.key} className="item-row">
+                      <span className="grow ellipsis">{r.label} <span className="muted small">· {signed(r.amount)}</span></span>
+                      <button className="link" onClick={() => update('bank_recurring', r.override.id, { ignored: false })}>Rétablir</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      {/* ---------- Dépenses ---------- */}
+      {tab === 'depenses' && (
+        <>
+          <section className="view-card stack" style={{ gap: 12 }}>
+            <div className="between">
+              <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="left" size={18} /></button>
+              <h2 style={{ fontSize: 17, margin: 0 }}>{monthName(month).charAt(0).toUpperCase() + monthName(month).slice(1)}</h2>
+              <button className="icon-btn ghost sm" aria-label="Mois suivant" disabled={month >= monthOf()} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="right" size={18} /></button>
+            </div>
+            <div className="stats-3">
+              <Stat label="Dépensé" value={money(stats.spent, 'EUR', true)}
+                sub={prevStats.spent ? `${stats.spent > prevStats.spent ? '+' : '−'}${money(Math.abs(stats.spent - prevStats.spent), 'EUR', true)} vs ${monthName(shiftMonth(month, -1)).split(' ')[0]}` : null} />
+              <Stat label="Reçu" value={money(stats.earned, 'EUR', true)} tone="plus" />
+              <Stat label="Bilan" value={signed(stats.earned - stats.spent, true)} tone={stats.earned - stats.spent < 0 ? 'minus' : 'plus'} />
+            </div>
+          </section>
+          <section className="view-card stack" style={{ gap: 8 }}>
+            <h2 style={{ fontSize: 15, margin: 0 }}>Par catégorie</h2>
+            <CategoryBars cats={stats.cats} total={stats.spent} prev={prevStats.cats} onPick={(id) => setSheet({ type: 'category', item: id })} />
+          </section>
+          <TopMerchants list={stats.list} />
+          <a className="btn block" href={href('/compte/tous')}>Toutes les opérations</a>
+        </>
+      )}
+
+      {sheet?.type === 'budgets' && <BudgetSheet budgets={budgets} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'category' && <CategorySheet cat={sheet.item} month={month} txs={scoped} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'recurring' && <RecurringSheet item={sheet.item || null} accounts={visible} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'plan' && <PlanSheet plan={sheet.item || null} onClose={() => setSheet(null)} />}
     </main>
+  );
+}
+
+/** Où part l'argent : les 5 marchands les plus coûteux du mois */
+function TopMerchants({ list }) {
+  const map = new Map();
+  for (const t of list) if (t.amount < 0 && !bankCat(t.category).neutral) {
+    const m = map.get(t.label) || { label: t.label, total: 0, n: 0, category: t.category };
+    m.total -= t.amount; m.n += 1; map.set(t.label, m);
+  }
+  const top = [...map.values()].sort((a, b) => b.total - a.total).slice(0, 5);
+  if (!top.length) return null;
+  return (
+    <section className="stack" style={{ gap: 8 }}>
+      <h2 className="caps">Là où part le plus</h2>
+      <div className="card-rows">
+        {top.map((m) => (
+          <div key={m.label} className="item-row" style={{ gap: 12 }}>
+            <span className="cat-ico lg" aria-hidden="true"><Icon name={bankCat(m.category).icon} size={17} /></span>
+            <span className="grow" style={{ minWidth: 0 }}>
+              <span className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{m.label}</span>
+              <span className="muted small">{m.n} opération{m.n > 1 ? 's' : ''}</span>
+            </span>
+            <b className="tx-amount">{money(m.total, 'EUR', true)}</b>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

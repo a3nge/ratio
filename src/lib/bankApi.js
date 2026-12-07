@@ -46,6 +46,10 @@ export async function connectBank(bank, connection = null) {
     await insertMany('bank_accounts', d.accounts);
     await insertMany('bank_transactions', d.transactions);
     if (!getState().bank_budgets.length) await insertMany('bank_budgets', DEMO_BUDGETS);
+    if (!getState().bank_plans.length) {
+      const d = new Date(); d.setDate(d.getDate() + 13);
+      await insertMany('bank_plans', [{ label: 'Cadeaux de Noël', amount: -250, date: d.toISOString().slice(0, 10), active: true }]);
+    }
     toast(`${bank.name} est relié (comptes fictifs de démonstration).`);
     go('/comptes');
     return;

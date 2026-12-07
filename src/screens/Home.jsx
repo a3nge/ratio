@@ -6,16 +6,13 @@ import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/d
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
 import { Icon, Grain } from '../components/ui.jsx';
 import { useBank, WALLET } from './Bank.jsx';
-import { detectRecurring, leftToLive, money } from '../lib/bank.js';
+import { leftToLive, money } from '../lib/bank.js';
 
 /** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
 function BankCard() {
-  const { accounts, txs, available } = useBank();
+  const { accounts, available, regular, plans } = useBank();
   const visible = accounts.filter((a) => !a.hidden);
-  const ltl = useMemo(() => {
-    const ids = new Set(visible.map((a) => a.id));
-    return leftToLive(visible, detectRecurring(txs.filter((t) => ids.has(t.account_id))));
-  }, [visible, txs]);
+  const ltl = useMemo(() => leftToLive(visible, regular.items, new Date(), plans), [visible, regular, plans]);
   if (!available) return null;
   if (!accounts.length) {
     return (

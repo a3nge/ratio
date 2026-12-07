@@ -146,6 +146,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **C. Dans Ratio** : sur l'accueil, touche **Connecter ma banque**, choisis ta banque et valide dans son application. L'onglet **Menus** devient **Comptes** (les menus restent sur l'accueil). L'accès se renouvelle au plus tous les 180 jours : Ratio te propose « Renouveler » quand l'échéance approche.
 
+**D. Charges et prévisions** : dans **SQL Editor → New query**, colle `supabase/migrations/016_charges_previsions.sql` et clique sur **Run**. Il permet de corriger ou d'ajouter des charges régulières et de prévoir des dépenses (hypothèses).
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

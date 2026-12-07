@@ -158,7 +158,7 @@ export const money = (n, cur = 'EUR', round = false) => {
   if (cur !== 'EUR') return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: cur }).format(n);
   return (round ? fmt0 : fmt).format(n);
 };
-export const signed = (n) => (n > 0 ? '+' : '') + money(n);
+export const signed = (n, round = false) => (n > 0 ? '+' : '') + money(n, 'EUR', round);
 
 /* ---------- Dates ---------- */
 export const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -239,18 +239,23 @@ export function detectRecurring(txs, now = new Date()) {
  * Solde des comptes courants − prélèvements récurrents encore attendus avant le prochain revenu.
  * Renvoie aussi le nombre de jours jusque-là et le montant par jour.
  */
-export function leftToLive(accounts, recurring, now = new Date()) {
+export function leftToLive(accounts, recurring, now = new Date(), plans = []) {
   const current = accounts.filter((a) => !a.hidden && !isSavings(a));
   const balance = current.reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const ids = new Set(current.map((a) => a.id));
   const today = ymdOf(now);
-  const nextIncome = recurring.filter((r) => r.income && r.category === 'revenus' && r.next >= today && ids.has(r.account_id)).sort((a, b) => a.next.localeCompare(b.next))[0];
+  const mine = (r) => r.manual || !r.account_id || ids.has(r.account_id);
+  // Prochain revenu de référence : un salaire ou revenu principal (pas un remboursement)
+  const salary = (r) => r.income && r.category === 'revenus';
+  const nextIncome = recurring.filter((r) => salary(r) && r.next >= today && mine(r)).sort((a, b) => a.next.localeCompare(b.next))[0];
   const until = nextIncome ? nextIncome.next : ymdOf(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-  const upcoming = recurring.filter((r) => !r.income && r.next >= today && r.next <= until && ids.has(r.account_id));
+  const upcoming = recurring.filter((r) => !r.income && r.next >= today && r.next <= until && mine(r));
+  const planned = plans.filter((p) => p.active && p.date >= today && p.date <= until);
   const due = upcoming.reduce((s, r) => s - r.amount, 0);
-  const left = balance - due;
+  const plannedSum = planned.reduce((s, p) => s + Number(p.amount), 0);
+  const left = balance - due + plannedSum;
   const days = Math.max(1, Math.round((Date.parse(until) - Date.parse(today)) / 86400000));
-  return { balance, due, left, until, days, perDay: left / days, upcoming, nextIncome };
+  return { balance, due, planned: plannedSum, left, until, days, perDay: left / days, upcoming, plannedList: planned, nextIncome };
 }
 
 /* ---------- Enveloppes ---------- */
@@ -264,4 +269,103 @@ export function envelopes(budgets, stats, now = new Date()) {
     const tone = ratio > 1 ? 'over' : ratio > elapsed + 0.1 ? 'fast' : 'ok';
     return { ...b, amount: Number(b.amount), spent, left: Number(b.amount) - spent, ratio, tone };
   }).sort((a, b) => b.ratio - a.ratio);
+}
+
+/* ---------- Charges régulières : détection + corrections + ajouts manuels ---------- */
+export const RECUR_KINDS = [
+  { id: 'abonnement', label: 'Abonnements', one: 'Abonnement' },
+  { id: 'charge', label: 'Charges fixes', one: 'Charge fixe' },
+  { id: 'revenu', label: 'Revenus réguliers', one: 'Revenu' },
+];
+const defaultKind = (r) => (r.amount > 0 ? 'revenu' : r.category === 'abonnements' ? 'abonnement' : 'charge');
+
+function nextDate(day, doneThisMonth, now) {
+  const y = now.getFullYear(), m = now.getMonth();
+  const clamp = (yy, mm) => Math.min(day, new Date(yy, mm + 1, 0).getDate());
+  return doneThisMonth ? new Date(y, m + 1, clamp(y, m + 1)) : new Date(y, m, clamp(y, m));
+}
+
+/**
+ * Liste finale des charges et revenus réguliers : détection automatique, corrigée par tes réglages
+ * (nom, montant, jour, type, « pas régulier »), plus tes ajouts manuels.
+ */
+export function regularItems(txs, overrides = [], now = new Date()) {
+  const detected = detectRecurring(txs, now);
+  const byKey = new Map(overrides.filter((o) => o.key).map((o) => [o.key, o]));
+  const month = monthOf(now);
+  const items = [], ignored = [];
+  for (const r of detected) {
+    const o = byKey.get(r.key);
+    if (o?.ignored) { ignored.push({ ...r, override: o }); continue; }
+    const day = o?.day || r.day;
+    const it = { ...r, label: o?.label || r.label, amount: o?.amount != null ? Number(o.amount) : r.amount, day, override: o || null };
+    it.kind = o?.kind || defaultKind(it);
+    it.income = it.amount > 0;
+    it.next = ymdOf(nextDate(day, it.done, now));
+    items.push(it);
+  }
+  for (const o of overrides.filter((x) => x.manual && !x.ignored)) {
+    const amount = Number(o.amount) || 0;
+    const k = merchantKey(o.label);
+    const done = txs.some((t) => t.status === 'BOOK' && monthKey(t.booking_date) === month && Math.sign(t.amount) === Math.sign(amount)
+      && (t.key === k || Math.abs(Math.abs(t.amount) - Math.abs(amount)) <= Math.max(1, Math.abs(amount) * 0.03) && Math.abs(Number(t.booking_date.slice(8, 10)) - (o.day || 1)) <= 3));
+    items.push({
+      key: 'manuel:' + o.id, label: o.label, amount, day: o.day || 1, category: amount > 0 ? 'revenus' : 'autres', account_id: o.account_id,
+      done, next: ymdOf(nextDate(o.day || 1, done, now)), income: amount > 0, kind: o.kind || (amount > 0 ? 'revenu' : 'charge'), override: o, manual: true,
+    });
+  }
+  return { items: items.sort((a, b) => a.day - b.day), ignored };
+}
+
+/** Totaux mensuels et annuels par type */
+export function regularTotals(items) {
+  const sum = (k) => items.filter((i) => i.kind === k).reduce((s, i) => s + Math.abs(i.amount), 0);
+  const t = { abonnement: sum('abonnement'), charge: sum('charge'), revenu: sum('revenu') };
+  return { ...t, sorties: t.abonnement + t.charge, resteApresCharges: t.revenu - t.abonnement - t.charge };
+}
+
+/** Dépenses courantes habituelles par jour (hors charges régulières), sur les 90 derniers jours */
+export function usualDailySpending(txs, items, now = new Date()) {
+  const keys = new Set(items.map((i) => i.key.replace(/[+-]$/, '')));
+  const since = ymdOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 90));
+  const total = txs.filter((t) => t.status === 'BOOK' && t.booking_date >= since && isExpense(t) && !keys.has(t.key))
+    .reduce((s, t) => s - t.amount, 0);
+  return total / 90;
+}
+
+/**
+ * Prévision du solde des comptes courants, jour par jour jusqu'à `until` :
+ * solde actuel + revenus et charges réguliers attendus + dépenses prévues actives
+ * − (si l'hypothèse est cochée) les dépenses courantes habituelles.
+ */
+export function forecast({ accounts, items, plans = [], perDay = 0, until, now = new Date() }) {
+  const current = accounts.filter((a) => !a.hidden && !isSavings(a));
+  const ids = new Set(current.map((a) => a.id));
+  const start = current.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(until + 'T00:00:00');
+  const events = [];
+  for (const it of items) {
+    if (it.account_id && !ids.has(it.account_id) && !it.manual) continue;
+    let d = new Date(it.next + 'T00:00:00');
+    while (d <= end) {
+      if (d > today || (d.getTime() === today.getTime() && !it.done)) events.push({ date: ymdOf(d), amount: it.amount, label: it.label, kind: it.kind });
+      d = new Date(d.getFullYear(), d.getMonth() + 1, Math.min(it.day, new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate()));
+    }
+  }
+  for (const p of plans.filter((x) => x.active)) {
+    if (p.date >= ymdOf(today) && p.date <= until) events.push({ date: p.date, amount: Number(p.amount), label: p.label, kind: 'prevu', plan: p.id });
+  }
+  events.sort((a, b) => a.date.localeCompare(b.date));
+  const series = [];
+  let v = start, low = { value: start, date: ymdOf(today) };
+  for (let d = new Date(today), i = 0; d <= end; d.setDate(d.getDate() + 1), i++) {
+    const key = ymdOf(d);
+    if (i > 0) v -= perDay;
+    for (const e of events) if (e.date === key) v += e.amount;
+    const value = Math.round(v * 100) / 100;
+    series.push({ date: key, value });
+    if (value < low.value) low = { value, date: key };
+  }
+  return { start, series, end: series.length ? series[series.length - 1].value : start, low, events };
 }

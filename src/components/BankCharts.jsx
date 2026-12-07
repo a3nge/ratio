@@ -25,7 +25,7 @@ export function Sparkline({ series, width = 96, height = 30, color = 'var(--pink
  * Évolution du solde : aire + ligne de 2 px, axe discret, réticule et info-bulle au survol ou au doigt.
  * Une seule série : le titre de la carte la nomme, pas de légende.
  */
-export function BalanceChart({ series, height = 170 }) {
+export function BalanceChart({ series, height = 170, projectedFrom = null, label = 'Évolution du solde' }) {
   const box = useRef(null);
   const [hover, setHover] = useState(null);
   const W = 600, H = height, pad = { t: 12, r: 8, b: 22, l: 8 };
@@ -38,13 +38,16 @@ export function BalanceChart({ series, height = 170 }) {
     min -= span * 0.08; max += span * 0.08;
     const x = (i) => pad.l + (i / (series.length - 1)) * (W - pad.l - pad.r);
     const y = (v) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
-    const line = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
-    const area = `${line} L${x(series.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`;
+    const pathOf = (from, to) => series.slice(from, to + 1).map((p, j) => `${j ? 'L' : 'M'}${x(from + j).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+    const k = projectedFrom == null ? series.length - 1 : Math.max(0, Math.min(projectedFrom, series.length - 1));
+    const line = pathOf(0, k);
+    const dashed = k < series.length - 1 ? pathOf(k, series.length - 1) : '';
+    const area = `${line} L${x(k)},${H - pad.b} L${x(0)},${H - pad.b} Z`;
     const zero = min < 0 && max > 0 ? y(0) : null;
     // Repères de début de mois
     const ticks = series.map((p, i) => (p.date.endsWith('-01') ? { i, label: MOIS[Number(p.date.slice(5, 7)) - 1] } : null)).filter(Boolean);
-    return { x, y, line, area, zero, ticks, min, max };
-  }, [series, H]);
+    return { x, y, line, dashed, area, zero, ticks, min, max, k };
+  }, [series, H, projectedFrom]);
   if (!geo) return <p className="muted small">Pas encore assez d’historique pour tracer le solde.</p>;
 
   function move(e) {
@@ -57,7 +60,7 @@ export function BalanceChart({ series, height = 170 }) {
   const first = series[0].value, last = series[series.length - 1].value;
   return (
     <div className="balance-chart" ref={box} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}
-      role="img" aria-label={`Évolution du solde sur ${series.length - 1} jours : de ${money(first)} à ${money(last)}`}>
+      role="img" aria-label={`${label} sur ${series.length - 1} jours : de ${money(first)} à ${money(last)}${projectedFrom != null ? ' (prévision en pointillés)' : ''}`}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={H} aria-hidden="true">
         <defs>
           <linearGradient id="bal-fill" x1="0" y1="0" x2="0" y2="1">
@@ -69,8 +72,11 @@ export function BalanceChart({ series, height = 170 }) {
         {geo.zero != null && <line x1={pad.l} x2={W - pad.r} y1={geo.zero} y2={geo.zero} stroke="var(--muted)" strokeDasharray="3 4" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
         <path d={geo.area} fill="url(#bal-fill)" />
         <path d={geo.line} fill="none" stroke="#FCCCDC" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {geo.dashed && <path d={geo.dashed} fill="none" stroke="#FCCCDC" strokeWidth="2" strokeDasharray="5 5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" opacity="0.85" />}
+        {projectedFrom != null && <line x1={geo.x(geo.k)} x2={geo.x(geo.k)} y1={pad.t} y2={H - pad.b} stroke="var(--muted)" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />}
         {h && <line x1={geo.x(hover)} x2={geo.x(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--text)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
       </svg>
+      {projectedFrom != null && <span className="axis-label today-label" style={{ left: `${(geo.x(geo.k) / W) * 100}%` }}>Aujourd’hui</span>}
       {geo.ticks.map((t) => (
         <span key={t.i} className="axis-label" style={{ left: `${(geo.x(t.i) / W) * 100}%` }}>{t.label}</span>
       ))}
@@ -78,7 +84,7 @@ export function BalanceChart({ series, height = 170 }) {
         <>
           <span className="chart-dot" style={{ left: `${(geo.x(hover) / W) * 100}%`, top: geo.y(h.value) }} />
           <span className="chart-tip" style={{ left: `clamp(60px, ${(geo.x(hover) / W) * 100}%, calc(100% - 60px))` }}>
-            <b>{money(h.value)}</b><span>{dayLabel(h.date)}</span>
+            <b>{money(h.value)}</b><span>{projectedFrom != null && hover > geo.k ? 'prévu · ' : ''}{dayLabel(h.date)}</span>
           </span>
         </>
       )}
@@ -90,7 +96,7 @@ export function BalanceChart({ series, height = 170 }) {
  * Dépenses par catégorie : barres horizontales d'une seule teinte (c'est la grandeur qui compte),
  * nom et icône à gauche, montant écrit au bout de chaque barre. Touchable pour voir le détail.
  */
-export function CategoryBars({ cats, total, onPick, limit = 7 }) {
+export function CategoryBars({ cats, total, onPick, limit = 7, prev = null }) {
   const shown = cats.slice(0, limit);
   const rest = cats.slice(limit);
   const rows = rest.length ? [...shown, { id: '_rest', total: rest.reduce((s, c) => s + c.total, 0), n: rest.length }] : shown;
@@ -107,6 +113,11 @@ export function CategoryBars({ cats, total, onPick, limit = 7 }) {
             <span className="cat-bar-head">
               <span className="cat-ico" aria-hidden="true"><Icon name={cat.icon} size={15} /></span>
               <span className="grow ellipsis">{cat.label}</span>
+              {prev && c.id !== '_rest' && (() => {
+                const before = prev.find((x) => x.id === c.id)?.total || 0;
+                const d = Math.round(c.total - before);
+                return Math.abs(d) >= 5 ? <span className={'bar-delta ' + (d > 0 ? 'up' : 'down')} title="par rapport au mois précédent">{d > 0 ? '+' : '−'}{money(Math.abs(d), 'EUR', true)}</span> : null;
+              })()}
               <b>{money(c.total, 'EUR', true)}</b>
             </span>
             <span className="cat-bar-track" aria-hidden="true"><i style={{ width: `${Math.max(2, (c.total / max) * 100)}%` }} /></span>

@@ -18,6 +18,7 @@ export default function Transaction({ id }) {
   const raw = useStore((s) => s.bank_transactions.find((t) => t.id === id));
   const t = txs.find((x) => x.id === id);
   const [always, setAlways] = useState(true);
+  const [renameAll, setRenameAll] = useState(true);
   const [label, setLabel] = useState(null);
   const [note, setNote] = useState(null);
 
@@ -41,15 +42,21 @@ export default function Transaction({ id }) {
       await update('bank_transactions', raw.id, { custom_category: cat });
     }
   }
-  async function saveLabel() {
-    const v = (label ?? '').trim();
-    if (label == null || v === t.label) return;
-    if (always && t.key) {
+  async function saveLabel(value = label) {
+    if (value == null) return;
+    const v = value.trim();
+    if (v === t.label) { setLabel(null); return; }
+    if (renameAll && same.length && t.key) {
+      // Renomme toutes les opérations de ce marchand (passées et futures)
       if (rule) await update('bank_rules', rule.id, { label: v || null });
       else await insert('bank_rules', { pattern: t.key, label: v || null });
+      if (raw.custom_label) await update('bank_transactions', raw.id, { custom_label: null });
     } else await update('bank_transactions', raw.id, { custom_label: v || null });
+    haptic();
+    toast(v ? `Renommé en « ${v} ».` : 'Nom de la banque rétabli.');
     setLabel(null);
   }
+  const renamed = t.label !== t.autoLabel;
 
   return (
     <main className="screen no-tabs" style={{ gap: 16 }}>
@@ -58,15 +65,24 @@ export default function Transaction({ id }) {
       <section className="view-card tx-hero">
         <span className="cat-ico xl" aria-hidden="true"><Icon name={c.icon} size={24} /></span>
         <b className={'tx-big' + (t.amount > 0 && !c.neutral ? ' plus' : '')}>{signed(t.amount)}</b>
-        <input className="tx-title" value={label ?? t.label} onChange={(e) => setLabel(e.target.value)} onBlur={saveLabel}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label="Libellé" />
+        <b className="tx-name">{t.label}</b>
         <span className="muted small">{t.status === 'PDNG' ? 'À venir · ' : ''}{longDate(t.booking_date)}</span>
         <span className="muted small">{acc ? `${acc.bank_name} · ${accountName(acc)}` : ''}</span>
       </section>
 
+      <section className="stack" style={{ gap: 8 }}>
+        <h2 className="caps">Nom de la dépense</h2>
+        <form className="name-edit" onSubmit={(e) => { e.preventDefault(); e.currentTarget.querySelector('input')?.blur(); }}>
+          <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={17} />
+          <input className="input" value={label ?? t.label} onChange={(e) => setLabel(e.target.value)} onBlur={() => saveLabel()} aria-label="Nom de la dépense" enterKeyHint="done" />
+        </form>
+        {same.length > 0 && <Toggle label={`Renommer aussi les ${same.length} autres opérations « ${t.autoLabel} »`} checked={renameAll} onChange={setRenameAll} />}
+        {renamed && <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => saveLabel('')}>Rétablir « {t.autoLabel} »</button>}
+      </section>
+
       <section className="stack" style={{ gap: 10 }}>
         <h2 className="caps">Catégorie</h2>
-        <Toggle label={same.length ? `Toujours pour « ${t.label} » (${same.length + 1} opérations)` : `Toujours pour « ${t.label} »`} checked={always} onChange={setAlways} />
+        <Toggle label={same.length ? `Appliquer à toutes les opérations « ${t.label} » (${same.length + 1})` : `Appliquer aussi aux prochaines « ${t.label} »`} checked={always} onChange={setAlways} />
         <div className="cat-grid" role="radiogroup" aria-label="Catégorie">
           {BANK_CATEGORIES.map((x) => (
             <button key={x.id} role="radio" aria-checked={t.category === x.id} className="cat-choice" onClick={() => setCategory(x.id)}>

@@ -4,7 +4,9 @@ import { balanceSeries, monthStats, money, signed, monthOf, shiftMonth, accountN
 import { BackButton, Icon, Grain, Toggle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { BalanceChart, CategoryBars } from '../components/BankCharts.jsx';
-import { useBank, TxRow, ago } from './Bank.jsx';
+import { useBank, TxRow, ago, accountColor, strokeOf } from './Bank.jsx';
+import { Swatches } from '../components/ui.jsx';
+import { inkFor } from '../lib/colors.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -29,6 +31,7 @@ function AccountSettings({ account, onClose }) {
         </div>
         <label className="field"><span className="field-label">Nom dans Ratio</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={account.name || 'Compte'} /></label>
+        <Swatches label="Couleur du compte" value={accountColor(account)} onChange={(c) => update('bank_accounts', account.id, { color: c })} />
         <Toggle label="Masquer des totaux et du reste à vivre" checked={account.hidden} onChange={(v) => update('bank_accounts', account.id, { hidden: v })} />
         <p className="muted small" style={{ margin: 0 }}>
           {account.bank_name}{account.iban ? ` · ${account.iban.replace(/(.{4})/g, '$1 ').trim()}` : ''}{account.product ? ` · ${account.product}` : ''}
@@ -76,9 +79,9 @@ export default function BankAccount({ id }) {
       </header>
 
       {account ? (
-        <section className="pop bank-total" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
-          <Grain blend="multiply" />
-          <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>{account.bank_name} · {isSavings(account) ? 'Épargne' : 'Compte courant'}</span>
+        <section className="pop bank-total" style={{ background: `radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, ${accountColor(account)} 62%)`, color: inkFor(accountColor(account)) }}>
+          <Grain blend={inkFor(accountColor(account)) === '#1A1214' ? 'multiply' : 'overlay'} />
+          <span className="caps" style={{ color: 'inherit', opacity: 0.75 }}>{account.bank_name} · {isSavings(account) ? 'Épargne' : 'Compte courant'}</span>
           <h1 style={{ fontSize: 24, margin: '4px 0 2px', position: 'relative' }}>{title}</h1>
           <b className="big-money">{money(Number(account.balance), account.currency)}</b>
           <span className="small" style={{ position: 'relative' }}>Solde mis à jour {ago(account.balance_at)}</span>
@@ -102,7 +105,7 @@ export default function BankAccount({ id }) {
           <span><span className="muted small">Dépensé</span><b>{money(stats.spent, 'EUR', true)}</b></span>
           <span><span className="muted small">Reçu</span><b className="plus">{money(stats.earned, 'EUR', true)}</b></span>
         </div>
-        <CategoryBars cats={stats.cats} total={stats.spent} onPick={(c) => { setCat(c); document.getElementById('ops')?.scrollIntoView({ behavior: 'smooth' }); }} />
+        <CategoryBars cats={stats.cats} total={stats.spent} prev={monthStats(scope, shiftMonth(month, -1)).cats} onPick={(c) => { setCat(c); document.getElementById('ops')?.scrollIntoView({ behavior: 'smooth' }); }} />
       </section>
 
       <section id="ops" className="stack" style={{ gap: 10 }}>
@@ -126,7 +129,7 @@ export default function BankAccount({ id }) {
                 <span className="muted small">{signed(Math.round(sum * 100) / 100)}</span>
               </div>
               <div className="card-rows">
-                {d.list.map((t) => <TxRow key={t.id} t={t} account={all ? accountName(accounts.find((a) => a.id === t.account_id) || {}) : null} />)}
+                {d.list.map((t) => <TxRow key={t.id} t={t} account={all ? accounts.find((a) => a.id === t.account_id) : null} />)}
               </div>
             </div>
           );
