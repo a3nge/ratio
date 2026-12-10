@@ -148,6 +148,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **D. Charges et prévisions** : dans **SQL Editor → New query**, colle `supabase/migrations/016_charges_previsions.sql` et clique sur **Run**. Il permet de corriger ou d'ajouter des charges régulières et de prévoir des dépenses (hypothèses).
 
+**E. Plan du mois** : dans **SQL Editor → New query**, colle `supabase/migrations/017_plan_du_mois.sql` et clique sur **Run**. Il active l'espace **Plan** des Comptes (brouillon par blocs, validation, suivi et alertes).
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

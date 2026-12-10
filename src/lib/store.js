@@ -2,11 +2,11 @@ import { useSyncExternalStore } from 'react';
 import { supabase, isDemo } from './supabase.js';
 import { demoData } from './demo.js';
 
-export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_rules', 'bank_budgets', 'bank_recurring', 'bank_plans'];
+export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_rules', 'bank_budgets', 'bank_recurring', 'bank_plans', 'bank_month_plans'];
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set(BANK_TABLES);
-const DEMO_KEY = 'ratio-demo-v10';
+const DEMO_KEY = 'ratio-demo-v11';
 
 let state = {
   ready: false,

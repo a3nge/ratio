@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
 import { useRoute, isRoot } from './lib/router.js';
@@ -19,9 +19,11 @@ import Menus from './screens/Menus.jsx';
 import Trips from './screens/Trips.jsx';
 import Trip from './screens/Trip.jsx';
 import Settings from './screens/Settings.jsx';
-import Bank from './screens/Bank.jsx';
-import BankAccount from './screens/BankAccount.jsx';
-import Transaction from './screens/Transaction.jsx';
+// Écrans bancaires chargés à la demande (allège l'ouverture de l'application)
+const Bank = lazy(() => import('./screens/Bank.jsx'));
+const BankAccount = lazy(() => import('./screens/BankAccount.jsx'));
+const Transaction = lazy(() => import('./screens/Transaction.jsx'));
+const Loading = () => <main className="screen"><p className="muted">Chargement…</p></main>;
 
 export default function App() {
   const session = useStore((s) => s.session);
@@ -61,9 +63,9 @@ export default function App() {
       case 'element': content = <ItemView key={parts[1]} id={parts[1]} />; tabs = false; break;
       case 'reglages': content = <Settings />; tabs = false; break;
       case 'menus': content = <Menus />; break;
-      case 'comptes': content = <Bank query={query} />; break;
-      case 'compte': content = <BankAccount key={parts[1]} id={parts[1]} />; tabs = false; break;
-      case 'operation': content = <Transaction key={parts[1]} id={parts[1]} />; tabs = false; break;
+      case 'comptes': content = <Suspense fallback={<Loading />}><Bank query={query} /></Suspense>; break;
+      case 'compte': content = <Suspense fallback={<Loading />}><BankAccount key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
+      case 'operation': content = <Suspense fallback={<Loading />}><Transaction key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;
       default: content = <Home />;

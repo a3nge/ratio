@@ -5,12 +5,13 @@ import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
 import { Icon, Grain } from '../components/ui.jsx';
-import { useBank, WALLET } from './Bank.jsx';
+import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { leftToLive, money } from '../lib/bank.js';
 
 /** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
 function BankCard() {
-  const { accounts, available, regular, plans } = useBank();
+  const { accounts, available, regular, plans, txs } = useBank();
+  const alerts = useCurrentPlanAlerts(txs.filter((t) => accounts.some((a) => a.id === t.account_id && !a.hidden)));
   const visible = accounts.filter((a) => !a.hidden);
   const ltl = useMemo(() => leftToLive(visible, regular.items, new Date(), plans), [visible, regular, plans]);
   if (!available) return null;
@@ -28,12 +29,13 @@ function BankCard() {
   }
   const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
   return (
-    <a className="bank-cta" href={href('/comptes')}>
+    <a className="bank-cta" href={href(alerts?.over.length ? '/comptes?vue=plan' : '/comptes')}>
       <span className="tile" style={{ background: 'linear-gradient(140deg,#E4DDD3,#FCCCDC)', color: '#1A1214' }}><Grain blend="multiply" /><span style={{ position: 'relative', display: 'flex' }}><Icon name={WALLET} size={22} /></span></span>
       <span className="grow" style={{ minWidth: 0 }}>
         <span className="muted small">Comptes · {money(total, 'EUR', true)}</span>
         <b style={{ display: 'block' }}>{money(ltl.left, 'EUR', true)} de reste à vivre</b>
         <span className="muted small">jusqu’au {new Date(ltl.until + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
+        {alerts?.over.length > 0 && <span className="small minus" style={{ display: 'block' }}>⚠ {alerts.over.map((o) => `${o.title} : +${money(o.over, 'EUR', true)}`).join(' · ')}</span>}
       </span>
       <Icon name="right" size={18} />
     </a>

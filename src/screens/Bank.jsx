@@ -12,50 +12,15 @@ import { Icon, Grain, BackButton, Toggle, Swatches } from '../components/ui.jsx'
 import { inkFor } from '../lib/colors.js';
 import Sheet from '../components/Sheet.jsx';
 import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
+import MonthPlan from '../components/MonthPlan.jsx';
+import { useBank, ago, accountColor, strokeOf, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
+export { useBank, ago, accountColor, strokeOf, WALLET };
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const monthName = (key) => { const [y, m] = key.split('-').map(Number); return `${MOIS[m - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; };
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const shortDate = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${MOIS_COURT[d.getMonth()]}`; };
-const ACCOUNT_COLORS = ['#FCCCDC', '#8DB051', '#E4DDD3', '#C76B86', '#C3D7A0', '#E8A3B8'];
-/** Couleur d'un compte (choisie, sinon une couleur par défaut selon sa place) */
-export const accountColor = (a) => a?.color || ACCOUNT_COLORS[(a?.position || 0) % ACCOUNT_COLORS.length];
-/** Couleur lisible sur fond sombre pour les tracés (les couleurs foncées passent au rose) */
-export const strokeOf = (c) => (inkFor(c) === '#1A1214' ? c : '#FCCCDC');
-export const WALLET = 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01';
 
-/** Il y a combien de temps */
-export function ago(iso) {
-  if (!iso) return 'jamais';
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  if (m < 2) return 'à l’instant';
-  if (m < 60) return `il y a ${m} min`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `il y a ${h} h`;
-  const d = Math.round(h / 24);
-  return `il y a ${d} jour${d > 1 ? 's' : ''}`;
-}
-
-/** Données bancaires préparées (libellés, catégories, virements internes) */
-export function useBank() {
-  const connections = useStore((s) => s.bank_connections);
-  const accounts = useStore((s) => s.bank_accounts);
-  const transactions = useStore((s) => s.bank_transactions);
-  const rules = useStore((s) => s.bank_rules);
-  const budgets = useStore((s) => s.bank_budgets);
-  const available = useStore((s) => s.bankAvailable);
-  const overrides = useStore((s) => s.bank_recurring);
-  const plans = useStore((s) => s.bank_plans);
-  const txs = useMemo(() => prepare(transactions, accounts, rules)
-    .sort((a, b) => b.booking_date.localeCompare(a.booking_date) || (a.status === 'PDNG' ? -1 : 1)), [transactions, accounts, rules]);
-  const sortedAccounts = useMemo(() => [...accounts].sort((a, b) => a.position - b.position), [accounts]);
-  // Charges et revenus réguliers des comptes suivis (non masqués)
-  const regular = useMemo(() => {
-    const ids = new Set(sortedAccounts.filter((a) => !a.hidden).map((a) => a.id));
-    return regularItems(txs.filter((t) => ids.has(t.account_id)), overrides);
-  }, [txs, sortedAccounts, overrides]);
-  return { connections, accounts: sortedAccounts, txs, rules, budgets, available, overrides, plans, regular };
-}
 
 /* ---------- Connexion d'une banque ---------- */
 function Connect({ renew = null, onCancel, onDone }) {
@@ -364,6 +329,7 @@ function RegularRow({ r, onClick }) {
 
 const TABS = [
   { id: 'resume', label: 'Résumé' },
+  { id: 'plan', label: 'Plan' },
   { id: 'prevoir', label: 'Prévoir' },
   { id: 'charges', label: 'Charges' },
   { id: 'depenses', label: 'Dépenses' },
@@ -430,6 +396,7 @@ export default function Bank({ query }) {
   const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const savings = visible.filter(isSavings).reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const lastSync = active.map((c) => c.last_sync_at).filter(Boolean).sort().pop();
+  const planAlerts = useCurrentPlanAlerts(scoped);
 
   if (!available) {
     return (
@@ -483,6 +450,13 @@ export default function Bank({ query }) {
             <span className="small">{savings ? `dont ${money(savings, 'EUR', true)} d’épargne · ` : ''}mis à jour {ago(lastSync)}</span>
           </section>
 
+          {planAlerts?.over.length > 0 && (
+            <button className="plan-alert compact" onClick={() => setTab('plan')}>
+              <b><Icon name="M12 8v5M12 16h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={16} />
+                {planAlerts.over.map((o) => `${o.title} dépasse de ${money(o.over, 'EUR', true)}`).join(' · ')}</b>
+              <span>Voir où faire une concession pour garder ton reste à vivre →</span>
+            </button>
+          )}
           <section className="view-card stack" style={{ gap: 12 }}>
             <button className="ltl-main" onClick={() => setTab('prevoir')}>
               <span className="muted small">Reste à vivre jusqu’au {shortDate(ltl.until)}</span>
@@ -559,6 +533,9 @@ export default function Bank({ query }) {
           </section>
         </>
       )}
+
+      {/* ---------- Plan du mois ---------- */}
+      {tab === 'plan' && <MonthPlan regular={items} plans={plans} txs={scoped} />}
 
       {/* ---------- Prévoir ---------- */}
       {tab === 'prevoir' && (

@@ -4,7 +4,7 @@ import { money, signed, accountName, bankCat, BANK_CATEGORIES } from '../lib/ban
 import { haptic } from '../lib/haptics.js';
 import { BackButton, Icon, Toggle } from '../components/ui.jsx';
 import { href } from '../lib/router.js';
-import { useBank } from './Bank.jsx';
+import { useBank } from '../lib/bankData.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const longDate = (iso) => { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };

@@ -1,7 +1,7 @@
 /* Ratio — actions bancaires : liste des banques, connexion, retour de la banque, actualisation, déconnexion.
    En mode démo, tout est simulé avec des données fictives. */
 import { isDemo, supabase } from './supabase.js';
-import { getState, insertMany, removeWhere, reloadBank, toast } from './store.js';
+import { getState, insertMany, removeWhere, reloadBank, toast, update } from './store.js';
 import { go } from './router.js';
 import { DEMO_BANKS, DEMO_BUDGETS, demoBank } from './bankDemo.js';
 
@@ -36,7 +36,6 @@ export async function connectBank(bank, connection = null) {
   if (isDemo) {
     const uid = () => crypto.randomUUID();
     if (connection) {
-      const { update } = await import('./store.js');
       await update('bank_connections', connection.id, { status: 'active', valid_until: new Date(Date.now() + 179 * 86400000).toISOString(), last_error: null });
       toast('Accès renouvelé pour 180 jours (démo).');
       return;
@@ -88,7 +87,6 @@ let syncing = null;
 /** Actualise les comptes (toutes les banques ou une seule) */
 export async function syncBanks(connectionId = null) {
   if (isDemo) {
-    const { update } = await import('./store.js');
     for (const c of getState().bank_connections) await update('bank_connections', c.id, { last_sync_at: new Date().toISOString() });
     return { results: [] };
   }

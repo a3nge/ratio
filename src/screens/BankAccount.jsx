@@ -4,7 +4,8 @@ import { balanceSeries, monthStats, money, signed, monthOf, shiftMonth, accountN
 import { BackButton, Icon, Grain, Toggle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { BalanceChart, CategoryBars } from '../components/BankCharts.jsx';
-import { useBank, TxRow, ago, accountColor, strokeOf } from './Bank.jsx';
+import { TxRow } from './Bank.jsx';
+import { useBank, ago, accountColor, strokeOf } from '../lib/bankData.js';
 import { Swatches } from '../components/ui.jsx';
 import { inkFor } from '../lib/colors.js';
 
