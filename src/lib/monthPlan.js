@@ -1,6 +1,6 @@
 /* Ratio — plan du mois : un brouillon de revenus et de blocs de dépenses, sans effet sur les comptes.
    Une fois validé pour un mois, il sert de référence : réel contre prévu, et alertes de dépassement. */
-import { isExpense, isIncome, monthKey, monthOf } from './bank.js';
+import { isExpense, isIncome, monthKey, ymdOf } from './bank.js';
 
 /* Couleurs des blocs (palette vérifiée : distinctes, y compris pour les daltonismes, sur fond sombre).
    Ordre fixe : abonnements, charges fixes, ponctuelles, reste à vivre, puis deux blocs perso.
@@ -56,6 +56,19 @@ export function copyPlan(data) {
   };
 }
 
+/* ---------- Période couverte par un plan ---------- */
+/** Fin d'une période d'un mois qui commence à `start` (veille du même jour le mois suivant) */
+export function periodEnd(start) {
+  const [y, m, d] = start.split('-').map(Number);
+  const dim = new Date(y, m + 1, 0).getDate(); // jours du mois suivant
+  return ymdOf(new Date(y, m, Math.min(d, dim) - 1));
+}
+/** Période d'un plan : du 1er du mois par défaut, ou à partir de la date choisie à la validation */
+export function periodOf(plan) {
+  const start = plan?.data?.period?.start || `${plan.month}-01`;
+  return { start, end: periodEnd(start), custom: !!plan?.data?.period?.start && !plan.data.period.start.endsWith('-01') };
+}
+
 const sum = (list) => list.reduce((s, i) => s + (Number(i.amount) || 0), 0);
 
 /**
@@ -77,8 +90,10 @@ export function planTotals(data) {
  * Réel du mois : chaque dépense va dans le bloc dont une ligne correspond au même marchand,
  * sinon dans le bloc qui suit sa catégorie ; le reste est de la « vie courante », prise sur le reste à vivre.
  */
-export function planActuals(data, txs, month, now = new Date()) {
-  const inMonth = txs.filter((t) => (t.status === 'BOOK' && monthKey(t.booking_date) === month) || (t.status === 'PDNG' && month === monthOf(now)));
+export function planActuals(data, txs, period, now = new Date()) {
+  const today = ymdOf(now);
+  const live = today >= period.start && today <= period.end;
+  const inMonth = txs.filter((t) => (t.status === 'BOOK' && t.booking_date >= period.start && t.booking_date <= period.end) || (t.status === 'PDNG' && live));
   const byKey = new Map();
   const byCat = new Map();
   for (const b of data.blocks) {
@@ -117,11 +132,11 @@ export const itemActual = (it, actual, income = false) => (it.ref ? (income ? ac
  * Alertes d'un plan validé : blocs qui dépassent leur budget, et où faire la concession
  * pour garder le reste à vivre prévu (marges des autres blocs, puis vie courante).
  */
-export function planAlerts(data, actual, now = new Date(), month = monthOf(now)) {
+export function planAlerts(data, actual, now = new Date(), period) {
   const totals = planTotals(data);
-  const [y, m] = month.split('-').map(Number);
-  const dim = new Date(y, m, 0).getDate();
-  const elapsed = month < monthOf(now) ? 1 : month > monthOf(now) ? 0 : now.getDate() / dim;
+  // Part de la période écoulée (aujourd'hui compris)
+  const day = 86400000, t0 = Date.parse(period.start + 'T00:00:00'), t1 = Date.parse(period.end + 'T00:00:00') + day;
+  const elapsed = Math.min(1, Math.max(0, (Date.parse(ymdOf(now) + 'T00:00:00') + day - t0) / (t1 - t0)));
   const rows = data.blocks.map((b) => {
     const t = totals.blocks.find((x) => x.id === b.id);
     const slot = actual.blocks[b.id] || { spent: 0, txs: [] };

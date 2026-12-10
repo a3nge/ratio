@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
-import { money, monthOf, shiftMonth, bankCat, SPENDING } from '../lib/bank.js';
+import { money, monthOf, shiftMonth, SPENDING, ymdOf } from '../lib/bank.js';
 import {
   PLAN_COLORS, OTHER_COLOR, THEMES, blockColors, newBlock, newItem, emptyPlan, prefilledPlan, copyPlan,
-  planTotals, planActuals, planAlerts, itemActual,
+  planTotals, planActuals, planAlerts, itemActual, periodOf, periodEnd,
 } from '../lib/monthPlan.js';
 import { haptic } from '../lib/haptics.js';
 import { Icon } from './ui.jsx';
@@ -14,6 +14,63 @@ const monthLabel = (m) => { const [y, mo] = m.split('-').map(Number); return `${
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const GRIP = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 const eur = (n) => money(n, 'EUR', true);
+const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const dayLabel = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${d === 1 ? '1er' : d} ${MOIS_COURT[m - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; };
+const periodLabel = (p) => `du ${dayLabel(p.start)} au ${dayLabel(p.end)}`;
+
+/* ---------- Validation : à partir du 1er du mois ou d'une date choisie ---------- */
+function ValidateSheet({ month, regular, current, others = [], onValidate, onClose }) {
+  const first = `${month}-01`;
+  // Jour de paie : le revenu habituel le plus important. Payé en fin de mois → il finance le mois suivant
+  const pay = [...regular].filter((r) => r.kind === 'revenu').sort((a, b) => b.amount - a.amount)[0];
+  const payDate = pay ? (() => {
+    const [y, m] = month.split('-').map(Number);
+    const base = pay.day >= 15 ? new Date(y, m - 2, 1) : new Date(y, m - 1, 1);
+    const dim = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    return ymdOf(new Date(base.getFullYear(), base.getMonth(), Math.min(pay.day, dim)));
+  })() : null;
+  const [mode, setMode] = useState(current && current !== first ? (current === payDate ? 'paie' : 'date') : 'debut');
+  const [date, setDate] = useState(current && current !== first ? current : payDate || first);
+  const start = mode === 'debut' ? first : mode === 'paie' ? payDate : date;
+  return (
+    <Sheet title="Valider le plan" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="between">
+          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>À partir de quand ?</b>
+          <span style={{ width: 60 }} />
+        </div>
+        <div className="period-options" role="radiogroup" aria-label="Début de la période">
+          <button role="radio" aria-checked={mode === 'debut'} onClick={() => setMode('debut')}>
+            <b>Début du mois</b><span>{periodLabel({ start: first, end: periodEnd(first) })}</span>
+          </button>
+          {payDate && (
+            <button role="radio" aria-checked={mode === 'paie'} onClick={() => setMode('paie')}>
+              <b>Jour de paie · {pay.label}</b><span>{periodLabel({ start: payDate, end: periodEnd(payDate) })}</span>
+            </button>
+          )}
+          <button role="radio" aria-checked={mode === 'date'} onClick={() => setMode('date')}>
+            <b>Une date choisie</b>
+            <span>{mode === 'date' && date ? periodLabel({ start: date, end: periodEnd(date) }) : 'le plan couvre un mois à partir de ce jour'}</span>
+          </button>
+        </div>
+        {mode === 'date' && (
+          <label className="field"><span className="field-label">Premier jour du plan</span>
+            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        )}
+        {start && (() => {
+          const end = periodEnd(start);
+          const clash = others.find((o) => { const pr = periodOf(o); return start <= pr.end && end >= pr.start; });
+          return clash ? <p className="small minus" style={{ margin: 0 }}>Cette période chevauche le plan de {monthLabel(clash.month)} ({periodLabel(periodOf(clash))}) : pendant les jours communs, c’est le plan qui commence le plus tôt qui sert au suivi.</p> : null;
+        })()}
+        <button className="btn primary block" disabled={!start} onClick={() => { onValidate(start); onClose(); }}>
+          <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />Valider {start ? periodLabel({ start, end: periodEnd(start) }) : ''}
+        </button>
+        <p className="muted small" style={{ margin: 0 }}>Le suivi et les alertes compareront ton plan aux opérations de cette période.</p>
+      </div>
+    </Sheet>
+  );
+}
 
 /* ---------- Glisser-déposer : lignes entre zones, blocs entre eux ---------- */
 function useBoard(onMoveItem, onMoveBlock) {
@@ -259,8 +316,9 @@ function FlowBar({ data, totals, colors }) {
 }
 
 /* ---------- Suivi d'un plan validé ---------- */
-function Tracking({ data, actual, alerts, colors, month }) {
-  const now = new Date();
+function Tracking({ actual, alerts, colors, period }) {
+  const today = ymdOf(new Date());
+  const live = today >= period.start && today <= period.end;
   const lifeRatio = alerts.life.planned > 0 ? alerts.life.spent / alerts.life.planned : 0;
   return (
     <section className="stack" style={{ gap: 10 }}>
@@ -279,17 +337,17 @@ function Tracking({ data, actual, alerts, colors, month }) {
       <div className="view-card stack" style={{ gap: 12 }}>
         <div className="between" style={{ alignItems: 'flex-end' }}>
           <span>
-            <span className="muted small">Reste à vivre de {monthLabel(month)}</span>
+            <span className="muted small">Reste à vivre {periodLabel(period)}</span>
             <b className={'ltl-amount' + (alerts.life.left < 0 ? ' neg' : '')}>{eur(alerts.life.left)}</b>
             <span className="muted small">sur {eur(alerts.life.planned)} prévus · {eur(alerts.life.spent)} dépensés en vie courante</span>
           </span>
         </div>
         <span className={'pace-track ' + alerts.life.tone} aria-hidden="true">
           <i style={{ width: `${Math.min(100, lifeRatio * 100)}%` }} />
-          {month === monthOf(now) && <em style={{ left: `${Math.min(100, alerts.elapsed * 100)}%` }} />}
+          {live && <em style={{ left: `${Math.min(100, alerts.elapsed * 100)}%` }} />}
         </span>
         <span className="small env-text" style={{ color: alerts.life.tone === 'ok' ? 'var(--muted)' : '#F2A7B5' }}>
-          {alerts.life.tone === 'over' ? 'Reste à vivre dépassé' : alerts.life.tone === 'fast' ? 'Rythme plus rapide que prévu pour ce stade du mois' : month === monthOf(now) ? 'Dans le rythme prévu (le trait marque aujourd’hui)' : 'Mois terminé'}
+          {alerts.life.tone === 'over' ? 'Reste à vivre dépassé' : alerts.life.tone === 'fast' ? 'Rythme plus rapide que prévu pour ce stade de la période' : live ? 'Dans le rythme prévu (le trait marque aujourd’hui)' : 'Période terminée'}
         </span>
       </div>
       <div className="view-card stack" style={{ gap: 14 }}>
@@ -325,7 +383,12 @@ export default function MonthPlan({ regular, plans, txs }) {
   const all = useStore((s) => s.bank_month_plans);
   const now = new Date();
   const current = monthOf(now);
-  const [month, setMonth] = useState(() => (all.some((p) => p.month === current && p.status === 'validated') ? current : shiftMonth(current, 1)));
+  const today = ymdOf(now);
+  const [month, setMonth] = useState(() => {
+    // Plan validé en cours (sa période contient aujourd'hui), sinon le mois prochain
+    const live = all.find((p) => p.status === 'validated' && p.data?.blocks && (() => { const pr = periodOf(p); return today >= pr.start && today <= pr.end; })());
+    return live ? live.month : shiftMonth(current, 1);
+  });
   const [sheet, setSheet] = useState(null);
   const [editing, setEditing] = useState(false);
   const plan = all.find((p) => p.month === month);
@@ -334,9 +397,10 @@ export default function MonthPlan({ regular, plans, txs }) {
   const locked = plan?.status === 'validated' && !editing;
   const totals = useMemo(() => (data ? planTotals(data) : null), [data]);
   const colors = useMemo(() => (data ? blockColors(data.blocks) : {}), [data]);
-  const tracking = plan?.status === 'validated' && month <= current;
-  const actual = useMemo(() => (tracking ? planActuals(data, txs, month) : null), [tracking, data, txs, month]);
-  const alerts = useMemo(() => (tracking ? planAlerts(data, actual, now, month) : null), [tracking, data, actual, month]); // eslint-disable-line
+  const period = plan ? periodOf(plan) : null;
+  const tracking = plan?.status === 'validated' && !!data && today >= period.start;
+  const actual = useMemo(() => (tracking ? planActuals(data, txs, period) : null), [tracking, data, txs, period?.start]); // eslint-disable-line
+  const alerts = useMemo(() => (tracking ? planAlerts(data, actual, now, period) : null), [tracking, data, actual, period?.start]); // eslint-disable-line
   useEffect(() => setEditing(false), [month]);
 
   const save = (next) => update('bank_month_plans', plan.id, { data: next });
@@ -401,7 +465,7 @@ export default function MonthPlan({ regular, plans, txs }) {
         <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="left" size={18} /></button>
         <span className="stack" style={{ alignItems: 'center', gap: 0 }}>
           <h2 style={{ fontSize: 19, margin: 0 }}>Plan de {monthLabel(month)}</h2>
-          <span className="muted small">{[tag, plan ? (plan.status === 'validated' ? 'validé' : 'brouillon') : ''].filter(Boolean).join(' · ')}</span>
+          <span className="muted small">{[tag, plan ? (plan.status === 'validated' ? `validé ${periodLabel(period)}` : 'brouillon') : ''].filter(Boolean).join(' · ')}</span>
         </span>
         <button className="icon-btn ghost sm" aria-label="Mois suivant" onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="right" size={18} /></button>
       </div>
@@ -417,7 +481,7 @@ export default function MonthPlan({ regular, plans, txs }) {
 
       {plan && data && (
         <>
-          {tracking && <Tracking data={data} actual={actual} alerts={alerts} colors={colors} month={month} />}
+          {tracking && <Tracking actual={actual} alerts={alerts} colors={colors} period={period} />}
 
           <section className="view-card stack" style={{ gap: 10 }}>
             <span className="muted small">Reste à vivre prévu</span>
@@ -498,16 +562,17 @@ export default function MonthPlan({ regular, plans, txs }) {
 
           {plan.status === 'draft' ? (
             <div className="stack" style={{ gap: 8 }}>
-              <button className="btn primary block" onClick={() => { update('bank_month_plans', plan.id, { status: 'validated', validated_at: new Date().toISOString() }); haptic(); toast(`Plan de ${monthLabel(month)} validé : il sert maintenant de référence.`); }}>
-                <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />Valider pour {monthLabel(month)}
+              <button className="btn primary block" onClick={() => setSheet({ type: 'validate' })}>
+                <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />Valider le plan…
               </button>
               <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={() => { if (window.confirm('Supprimer ce brouillon ?')) remove('bank_month_plans', plan.id); }}>Supprimer le brouillon</button>
             </div>
           ) : (
             <div className="stack" style={{ gap: 8 }}>
               <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>
-                Validé le {new Date(plan.validated_at || plan.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.
-                {month > current ? ` Le suivi commencera le 1er ${MOIS[Number(month.slice(5)) - 1]}.` : ''}
+                Validé le {new Date(plan.validated_at || plan.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} pour la période {periodLabel(period)}.
+                {today < period.start ? ` Le suivi commencera le ${dayLabel(period.start).replace(/\.$/, '')}.` : ''}{' '}
+                <button className="link" style={{ display: 'inline', minHeight: 0, padding: 0 }} onClick={() => setSheet({ type: 'validate' })}>Changer la période</button>
               </p>
               {locked
                 ? <button className="btn block" onClick={() => setEditing(true)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Ajuster le plan</button>
@@ -533,6 +598,16 @@ export default function MonthPlan({ regular, plans, txs }) {
             onMove={(to) => { if (block && to !== block.id) moveItem(sheet.zone, sheet.it.id, to, 999); }} />
         );
       })()}
+      {sheet?.type === 'validate' && (
+        <ValidateSheet month={month} regular={regular} current={plan?.data?.period?.start || null} onClose={() => setSheet(null)}
+          others={all.filter((o) => o.id !== plan.id && o.status === 'validated' && o.data?.blocks)}
+          onValidate={(start) => {
+            const wasValid = plan.status === 'validated';
+            update('bank_month_plans', plan.id, { status: 'validated', validated_at: plan.validated_at || new Date().toISOString(), data: { ...data, period: { start } } });
+            haptic();
+            toast(wasValid ? `Période changée : ${periodLabel({ start, end: periodEnd(start) })}.` : `Plan validé ${periodLabel({ start, end: periodEnd(start) })} : il sert maintenant de référence.`);
+          }} />
+      )}
       {sheet?.type === 'add' && (
         <AddSheet isIncome={sheet.isIncome} regular={regular} usedRefs={usedRefs} title={sheet.isIncome ? 'Ajouter un revenu' : `Ajouter à « ${sheet.title} »`} onClose={() => setSheet(null)}
           onAdd={(it) => { usedRefs.add(it.ref); mutate((d) => { (sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items).push(it); }); }} />

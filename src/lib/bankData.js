@@ -2,8 +2,8 @@
 import { useMemo } from 'react';
 import { useStore } from './store.js';
 import { inkFor } from './colors.js';
-import { prepare, regularItems, monthOf } from './bank.js';
-import { planActuals, planAlerts } from './monthPlan.js';
+import { prepare, regularItems, ymdOf } from './bank.js';
+import { planActuals, planAlerts, periodOf } from './monthPlan.js';
 
 const ACCOUNT_COLORS = ['#FCCCDC', '#8DB051', '#E4DDD3', '#C76B86', '#C3D7A0', '#E8A3B8'];
 /** Couleur d'un compte (choisie, sinon une couleur par défaut selon sa place) */
@@ -48,11 +48,14 @@ export function useBank() {
 /** Alertes du plan validé du mois en cours (résumé des comptes et accueil) */
 export function useCurrentPlanAlerts(txs) {
   const all = useStore((s) => s.bank_month_plans);
-  const month = monthOf();
-  const plan = all.find((p) => p.month === month && p.status === 'validated');
+  // Plan validé dont la période contient aujourd'hui
+  const today = ymdOf(new Date());
+  const plan = all.filter((p) => p.status === 'validated' && p.data?.blocks && (() => { const pr = periodOf(p); return today >= pr.start && today <= pr.end; })())
+    .sort((a, b) => periodOf(a).start.localeCompare(periodOf(b).start))[0];
   return useMemo(() => {
-    if (!plan?.data?.blocks) return null;
-    const actual = planActuals(plan.data, txs, month);
-    return planAlerts(plan.data, actual, new Date(), month);
-  }, [plan, txs, month]);
+    if (!plan) return null;
+    const period = periodOf(plan);
+    const actual = planActuals(plan.data, txs, period);
+    return { ...planAlerts(plan.data, actual, new Date(), period), month: plan.month, period };
+  }, [plan, txs]);
 }
