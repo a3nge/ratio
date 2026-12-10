@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
@@ -79,7 +80,7 @@ export default function App() {
     <>
       <GrainDefs />
       <div className={'app' + (inApp ? ' with-nav' : '')}>
-        <SwipeBack enabled={inApp && !isRoot(parts)}>{content}</SwipeBack>
+        <SwipeBack enabled={inApp && !isRoot(parts)}><ErrorBoundary resetKey={parts.join('/')}>{content}</ErrorBoundary></SwipeBack>
         {inApp && <TabBar parts={parts} hideOnMobile={!tabs} banked={banked} />}
       </div>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
