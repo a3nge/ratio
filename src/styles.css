@@ -823,3 +823,53 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .period-options button span { font-size: 13px; color: var(--muted); }
 .period-options button[aria-checked="true"] { border-color: var(--pink); background: color-mix(in srgb, var(--pink) 14%, var(--bg)); }
 .period-options button[aria-checked="true"] span { color: var(--text); }
+
+/* ---------- Routines ---------- */
+.routine-hero { position: relative; overflow: hidden; border-radius: 28px; padding: 18px; }
+.routine-hero > *:not(.grain) { position: relative; }
+.routine-hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.routine-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 14px 18px; border-radius: 20px; background: var(--surface); color: inherit; overflow: hidden; }
+.routine-card.complete { opacity: .7; }
+.kind-ico { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; flex-shrink: 0; }
+.routine-progress { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.routine-progress i { display: block; height: 100%; border-radius: 2px; background: var(--rc, var(--pink)); transition: width .4s var(--ios); }
+.routine-progress.in-hero { position: relative; left: 0; right: 0; bottom: 0; display: block; margin-top: 12px; height: 6px; background: color-mix(in srgb, currentColor 20%, transparent); }
+.streak { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; color: #E8B65C; white-space: nowrap; }
+.streak.dark { color: inherit; padding: 3px 9px; border-radius: 10px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.template-row { width: 100%; border: none; background: transparent; color: inherit; text-align: left; padding: 0; gap: 12px; }
+.product-photo { display: grid; place-items: center; flex-shrink: 0; border-radius: 12px; background-size: cover; background-position: center; background-color: #fff; border: none; padding: 0; }
+.product-photo.empty { background: var(--surface-2); }
+.product-photo.lg { width: 96px; height: 96px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.product-photo.lg.empty { border: 1.5px dashed var(--line); }
+.product-photo-edit { display: flex; gap: 12px; align-items: flex-start; }
+.product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.product-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 20px; border: none; background: var(--surface); color: inherit; text-align: left; min-width: 0; }
+.product-card .product-photo { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; }
+.product-card .product-photo.empty svg { width: 36%; height: 36%; }
+.product-card-text { display: flex; flex-direction: column; gap: 3px; padding: 0 4px 4px; min-width: 0; }
+.product-card-text .meta-chip { align-self: flex-start; margin-top: 3px; }
+.routine-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.routine-step { display: grid; grid-template-columns: 22px auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px 10px 10px; border-radius: 18px; background: var(--surface); transition: opacity .3s; }
+.routine-step.done { opacity: .55; }
+.routine-step.done .step-main b { text-decoration: line-through; }
+.routine-step.dim { opacity: .5; }
+.step-n { width: 22px; height: 22px; border-radius: 11px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--muted); flex-shrink: 0; }
+.step-thumb { border: none; background: none; padding: 0; }
+.step-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; border: none; background: none; color: inherit; text-align: left; padding: 2px 0; }
+.step-main b { font-size: 15.5px; overflow-wrap: anywhere; }
+.step-how { font-size: 13.5px; color: var(--text); opacity: .85; line-height: 1.35; }
+.step-side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.step-side input[type="checkbox"] { width: 26px; height: 26px; }
+.wait-btn { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 7px; border-radius: 12px; border: none; background: var(--surface-2); color: var(--muted); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wait-btn.on { background: var(--pink); color: var(--ink); }
+.step-photo { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 20px; background: #fff; }
+.step-how-big { margin: 0; font-size: 17px; line-height: 1.45; }
+.step-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 20px; background: var(--surface); }
+.step-edit-head { display: flex; align-items: center; gap: 8px; }
+.step-edit .input { background: var(--bg); }
+.step-product, .step-wait { background: var(--bg); border-radius: 14px; padding: 0 14px; }
+.step-wait input { width: 70px; text-align: right; }
+.day-picker { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day-picker button { height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-weight: 700; }
+.day-picker button[aria-pressed="true"] { background: var(--pink); border-color: var(--pink); color: var(--ink); }

@@ -104,5 +104,31 @@ export function demoData() {
     pk('Manteau léger', 'Vêtements'), pk('Chaussures de marche', 'Vêtements', true), pk('Parapluie pliable', 'Vêtements'),
     pk('Chargeur et batterie', 'Divers'), pk('Trousse de toilette', 'Divers'),
   ];
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, profile: { id: 'demo', ical_token: null, widget_token: null } };
+  // Routines : produits (sans photo en démo) et deux routines
+  const routine_products = [
+    { id: id('rp1'), name: 'Gel nettoyant doux', brand: 'Marque A', kind: 'soin', opened_on: d(-40), expires_on: d(140), created_at: now },
+    { id: id('rp2'), name: 'Sérum vitamine C', brand: 'Marque B', kind: 'soin', opened_on: d(-75), expires_on: d(12), notes: 'À garder à l’abri de la lumière.', created_at: now },
+    { id: id('rp3'), name: 'Crème hydratante', brand: 'Marque A', kind: 'soin', created_at: now },
+    { id: id('rp4'), name: 'Écran solaire SPF 50', brand: 'Marque C', kind: 'soin', expires_on: d(200), created_at: now },
+    { id: id('rp5'), name: 'Vitamine D', kind: 'medicament', notes: 'Prescrite jusqu’en mars.', created_at: now },
+  ];
+  const step = (sid, title, how, extra = {}) => ({ id: sid, product_id: null, title, how, wait: null, note: '', days: [], ...extra });
+  const routines = [
+    { id: id('ro1'), name: 'Soin du matin', kind: 'soin', color: '#FCCCDC', moment: 'matin', days: [1, 2, 3, 4, 5, 6, 7], position: 0, created_at: now, steps: [
+      step('s1', 'Gel nettoyant doux', 'Masser 30 s sur peau humide, rincer à l’eau tiède', { product_id: id('rp1') }),
+      step('s2', 'Sérum vitamine C', '3 gouttes, tapoter sur visage et cou', { product_id: id('rp2'), wait: 2 }),
+      step('s3', 'Crème hydratante', 'Une noisette, du centre vers l’extérieur', { product_id: id('rp3') }),
+      step('s4', 'Écran solaire SPF 50', 'Deux doigts de produit, 15 min avant de sortir', { product_id: id('rp4') }),
+      step('s5', 'Gommage', 'Mouvements circulaires, éviter le contour des yeux', { days: [7], wait: 5 }),
+    ] },
+    { id: id('ro2'), name: 'Vitamine D', kind: 'medicament', color: '#8DB051', moment: 'midi', days: [1], position: 1, created_at: now, steps: [
+      step('m1', 'Vitamine D', '1 ampoule, au milieu du repas', { product_id: id('rp5') }),
+    ] },
+  ];
+  const routine_logs = [
+    { id: id('rl1'), routine_id: id('ro1'), date: d(-1), done: ['s1', 's2', 's3', 's4', 's5'], created_at: now },
+    { id: id('rl2'), routine_id: id('ro1'), date: d(-2), done: ['s1', 's2', 's3', 's4', 's5'], created_at: now },
+    { id: id('rl3'), routine_id: id('ro1'), date: d(0), done: ['s1'], created_at: now },
+  ];
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, profile: { id: 'demo', ical_token: null, widget_token: null } };
 }

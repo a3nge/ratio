@@ -6,6 +6,7 @@ import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/d
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
 import { Icon, Grain } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
+import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
 import { leftToLive, money } from '../lib/bank.js';
 
 /** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
@@ -50,6 +51,7 @@ const TOOLS = [
   { to: '/listes?type=chansons', label: 'Chansons', icon: 'music', bg: 'linear-gradient(140deg,#FCCCDC,#C76B86)', ink: '#1A1214' },
   { to: '/voyages', label: 'Voyages', icon: 'plane', bg: 'linear-gradient(140deg,#FCCCDC,#702F3B)', ink: '#1A1214', blend: 'overlay' },
   { to: '/menus', label: 'Menus', icon: 'menus', bg: 'linear-gradient(140deg,#8DB051,#E4DDD3)', ink: '#1A1214' },
+  { to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', bg: 'linear-gradient(140deg,#E4DDD3,#C76B86)', ink: '#1A1214' },
   { to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#FCCCDC', blend: 'overlay' },
 ];
 
@@ -71,6 +73,13 @@ export default function Home() {
   const todoIds = new Set(lists.filter((l) => l.kind === 'todo').map((l) => l.id));
   const todos = items.filter((i) => todoIds.has(i.list_id) && !i.done && !i.parent_id)
     .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.position - b.position).slice(0, 3);
+  const routines = useStore((s) => s.routines);
+  const routineLogs = useStore((s) => s.routine_logs);
+  // Routines prévues aujourd'hui et pas encore terminées
+  const todayRoutines = routines.filter((r) => isPlannedOn(r) && stepsOn(r).length)
+    .map((r) => ({ r, p: progress(r, routineLogs.find((l) => l.routine_id === r.id && l.date === ymd(now))) }))
+    .filter((x) => !x.p.complete)
+    .sort((a, b) => MOMENTS.findIndex((m) => m.id === a.r.moment) - MOMENTS.findIndex((m) => m.id === b.r.moment));
   const todayMeals = ['midi', 'diner'].map((slot) => meals.find((m) => m.date === ymd(now) && m.slot === slot)).filter(Boolean);
 
   let countText = null;
@@ -142,7 +151,17 @@ export default function Home() {
             <span className="grow"><span className="title" style={{ display: 'block' }}>{m.title}</span><span className="meta">Menus{m.tags ? ' · ' + m.tags : ''}</span></span>
           </a>
         ))}
-        {!todayList.length && !todos.length && !todayMeals.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
+        {todayRoutines.map(({ r, p }) => (
+          <a key={r.id} className="event-row" href={href('/routine/' + r.id)}>
+            <span className="time">{momentOf(r.moment).label}</span>
+            <span className="dot" style={{ background: r.color }} />
+            <span className="grow">
+              <span className="title" style={{ display: 'block' }}>{r.name}</span>
+              <span className="meta">Routine · {p.done}/{p.total} étapes</span>
+            </span>
+          </a>
+        ))}
+        {!todayList.length && !todos.length && !todayMeals.length && !todayRoutines.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
       </section>
       <BankCard />
 

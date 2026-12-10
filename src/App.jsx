@@ -24,6 +24,9 @@ import Settings from './screens/Settings.jsx';
 const Bank = lazy(() => import('./screens/Bank.jsx'));
 const BankAccount = lazy(() => import('./screens/BankAccount.jsx'));
 const Transaction = lazy(() => import('./screens/Transaction.jsx'));
+const Routines = lazy(() => import('./screens/Routines.jsx'));
+const RoutineView = lazy(() => import('./screens/RoutineView.jsx'));
+const RoutineEditor = lazy(() => import('./screens/RoutineEditor.jsx'));
 const Loading = () => <main className="screen"><p className="muted">Chargement…</p></main>;
 
 export default function App() {
@@ -67,6 +70,11 @@ export default function App() {
       case 'comptes': content = <Suspense fallback={<Loading />}><Bank query={query} /></Suspense>; break;
       case 'compte': content = <Suspense fallback={<Loading />}><BankAccount key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
       case 'operation': content = <Suspense fallback={<Loading />}><Transaction key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
+      case 'routines': content = <Suspense fallback={<Loading />}><Routines key={query.onglet || ''} query={query} /></Suspense>; break;
+      case 'routine':
+        content = <Suspense fallback={<Loading />}>{parts[2] === 'modifier' ? <RoutineEditor key={parts[1]} id={parts[1]} /> : <RoutineView key={parts[1]} id={parts[1]} />}</Suspense>;
+        tabs = false;
+        break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;
       default: content = <Home />;
