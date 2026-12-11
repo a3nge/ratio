@@ -12,8 +12,14 @@ create table if not exists public.routine_products (
   notes text,
   opened_on date,            -- ouvert le
   expires_on date,           -- à utiliser avant
+  price numeric(10,2),       -- prix d'achat, pour le total et les rachats
+  restock boolean not null default false,  -- à racheter
   created_at timestamptz not null default now()
 );
+
+-- Si la table existait déjà sans ces colonnes
+alter table public.routine_products add column if not exists price numeric(10,2);
+alter table public.routine_products add column if not exists restock boolean not null default false;
 
 -- Routines : étapes ordonnées (produit, modalités d'application, temps de pose…)
 create table if not exists public.routines (

@@ -873,3 +873,24 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .day-picker { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .day-picker button { height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: transparent; color: var(--text); font-weight: 700; }
 .day-picker button[aria-pressed="true"] { background: var(--pink); border-color: var(--pink); color: var(--ink); }
+.price-input { position: relative; display: block; }
+.price-input .input { padding-right: 30px; width: 100%; }
+.price-input > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.price-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.price-summary > * { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 20px; background: var(--surface); color: inherit; text-align: left; border: 1.5px solid transparent; min-width: 0; }
+.price-summary b { font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.price-summary button.on { border-color: var(--pink); }
+.price-summary button .small { color: var(--muted); }
+.product-price { font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.meta-chip.restock { background: #8DB051; color: #1A1214; }
+.restock-alert { border-color: #8DB051; background: color-mix(in srgb, #8DB051 16%, var(--surface)); }
+.restock-alert b { color: #B9D98F; }
+.routine-cost { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: 18px; background: var(--surface); color: inherit; }
+.routine-cost b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.simple-ico { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); flex-shrink: 0; }
+.routine-step.simple { background: transparent; border: 1.5px dashed var(--line); padding-top: 6px; padding-bottom: 6px; }
+.routine-step.simple .step-thumb { width: 52px; display: grid; place-items: center; }
+.step-edit.simple { background: transparent; border: 1.5px dashed var(--line); }
+.simple-ideas { flex-wrap: wrap; margin-right: 0; }
+.add-step-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.add-step-row .btn { padding-left: 8px; padding-right: 8px; }

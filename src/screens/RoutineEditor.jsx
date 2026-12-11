@@ -3,7 +3,7 @@ import { useStore, update, remove, toast } from '../lib/store.js';
 import { go, back } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { useDragSort } from '../lib/dragSort.js';
-import { ROUTINE_KINDS, MOMENTS, DAYS, kindOf, newStepId } from '../lib/routines.js';
+import { ROUTINE_KINDS, MOMENTS, DAYS, kindOf, newStepId, SIMPLE_STEPS, SIMPLE_ICON } from '../lib/routines.js';
 import { BackButton, Icon, Swatches, Toggle } from '../components/ui.jsx';
 import { ProductSheet, ProductThumb } from './Routines.jsx';
 
@@ -39,10 +39,10 @@ export default function RoutineEditor({ id }) {
   const k = kindOf(f.kind);
   const kindProducts = [...products].sort((a, b) => (a.kind === f.kind ? 0 : 1) - (b.kind === f.kind ? 0 : 1) || a.name.localeCompare(b.name, 'fr'));
 
-  function addStep() {
+  function addStep(simple = false) {
     haptic();
     const sid = newStepId();
-    setF((x) => ({ ...x, steps: [...x.steps, { id: sid, product_id: null, title: '', how: '', wait: null, note: '', days: [] }] }));
+    setF((x) => ({ ...x, steps: [...x.steps, { id: sid, product_id: null, title: '', how: '', wait: null, note: '', days: [], ...(simple ? { simple: true } : {}) }] }));
     setTimeout(() => document.getElementById('step-' + sid)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
   }
   function move(i, dir) {
@@ -55,7 +55,9 @@ export default function RoutineEditor({ id }) {
     const steps = f.steps
       .map((s) => {
         const p = products.find((x) => x.id === s.product_id);
-        return { ...s, title: s.title.trim() || p?.name || '', how: s.how.trim(), note: (s.note || '').trim(), wait: s.wait ? Number(s.wait) : null };
+        const out = { ...s, product_id: s.simple ? null : s.product_id, title: s.title.trim() || (s.simple ? '' : p?.name) || '', how: s.how.trim(), note: (s.note || '').trim(), wait: s.wait ? Number(s.wait) : null };
+        if (!out.simple) delete out.simple;
+        return out;
       })
       .filter((s) => s.title);
     await update('routines', routine.id, { name: f.name.trim(), kind: f.kind, color: f.color, moment: f.moment, days: f.days.length ? f.days : [1, 2, 3, 4, 5, 6, 7], notes: f.notes.trim() || null, steps });
@@ -103,13 +105,16 @@ export default function RoutineEditor({ id }) {
           <div className="between"><h2 className="caps">Étapes, dans l’ordre</h2><span className="muted small">{f.steps.length}</span></div>
           <div ref={list} className="stack" style={{ gap: 10 }}>
             {f.steps.map((s, i) => {
-              const product = products.find((p) => p.id === s.product_id);
+              const product = s.simple ? null : products.find((p) => p.id === s.product_id);
+              const ideas = (SIMPLE_STEPS[f.kind] || SIMPLE_STEPS.autre).filter((t) => t !== s.title);
               return (
-                <div key={s.id} id={'step-' + s.id} data-id={s.id} className="drag-row step-edit">
+                <div key={s.id} id={'step-' + s.id} data-id={s.id} className={'drag-row step-edit' + (s.simple ? ' simple' : '')}>
                   <div className="step-edit-head">
                     <span className="step-n" aria-hidden="true">{i + 1}</span>
-                    <ProductThumb product={product} kind={f.kind} size={36} />
-                    <b className="grow ellipsis">{s.title || product?.name || 'Nouvelle étape'}</b>
+                    {s.simple
+                      ? <span className="simple-ico" aria-hidden="true"><Icon name={SIMPLE_ICON} size={16} /></span>
+                      : <ProductThumb product={product} kind={f.kind} size={36} />}
+                    <b className="grow ellipsis">{s.title || product?.name || (s.simple ? 'Étape simple' : 'Nouvelle étape')}</b>
                     <button type="button" className="icon-btn sm" aria-label="Monter" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="M6 15l6-6 6 6" size={16} /></button>
                     <button type="button" className="icon-btn sm" aria-label="Descendre" disabled={i === f.steps.length - 1} onClick={() => move(i, 1)}><Icon name="M6 9l6 6 6-6" size={16} /></button>
                     <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer l’étape ${i + 1}`}
@@ -117,6 +122,28 @@ export default function RoutineEditor({ id }) {
                       <Icon name="M5 9h14M5 15h14" size={18} />
                     </span>
                   </div>
+                  {s.simple ? (
+                    <>
+                      <input className="input" value={s.title} onChange={(e) => setStep(s.id, { title: e.target.value })} placeholder="Ex. Rinçage" aria-label="Nom de l’étape" autoFocus={!s.title} />
+                      {!s.title && (
+                        <div className="chips simple-ideas" aria-label="Suggestions">
+                          {ideas.map((t) => <button type="button" key={t} onClick={() => setStep(s.id, { title: t })}>{t}</button>)}
+                        </div>
+                      )}
+                      <input className="input" value={s.how} onChange={(e) => setStep(s.id, { how: e.target.value })} placeholder="Précision (facultatif) : à l’eau tiède…" aria-label="Modalités d’application" />
+                      <label className="form-row step-wait">
+                        <span>Durée (min)</span>
+                        <input type="number" inputMode="numeric" min="0" value={s.wait ?? ''} placeholder="—" onChange={(e) => setStep(s.id, { wait: e.target.value === '' ? null : Number(e.target.value) })} />
+                      </label>
+                      <Toggle label="Seulement certains jours" checked={s.days.length > 0} onChange={(v) => setStep(s.id, { days: v ? [7] : [] })} />
+                      {s.days.length > 0 && <DayPicker value={s.days} onChange={(days) => setStep(s.id, { days })} label={`Jours de l’étape ${i + 1}`} />}
+                      <div className="row" style={{ gap: 16 }}>
+                        <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={() => setStep(s.id, { simple: false })}>Associer un produit</button>
+                        <button type="button" className="link" style={{ color: 'var(--muted)' }}
+                          onClick={() => setF((x) => ({ ...x, steps: x.steps.filter((y) => y.id !== s.id) }))}>Retirer l’étape</button>
+                      </div>
+                    </>
+                  ) : (<>
                   <label className="form-row step-product">
                     <span>Produit</span>
                     <select value={s.product_id || ''} onChange={(e) => {
@@ -142,11 +169,15 @@ export default function RoutineEditor({ id }) {
                   {s.days.length > 0 && <DayPicker value={s.days} onChange={(days) => setStep(s.id, { days })} label={`Jours de l’étape ${i + 1}`} />}
                   <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }}
                     onClick={() => setF((x) => ({ ...x, steps: x.steps.filter((y) => y.id !== s.id) }))}>Retirer l’étape</button>
+                  </>)}
                 </div>
               );
             })}
           </div>
-          <button type="button" className="btn block" onClick={addStep}><Icon name="plus" size={18} stroke={2} />Ajouter une étape</button>
+          <div className="add-step-row">
+            <button type="button" className="btn" onClick={() => addStep(false)}><Icon name="plus" size={18} stroke={2} />Étape avec produit</button>
+            <button type="button" className="btn" onClick={() => addStep(true)}><Icon name={SIMPLE_ICON} size={18} />Étape simple</button>
+          </div>
         </section>
 
         <button className="btn primary block">Enregistrer</button>

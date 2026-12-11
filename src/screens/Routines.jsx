@@ -6,8 +6,9 @@ import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import {
   ROUTINE_KINDS, MOMENTS, kindOf, momentOf, daysLabel, isPlannedOn, progress, streak, expiryInfo, ymd, TEMPLATES, newStepId,
+  euro, parsePrice, priceTotal, toRestock,
 } from '../lib/routines.js';
-import { Icon, Grain } from '../components/ui.jsx';
+import { Icon, Grain, Toggle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 
 const FLAME = 'M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z';
@@ -17,6 +18,7 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
     name: product?.name || '', brand: product?.brand || '', kind: product?.kind || kind || 'soin', photo: product?.photo || null,
     notes: product?.notes || '', opened_on: product?.opened_on || '', expires_on: product?.expires_on || '',
+    price: product?.price != null ? String(product.price).replace('.', ',') : '', restock: !!product?.restock,
   }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [busy, setBusy] = useState(false);
@@ -35,7 +37,8 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
   async function save(e) {
     e.preventDefault();
     if (!f.name.trim()) { toast('Donne un nom au produit.'); return; }
-    const row = { name: f.name.trim(), brand: f.brand.trim() || null, kind: f.kind, photo: f.photo, notes: f.notes.trim() || null, opened_on: f.opened_on || null, expires_on: f.expires_on || null };
+    const row = { name: f.name.trim(), brand: f.brand.trim() || null, kind: f.kind, photo: f.photo, notes: f.notes.trim() || null, opened_on: f.opened_on || null, expires_on: f.expires_on || null, price: parsePrice(f.price), restock: f.restock };
+    if (f.price.trim() && row.price == null) { toast('Le prix n’est pas un nombre valide.'); return; }
     let saved;
     if (product) { await update('routine_products', product.id, row); saved = { ...product, ...row }; }
     else saved = await insert('routine_products', row);
@@ -65,6 +68,11 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
         </div>
         <div className="chips" role="radiogroup" aria-label="Type" style={{ flexWrap: 'wrap', marginRight: 0 }}>
           {ROUTINE_KINDS.map((k) => <button type="button" key={k.id} role="radio" aria-checked={f.kind === k.id} aria-pressed={f.kind === k.id} onClick={() => set({ kind: k.id })}>{k.one}</button>)}
+        </div>
+        <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
+          <label className="field" style={{ width: 130 }}><span className="field-label">Prix</span>
+            <span className="price-input"><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" /><span aria-hidden="true">€</span></span></label>
+          <div className="grow"><Toggle label="À racheter" checked={f.restock} onChange={(v) => set({ restock: v })} /></div>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <label className="field grow"><span className="field-label">Ouvert le</span>
@@ -101,7 +109,7 @@ function NewRoutineSheet({ onClose }) {
     const k = kindOf(t?.kind || 'soin');
     const row = {
       name: t?.name || 'Nouvelle routine', kind: k.id, color: k.color, moment: t?.moment || 'matin', days: t?.days || [1, 2, 3, 4, 5, 6, 7],
-      steps: (t?.steps || []).map((s) => ({ id: newStepId(), product_id: null, title: s.title, how: s.how || '', wait: s.wait || null, note: '', days: [] })),
+      steps: (t?.steps || []).map((s) => ({ id: newStepId(), product_id: null, title: s.title, how: s.how || '', wait: s.wait || null, note: '', days: [], ...(s.simple ? { simple: true } : {}) })),
       position: count,
     };
     const r = await insert('routines', row);
@@ -148,14 +156,21 @@ export default function Routines({ query }) {
   const [tab, setTab] = useState(query.onglet === 'produits' ? 'produits' : 'routines');
   const [sheet, setSheet] = useState(null);
   const [kindFilter, setKindFilter] = useState('');
+  const [restockOnly, setRestockOnly] = useState(query.filtre === 'racheter');
   const today = ymd();
   const sorted = [...routines].sort((a, b) => MOMENTS.findIndex((m) => m.id === a.moment) - MOMENTS.findIndex((m) => m.id === b.moment) || a.position - b.position);
   const todays = sorted.filter((r) => isPlannedOn(r));
   const others = sorted.filter((r) => !isPlannedOn(r));
   const logOf = (r) => logs.find((l) => l.routine_id === r.id && l.date === today);
   const doneCount = todays.filter((r) => progress(r, logOf(r)).complete).length;
-  const shownProducts = products.filter((p) => !kindFilter || p.kind === kindFilter).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const restock = toRestock(products);
+  const restockIds = new Set(restock.map((p) => p.id));
+  const kindProducts = products.filter((p) => !kindFilter || p.kind === kindFilter);
+  const shownProducts = kindProducts.filter((p) => !restockOnly || restockIds.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const expiring = products.filter((p) => expiryInfo(p)?.tone);
+  const all = priceTotal(kindProducts);
+  const toBuy = priceTotal(kindProducts.filter((p) => restockIds.has(p.id)));
+  const openRestock = () => { setTab('produits'); setRestockOnly(true); setKindFilter(''); };
 
   if (!available) {
     return (
@@ -215,6 +230,13 @@ export default function Routines({ query }) {
                 {expiring.map((p) => `${p.name} : ${expiryInfo(p).text.toLowerCase()}`).join(' · ')}</b>
             </button>
           )}
+          {restock.some((p) => p.restock) && (
+            <button className="plan-alert compact restock-alert" onClick={openRestock}>
+              <b><Icon name="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6M10 21h.01M17 21h.01" size={16} />
+                À racheter : {restock.filter((p) => p.restock).length} produit{restock.filter((p) => p.restock).length > 1 ? 's' : ''}
+                {priceTotal(restock.filter((p) => p.restock)).total > 0 && ` · ${euro(priceTotal(restock.filter((p) => p.restock)).total)}`}</b>
+            </button>
+          )}
           {MOMENTS.map((m) => {
             const list = todays.filter((r) => r.moment === m.id);
             if (!list.length) return null;
@@ -242,8 +264,23 @@ export default function Routines({ query }) {
 
       {tab === 'produits' && (
         <>
+          {products.length > 0 && (
+            <section className="price-summary" aria-label="Prix des produits">
+              <div>
+                <span className="caps">{kindFilter ? kindOf(kindFilter).label : 'Tous les produits'}</span>
+                <b>{euro(all.total)}</b>
+                <span className="muted small">{all.count} produit{all.count > 1 ? 's' : ''}{all.missing ? ` · ${all.missing} sans prix` : ''}</span>
+              </div>
+              <button className={restockOnly ? 'on' : ''} onClick={() => setRestockOnly(!restockOnly)} aria-pressed={restockOnly}>
+                <span className="caps">À prévoir en rachats</span>
+                <b>{euro(toBuy.total)}</b>
+                <span className="small">{toBuy.count ? `${toBuy.count} produit${toBuy.count > 1 ? 's' : ''}${toBuy.missing ? ` · ${toBuy.missing} sans prix` : ''}` : 'Rien à racheter'}</span>
+              </button>
+            </section>
+          )}
           <div className="chips" role="group" aria-label="Filtrer les produits">
-            <button aria-pressed={!kindFilter} onClick={() => setKindFilter('')}>Tous</button>
+            <button aria-pressed={!kindFilter && !restockOnly} onClick={() => { setKindFilter(''); setRestockOnly(false); }}>Tous</button>
+            {restock.length > 0 && <button aria-pressed={restockOnly} onClick={() => setRestockOnly(!restockOnly)}>À racheter · {restock.length}</button>}
             {ROUTINE_KINDS.filter((k) => products.some((p) => p.kind === k.id)).map((k) => (
               <button key={k.id} aria-pressed={kindFilter === k.id} onClick={() => setKindFilter(kindFilter === k.id ? '' : k.id)}>{k.label}</button>
             ))}
@@ -257,12 +294,15 @@ export default function Routines({ query }) {
                   <span className="product-card-text">
                     <b className="ellipsis" style={{ display: 'block' }}>{p.name}</b>
                     <span className="muted small ellipsis" style={{ display: 'block' }}>{p.brand || kindOf(p.kind).one}</span>
+                    {p.price != null && <b className="product-price">{euro(p.price)}</b>}
+                    {p.restock && <span className="meta-chip restock">À racheter</span>}
                     {ex && <span className={'meta-chip due ' + (ex.tone === 'late' ? 'late' : ex.tone === 'soon' ? 'today' : '')}>{ex.text}</span>}
                   </span>
                 </button>
               );
             })}
           </div>
+          {products.length > 0 && !shownProducts.length && <p className="empty">Rien à racheter pour l’instant.</p>}
           {!products.length && (
             <button className="empty list-empty" onClick={() => setSheet({ type: 'product' })}>
               <span className="add-circle" style={{ background: 'var(--pink)', color: 'var(--ink)' }}><Icon name="plus" size={22} stroke={2.2} /></span>

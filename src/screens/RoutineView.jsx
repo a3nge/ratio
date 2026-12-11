@@ -3,7 +3,7 @@ import { useStore, insert, update, toast } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
-import { kindOf, momentOf, daysLabel, stepsOn, isPlannedOn, progress, streak, expiryInfo, ymd, DAYS } from '../lib/routines.js';
+import { kindOf, momentOf, daysLabel, stepsOn, isPlannedOn, progress, streak, expiryInfo, ymd, DAYS, SIMPLE_ICON, euro, priceTotal, routineProducts } from '../lib/routines.js';
 import { BackButton, Icon, Grain } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { ProductThumb } from './Routines.jsx';
@@ -34,10 +34,11 @@ function StepSheet({ step, n, product, onClose }) {
         <h2 style={{ margin: 0, fontSize: 22 }}>{step.title}</h2>
         {product && <span className="muted">{[product.name !== step.title && product.name, product.brand].filter(Boolean).join(' · ')}</span>}
         {step.how && <p className="step-how-big">{step.how}</p>}
-        {step.wait > 0 && <span className="meta-chip"><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={12} />Temps de pose : {step.wait} min</span>}
+        {step.wait > 0 && <span className="meta-chip"><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={12} />{step.simple ? 'Durée' : 'Temps de pose'} : {step.wait} min</span>}
         {step.days?.length > 0 && <span className="muted small">Seulement : {step.days.map((d) => DAYS[d - 1].label).join(', ')}</span>}
         {step.note && <p className="muted" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{step.note}</p>}
         {product?.notes && <p className="muted small" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{product.notes}</p>}
+        {product?.price != null && <span className="muted small">Prix : {euro(product.price)}{product.restock ? ' · à racheter' : ''}</span>}
         {product?.opened_on && <span className="muted small">Ouvert le {new Date(product.opened_on + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
         {ex && <span className={'small ' + (ex.tone ? 'minus' : 'muted')}>{ex.text}</span>}
       </div>
@@ -88,7 +89,9 @@ export default function RoutineView({ id }) {
   const pr = progress(routine, log);
   const st = streak(routine, logs);
   const planned = isPlannedOn(routine);
-  const productOf = (s) => products.find((p) => p.id === s.product_id);
+  const productOf = (s) => (s.simple ? null : products.find((p) => p.id === s.product_id));
+  const used = routineProducts(routine, products);
+  const cost = priceTotal(used);
 
   async function setAll(done) {
     haptic();
@@ -104,10 +107,12 @@ export default function RoutineView({ id }) {
     const left = end ? Math.max(0, Math.round((end - Date.now()) / 1000)) : 0;
     const ex = expiryInfo(product);
     return (
-      <li className={'routine-step' + (done ? ' done' : '') + (dim ? ' dim' : '')}>
+      <li className={'routine-step' + (done ? ' done' : '') + (dim ? ' dim' : '') + (s.simple ? ' simple' : '')}>
         <span className="step-n" aria-hidden="true">{n}</span>
         <button className="step-thumb" onClick={() => setOpen({ s, n })} aria-label={`Détails de ${s.title}`}>
-          <ProductThumb product={product} kind={routine.kind} size={52} />
+          {s.simple
+            ? <span className="simple-ico" aria-hidden="true"><Icon name={SIMPLE_ICON} size={18} /></span>
+            : <ProductThumb product={product} kind={routine.kind} size={52} />}
         </button>
         <button className="step-main" onClick={() => setOpen({ s, n })}>
           <b>{s.title}</b>
@@ -122,7 +127,7 @@ export default function RoutineView({ id }) {
           )}
           {s.wait > 0 && !dim && (
             <button className={'wait-btn' + (end ? ' on' : '')} onClick={() => setTimers((t) => { const n2 = { ...t }; if (n2[s.id]) delete n2[s.id]; else n2[s.id] = Date.now() + s.wait * 60000; return n2; })}
-              aria-label={end ? `Arrêter le minuteur de ${s.title}` : `Lancer ${s.wait} minutes de pose`}>
+              aria-label={end ? `Arrêter le minuteur de ${s.title}` : `Lancer ${s.wait} minutes${s.simple ? '' : ' de pose'}`}>
               <Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={12} />{end ? mmss(left) : `${s.wait} min`}
             </button>
           )}
@@ -150,6 +155,13 @@ export default function RoutineView({ id }) {
         </div>
         {planned && pr.total > 0 && <span className="routine-progress in-hero" aria-hidden="true"><i style={{ width: `${(pr.done / pr.total) * 100}%`, background: ink }} /></span>}
       </section>
+
+      {used.length > 0 && (
+        <a className="routine-cost" href={href('/routines?onglet=produits')}>
+          <span className="muted small">{used.length} produit{used.length > 1 ? 's' : ''} dans cette routine{cost.missing ? ` · ${cost.missing} sans prix` : ''}</span>
+          <b>{cost.total > 0 ? euro(cost.total) : 'Prix non renseignés'}</b>
+        </a>
+      )}
 
       {routine.notes && <p className="muted" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{routine.notes}</p>}
 

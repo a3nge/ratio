@@ -76,19 +76,53 @@ export function expiryInfo(p, now = new Date()) {
   return { text: `Jusqu’au ${new Date(p.expires_on + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`, tone: '', days };
 }
 
+/** Prix en euros : « 12,90 € », « 8 € » */
+export const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
+/** « 12,9 » ou « 12.90 € » → 12.9 ; vide → null */
+export function parsePrice(v) {
+  const s = String(v ?? '').replace(/\s|€/g, '').replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+}
+const hasPrice = (p) => p?.price != null && p.price !== '';
+/** Total des prix d'une liste de produits, et combien n'ont pas de prix */
+export function priceTotal(products) {
+  return { total: products.filter(hasPrice).reduce((a, p) => a + Number(p.price), 0), missing: products.filter((p) => !hasPrice(p)).length, count: products.length };
+}
+/** Produits à racheter : marqués « à racheter », périmés ou qui expirent dans le mois */
+export const toRestock = (products, now = new Date()) => products.filter((p) => p.restock || expiryInfo(p, now)?.tone);
+/** Produits utilisés par une routine (une seule fois chacun) */
+export function routineProducts(routine, products) {
+  const ids = [...new Set((routine.steps || []).map((s) => s.product_id).filter(Boolean))];
+  return ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);
+}
+
+/** Étapes simples, sans produit, proposées selon le type de routine */
+export const SIMPLE_STEPS = {
+  soin: ['Rinçage', 'Sécher en tamponnant', 'Masser', 'Laisser pénétrer', 'Se laver les mains'],
+  cheveux: ['Rinçage', 'Essorer', 'Démêler', 'Sécher', 'Laisser poser'],
+  medicament: ['Boire un grand verre d’eau', 'Manger avant', 'Attendre', 'Noter la prise'],
+  menage: ['Aérer', 'Rinçage', 'Essuyer', 'Laisser sécher', 'Ranger'],
+  autre: ['Rinçage', 'Attendre', 'Se laver les mains', 'Ranger'],
+};
+export const SIMPLE_ICON = 'M3 10c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0';
+
 export const newStepId = () => 's' + Math.random().toString(36).slice(2, 9);
 
 /** Modèles de départ */
 export const TEMPLATES = [
   { name: 'Soin du matin', kind: 'soin', moment: 'matin', steps: [
-    { title: 'Nettoyant doux', how: 'Masser 30 s sur peau humide, rincer à l’eau tiède' },
+    { title: 'Nettoyant doux', how: 'Masser 30 s sur peau humide' },
+    { title: 'Rinçage', how: 'À l’eau tiède, sécher en tamponnant', simple: true },
     { title: 'Sérum', how: '2 à 3 gouttes, tapoter sur visage et cou' },
     { title: 'Crème hydratante', how: 'Une noisette, du centre vers l’extérieur' },
     { title: 'Protection solaire', how: 'Deux doigts de produit, 15 min avant de sortir', wait: 15 },
   ] },
   { name: 'Soin du soir', kind: 'soin', moment: 'soir', steps: [
     { title: 'Démaquillant', how: 'Huile ou baume sur peau sèche, émulsionner, rincer' },
-    { title: 'Nettoyant', how: 'Masser 30 s, rincer' },
+    { title: 'Nettoyant', how: 'Masser 30 s' },
+    { title: 'Rinçage', how: 'À l’eau tiède', simple: true },
     { title: 'Traitement', how: 'Une petite quantité sur les zones concernées', wait: 10 },
     { title: 'Crème de nuit', how: 'Une noisette sur visage et cou' },
   ] },
@@ -96,8 +130,9 @@ export const TEMPLATES = [
     { title: 'Médicament', how: '1 comprimé avec un grand verre d’eau, pendant le petit-déjeuner' },
   ] },
   { name: 'Salle de bain', kind: 'menage', moment: 'libre', days: [6], steps: [
-    { title: 'Aérer et ranger', how: 'Ouvrir la fenêtre, vider les surfaces' },
+    { title: 'Aérer et ranger', how: 'Ouvrir la fenêtre, vider les surfaces', simple: true },
     { title: 'Anticalcaire', how: 'Vaporiser douche et robinets, laisser agir', wait: 10 },
+    { title: 'Rinçage', how: 'À l’eau chaude, puis essuyer', simple: true },
     { title: 'Lavabo et miroir', how: 'Microfibre humide puis sèche' },
     { title: 'Toilettes', how: 'Gel dans la cuvette, brosser, laisser agir', wait: 5 },
     { title: 'Sol', how: 'Aspirer puis serpillière' },

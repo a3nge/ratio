@@ -106,16 +106,17 @@ export function demoData() {
   ];
   // Routines : produits (sans photo en démo) et deux routines
   const routine_products = [
-    { id: id('rp1'), name: 'Gel nettoyant doux', brand: 'Marque A', kind: 'soin', opened_on: d(-40), expires_on: d(140), created_at: now },
-    { id: id('rp2'), name: 'Sérum vitamine C', brand: 'Marque B', kind: 'soin', opened_on: d(-75), expires_on: d(12), notes: 'À garder à l’abri de la lumière.', created_at: now },
-    { id: id('rp3'), name: 'Crème hydratante', brand: 'Marque A', kind: 'soin', created_at: now },
-    { id: id('rp4'), name: 'Écran solaire SPF 50', brand: 'Marque C', kind: 'soin', expires_on: d(200), created_at: now },
+    { id: id('rp1'), name: 'Gel nettoyant doux', brand: 'Marque A', kind: 'soin', opened_on: d(-40), expires_on: d(140), price: 12.9, created_at: now },
+    { id: id('rp2'), name: 'Sérum vitamine C', brand: 'Marque B', kind: 'soin', opened_on: d(-75), expires_on: d(12), notes: 'À garder à l’abri de la lumière.', price: 32, created_at: now },
+    { id: id('rp3'), name: 'Crème hydratante', brand: 'Marque A', kind: 'soin', price: 24.5, restock: true, created_at: now },
+    { id: id('rp4'), name: 'Écran solaire SPF 50', brand: 'Marque C', kind: 'soin', expires_on: d(200), price: 18.9, created_at: now },
     { id: id('rp5'), name: 'Vitamine D', kind: 'medicament', notes: 'Prescrite jusqu’en mars.', created_at: now },
   ];
   const step = (sid, title, how, extra = {}) => ({ id: sid, product_id: null, title, how, wait: null, note: '', days: [], ...extra });
   const routines = [
     { id: id('ro1'), name: 'Soin du matin', kind: 'soin', color: '#FCCCDC', moment: 'matin', days: [1, 2, 3, 4, 5, 6, 7], position: 0, created_at: now, steps: [
-      step('s1', 'Gel nettoyant doux', 'Masser 30 s sur peau humide, rincer à l’eau tiède', { product_id: id('rp1') }),
+      step('s1', 'Gel nettoyant doux', 'Masser 30 s sur peau humide', { product_id: id('rp1') }),
+      step('s1b', 'Rinçage', 'À l’eau tiède, sécher en tamponnant', { simple: true }),
       step('s2', 'Sérum vitamine C', '3 gouttes, tapoter sur visage et cou', { product_id: id('rp2'), wait: 2 }),
       step('s3', 'Crème hydratante', 'Une noisette, du centre vers l’extérieur', { product_id: id('rp3') }),
       step('s4', 'Écran solaire SPF 50', 'Deux doigts de produit, 15 min avant de sortir', { product_id: id('rp4') }),

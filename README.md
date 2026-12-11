@@ -150,7 +150,7 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **E. Plan du mois** : dans **SQL Editor → New query**, colle `supabase/migrations/017_plan_du_mois.sql` et clique sur **Run**. Il active l'espace **Plan** des Comptes (brouillon par blocs, validation, suivi et alertes).
 
-**F. Routines** : dans **SQL Editor → New query**, colle `supabase/migrations/018_routines.sql` et clique sur **Run**. Il active l'outil **Routines** (produits avec photo, étapes, suivi du jour).
+**F. Routines** : dans **SQL Editor → New query**, colle `supabase/migrations/018_routines.sql` et clique sur **Run**. Il active l'outil **Routines** (produits avec photo et prix, étapes avec ou sans produit, suivi du jour, rachats à prévoir).
 
 ## 5. Mettre le site en ligne sur GitHub Pages
 

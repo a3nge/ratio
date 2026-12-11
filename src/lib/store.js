@@ -7,7 +7,7 @@ export const ROUTINE_TABLES = ['routine_products', 'routines', 'routine_logs'];
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES]);
-const DEMO_KEY = 'ratio-demo-v12';
+const DEMO_KEY = 'ratio-demo-v13';
 
 let state = {
   ready: false,
