@@ -1,6 +1,6 @@
 /* Ratio — plan du mois : un brouillon de revenus et de blocs de dépenses, sans effet sur les comptes.
    Une fois validé pour un mois, il sert de référence : réel contre prévu, et alertes de dépassement. */
-import { isExpense, isIncome, monthKey, ymdOf } from './bank.js';
+import { bankCat, monthKey, ymdOf } from './bank.js';
 
 /* Couleurs des blocs (palette vérifiée : distinctes, y compris pour les daltonismes, sur fond sombre).
    Ordre fixe : abonnements, charges fixes, ponctuelles, reste à vivre, puis deux blocs perso.
@@ -29,11 +29,11 @@ export const newBlock = (theme, title) => ({ id: id(), theme, title: title || TH
 export const newItem = (label, amount, extra = {}) => ({ id: id(), label, amount: Math.abs(Number(amount) || 0), source: 'hypo', ref: null, category: null, ...extra });
 
 /** Plan vide : les trois blocs de base */
-export const emptyPlan = () => ({ incomes: [], blocks: [newBlock('abonnements'), newBlock('charges'), newBlock('ponctuel')] });
+export const emptyPlan = (account = null) => ({ account, incomes: [], blocks: [newBlock('abonnements'), newBlock('charges'), newBlock('ponctuel')] });
 
 /** Plan prérempli avec les revenus et charges habituels, et les dépenses prévues de ce mois */
-export function prefilledPlan(regular, plans, month) {
-  const data = emptyPlan();
+export function prefilledPlan(regular, plans, month, account = null) {
+  const data = emptyPlan(account);
   const [ab, ch, po] = data.blocks;
   for (const r of regular) {
     const it = newItem(r.label, r.amount, { source: 'reel', ref: r.key });
@@ -51,6 +51,7 @@ export function prefilledPlan(regular, plans, month) {
 /** Copie d'un plan (nouveaux identifiants) */
 export function copyPlan(data) {
   return {
+    account: data.account || null,
     incomes: data.incomes.map((i) => ({ ...i, id: id() })),
     blocks: data.blocks.map((b) => ({ ...b, id: id(), items: b.items.map((i) => ({ ...i, id: id() })) })),
   };
@@ -84,6 +85,21 @@ export function planTotals(data) {
   });
   const spend = blocks.reduce((s, b) => s + b.budget, 0);
   return { income, blocks, spend, left: income - spend };
+}
+
+/**
+ * Ce qui compte pour un plan. Plan d'un compte précis : seules ses opérations, et les virements
+ * vers tes autres comptes (ou depuis eux) sont des dépenses (ou des revenus) comme les autres.
+ * Plan de tous les comptes : les virements internes restent neutres.
+ */
+export const planAccount = (data) => data?.account || null;
+export function planOut(data, t) {
+  if (planAccount(data) && t.account_id !== data.account) return false;
+  return t.amount < 0 && (!bankCat(t.category).neutral || !!planAccount(data));
+}
+export function planIn(data, t) {
+  if (planAccount(data) && t.account_id !== data.account) return false;
+  return t.amount > 0 && (!bankCat(t.category).neutral || !!planAccount(data));
 }
 
 /** Plan validé dont la période contient une date (le plus ancien d'abord s'ils se chevauchent) */
@@ -142,7 +158,9 @@ export function planActuals(data, txs, period, now = new Date()) {
   const byItem = {};       // par ligne du plan
   const itemTxs = {};
   const where = {};        // idOpération → { block, item, how }
-  for (const t of inMonth.filter(isExpense)) {
+  const isOut = (t) => planOut(data, t);
+  const isIn = (t) => planIn(data, t);
+  for (const t of inMonth.filter(isOut)) {
     const spent = -t.amount;
     let block = null, item = null, how = 'auto';
     const m = manual.get(t.id);
@@ -161,14 +179,14 @@ export function planActuals(data, txs, period, now = new Date()) {
   const incomeKeys = new Set(data.incomes.filter((i) => i.ref).map((i) => keyOf(i.ref)));
   let received = 0, other = 0;
   const incomeItems = {};
-  for (const t of inMonth.filter(isIncome)) {
+  for (const t of inMonth.filter(isIn)) {
     received += t.amount;
     if (incomeKeys.has(t.key)) incomeItems[t.key] = (incomeItems[t.key] || 0) + t.amount;
     else other += t.amount;
   }
   // À trier : dépenses ni attribuées à la main, ni reconnues par leur marchand
-  const toSort = inMonth.filter((t) => isExpense(t) && (where[t.id].how === 'auto' || where[t.id].how === 'cat'));
-  return { blocks, vie, items, byItem, itemTxs, where, toSort, received, other, incomeItems, expenses: inMonth.filter(isExpense) };
+  const toSort = inMonth.filter((t) => isOut(t) && (where[t.id].how === 'auto' || where[t.id].how === 'cat'));
+  return { blocks, vie, items, byItem, itemTxs, where, toSort, received, other, incomeItems, expenses: inMonth.filter(isOut) };
 }
 
 /** Montant réel d'une ligne (dépenses attribuées ou marchand reconnu) ; revenus : marchand reconnu, sinon null */

@@ -432,7 +432,7 @@ function dayHead(iso) {
 
 /* ---------- Écran Comptes ---------- */
 export default function Bank({ query }) {
-  const { connections, accounts, txs, budgets, available, plans, regular } = useBank();
+  const { connections, accounts, txs, budgets, available, plans, regular, overrides } = useBank();
   const [initTab, initSub] = tabFromQuery(query.vue);
   const [tab, setTabState] = useState(initTab);
   const [sub, setSub] = useState(initSub);
@@ -496,7 +496,7 @@ export default function Bank({ query }) {
   const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const savings = visible.filter(isSavings).reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const lastSync = active.map((c) => c.last_sync_at).filter(Boolean).sort().pop();
-  const cur = useCurrentPlan(scoped);
+  const cur = useCurrentPlan(scoped, txs);
   // Sans plan en cours : un plan validé qui commence plus tard, ou un brouillon à valider
   const monthPlans = useStore((st) => st.bank_month_plans);
   const todayIso = ymdOf(now);
@@ -579,7 +579,7 @@ export default function Bank({ query }) {
       {tab === 'mois' && (
         <>
           {cur ? (
-            <PlanDashboard cur={cur} onEditPlan={() => setTab('plan')} onSeeAll={() => setTab('operations', { filter: 'attribuer' })} />
+            <PlanDashboard cur={cur} account={accounts.find((a) => a.id === cur.plan.data.account) || null} onEditPlan={() => setTab('plan')} onSeeAll={() => setTab('operations', { filter: 'attribuer' })} />
           ) : (
             <>
               <section className="pop bank-total" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
@@ -653,7 +653,7 @@ export default function Bank({ query }) {
       )}
 
       {/* ---------- Plan du mois ---------- */}
-      {tab === 'plan' && <MonthPlan regular={items} plans={plans} txs={scoped} onTrack={() => setTab('mois')} />}
+      {tab === 'plan' && <MonthPlan regular={items} plans={plans} txs={scoped} allTxs={txs} accounts={accounts} overrides={overrides} onTrack={() => setTab('mois')} />}
 
       {/* ---------- Opérations ---------- */}
       {tab === 'operations' && (

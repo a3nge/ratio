@@ -1,7 +1,7 @@
 /* Ratio — suivi du plan validé : où j'en suis, bloc par bloc et ligne par ligne, et attribution des dépenses. */
 import { useMemo, useState } from 'react';
 import { toast } from '../lib/store.js';
-import { money, bankCat, ymdOf } from '../lib/bank.js';
+import { money, bankCat, ymdOf, accountName } from '../lib/bank.js';
 import { PLAN_COLORS, lineStatus } from '../lib/monthPlan.js';
 import { assignTx, setLineDone } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
@@ -219,7 +219,7 @@ export function SortRow({ t, data, where, colors, onAssign, onConfirm }) {
 }
 
 /* ---------- Tableau de bord du plan validé ---------- */
-export default function PlanDashboard({ cur, onEditPlan, onSeeAll }) {
+export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAll }) {
   const { plan, period, actual, alerts, colors } = cur;
   const data = plan.data;
   const [open, setOpen] = useState(() => new Set(alerts.rows.filter((r) => r.over > 0.5).map((r) => r.id)));
@@ -239,7 +239,7 @@ export default function PlanDashboard({ cur, onEditPlan, onSeeAll }) {
     <div className="stack" style={{ gap: 16 }}>
       <section className="pop dash-hero" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
         <Grain blend="multiply" />
-        <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Reste à vivre · jusqu’au {dayLabel(period.end)}</span>
+        <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Reste à vivre{account ? ` · ${accountName(account)}` : ''} · jusqu’au {dayLabel(period.end)}</span>
         <b className="big-money">{eur(life.left)}</b>
         <span className="small">{life.left > 0 ? <>≈ <b>{eur(perDay)}</b> par jour pendant {daysLeft} jour{daysLeft > 1 ? 's' : ''}</> : `Dépassé de ${eur(-life.left)}`}</span>
         <span className="hero-pace" role="img" aria-label={`${eur(life.spent)} dépensés sur ${eur(life.planned)} ; ${Math.round(alerts.elapsed * 100)} % de la période écoulée`}>

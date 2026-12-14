@@ -12,7 +12,7 @@ import { leftToLive, money } from '../lib/bank.js';
 /** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
 function BankCard() {
   const { accounts, available, regular, plans, txs } = useBank();
-  const alerts = useCurrentPlanAlerts(txs.filter((t) => accounts.some((a) => a.id === t.account_id && !a.hidden)));
+  const alerts = useCurrentPlanAlerts(txs.filter((t) => accounts.some((a) => a.id === t.account_id && !a.hidden)), txs);
   const visible = accounts.filter((a) => !a.hidden);
   const ltl = useMemo(() => leftToLive(visible, regular.items, new Date(), plans), [visible, regular, plans]);
   if (!available) return null;

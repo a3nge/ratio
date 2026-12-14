@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useStore, update } from './store.js';
 import { inkFor } from './colors.js';
 import { prepare, regularItems, ymdOf } from './bank.js';
+export { regularItems };
 import { planActuals, planAlerts, periodOf, planForDate, blockColors } from './monthPlan.js';
 
 const ACCOUNT_COLORS = ['#FCCCDC', '#8DB051', '#E4DDD3', '#C76B86', '#C3D7A0', '#E8A3B8'];
@@ -46,20 +47,21 @@ export function useBank() {
 }
 
 /** Plan validé en cours (sa période contient aujourd'hui) et son suivi : réel, alertes, couleurs des blocs */
-export function useCurrentPlan(txs) {
+/** `txs` : opérations des comptes suivis ; `allTxs` : toutes (plan d'un compte précis, même masqué) */
+export function useCurrentPlan(txs, allTxs = txs) {
   const all = useStore((s) => s.bank_month_plans);
   const plan = planForDate(all, ymdOf(new Date()));
   return useMemo(() => {
     if (!plan) return null;
     const period = periodOf(plan);
-    const actual = planActuals(plan.data, txs, period);
+    const actual = planActuals(plan.data, plan.data.account ? allTxs : txs, period);
     return { plan, period, actual, alerts: planAlerts(plan.data, actual, new Date(), period), colors: blockColors(plan.data.blocks) };
-  }, [plan, txs]);
+  }, [plan, txs, allTxs]);
 }
 
 /** Alertes du plan validé du mois en cours (accueil) */
-export function useCurrentPlanAlerts(txs) {
-  const cur = useCurrentPlan(txs);
+export function useCurrentPlanAlerts(txs, allTxs = txs) {
+  const cur = useCurrentPlan(txs, allTxs);
   return cur ? { ...cur.alerts, month: cur.plan.month, period: cur.period } : null;
 }
 

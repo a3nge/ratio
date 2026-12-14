@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
-import { money, monthOf, shiftMonth, SPENDING, ymdOf } from '../lib/bank.js';
+import { money, monthOf, shiftMonth, SPENDING, ymdOf, isSavings, accountName, regularItems } from '../lib/bank.js';
 import {
   PLAN_COLORS, OTHER_COLOR, THEMES, blockColors, newBlock, newItem, emptyPlan, prefilledPlan, copyPlan,
-  planTotals, planActuals, planAlerts, itemActual, periodOf, periodEnd,
+  planTotals, planActuals, planAlerts, itemActual, periodOf, periodEnd, planAccount,
 } from '../lib/monthPlan.js';
+import { accountColor } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
 import { Icon } from './ui.jsx';
 import Sheet from './Sheet.jsx';
@@ -316,7 +317,7 @@ function FlowBar({ data, totals, colors }) {
 }
 
 /* ---------- Suivi d'un plan validé ---------- */
-export default function MonthPlan({ regular, plans, txs, onTrack }) {
+export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts = [], overrides = [], onTrack }) {
   const all = useStore((s) => s.bank_month_plans);
   const now = new Date();
   const current = monthOf(now);
@@ -324,7 +325,8 @@ export default function MonthPlan({ regular, plans, txs, onTrack }) {
   const [month, setMonth] = useState(() => {
     // Plan validé en cours (sa période contient aujourd'hui), sinon le mois prochain
     const live = all.find((p) => p.status === 'validated' && p.data?.blocks && (() => { const pr = periodOf(p); return today >= pr.start && today <= pr.end; })());
-    return live ? live.month : shiftMonth(current, 1);
+    // Sinon le mois prochain s'il a déjà un plan, et le mois en cours sinon
+    return live ? live.month : all.some((p) => p.month === shiftMonth(current, 1)) ? shiftMonth(current, 1) : current;
   });
   const [sheet, setSheet] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -333,10 +335,18 @@ export default function MonthPlan({ regular, plans, txs, onTrack }) {
   const data = plan?.data?.blocks ? plan.data : null;
   const locked = plan?.status === 'validated' && !editing;
   const totals = useMemo(() => (data ? planTotals(data) : null), [data]);
+  // Compte du plan : choisi à la création (par défaut le premier compte courant suivi)
+  const mainAccount = accounts.filter((a) => !a.hidden && !isSavings(a))[0]?.id || accounts.find((a) => !a.hidden)?.id || null;
+  const [newAccount, setNewAccount] = useState(mainAccount);
+  const account = data ? planAccount(data) : newAccount;
+  const accountObj = accounts.find((a) => a.id === account);
+  const accRegular = useMemo(() => (account
+    ? regularItems(allTxs.filter((t) => t.account_id === account), overrides, new Date(), { transfers: true }).items
+    : regular), [account, allTxs, overrides, regular]);
   const colors = useMemo(() => (data ? blockColors(data.blocks) : {}), [data]);
   const period = plan ? periodOf(plan) : null;
   const tracking = plan?.status === 'validated' && !!data && today >= period.start;
-  const actual = useMemo(() => (tracking ? planActuals(data, txs, period) : null), [tracking, data, txs, period?.start]); // eslint-disable-line
+  const actual = useMemo(() => (tracking ? planActuals(data, data.account ? allTxs : txs, period) : null), [tracking, data, txs, allTxs, period?.start]); // eslint-disable-line
   const alerts = useMemo(() => (tracking ? planAlerts(data, actual, now, period) : null), [tracking, data, actual, period?.start]); // eslint-disable-line
   useEffect(() => setEditing(false), [month]);
 
@@ -363,7 +373,7 @@ export default function MonthPlan({ regular, plans, txs, onTrack }) {
   const board = useBoard(moveItem, moveBlock);
 
   async function create(kind) {
-    const content = kind === 'prefill' ? prefilledPlan(regular, plans, month) : kind === 'copy' ? copyPlan(prev.data) : emptyPlan();
+    const content = kind === 'prefill' ? prefilledPlan(accRegular, plans, month, account) : kind === 'copy' ? { ...copyPlan(prev.data), account } : emptyPlan(account);
     await insert('bank_month_plans', { month, status: 'draft', data: content, target_left: kind === 'copy' ? prev.target_left ?? null : null });
     haptic();
   }
@@ -409,6 +419,20 @@ export default function MonthPlan({ regular, plans, txs, onTrack }) {
 
       {!plan && (
         <div className="view-card stack plan-empty" style={{ gap: 10 }}>
+          {accounts.length > 1 && (
+            <div className="field">
+              <span className="field-label">Compte du plan</span>
+              <div className="chips" role="radiogroup" aria-label="Compte du plan" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+                {accounts.filter((a) => !a.hidden || a.id === newAccount).map((a) => (
+                  <button key={a.id} role="radio" aria-checked={newAccount === a.id} aria-pressed={newAccount === a.id} onClick={() => setNewAccount(a.id)}>
+                    <span className="dot" style={{ background: accountColor(a), width: 8, height: 8 }} aria-hidden="true" />{accountName(a)}
+                  </button>
+                ))}
+                <button role="radio" aria-checked={!newAccount} aria-pressed={!newAccount} onClick={() => setNewAccount(null)}>Tous mes comptes</button>
+              </div>
+              <span className="muted small">{newAccount ? 'Seules les opérations de ce compte comptent. Les virements vers tes autres comptes sont des dépenses, ceux qui arrivent sont des revenus.' : 'Toutes tes opérations comptent ; les virements entre tes comptes restent neutres.'}</span>
+            </div>
+          )}
           <p style={{ margin: 0 }}>Un brouillon pour répartir tes revenus entre tes blocs de dépenses et voir ton reste à vivre. <span className="muted">Il ne touche pas à tes comptes.</span></p>
           <button className="btn primary block" onClick={() => create('prefill')}>Partir de mes revenus et charges habituels</button>
           {prev && <button className="btn block" onClick={() => create('copy')}>Reprendre le plan de {monthLabel(prev.month)}</button>}
@@ -418,6 +442,16 @@ export default function MonthPlan({ regular, plans, txs, onTrack }) {
 
       {plan && data && (
         <>
+          {accounts.length > 1 && (
+            <label className="form-row compact-select plan-account">
+              <span className="row" style={{ gap: 8 }}>{accountObj && <span className="dot" style={{ background: accountColor(accountObj), width: 9, height: 9 }} aria-hidden="true" />}Compte du plan</span>
+              <select value={account || ''} disabled={locked} aria-label="Compte du plan"
+                onChange={(e) => mutate((d) => { d.account = e.target.value || null; })}>
+                {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
+                <option value="">Tous mes comptes</option>
+              </select>
+            </label>
+          )}
           {tracking && (
             <button className="view-card plan-cta" onClick={onTrack}>
               <span className={'cat-ico lg' + (alerts.over.length ? ' warn' : '')} style={{ background: alerts.over.length ? '#E06C7F' : PLAN_COLORS.reste, color: '#1A1214' }} aria-hidden="true">
@@ -547,7 +581,7 @@ export default function MonthPlan({ regular, plans, txs, onTrack }) {
         );
       })()}
       {sheet?.type === 'validate' && (
-        <ValidateSheet month={month} regular={regular} current={plan?.data?.period?.start || null} onClose={() => setSheet(null)}
+        <ValidateSheet month={month} regular={accRegular} current={plan?.data?.period?.start || null} onClose={() => setSheet(null)}
           others={all.filter((o) => o.id !== plan.id && o.status === 'validated' && o.data?.blocks)}
           onValidate={(start) => {
             const wasValid = plan.status === 'validated';
@@ -557,7 +591,7 @@ export default function MonthPlan({ regular, plans, txs, onTrack }) {
           }} />
       )}
       {sheet?.type === 'add' && (
-        <AddSheet isIncome={sheet.isIncome} regular={regular} usedRefs={usedRefs} title={sheet.isIncome ? 'Ajouter un revenu' : `Ajouter à « ${sheet.title} »`} onClose={() => setSheet(null)}
+        <AddSheet isIncome={sheet.isIncome} regular={accRegular} usedRefs={usedRefs} title={sheet.isIncome ? 'Ajouter un revenu' : `Ajouter à « ${sheet.title} »`} onClose={() => setSheet(null)}
           onAdd={(it) => { usedRefs.add(it.ref); mutate((d) => { (sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items).push(it); }); }} />
       )}
       {sheet?.type === 'block' && (

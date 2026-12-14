@@ -5,7 +5,7 @@ import { haptic } from '../lib/haptics.js';
 import { BackButton, Icon, Toggle } from '../components/ui.jsx';
 import { href } from '../lib/router.js';
 import { useBank } from '../lib/bankData.js';
-import { planForDate, planActuals, periodOf, blockColors, PLAN_COLORS } from '../lib/monthPlan.js';
+import { planForDate, planActuals, periodOf, blockColors, PLAN_COLORS, planOut } from '../lib/monthPlan.js';
 import { AssignSheet, targetLabel } from '../components/PlanDashboard.jsx';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -62,10 +62,11 @@ export default function Transaction({ id }) {
   }
   const renamed = t.label !== t.autoLabel;
   // Plan validé qui couvre la date de l'opération : où est-elle rangée ?
-  const plan = t.amount < 0 && !c.neutral && acc && !acc.hidden ? planForDate(monthPlans, t.booking_date) : null;
+  const datePlan = acc ? planForDate(monthPlans, t.booking_date) : null;
+  const plan = datePlan && planOut(datePlan.data, t) && (datePlan.data.account || !acc.hidden) ? datePlan : null;
   const visibleIds = new Set(accounts.filter((a) => !a.hidden).map((a) => a.id));
   const planInfo = plan ? (() => {
-    const actual = planActuals(plan.data, txs.filter((x) => visibleIds.has(x.account_id)), periodOf(plan));
+    const actual = planActuals(plan.data, plan.data.account ? txs : txs.filter((x) => visibleIds.has(x.account_id)), periodOf(plan));
     return actual.where[t.id] ? { actual, colors: blockColors(plan.data.blocks), w: actual.where[t.id] } : null;
   })() : null;
 

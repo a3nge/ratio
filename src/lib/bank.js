@@ -201,11 +201,12 @@ const NOT_RECURRING = new Set(['courses', 'restaurants', 'especes', 'shopping', 
  * Repère salaire, loyer, abonnements… : un même marchand, au moins 2 mois différents parmi les 4 derniers,
  * montants proches (± 20 %) et jour du mois proche (± 5 jours).
  */
-export function detectRecurring(txs, now = new Date()) {
+/** `transfers` : compter aussi les virements entre tes comptes (plan d'un compte précis) */
+export function detectRecurring(txs, now = new Date(), { transfers = false } = {}) {
   const since = new Date(now.getFullYear(), now.getMonth() - 4, 1);
   const groups = new Map();
   for (const t of txs) {
-    if (t.status !== 'BOOK' || new Date(t.booking_date) < since || bankCat(t.category).neutral || NOT_RECURRING.has(t.category)) continue;
+    if (t.status !== 'BOOK' || new Date(t.booking_date) < since || (bankCat(t.category).neutral && !transfers) || NOT_RECURRING.has(t.category)) continue;
     const k = t.key + (t.amount < 0 ? '-' : '+');
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(t);
@@ -289,8 +290,8 @@ function nextDate(day, doneThisMonth, now) {
  * Liste finale des charges et revenus réguliers : détection automatique, corrigée par tes réglages
  * (nom, montant, jour, type, « pas régulier »), plus tes ajouts manuels.
  */
-export function regularItems(txs, overrides = [], now = new Date()) {
-  const detected = detectRecurring(txs, now);
+export function regularItems(txs, overrides = [], now = new Date(), opts = {}) {
+  const detected = detectRecurring(txs, now, opts);
   const byKey = new Map(overrides.filter((o) => o.key).map((o) => [o.key, o]));
   const month = monthOf(now);
   const items = [], ignored = [];
