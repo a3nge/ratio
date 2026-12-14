@@ -14,7 +14,7 @@ import Sheet from '../components/Sheet.jsx';
 import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
 import MonthPlan from '../components/MonthPlan.jsx';
 import PlanDashboard, { AssignSheet, SortRow, targetLabel } from '../components/PlanDashboard.jsx';
-import { PLAN_COLORS, periodOf } from '../lib/monthPlan.js';
+import { PLAN_COLORS, OTHER_COLOR, periodOf } from '../lib/monthPlan.js';
 import { useBank, ago, accountColor, strokeOf, WALLET, useCurrentPlan, assignTx } from '../lib/bankData.js';
 export { useBank, ago, accountColor, strokeOf, WALLET };
 
@@ -545,7 +545,7 @@ export default function Bank({ query }) {
   const tagOf = cur ? (t) => {
     const w = cur.actual.where[t.id];
     if (!w) return null;
-    return { color: w.block ? cur.colors[w.block] : PLAN_COLORS.reste, label: targetLabel(cur.plan.data, w), todo: sortIds.has(t.id) };
+    return { color: w.how === 'regul' ? OTHER_COLOR : w.block ? cur.colors[w.block] : PLAN_COLORS.reste, label: targetLabel(cur.plan.data, w), todo: sortIds.has(t.id) };
   } : null;
   const usedCats = BANK_CATEGORIES.filter((c) => scoped.some((t) => t.category === c.id));
 

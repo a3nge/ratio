@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from '../lib/store.js';
 import { money, bankCat, ymdOf, accountName } from '../lib/bank.js';
-import { PLAN_COLORS, lineStatus } from '../lib/monthPlan.js';
+import { PLAN_COLORS, OTHER_COLOR, lineStatus } from '../lib/monthPlan.js';
 import { assignTx, setLineDone } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
 import { href } from '../lib/router.js';
@@ -26,6 +26,7 @@ export const STATES = {
 
 /** Où est rangée une dépense, en mots */
 export function targetLabel(data, w) {
+  if (w?.how === 'regul') return 'Régularisation · hors plan';
   if (!w || (!w.block && !w.item)) return 'Vie courante';
   const b = data.blocks.find((x) => x.id === w.block);
   const it = b?.items.find((x) => x.id === w.item);
@@ -56,9 +57,9 @@ export function AssignSheet({ plan, actual, colors, tx, onClose }) {
   const data = plan.data;
   const w = actual.where[tx.id];
   const manual = data.assign?.[tx.id] || (w && w.how === 'manual');
-  const current = w?.how === 'vie' ? 'vie' : w?.item || (w?.block ? 'block:' + w.block : 'vie');
+  const current = w?.how === 'regul' ? 'regul' : w?.how === 'vie' ? 'vie' : w?.item || (w?.block ? 'block:' + w.block : 'vie');
   const hypos = data.blocks.flatMap((b) => b.items.filter((it) => it.source === 'hypo').map((it) => ({ it, b })));
-  const inOther = current !== 'vie' && !hypos.some((h) => h.it.id === current);
+  const inOther = current !== 'vie' && current !== 'regul' && !hypos.some((h) => h.it.id === current);
   const [showAll, setShowAll] = useState(inOther || !hypos.length);
   const opt = (it, b, withBlock = true) => {
     const st = lineStatus(it, actual);
@@ -108,6 +109,13 @@ export function AssignSheet({ plan, actual, colors, tx, onClose }) {
             <span className="radio" aria-hidden="true" />
             <span className="dot" style={{ background: PLAN_COLORS.reste }} aria-hidden="true" />
             <span className="grow">Vie courante <span className="muted small">· prise sur le reste à vivre</span></span>
+          </button>
+        </div>
+        <div className="card-rows" role="radiogroup" aria-label="Régularisation">
+          <button role="radio" aria-checked={current === 'regul'} className={'assign-opt' + (current === 'regul' ? ' on' : '')} onClick={() => pick('regul', 'Régularisation')}>
+            <span className="radio" aria-hidden="true" />
+            <span className="dot" style={{ background: OTHER_COLOR }} aria-hidden="true" />
+            <span className="grow">Régularisation <span className="muted small">· hors plan, reste du mois précédent</span></span>
           </button>
         </div>
         {!showAll ? (
@@ -345,8 +353,34 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
           <span>Revenus reçus</span>
           <span><b className="plus">{eur(alerts.income.received)}</b> <span className="muted">/ {eur(alerts.income.planned)} prévus</span></span>
         </div>
+        {actual.regul.txs.length > 0 && (
+          <button className="between small dash-income regul-line" onClick={() => setSheet({ type: 'regul' })}>
+            <span className="row" style={{ gap: 6 }}><span className="dot" style={{ background: OTHER_COLOR, width: 8, height: 8 }} aria-hidden="true" />Régularisation · hors plan</span>
+            <span><b>{eur(actual.regul.out - actual.regul.in)}</b> <span className="muted">redistribués · {actual.regul.txs.length} op.</span></span>
+          </button>
+        )}
       </section>
 
+      {sheet?.type === 'regul' && (
+        <Sheet title="Régularisation" onClose={() => setSheet(null)}>
+          <div className="stack" style={{ gap: 12 }}>
+            <div className="between"><b>Régularisation</b><button className="link" onClick={() => setSheet(null)}>Fermer</button></div>
+            <p className="muted small" style={{ margin: 0 }}>Le reste du mois précédent, redistribué vers tes autres comptes. Ces mouvements ne comptent ni dans tes blocs, ni dans ta vie courante.</p>
+            <div className="card-rows">
+              {actual.regul.txs.map((t) => (
+                <div key={t.id} className="item-row" style={{ gap: 10 }}>
+                  <a className="grow" style={{ minWidth: 0, color: 'inherit' }} href={href('/operation/' + t.id)}>
+                    <b className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{t.label}</b>
+                    <span className="muted small">{dayLabel(t.booking_date)}</span>
+                  </a>
+                  <b className={'tx-amount' + (t.amount > 0 ? ' plus' : '')}>{money(t.amount)}</b>
+                  <button className="link" style={{ color: 'var(--muted)' }} onClick={() => setSheet({ type: 'assign', tx: t })}>Changer</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Sheet>
+      )}
       {sheet?.type === 'assign' && <AssignSheet plan={plan} actual={actual} colors={colors} tx={sheet.tx} onClose={() => setSheet(null)} />}
       {sheet?.type === 'line' && (() => {
         // Ligne à jour (après une attribution, les montants changent)

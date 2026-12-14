@@ -973,3 +973,5 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .compact-select select { max-width: 60%; }
 .plan-hint { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--line); background: none; color: var(--muted); text-align: left; }
 .plan-hint svg { flex-shrink: 0; margin-top: 2px; }
+.regul-card .chips button { display: inline-flex; align-items: center; gap: 6px; }
+.regul-line { width: 100%; border: none; background: none; color: inherit; padding: 6px 4px 0; text-align: left; }

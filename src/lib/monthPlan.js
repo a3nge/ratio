@@ -29,13 +29,14 @@ export const newBlock = (theme, title) => ({ id: id(), theme, title: title || TH
 export const newItem = (label, amount, extra = {}) => ({ id: id(), label, amount: Math.abs(Number(amount) || 0), source: 'hypo', ref: null, category: null, ...extra });
 
 /** Plan vide : les trois blocs de base */
-export const emptyPlan = (account = null) => ({ account, incomes: [], blocks: [newBlock('abonnements'), newBlock('charges'), newBlock('ponctuel')] });
+export const emptyPlan = (account = null) => ({ account, regul: { on: true, words: [...REGUL_DEFAULT] }, incomes: [], blocks: [newBlock('abonnements'), newBlock('charges'), newBlock('ponctuel')] });
 
 /** Plan prérempli avec les revenus et charges habituels, et les dépenses prévues de ce mois */
 export function prefilledPlan(regular, plans, month, account = null) {
   const data = emptyPlan(account);
   const [ab, ch, po] = data.blocks;
   for (const r of regular) {
+    if (matchesRegul(data, r)) continue; // la régularisation reste hors plan
     const it = newItem(r.label, r.amount, { source: 'reel', ref: r.key });
     if (r.kind === 'revenu') data.incomes.push(it);
     else if (r.kind === 'abonnement') ab.items.push(it);
@@ -52,6 +53,7 @@ export function prefilledPlan(regular, plans, month, account = null) {
 export function copyPlan(data) {
   return {
     account: data.account || null,
+    regul: data.regul || null,
     incomes: data.incomes.map((i) => ({ ...i, id: id() })),
     blocks: data.blocks.map((b) => ({ ...b, id: id(), items: b.items.map((i) => ({ ...i, id: id() })) })),
   };
@@ -101,6 +103,23 @@ export function planIn(data, t) {
   if (planAccount(data) && t.account_id !== data.account) return false;
   return t.amount > 0 && (!bankCat(t.category).neutral || !!planAccount(data));
 }
+
+/**
+ * Régularisation : à l'arrivée du salaire, le reste du mois précédent est redistribué vers d'autres comptes.
+ * Ces mouvements sont hors plan : ni dépense, ni revenu, ni vie courante.
+ * Reconnus par des mots du libellé (« Régularisation » par défaut) ou attribués à la main.
+ */
+export const REGUL_DEFAULT = ['Régularisation'];
+const fold = (x) => (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const regulOn = (data) => !!data?.regul?.on;
+export const regulWords = (data) => (data?.regul?.words?.length ? data.regul.words : REGUL_DEFAULT);
+export function matchesRegul(data, t) {
+  if (!regulOn(data)) return false;
+  const text = fold(`${t.label || ''} ${t.raw_label || ''} ${t.autoLabel || ''}`);
+  return regulWords(data).some((w) => w.trim() && text.includes(fold(w.trim())));
+}
+/** Lignes du plan qui ressemblent à de la régularisation (à retirer des blocs) */
+export const regulLines = (data) => (regulOn(data) ? [...data.incomes, ...data.blocks.flatMap((b) => b.items)].filter((it) => matchesRegul(data, { label: it.label })) : []);
 
 /** Plan validé dont la période contient une date (le plus ancien d'abord s'ils se chevauchent) */
 export function planForDate(all, date) {
@@ -158,8 +177,16 @@ export function planActuals(data, txs, period, now = new Date()) {
   const byItem = {};       // par ligne du plan
   const itemTxs = {};
   const where = {};        // idOpération → { block, item, how }
-  const isOut = (t) => planOut(data, t);
-  const isIn = (t) => planIn(data, t);
+  // Régularisation (hors plan) : attribuée à la main, ou reconnue par son libellé
+  const regul = { out: 0, in: 0, txs: [] };
+  const isRegul = (t) => { const m = manual.get(t.id); return m === 'regul' || (!m && matchesRegul(data, t)); };
+  for (const t of inMonth.filter((x) => (planOut(data, x) || planIn(data, x)) && isRegul(x))) {
+    if (t.amount < 0) regul.out -= t.amount; else regul.in += t.amount;
+    regul.txs.push(t);
+    where[t.id] = { block: null, item: null, how: 'regul' };
+  }
+  const isOut = (t) => planOut(data, t) && where[t.id]?.how !== 'regul';
+  const isIn = (t) => planIn(data, t) && where[t.id]?.how !== 'regul';
   for (const t of inMonth.filter(isOut)) {
     const spent = -t.amount;
     let block = null, item = null, how = 'auto';
@@ -186,7 +213,7 @@ export function planActuals(data, txs, period, now = new Date()) {
   }
   // À trier : dépenses ni attribuées à la main, ni reconnues par leur marchand
   const toSort = inMonth.filter((t) => isOut(t) && (where[t.id].how === 'auto' || where[t.id].how === 'cat'));
-  return { blocks, vie, items, byItem, itemTxs, where, toSort, received, other, incomeItems, expenses: inMonth.filter(isOut) };
+  return { blocks, vie, items, byItem, itemTxs, where, toSort, received, other, incomeItems, regul, expenses: inMonth.filter(isOut) };
 }
 
 /** Montant réel d'une ligne (dépenses attribuées ou marchand reconnu) ; revenus : marchand reconnu, sinon null */

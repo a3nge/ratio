@@ -5,7 +5,7 @@ import { haptic } from '../lib/haptics.js';
 import { BackButton, Icon, Toggle } from '../components/ui.jsx';
 import { href } from '../lib/router.js';
 import { useBank } from '../lib/bankData.js';
-import { planForDate, planActuals, periodOf, blockColors, PLAN_COLORS, planOut } from '../lib/monthPlan.js';
+import { planForDate, planActuals, periodOf, blockColors, PLAN_COLORS, OTHER_COLOR, planOut, planIn } from '../lib/monthPlan.js';
 import { AssignSheet, targetLabel } from '../components/PlanDashboard.jsx';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -63,7 +63,7 @@ export default function Transaction({ id }) {
   const renamed = t.label !== t.autoLabel;
   // Plan validé qui couvre la date de l'opération : où est-elle rangée ?
   const datePlan = acc ? planForDate(monthPlans, t.booking_date) : null;
-  const plan = datePlan && planOut(datePlan.data, t) && (datePlan.data.account || !acc.hidden) ? datePlan : null;
+  const plan = datePlan && (planOut(datePlan.data, t) || planIn(datePlan.data, t)) && (datePlan.data.account || !acc.hidden) ? datePlan : null;
   const visibleIds = new Set(accounts.filter((a) => !a.hidden).map((a) => a.id));
   const planInfo = plan ? (() => {
     const actual = planActuals(plan.data, plan.data.account ? txs : txs.filter((x) => visibleIds.has(x.account_id)), periodOf(plan));
@@ -86,10 +86,10 @@ export default function Transaction({ id }) {
         <section className="stack" style={{ gap: 8 }}>
           <h2 className="caps">Dans mon plan du mois</h2>
           <button className="view-card plan-cta" onClick={() => setAssigning(true)}>
-            <span className="dot" style={{ background: planInfo.w.block ? planInfo.colors[planInfo.w.block] : PLAN_COLORS.reste, width: 12, height: 12 }} aria-hidden="true" />
+            <span className="dot" style={{ background: planInfo.w.how === 'regul' ? OTHER_COLOR : planInfo.w.block ? planInfo.colors[planInfo.w.block] : PLAN_COLORS.reste, width: 12, height: 12 }} aria-hidden="true" />
             <span className="grow" style={{ minWidth: 0 }}>
               <b className="ellipsis" style={{ display: 'block' }}>{targetLabel(plan.data, planInfo.w)}</b>
-              <span className="muted small">{planInfo.w.how === 'manual' || planInfo.w.how === 'vie' ? 'Attribuée par toi' : planInfo.w.how === 'ref' ? 'Reconnue d’après le marchand' : 'Rangée d’après sa catégorie'}</span>
+              <span className="muted small">{planInfo.w.how === 'regul' ? (plan.data.assign?.[t.id] ? 'Attribuée par toi : ne compte pas dans le plan' : 'Reconnue par son libellé : ne compte pas dans le plan') : planInfo.w.how === 'manual' || planInfo.w.how === 'vie' ? 'Attribuée par toi' : planInfo.w.how === 'ref' ? 'Reconnue d’après le marchand' : 'Rangée d’après sa catégorie'}</span>
             </span>
             <span className="btn sm">Changer</span>
           </button>

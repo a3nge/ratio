@@ -3,11 +3,11 @@ import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { money, monthOf, shiftMonth, SPENDING, ymdOf, isSavings, accountName, regularItems } from '../lib/bank.js';
 import {
   PLAN_COLORS, OTHER_COLOR, THEMES, blockColors, newBlock, newItem, emptyPlan, prefilledPlan, copyPlan,
-  planTotals, planActuals, planAlerts, itemActual, periodOf, periodEnd, planAccount,
+  planTotals, planActuals, planAlerts, itemActual, periodOf, periodEnd, planAccount, regulOn, regulWords, regulLines, REGUL_DEFAULT,
 } from '../lib/monthPlan.js';
 import { accountColor } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
-import { Icon } from './ui.jsx';
+import { Icon, Toggle } from './ui.jsx';
 import Sheet from './Sheet.jsx';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -317,6 +317,46 @@ function FlowBar({ data, totals, colors }) {
 }
 
 /* ---------- Suivi d'un plan validé ---------- */
+/* ---------- Régularisation : le reste du mois précédent, redistribué hors plan ---------- */
+function RegulCard({ data, actual, onChange, onRemoveLines }) {
+  const [word, setWord] = useState('');
+  const on = regulOn(data);
+  const words = regulWords(data);
+  const lines = regulLines(data);
+  const set = (p) => onChange({ on, words, ...(data.regul || {}), ...p });
+  return (
+    <section className="view-card stack regul-card" style={{ gap: 10 }}>
+      <Toggle label="Régularisation hors plan" checked={on} onChange={(v) => { haptic(); set({ on: v, words }); }} />
+      <p className="muted small" style={{ margin: 0 }}>
+        Ton revenu du mois, c’est ton salaire. Le reste du mois précédent, redistribué vers tes comptes à son arrivée, ne compte ni dans tes blocs ni dans ta vie courante.
+      </p>
+      {on && (
+        <>
+          <span className="field-label">Reconnue dans le libellé par</span>
+          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+            {words.map((w) => (
+              <button key={w} type="button" aria-label={`Retirer « ${w} »`} onClick={() => { const n = words.filter((x) => x !== w); set({ words: n.length ? n : [...REGUL_DEFAULT] }); }}>
+                {w}<Icon name="M6 6l12 12M18 6L6 18" size={12} stroke={2.2} />
+              </button>
+            ))}
+          </div>
+          <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); const w = word.trim(); if (w && !words.includes(w)) set({ words: [...words, w] }); setWord(''); }}>
+            <input className="input grow" value={word} onChange={(e) => setWord(e.target.value)} placeholder="Autre mot : Reste, Coffre…" aria-label="Ajouter un mot de régularisation" />
+            <button className="btn">Ajouter</button>
+          </form>
+          {actual && <span className="small"><b>{eur(actual.regul.out - actual.regul.in)}</b> <span className="muted">régularisés sur la période · {actual.regul.txs.length} opération{actual.regul.txs.length > 1 ? 's' : ''}</span></span>}
+          {lines.length > 0 && (
+            <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={onRemoveLines}>
+              Retirer du plan {lines.length} ligne{lines.length > 1 ? 's' : ''} de régularisation ({lines.map((l) => l.label).join(', ')})
+            </button>
+          )}
+          <span className="muted small">Tu peux aussi classer une opération à la main : « Attribuer » → Régularisation.</span>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts = [], overrides = [], onTrack }) {
   const all = useStore((s) => s.bank_month_plans);
   const now = new Date();
@@ -444,7 +484,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
         <>
           {accounts.length > 1 && (
             <label className="form-row compact-select plan-account">
-              <span className="row" style={{ gap: 8 }}>{accountObj && <span className="dot" style={{ background: accountColor(accountObj), width: 9, height: 9 }} aria-hidden="true" />}Compte du plan</span>
+              <span className="row" style={{ gap: 8 }}>{accountObj && <span className="dot" style={{ background: accountColor(accountObj), width: 9, height: 9 }} aria-hidden="true" />}Compte</span>
               <select value={account || ''} disabled={locked} aria-label="Compte du plan"
                 onChange={(e) => mutate((d) => { d.account = e.target.value || null; })}>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
@@ -485,6 +525,14 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
               </span>
             )}
           </section>
+
+          <RegulCard data={data} actual={actual}
+            onChange={(regul) => update('bank_month_plans', plan.id, { data: { ...data, regul } })}
+            onRemoveLines={() => {
+              const ids = new Set(regulLines(data).map((l) => l.id));
+              mutate((d) => { d.incomes = d.incomes.filter((i) => !ids.has(i.id)); for (const b of d.blocks) b.items = b.items.filter((i) => !ids.has(i.id)); });
+              toast('Lignes de régularisation retirées du plan.');
+            }} />
 
           <div className={'plan-board' + (board.drag ? ' is-dragging' : '')}>
             <section className="plan-col">
