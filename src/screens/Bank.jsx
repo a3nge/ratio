@@ -14,7 +14,7 @@ import Sheet from '../components/Sheet.jsx';
 import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
 import MonthPlan from '../components/MonthPlan.jsx';
 import PlanDashboard, { AssignSheet, SortRow, targetLabel } from '../components/PlanDashboard.jsx';
-import { PLAN_COLORS } from '../lib/monthPlan.js';
+import { PLAN_COLORS, periodOf } from '../lib/monthPlan.js';
 import { useBank, ago, accountColor, strokeOf, WALLET, useCurrentPlan, assignTx } from '../lib/bankData.js';
 export { useBank, ago, accountColor, strokeOf, WALLET };
 
@@ -497,6 +497,16 @@ export default function Bank({ query }) {
   const savings = visible.filter(isSavings).reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const lastSync = active.map((c) => c.last_sync_at).filter(Boolean).sort().pop();
   const cur = useCurrentPlan(scoped);
+  // Sans plan en cours : un plan validé qui commence plus tard, ou un brouillon à valider
+  const monthPlans = useStore((st) => st.bank_month_plans);
+  const todayIso = ymdOf(now);
+  const upcoming = monthPlans.filter((p) => p.status === 'validated' && p.data?.blocks && periodOf(p).start > todayIso).sort((a, b) => periodOf(a).start.localeCompare(periodOf(b).start))[0];
+  const draft = monthPlans.filter((p) => p.status === 'draft' && p.data?.blocks).sort((a, b) => a.month.localeCompare(b.month))[0];
+  const planHint = upcoming
+    ? { title: `Ton plan de ${MOIS[Number(upcoming.month.slice(5)) - 1]} commencera le ${shortDate(periodOf(upcoming).start)}`, text: 'Le suivi et l’attribution des dépenses apparaîtront à partir de cette date. Pour suivre dès maintenant, valide un plan dont la période inclut aujourd’hui (Plan → mois en cours, ou « Changer la période » → une date choisie).' }
+    : draft
+      ? { title: `Ton plan de ${MOIS[Number(draft.month.slice(5)) - 1]} est en brouillon`, text: 'Valide-le pour suivre ici chaque dépense prévue et attribuer tes opérations.' }
+      : { title: 'Prépare ton plan du mois', text: 'Répartis tes revenus en blocs, valide-le, puis suis ici chaque dépense prévue.' };
 
   if (!available) {
     return (
@@ -581,8 +591,8 @@ export default function Bank({ query }) {
               <button className="view-card plan-cta" onClick={() => setTab('plan')}>
                 <span className="cat-ico lg" style={{ background: PLAN_COLORS.ponctuel, color: '#1A1214' }} aria-hidden="true"><Icon name="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z" size={17} /></span>
                 <span className="grow" style={{ minWidth: 0 }}>
-                  <b style={{ display: 'block' }}>Prépare ton plan du mois</b>
-                  <span className="muted small">Répartis tes revenus en blocs, valide-le, puis suis ici chaque dépense prévue.</span>
+                  <b style={{ display: 'block' }}>{planHint.title}</b>
+                  <span className="muted small">{planHint.text}</span>
                 </span>
                 <Icon name="right" size={18} />
               </button>
@@ -661,6 +671,12 @@ export default function Bank({ query }) {
               </button>
             ))}
           </div>
+          {!cur && (
+            <button className="plan-hint small" onClick={() => setTab('mois')}>
+              <Icon name="M12 8v5M12 16h.01M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={15} />
+              <span>{upcoming ? `${planHint.title} : l’attribution aux lignes du plan sera possible à partir de là.` : 'L’attribution des dépenses apparaît quand un plan validé couvre la date du jour.'}</span>
+            </button>
+          )}
           {usedCats.length > 1 && (
             <label className="form-row compact-select">
               <span>Catégorie</span>

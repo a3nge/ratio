@@ -971,3 +971,5 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .badge-dot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 4px; background: #E06C7F; }
 .compact-select { min-height: 40px; padding: 0 14px; border-radius: 14px; background: var(--surface); }
 .compact-select select { max-width: 60%; }
+.plan-hint { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--line); background: none; color: var(--muted); text-align: left; }
+.plan-hint svg { flex-shrink: 0; margin-top: 2px; }
