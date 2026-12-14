@@ -5,6 +5,8 @@ import { haptic } from '../lib/haptics.js';
 import { BackButton, Icon, Toggle } from '../components/ui.jsx';
 import { href } from '../lib/router.js';
 import { useBank } from '../lib/bankData.js';
+import { planForDate, planActuals, periodOf, blockColors, PLAN_COLORS } from '../lib/monthPlan.js';
+import { AssignSheet, targetLabel } from '../components/PlanDashboard.jsx';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const longDate = (iso) => { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
@@ -21,6 +23,8 @@ export default function Transaction({ id }) {
   const [renameAll, setRenameAll] = useState(true);
   const [label, setLabel] = useState(null);
   const [note, setNote] = useState(null);
+  const [assigning, setAssigning] = useState(false);
+  const monthPlans = useStore((s) => s.bank_month_plans);
 
   if (!t || !raw) {
     return <main className="screen no-tabs"><header className="row"><BackButton to="/comptes" /></header><p className="empty">Cette opération n’existe plus.</p></main>;
@@ -57,6 +61,13 @@ export default function Transaction({ id }) {
     setLabel(null);
   }
   const renamed = t.label !== t.autoLabel;
+  // Plan validé qui couvre la date de l'opération : où est-elle rangée ?
+  const plan = t.amount < 0 && !c.neutral && acc && !acc.hidden ? planForDate(monthPlans, t.booking_date) : null;
+  const visibleIds = new Set(accounts.filter((a) => !a.hidden).map((a) => a.id));
+  const planInfo = plan ? (() => {
+    const actual = planActuals(plan.data, txs.filter((x) => visibleIds.has(x.account_id)), periodOf(plan));
+    return actual.where[t.id] ? { actual, colors: blockColors(plan.data.blocks), w: actual.where[t.id] } : null;
+  })() : null;
 
   return (
     <main className="screen no-tabs" style={{ gap: 16 }}>
@@ -69,6 +80,20 @@ export default function Transaction({ id }) {
         <span className="muted small">{t.status === 'PDNG' ? 'À venir · ' : ''}{longDate(t.booking_date)}</span>
         <span className="muted small">{acc ? `${acc.bank_name} · ${accountName(acc)}` : ''}</span>
       </section>
+
+      {planInfo && (
+        <section className="stack" style={{ gap: 8 }}>
+          <h2 className="caps">Dans mon plan du mois</h2>
+          <button className="view-card plan-cta" onClick={() => setAssigning(true)}>
+            <span className="dot" style={{ background: planInfo.w.block ? planInfo.colors[planInfo.w.block] : PLAN_COLORS.reste, width: 12, height: 12 }} aria-hidden="true" />
+            <span className="grow" style={{ minWidth: 0 }}>
+              <b className="ellipsis" style={{ display: 'block' }}>{targetLabel(plan.data, planInfo.w)}</b>
+              <span className="muted small">{planInfo.w.how === 'manual' || planInfo.w.how === 'vie' ? 'Attribuée par toi' : planInfo.w.how === 'ref' ? 'Reconnue d’après le marchand' : 'Rangée d’après sa catégorie'}</span>
+            </span>
+            <span className="btn sm">Changer</span>
+          </button>
+        </section>
+      )}
 
       <section className="stack" style={{ gap: 8 }}>
         <h2 className="caps">Nom de la dépense</h2>
@@ -120,6 +145,7 @@ export default function Transaction({ id }) {
           </div>
         </section>
       )}
+      {assigning && planInfo && <AssignSheet plan={plan} actual={planInfo.actual} colors={planInfo.colors} tx={t} onClose={() => setAssigning(false)} />}
     </main>
   );
 }

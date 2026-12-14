@@ -86,33 +86,77 @@ export function planTotals(data) {
   return { income, blocks, spend, left: income - spend };
 }
 
+/** Plan validé dont la période contient une date (le plus ancien d'abord s'ils se chevauchent) */
+export function planForDate(all, date) {
+  return all.filter((p) => p.status === 'validated' && p.data?.blocks && (() => { const pr = periodOf(p); return date >= pr.start && date <= pr.end; })())
+    .sort((a, b) => periodOf(a).start.localeCompare(periodOf(b).start))[0] || null;
+}
+
+/** Toutes les lignes de dépenses du plan, avec leur bloc */
+export const planLines = (data) => data.blocks.flatMap((b) => b.items.map((it) => ({ ...it, blockId: b.id, blockTitle: b.title })));
+
 /**
- * Réel du mois : chaque dépense va dans le bloc dont une ligne correspond au même marchand,
- * sinon dans le bloc qui suit sa catégorie ; le reste est de la « vie courante », prise sur le reste à vivre.
+ * Attributions manuelles : { idOpération: { to, key, amount, date } }, `to` = id d'une ligne, « block:<id> » ou « vie ».
+ * Une opération « à venir » change d'identifiant quand la banque la comptabilise : on la retrouve alors
+ * par marchand, montant et date proche.
+ */
+function resolveAssign(data, txs) {
+  const assign = data.assign || {};
+  const out = new Map();
+  const byId = new Map(txs.map((t) => [t.id, t]));
+  const taken = new Set();
+  for (const [txId, a] of Object.entries(assign)) if (byId.has(txId)) { out.set(txId, a.to); taken.add(txId); }
+  for (const [txId, a] of Object.entries(assign)) {
+    if (byId.has(txId)) continue;
+    const near = txs.find((t) => !taken.has(t.id) && t.key === a.key && Math.abs(Number(t.amount) - Number(a.amount)) < 0.01
+      && Math.abs(Date.parse(t.booking_date) - Date.parse(a.date)) <= 6 * 86400000);
+    if (near) { out.set(near.id, a.to); taken.add(near.id); }
+  }
+  return out;
+}
+
+/**
+ * Réel de la période. Ordre de rangement d'une dépense : attribution manuelle, puis ligne du même marchand,
+ * puis bloc qui suit sa catégorie ; sinon « vie courante », prise sur le reste à vivre.
  */
 export function planActuals(data, txs, period, now = new Date()) {
   const today = ymdOf(now);
   const live = today >= period.start && today <= period.end;
   const inMonth = txs.filter((t) => (t.status === 'BOOK' && t.booking_date >= period.start && t.booking_date <= period.end) || (t.status === 'PDNG' && live));
+  const lineBlock = new Map();
   const byKey = new Map();
   const byCat = new Map();
   for (const b of data.blocks) {
     for (const it of b.items) {
-      if (it.ref && !byKey.has(keyOf(it.ref))) byKey.set(keyOf(it.ref), b.id);
+      lineBlock.set(it.id, b.id);
+      if (it.ref && !byKey.has(keyOf(it.ref))) byKey.set(keyOf(it.ref), { block: b.id, item: it.id });
       if (it.category && !byCat.has(it.category)) byCat.set(it.category, b.id);
     }
   }
   for (const b of data.blocks) for (const c of b.categories || []) if (!byCat.has(c)) byCat.set(c, b.id);
+  const manual = resolveAssign(data, inMonth);
 
-  const blocks = Object.fromEntries(data.blocks.map((b) => [b.id, { spent: 0, txs: [] }]));
+  const blocks = Object.fromEntries(data.blocks.map((b) => [b.id, { spent: 0, txs: [], loose: 0 }]));
   const vie = { spent: 0, txs: [] };
-  const items = {};
+  const items = {};        // par marchand (compatibilité)
+  const byItem = {};       // par ligne du plan
+  const itemTxs = {};
+  const where = {};        // idOpération → { block, item, how }
   for (const t of inMonth.filter(isExpense)) {
-    const target = byKey.get(t.key) || byCat.get(t.category);
-    const slot = target ? blocks[target] : vie;
-    slot.spent -= t.amount;
+    const spent = -t.amount;
+    let block = null, item = null, how = 'auto';
+    const m = manual.get(t.id);
+    if (m === 'vie') how = 'vie';
+    else if (m && m.startsWith('block:') && blocks[m.slice(6)]) { block = m.slice(6); how = 'manual'; }
+    else if (m && lineBlock.has(m)) { item = m; block = lineBlock.get(m); how = 'manual'; }
+    else if (byKey.has(t.key)) { ({ block, item } = byKey.get(t.key)); how = 'ref'; }
+    else if (byCat.has(t.category)) { block = byCat.get(t.category); how = 'cat'; }
+    const slot = block ? blocks[block] : vie;
+    slot.spent += spent;
     slot.txs.push(t);
-    items[t.key] = (items[t.key] || 0) - t.amount;
+    if (item) { byItem[item] = (byItem[item] || 0) + spent; (itemTxs[item] ||= []).push(t); } else if (block) blocks[block].loose += spent;
+    items[t.key] = (items[t.key] || 0) + spent;
+    where[t.id] = { block, item, how };
   }
   const incomeKeys = new Set(data.incomes.filter((i) => i.ref).map((i) => keyOf(i.ref)));
   let received = 0, other = 0;
@@ -122,11 +166,24 @@ export function planActuals(data, txs, period, now = new Date()) {
     if (incomeKeys.has(t.key)) incomeItems[t.key] = (incomeItems[t.key] || 0) + t.amount;
     else other += t.amount;
   }
-  return { blocks, vie, items, received, other, incomeItems };
+  // À trier : dépenses ni attribuées à la main, ni reconnues par leur marchand
+  const toSort = inMonth.filter((t) => isExpense(t) && (where[t.id].how === 'auto' || where[t.id].how === 'cat'));
+  return { blocks, vie, items, byItem, itemTxs, where, toSort, received, other, incomeItems, expenses: inMonth.filter(isExpense) };
 }
 
-/** Montant réel d'une ligne (marchand reconnu), sinon null */
-export const itemActual = (it, actual, income = false) => (it.ref ? (income ? actual.incomeItems : actual.items)[keyOf(it.ref)] ?? 0 : null);
+/** Montant réel d'une ligne (dépenses attribuées ou marchand reconnu) ; revenus : marchand reconnu, sinon null */
+export const itemActual = (it, actual, income = false) => (income ? (it.ref ? actual.incomeItems[keyOf(it.ref)] ?? 0 : null) : actual.byItem?.[it.id] ?? 0);
+
+/** État d'une ligne : payée, en partie, à venir, dépassée, ou close à la main */
+export function lineStatus(it, actual) {
+  const got = actual.byItem?.[it.id] || 0;
+  const amount = Number(it.amount) || 0;
+  if (got > amount + 0.5) return { got, state: 'over', left: 0 };
+  if (it.done) return { got, state: 'done', left: 0 };
+  if (got >= amount - 0.5 && got > 0) return { got, state: 'paid', left: 0 };
+  if (got > 0) return { got, state: 'partial', left: amount - got };
+  return { got, state: 'todo', left: amount };
+}
 
 /**
  * Alertes d'un plan validé : blocs qui dépassent leur budget, et où faire la concession
@@ -139,16 +196,16 @@ export function planAlerts(data, actual, now = new Date(), period) {
   const elapsed = Math.min(1, Math.max(0, (Date.parse(ymdOf(now) + 'T00:00:00') + day - t0) / (t1 - t0)));
   const rows = data.blocks.map((b) => {
     const t = totals.blocks.find((x) => x.id === b.id);
-    const slot = actual.blocks[b.id] || { spent: 0, txs: [] };
+    const slot = actual.blocks[b.id] || { spent: 0, txs: [], loose: 0 };
     const spent = slot.spent;
-    // Encore attendu : lignes réelles pas encore passées + lignes hypothétiques pas encore couvertes
-    const refKeys = new Set(b.items.filter((i) => i.ref).map((i) => keyOf(i.ref)));
-    const pendingRef = b.items.filter((i) => i.ref && !(actual.items[keyOf(i.ref)] > 0)).reduce((s2, i) => s2 + Number(i.amount), 0);
-    const spentOther = slot.txs.filter((tx) => !refKeys.has(tx.key)).reduce((s2, tx) => s2 - tx.amount, 0);
-    const pendingHypo = Math.max(0, sum(b.items.filter((i) => !i.ref)) - spentOther);
+    // Encore attendu : ce qui reste de chaque ligne ; les lignes hypothétiques sans dépense attribuée
+    // peuvent être couvertes par les dépenses du bloc rangées par catégorie
+    const lines = b.items.map((it) => ({ ...it, ...lineStatus(it, actual) }));
+    const pendingRef = lines.filter((l) => l.ref || l.got > 0).reduce((s2, l) => s2 + l.left, 0);
+    const pendingHypo = Math.max(0, lines.filter((l) => !l.ref && !l.got && !l.done).reduce((s2, l) => s2 + Number(l.amount), 0) - (slot.loose || 0));
     const expected = pendingRef + pendingHypo;
     return {
-      id: b.id, title: b.title, budget: t.budget, spent, expected,
+      id: b.id, title: b.title, budget: t.budget, spent, expected, lines, loose: slot.loose || 0,
       over: Math.max(0, spent - t.budget), margin: Math.max(0, t.budget - spent - expected),
       ratio: t.budget ? spent / t.budget : spent > 0 ? 2 : 0,
     };

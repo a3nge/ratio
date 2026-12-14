@@ -1,9 +1,9 @@
 /* Ratio — données bancaires partagées (accueil, comptes, plan du mois), sans les écrans eux-mêmes. */
 import { useMemo } from 'react';
-import { useStore } from './store.js';
+import { useStore, update } from './store.js';
 import { inkFor } from './colors.js';
 import { prepare, regularItems, ymdOf } from './bank.js';
-import { planActuals, planAlerts, periodOf } from './monthPlan.js';
+import { planActuals, planAlerts, periodOf, planForDate, blockColors } from './monthPlan.js';
 
 const ACCOUNT_COLORS = ['#FCCCDC', '#8DB051', '#E4DDD3', '#C76B86', '#C3D7A0', '#E8A3B8'];
 /** Couleur d'un compte (choisie, sinon une couleur par défaut selon sa place) */
@@ -45,17 +45,38 @@ export function useBank() {
   return { connections, accounts: sortedAccounts, txs, rules, budgets, available, overrides, plans, regular };
 }
 
-/** Alertes du plan validé du mois en cours (résumé des comptes et accueil) */
-export function useCurrentPlanAlerts(txs) {
+/** Plan validé en cours (sa période contient aujourd'hui) et son suivi : réel, alertes, couleurs des blocs */
+export function useCurrentPlan(txs) {
   const all = useStore((s) => s.bank_month_plans);
-  // Plan validé dont la période contient aujourd'hui
-  const today = ymdOf(new Date());
-  const plan = all.filter((p) => p.status === 'validated' && p.data?.blocks && (() => { const pr = periodOf(p); return today >= pr.start && today <= pr.end; })())
-    .sort((a, b) => periodOf(a).start.localeCompare(periodOf(b).start))[0];
+  const plan = planForDate(all, ymdOf(new Date()));
   return useMemo(() => {
     if (!plan) return null;
     const period = periodOf(plan);
     const actual = planActuals(plan.data, txs, period);
-    return { ...planAlerts(plan.data, actual, new Date(), period), month: plan.month, period };
+    return { plan, period, actual, alerts: planAlerts(plan.data, actual, new Date(), period), colors: blockColors(plan.data.blocks) };
   }, [plan, txs]);
+}
+
+/** Alertes du plan validé du mois en cours (accueil) */
+export function useCurrentPlanAlerts(txs) {
+  const cur = useCurrentPlan(txs);
+  return cur ? { ...cur.alerts, month: cur.plan.month, period: cur.period } : null;
+}
+
+/**
+ * Attribue une dépense à une ligne du plan (id), à un bloc (« block:<id> »), à la vie courante (« vie »),
+ * ou la rend au rangement automatique (null).
+ */
+export function assignTx(plan, t, to) {
+  const assign = { ...(plan.data.assign || {}) };
+  if (to) assign[t.id] = { to, key: t.key, amount: Number(t.amount), date: t.booking_date };
+  else delete assign[t.id];
+  return update('bank_month_plans', plan.id, { data: { ...plan.data, assign } });
+}
+
+/** Clôt (ou rouvre) une ligne : plus rien n'est attendu dessus */
+export function setLineDone(plan, itemId, done) {
+  const data = structuredClone(plan.data);
+  for (const b of data.blocks) for (const it of b.items) if (it.id === itemId) { if (done) it.done = true; else delete it.done; }
+  return update('bank_month_plans', plan.id, { data });
 }

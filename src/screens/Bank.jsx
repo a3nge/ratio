@@ -4,7 +4,7 @@ import { isDemo } from '../lib/supabase.js';
 import { href, go } from '../lib/router.js';
 import {
   prepare, monthStats, detectRecurring, leftToLive, envelopes, balanceSeries, money, signed, monthOf, shiftMonth,
-  accountName, isSavings, bankCat, SPENDING, regularItems, regularTotals, usualDailySpending, forecast, RECUR_KINDS, ymdOf,
+  accountName, isSavings, bankCat, BANK_CATEGORIES, SPENDING, regularItems, regularTotals, usualDailySpending, forecast, RECUR_KINDS, ymdOf,
 } from '../lib/bank.js';
 import { listBanks, connectBank, syncBanks, disconnectBank } from '../lib/bankApi.js';
 import { haptic } from '../lib/haptics.js';
@@ -13,7 +13,9 @@ import { inkFor } from '../lib/colors.js';
 import Sheet from '../components/Sheet.jsx';
 import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
 import MonthPlan from '../components/MonthPlan.jsx';
-import { useBank, ago, accountColor, strokeOf, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
+import PlanDashboard, { AssignSheet, SortRow, targetLabel } from '../components/PlanDashboard.jsx';
+import { PLAN_COLORS } from '../lib/monthPlan.js';
+import { useBank, ago, accountColor, strokeOf, WALLET, useCurrentPlan, assignTx } from '../lib/bankData.js';
 export { useBank, ago, accountColor, strokeOf, WALLET };
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -156,7 +158,7 @@ function CategorySheet({ cat, month, txs, onClose }) {
   );
 }
 
-export function TxRow({ t, account }) {
+export function TxRow({ t, account, tag }) {
   const c = bankCat(t.category);
   const accLabel = account && typeof account === 'object' ? accountName(account) : account;
   return (
@@ -168,6 +170,7 @@ export function TxRow({ t, account }) {
           {account && typeof account === 'object' && <span className="dot acc-dot" style={{ background: accountColor(account) }} aria-hidden="true" />}
           {t.status === 'PDNG' ? 'À venir · ' : ''}{c.label}{accLabel ? ` · ${accLabel}` : ''}{t.note ? ' · ' + t.note : ''}
         </span>
+        {tag && <span className={'plan-tag' + (tag.todo ? ' todo' : '')}><span className="dot" style={{ background: tag.color }} aria-hidden="true" />{tag.label}</span>}
       </span>
       <span className={'tx-amount' + (t.amount > 0 && !c.neutral ? ' plus' : '') + (c.neutral ? ' neutral' : '')}>{signed(t.amount)}</span>
     </a>
@@ -328,22 +331,111 @@ function RegularRow({ r, onClick }) {
 }
 
 const TABS = [
-  { id: 'resume', label: 'Résumé' },
+  { id: 'mois', label: 'Mon mois' },
   { id: 'plan', label: 'Plan' },
-  { id: 'prevoir', label: 'Prévoir' },
-  { id: 'charges', label: 'Charges' },
+  { id: 'operations', label: 'Opérations' },
+  { id: 'analyse', label: 'Analyse' },
+];
+const SUBS = [
   { id: 'depenses', label: 'Dépenses' },
+  { id: 'charges', label: 'Charges régulières' },
+  { id: 'prevoir', label: 'Prévision' },
 ];
 const HORIZONS = [
   { id: 'mois', label: 'Fin du mois' },
   { id: 'salaire', label: 'Prochain salaire' },
   { id: '3mois', label: '3 mois' },
 ];
+/** Anciennes adresses (?vue=resume, charges…) vers les nouveaux onglets */
+function tabFromQuery(v) {
+  if (TABS.some((t) => t.id === v)) return [v, 'depenses'];
+  if (v === 'plan') return ['plan', 'depenses'];
+  if (SUBS.some((x) => x.id === v)) return ['analyse', v];
+  return ['mois', 'depenses'];
+}
+
+/* ---------- Banques reliées : relier, renouveler, déconnecter ---------- */
+function BanksSheet({ active, connections, onAdd, onRenew, onClose }) {
+  return (
+    <Sheet title="Banques reliées" onClose={onClose}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="between">
+          <span style={{ width: 60 }} />
+          <b>Banques reliées</b>
+          <button className="link" onClick={onClose}>Fermer</button>
+        </div>
+        <div className="card-rows">
+          {active.map((c) => {
+            const days = c.valid_until ? Math.round((Date.parse(c.valid_until) - Date.now()) / 86400000) : null;
+            const expired = c.status === 'expired' || (days != null && days < 0);
+            return (
+              <div key={c.id} className="item-row" style={{ gap: 10, flexWrap: 'wrap' }}>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontWeight: 600 }}>{c.aspsp_name}</span>
+                  <span className={'small ' + (expired ? 'minus' : 'muted')}>
+                    {expired ? 'Accès expiré' : `Accès jusqu’au ${c.valid_until ? new Date(c.valid_until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '—'}`} · actualisé {ago(c.last_sync_at)}
+                  </span>
+                  {c.last_error && !expired && <span className="muted small" style={{ display: 'block' }}>Dernier échec : {c.last_error}</span>}
+                </span>
+                <button className="link" onClick={() => onRenew(c)}>Renouveler</button>
+                <button className="link" style={{ color: 'var(--muted)' }} onClick={async () => {
+                  if (!window.confirm(`Déconnecter ${c.aspsp_name} ? Ses comptes et opérations seront retirés de Ratio.`)) return;
+                  try { await disconnectBank(c); toast('Banque déconnectée.'); if (connections.length <= 1) go('/'); else onClose(); } catch (e) { toast(e.message); }
+                }}>Déconnecter</button>
+              </div>
+            );
+          })}
+        </div>
+        <button className="btn primary block" onClick={onAdd}><Icon name="plus" size={18} stroke={2} />Relier une autre banque</button>
+        <p className="muted small" style={{ margin: 0 }}>L’accès à une banque dure 180 jours au plus : il faut ensuite le renouveler en te reconnectant.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Opérations groupées par jour ; `tagOf(t)` ajoute une étiquette (ligne du plan, par exemple) */
+export function TxDays({ list, accounts, showAccount, tagOf, limit = 60, onMore }) {
+  const days = [];
+  for (const t of list.slice(0, limit)) {
+    const k = t.status === 'PDNG' ? 'pending' : t.booking_date;
+    if (!days.length || days[days.length - 1].k !== k) days.push({ k, list: [] });
+    days[days.length - 1].list.push(t);
+  }
+  return (
+    <>
+      {days.map((d) => {
+        const total = d.list.reduce((s2, t) => s2 + (bankCat(t.category).neutral ? 0 : Number(t.amount)), 0);
+        return (
+          <div key={d.k} className="stack" style={{ gap: 6 }}>
+            <div className="between day-head">
+              <span>{d.k === 'pending' ? 'À venir (non comptabilisées)' : dayHead(d.k)}</span>
+              <span className="muted small">{signed(Math.round(total * 100) / 100)}</span>
+            </div>
+            <div className="card-rows">
+              {d.list.map((t) => <TxRow key={t.id} t={t} account={showAccount ? accounts.find((a) => a.id === t.account_id) : null} tag={tagOf?.(t)} />)}
+            </div>
+          </div>
+        );
+      })}
+      {list.length > limit && onMore && <button className="btn block" onClick={onMore}>Afficher plus</button>}
+    </>
+  );
+}
+const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+function dayHead(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  const today = new Date(); const y = new Date(); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Aujourd’hui';
+  if (d.toDateString() === y.toDateString()) return 'Hier';
+  return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
+}
 
 /* ---------- Écran Comptes ---------- */
 export default function Bank({ query }) {
   const { connections, accounts, txs, budgets, available, plans, regular } = useBank();
-  const [tab, setTabState] = useState(TABS.some((t) => t.id === query.vue) ? query.vue : 'resume');
+  const [initTab, initSub] = tabFromQuery(query.vue);
+  const [tab, setTabState] = useState(initTab);
+  const [sub, setSub] = useState(initSub);
   const [month, setMonth] = useState(monthOf());
   const [adding, setAdding] = useState(!!query.ajouter);
   const [renew, setRenew] = useState(null);
@@ -352,12 +444,20 @@ export default function Bank({ query }) {
   const [horizon, setHorizon] = useState(() => { try { return localStorage.getItem('ratio-horizon') || 'mois'; } catch { return 'mois'; } });
   const [usual, setUsual] = useState(() => { try { return localStorage.getItem('ratio-hyp-courant') !== '0'; } catch { return true; } });
   const [showHidden, setShowHidden] = useState(false);
+  const [opsFilter, setOpsFilter] = useState(query.filtre === 'attribuer' ? 'attribuer' : '');
+  const [opsAccount, setOpsAccount] = useState('');
+  const [opsCat, setOpsCat] = useState('');
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(60);
   const active = connections.filter((c) => accounts.some((a) => a.connection_id === c.id));
 
-  const setTab = (t) => {
+  const setTab = (t, extra = {}) => {
     haptic();
     setTabState(t);
-    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/comptes' + (t === 'resume' ? '' : '?vue=' + t));
+    if (extra.sub) setSub(extra.sub);
+    if (extra.filter != null) setOpsFilter(extra.filter);
+    const v = t === 'analyse' ? (extra.sub || sub) : t;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/comptes' + (t === 'mois' ? '' : '?vue=' + v));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   useEffect(() => {
@@ -396,7 +496,7 @@ export default function Bank({ query }) {
   const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const savings = visible.filter(isSavings).reduce((s, a) => s + (Number(a.balance) || 0), 0);
   const lastSync = active.map((c) => c.last_sync_at).filter(Boolean).sort().pop();
-  const planAlerts = useCurrentPlanAlerts(scoped);
+  const cur = useCurrentPlan(scoped);
 
   if (!available) {
     return (
@@ -419,10 +519,25 @@ export default function Bank({ query }) {
   }
 
   const byBank = active.map((c) => ({ c, accs: accounts.filter((a) => a.connection_id === c.id) }));
-  const dueLeft = items.filter((i) => !i.income && !i.done).reduce((s, i) => s - i.amount, 0);
+  const dueList = items.filter((i) => !i.income && !i.done).sort((x, y) => x.next.localeCompare(y.next));
+  const dueLeft = dueList.reduce((s, i) => s - i.amount, 0);
   const paid = items.filter((i) => !i.income && i.done).reduce((s, i) => s - i.amount, 0);
   const endLabel = until === ymdOf(new Date(now.getFullYear(), now.getMonth() + 1, 0)) ? `fin ${MOIS[now.getMonth()]}` : shortDate(until);
   const chartSeries = [...history.slice(0, -1), ...fc.series];
+  const expiring = active.filter((c) => { const d = c.valid_until ? (Date.parse(c.valid_until) - Date.now()) / 86400000 : null; return c.status === 'expired' || (d != null && d <= 14); });
+
+  // Opérations : filtres et étiquette de la ligne du plan
+  const norm = (x) => (x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const sortIds = new Set(cur ? cur.actual.toSort.map((t) => t.id) : []);
+  const opsList = scoped.filter((t) => (!opsAccount || t.account_id === opsAccount) && (!opsCat || t.category === opsCat)
+    && (opsFilter !== 'attribuer' || sortIds.has(t.id))
+    && (!q.trim() || norm(`${t.label} ${t.raw_label} ${t.note || ''}`).includes(norm(q.trim())) || String(Math.abs(t.amount)).includes(q.trim().replace(',', '.'))));
+  const tagOf = cur ? (t) => {
+    const w = cur.actual.where[t.id];
+    if (!w) return null;
+    return { color: w.block ? cur.colors[w.block] : PLAN_COLORS.reste, label: targetLabel(cur.plan.data, w), todo: sortIds.has(t.id) };
+  } : null;
+  const usedCats = BANK_CATEGORIES.filter((c) => scoped.some((t) => t.category === c.id));
 
   return (
     <main className="screen" style={{ gap: 16 }}>
@@ -432,7 +547,9 @@ export default function Bank({ query }) {
           <button className={'icon-btn' + (busy ? ' spinning' : '')} aria-label="Actualiser les comptes" onClick={() => refresh()} disabled={busy}>
             <Icon name="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" size={20} />
           </button>
-          <button className="icon-btn primary" aria-label="Relier une autre banque" onClick={() => setAdding(true)}><Icon name="plus" size={20} stroke={2} /></button>
+          <button className={'icon-btn' + (expiring.length ? ' badge-dot' : '')} aria-label="Banques reliées" onClick={() => setSheet({ type: 'banks' })}>
+            <Icon name="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" size={20} />
+          </button>
         </div>
       </header>
 
@@ -440,106 +557,219 @@ export default function Bank({ query }) {
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </div>
 
-      {/* ---------- Résumé ---------- */}
-      {tab === 'resume' && (
+      {expiring.length > 0 && tab === 'mois' && (
+        <button className="plan-alert compact" onClick={() => setRenew(expiring[0])}>
+          <b><Icon name="M12 8v5M12 16h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={16} />
+            {expiring.map((c) => c.aspsp_name).join(', ')} : accès à renouveler</b>
+          <span>Touche pour te reconnecter et garder tes comptes à jour →</span>
+        </button>
+      )}
+
+      {/* ---------- Mon mois ---------- */}
+      {tab === 'mois' && (
         <>
-          <section className="pop bank-total" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
-            <Grain blend="multiply" />
-            <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Total{visible.length < accounts.length ? ' des comptes suivis' : ''}</span>
-            <b className="big-money">{money(total)}</b>
-            <span className="small">{savings ? `dont ${money(savings, 'EUR', true)} d’épargne · ` : ''}mis à jour {ago(lastSync)}</span>
-          </section>
-
-          {planAlerts?.over.length > 0 && (
-            <button className="plan-alert compact" onClick={() => setTab('plan')}>
-              <b><Icon name="M12 8v5M12 16h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={16} />
-                {planAlerts.over.map((o) => `${o.title} dépasse de ${money(o.over, 'EUR', true)}`).join(' · ')}</b>
-              <span>Voir où faire une concession pour garder ton reste à vivre →</span>
-            </button>
-          )}
-          <section className="view-card stack" style={{ gap: 12 }}>
-            <button className="ltl-main" onClick={() => setTab('prevoir')}>
-              <span className="muted small">Reste à vivre jusqu’au {shortDate(ltl.until)}</span>
-              <b className={'ltl-amount' + (ltl.left < 0 ? ' neg' : '')}>{money(ltl.left, 'EUR', true)}</b>
-              <span className="small muted">≈ {money(Math.max(0, ltl.perDay), 'EUR', true)} par jour · {ltl.days} jour{ltl.days > 1 ? 's' : ''}</span>
-            </button>
-            <div className="stats-3">
-              <Stat label="Dépensé ce mois" value={money(thisMonth.spent, 'EUR', true)} onClick={() => setTab('depenses')} />
-              <Stat label="Charges à venir" value={money(dueLeft, 'EUR', true)} sub={`${items.filter((i) => !i.income && !i.done).length} prélèvement${items.filter((i) => !i.income && !i.done).length > 1 ? 's' : ''}`} onClick={() => setTab('charges')} />
-              <Stat label={`Solde ${endLabel}`} value={money(fc.end, 'EUR', true)} sub="prévu" tone={fc.end < 0 ? 'minus' : ''} onClick={() => setTab('prevoir')} />
-            </div>
-          </section>
-
-          {byBank.map(({ c, accs }) => {
-            const days = c.valid_until ? Math.round((Date.parse(c.valid_until) - Date.now()) / 86400000) : null;
-            const expired = c.status === 'expired' || (days != null && days < 0);
-            return (
-              <section key={c.id} className="stack" style={{ gap: 8 }}>
-                <div className="between">
-                  <h2 className="caps">{c.aspsp_name}</h2>
-                  {expired
-                    ? <button className="link" style={{ color: '#F2A7B5' }} onClick={() => setRenew(c)}>Accès expiré · renouveler</button>
-                    : days != null && days <= 14 ? <button className="link" onClick={() => setRenew(c)}>Expire dans {days} j · renouveler</button> : null}
-                </div>
-                <div className="account-grid">
-                  {accs.map((a) => {
-                    const color = accountColor(a);
-                    const series = balanceSeries(a.balance, txs.filter((t) => t.account_id === a.id), 30);
-                    return (
-                      <a key={a.id} className={'account-card' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)}
-                        style={{ '--acc': color, background: `linear-gradient(160deg, color-mix(in srgb, ${color} 26%, var(--surface)) 0%, var(--surface) 70%)` }}>
-                        <span className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                          <span className="acc-type"><span className="dot" style={{ background: color }} aria-hidden="true" />{isSavings(a) ? 'Épargne' : 'Courant'}{a.hidden ? ' · masqué' : ''}</span>
-                          <Sparkline series={series} width={64} height={22} color={strokeOf(color)} />
-                        </span>
-                        <b className="ellipsis" style={{ display: 'block', marginTop: 6 }}>{accountName(a)}</b>
-                        <span className={'acc-balance' + (Number(a.balance) < 0 ? ' neg' : '')}>{money(Number(a.balance), a.currency)}</span>
-                      </a>
-                    );
-                  })}
-                </div>
-                {c.last_error && !expired && <p className="muted small" style={{ margin: 0 }}>Dernière actualisation en échec : {c.last_error}</p>}
+          {cur ? (
+            <PlanDashboard cur={cur} onEditPlan={() => setTab('plan')} onSeeAll={() => setTab('operations', { filter: 'attribuer' })} />
+          ) : (
+            <>
+              <section className="pop bank-total" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
+                <Grain blend="multiply" />
+                <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Reste à vivre · jusqu’au {shortDate(ltl.until)}</span>
+                <b className="big-money">{money(ltl.left, 'EUR', true)}</b>
+                <span className="small">≈ {money(Math.max(0, ltl.perDay), 'EUR', true)} par jour pendant {ltl.days} jour{ltl.days > 1 ? 's' : ''}, charges à venir déduites</span>
               </section>
-            );
-          })}
+              <button className="view-card plan-cta" onClick={() => setTab('plan')}>
+                <span className="cat-ico lg" style={{ background: PLAN_COLORS.ponctuel, color: '#1A1214' }} aria-hidden="true"><Icon name="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z" size={17} /></span>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <b style={{ display: 'block' }}>Prépare ton plan du mois</b>
+                  <span className="muted small">Répartis tes revenus en blocs, valide-le, puis suis ici chaque dépense prévue.</span>
+                </span>
+                <Icon name="right" size={18} />
+              </button>
+              <div className="stats-3">
+                <Stat label="Dépensé ce mois" value={money(thisMonth.spent, 'EUR', true)} onClick={() => setTab('analyse', { sub: 'depenses' })} />
+                <Stat label="Charges à venir" value={money(dueLeft, 'EUR', true)} sub={`${dueList.length} prélèvement${dueList.length > 1 ? 's' : ''}`} onClick={() => setTab('analyse', { sub: 'charges' })} />
+                <Stat label={`Solde ${endLabel}`} value={money(fc.end, 'EUR', true)} sub="prévu" tone={fc.end < 0 ? 'minus' : ''} onClick={() => setTab('analyse', { sub: 'prevoir' })} />
+              </div>
+            </>
+          )}
+
+          {dueList.length > 0 && (
+            <section className="stack" style={{ gap: 8 }}>
+              <div className="between">
+                <h2 className="caps">Prochains prélèvements · {money(dueLeft, 'EUR', true)}</h2>
+                <button className="link" onClick={() => setTab('analyse', { sub: 'charges' })}>Tout voir</button>
+              </div>
+              <div className="card-rows">{dueList.slice(0, 3).map((r) => <RegularRow key={r.key} r={r} onClick={() => setSheet({ type: 'recurring', item: r })} />)}</div>
+            </section>
+          )}
+
+          <section className="stack" style={{ gap: 8 }}>
+            <div className="between">
+              <h2 className="caps">Mes comptes · {money(total, 'EUR', true)}</h2>
+              <span className="muted small">mis à jour {ago(lastSync)}</span>
+            </div>
+            <div className="account-grid">
+              {byBank.flatMap(({ accs }) => accs).map((a) => {
+                const color = accountColor(a);
+                const series = balanceSeries(a.balance, txs.filter((t) => t.account_id === a.id), 30);
+                return (
+                  <a key={a.id} className={'account-card' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)}
+                    style={{ '--acc': color, background: `linear-gradient(160deg, color-mix(in srgb, ${color} 26%, var(--surface)) 0%, var(--surface) 70%)` }}>
+                    <span className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
+                      <span className="acc-type"><span className="dot" style={{ background: color }} aria-hidden="true" />{isSavings(a) ? 'Épargne' : 'Courant'}{a.hidden ? ' · masqué' : ''}</span>
+                      <Sparkline series={series} width={64} height={22} color={strokeOf(color)} />
+                    </span>
+                    <b className="ellipsis" style={{ display: 'block', marginTop: 6 }}>{accountName(a)}</b>
+                    <span className="muted small ellipsis" style={{ display: 'block' }}>{a.bank_name}</span>
+                    <span className={'acc-balance' + (Number(a.balance) < 0 ? ' neg' : '')}>{money(Number(a.balance), a.currency)}</span>
+                  </a>
+                );
+              })}
+            </div>
+            {savings > 0 && <span className="muted small">dont {money(savings, 'EUR', true)} d’épargne</span>}
+          </section>
 
           <section className="stack" style={{ gap: 8 }}>
             <div className="between">
               <h2 className="caps">Dernières opérations</h2>
-              <a className="link" href={href('/compte/tous')}>Tout voir</a>
+              <button className="link" onClick={() => setTab('operations', { filter: '' })}>Tout voir</button>
             </div>
             <div className="card-rows">
-              {scoped.slice(0, 6).map((t) => <TxRow key={t.id} t={t} account={accounts.length > 1 ? accounts.find((a) => a.id === t.account_id) : null} />)}
-            </div>
-          </section>
-
-          <section className="stack" style={{ gap: 8 }}>
-            <h2 className="caps">Banques reliées</h2>
-            <div className="card-rows">
-              {active.map((c) => (
-                <div key={c.id} className="item-row" style={{ gap: 10 }}>
-                  <span className="grow" style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600 }}>{c.aspsp_name}</span>
-                    <span className="muted small">Accès jusqu’au {c.valid_until ? new Date(c.valid_until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '—'} · actualisé {ago(c.last_sync_at)}</span>
-                  </span>
-                  <button className="link" onClick={() => setRenew(c)}>Renouveler</button>
-                  <button className="link" style={{ color: 'var(--muted)' }} onClick={async () => {
-                    if (!window.confirm(`Déconnecter ${c.aspsp_name} ? Ses comptes et opérations seront retirés de Ratio.`)) return;
-                    try { await disconnectBank(c); toast('Banque déconnectée.'); if (connections.length <= 1) go('/'); } catch (e) { toast(e.message); }
-                  }}>Déconnecter</button>
-                </div>
-              ))}
+              {scoped.slice(0, 5).map((t) => <TxRow key={t.id} t={t} account={visible.length > 1 ? accounts.find((a) => a.id === t.account_id) : null} tag={tagOf?.(t)} />)}
             </div>
           </section>
         </>
       )}
 
       {/* ---------- Plan du mois ---------- */}
-      {tab === 'plan' && <MonthPlan regular={items} plans={plans} txs={scoped} />}
+      {tab === 'plan' && <MonthPlan regular={items} plans={plans} txs={scoped} onTrack={() => setTab('mois')} />}
 
-      {/* ---------- Prévoir ---------- */}
-      {tab === 'prevoir' && (
+      {/* ---------- Opérations ---------- */}
+      {tab === 'operations' && (
         <>
+          <label className="search-field">
+            <Icon name="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" size={18} />
+            <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un libellé, un montant…" aria-label="Chercher une opération" />
+          </label>
+          <div className="chips" role="group" aria-label="Filtrer les opérations">
+            <button aria-pressed={!opsFilter && !opsAccount} onClick={() => { setOpsFilter(''); setOpsAccount(''); }}>Toutes</button>
+            {cur && <button aria-pressed={opsFilter === 'attribuer'} onClick={() => setOpsFilter(opsFilter === 'attribuer' ? '' : 'attribuer')}>À attribuer · {sortIds.size}</button>}
+            {visible.length > 1 && visible.map((a) => (
+              <button key={a.id} aria-pressed={opsAccount === a.id} onClick={() => setOpsAccount(opsAccount === a.id ? '' : a.id)}>
+                <span className="dot" style={{ background: accountColor(a), width: 8, height: 8 }} aria-hidden="true" />{accountName(a)}
+              </button>
+            ))}
+          </div>
+          {usedCats.length > 1 && (
+            <label className="form-row compact-select">
+              <span>Catégorie</span>
+              <select value={opsCat} onChange={(e) => setOpsCat(e.target.value)}>
+                <option value="">Toutes</option>
+                {usedCats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </label>
+          )}
+          {opsFilter === 'attribuer' && cur ? (
+            <div className="view-card sort-card">
+              <p className="muted small" style={{ margin: 0 }}>Dépenses de la période du plan qui ne sont rattachées à aucune ligne. ✓ garde le rangement proposé.</p>
+              {opsList.map((t) => (
+                <SortRow key={t.id} t={t} data={cur.plan.data} where={cur.actual.where} colors={cur.colors}
+                  onConfirm={() => { haptic(); const w = cur.actual.where[t.id]; assignTx(cur.plan, t, w?.block ? 'block:' + w.block : 'vie'); }}
+                  onAssign={() => setSheet({ type: 'assign', item: t })} />
+              ))}
+              {!opsList.length && <p className="muted" style={{ margin: 0 }}>Tout est attribué. 🎉</p>}
+            </div>
+          ) : (
+            <>
+              <TxDays list={opsList} accounts={accounts} showAccount={visible.length > 1 && !opsAccount} tagOf={tagOf} limit={limit} onMore={() => setLimit((n) => n + 100)} />
+              {!opsList.length && <p className="empty">Aucune opération ne correspond.</p>}
+            </>
+          )}
+        </>
+      )}
+
+      {/* ---------- Analyse ---------- */}
+      {tab === 'analyse' && (
+        <>
+          <div className="chips" role="tablist" aria-label="Analyse">
+            {SUBS.map((x) => <button key={x.id} role="tab" aria-selected={sub === x.id} aria-pressed={sub === x.id} onClick={() => setTab('analyse', { sub: x.id })}>{x.label}</button>)}
+          </div>
+          {sub === 'depenses' && (
+            <>
+          <section className="view-card stack" style={{ gap: 12 }}>
+            <div className="between">
+              <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="left" size={18} /></button>
+              <h2 style={{ fontSize: 17, margin: 0 }}>{monthName(month).charAt(0).toUpperCase() + monthName(month).slice(1)}</h2>
+              <button className="icon-btn ghost sm" aria-label="Mois suivant" disabled={month >= monthOf()} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="right" size={18} /></button>
+            </div>
+            <div className="stats-3">
+              <Stat label="Dépensé" value={money(stats.spent, 'EUR', true)}
+                sub={prevStats.spent ? `${stats.spent > prevStats.spent ? '+' : '−'}${money(Math.abs(stats.spent - prevStats.spent), 'EUR', true)} vs ${monthName(shiftMonth(month, -1)).split(' ')[0]}` : null} />
+              <Stat label="Reçu" value={money(stats.earned, 'EUR', true)} tone="plus" />
+              <Stat label="Bilan" value={signed(stats.earned - stats.spent, true)} tone={stats.earned - stats.spent < 0 ? 'minus' : 'plus'} />
+            </div>
+          </section>
+          <section className="view-card stack" style={{ gap: 8 }}>
+            <h2 style={{ fontSize: 15, margin: 0 }}>Par catégorie</h2>
+            <CategoryBars cats={stats.cats} total={stats.spent} prev={prevStats.cats} onPick={(id) => setSheet({ type: 'category', item: id })} />
+          </section>
+          <TopMerchants list={stats.list} />
+          <button className="btn block" onClick={() => setTab('operations')}>Toutes les opérations</button>
+            </>
+          )}
+          {sub === 'charges' && (
+            <>
+          <section className="view-card stack" style={{ gap: 12 }}>
+            <div className="stats-3">
+              <Stat label="Abonnements" value={money(totals.abonnement, 'EUR', true)} sub={`${money(totals.abonnement * 12, 'EUR', true)} / an`} />
+              <Stat label="Charges fixes" value={money(totals.charge, 'EUR', true)} sub={`${money(totals.charge * 12, 'EUR', true)} / an`} />
+              <Stat label="Revenus" value={money(totals.revenu, 'EUR', true)} sub="réguliers" tone="plus" />
+            </div>
+            <div className="charges-month">
+              <span className="small"><b>Ce mois-ci</b> · {money(paid, 'EUR', true)} déjà payés, {money(dueLeft, 'EUR', true)} à venir</span>
+              <span className="env-track" aria-hidden="true"><i style={{ width: `${paid + dueLeft ? (paid / (paid + dueLeft)) * 100 : 0}%`, background: 'var(--pink)' }} /></span>
+              {totals.revenu > 0 && <span className="muted small">Après charges et abonnements, il reste ≈ {money(totals.resteApresCharges, 'EUR', true)} par mois sur tes revenus réguliers.</span>}
+            </div>
+          </section>
+
+          {RECUR_KINDS.map((k) => {
+            const list = items.filter((i) => i.kind === k.id);
+            return (
+              <section key={k.id} className="stack" style={{ gap: 8 }}>
+                <div className="between">
+                  <h2 className="caps">{k.label}{list.length ? ` · ${money(list.reduce((s, i) => s + Math.abs(i.amount), 0), 'EUR', true)} / mois` : ''}</h2>
+                  <span className="muted small">{list.length}</span>
+                </div>
+                {list.length ? (
+                  <div className="card-rows">{list.map((r) => <RegularRow key={r.key} r={r} onClick={() => setSheet({ type: 'recurring', item: r })} />)}</div>
+                ) : <p className="muted small" style={{ margin: 0 }}>Rien de repéré pour l’instant.</p>}
+              </section>
+            );
+          })}
+          <button className="btn block" onClick={() => setSheet({ type: 'recurring' })}><Icon name="plus" size={18} stroke={2} />Ajouter une charge ou un revenu régulier</button>
+          <p className="muted small" style={{ margin: 0 }}>Repérés automatiquement : même marchand, montant proche et même période du mois, sur plusieurs mois. Touche une ligne pour corriger son nom, son montant ou son jour.</p>
+          {regular.ignored.length > 0 && (
+            <section className="stack" style={{ gap: 8 }}>
+              <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setShowHidden((v) => !v)}>
+                {showHidden ? 'Masquer' : 'Voir'} les éléments non réguliers ({regular.ignored.length})
+              </button>
+              {showHidden && (
+                <div className="card-rows">
+                  {regular.ignored.map((r) => (
+                    <div key={r.key} className="item-row">
+                      <span className="grow ellipsis">{r.label} <span className="muted small">· {signed(r.amount)}</span></span>
+                      <button className="link" onClick={() => update('bank_recurring', r.override.id, { ignored: false })}>Rétablir</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+            </>
+          )}
+          {sub === 'prevoir' && (
+            <>
           <div className="chips" role="radiogroup" aria-label="Horizon de la prévision">
             {HORIZONS.map((h) => (
               <button key={h.id} role="radio" aria-checked={horizon === h.id} aria-pressed={horizon === h.id} disabled={h.id === 'salaire' && !ltl.nextIncome}
@@ -564,14 +794,14 @@ export default function Bank({ query }) {
           </section>
 
           <section className="stack" style={{ gap: 8 }}>
-            <h2 className="caps">Hypothèses</h2>
+            <h2 className="caps">Ce que la prévision compte</h2>
             <div className="view-card stack" style={{ gap: 4 }}>
               <Toggle label={`Mes dépenses courantes habituelles (≈ ${money(perDay, 'EUR', true)} par jour)`} checked={usual}
                 onChange={(v) => { setUsual(v); try { localStorage.setItem('ratio-hyp-courant', v ? '1' : '0'); } catch { /* */ } }} />
               <p className="muted small" style={{ margin: 0 }}>Calculé sur tes 90 derniers jours, hors charges régulières. Les charges et revenus réguliers sont toujours comptés.</p>
             </div>
             <div className="between" style={{ marginTop: 6 }}>
-              <h3 className="caps" style={{ margin: 0 }}>Dépenses et rentrées prévues</h3>
+              <h3 className="caps" style={{ margin: 0 }}>Achats et rentrées à venir</h3>
               <button className="link" onClick={() => setSheet({ type: 'plan' })}>+ Prévoir</button>
             </div>
             {plans.length ? (
@@ -623,86 +853,13 @@ export default function Bank({ query }) {
               </button>
             )}
           </section>
-        </>
-      )}
-
-      {/* ---------- Charges ---------- */}
-      {tab === 'charges' && (
-        <>
-          <section className="view-card stack" style={{ gap: 12 }}>
-            <div className="stats-3">
-              <Stat label="Abonnements" value={money(totals.abonnement, 'EUR', true)} sub={`${money(totals.abonnement * 12, 'EUR', true)} / an`} />
-              <Stat label="Charges fixes" value={money(totals.charge, 'EUR', true)} sub={`${money(totals.charge * 12, 'EUR', true)} / an`} />
-              <Stat label="Revenus" value={money(totals.revenu, 'EUR', true)} sub="réguliers" tone="plus" />
-            </div>
-            <div className="charges-month">
-              <span className="small"><b>Ce mois-ci</b> · {money(paid, 'EUR', true)} déjà payés, {money(dueLeft, 'EUR', true)} à venir</span>
-              <span className="env-track" aria-hidden="true"><i style={{ width: `${paid + dueLeft ? (paid / (paid + dueLeft)) * 100 : 0}%`, background: 'var(--pink)' }} /></span>
-              {totals.revenu > 0 && <span className="muted small">Après charges et abonnements, il reste ≈ {money(totals.resteApresCharges, 'EUR', true)} par mois sur tes revenus réguliers.</span>}
-            </div>
-          </section>
-
-          {RECUR_KINDS.map((k) => {
-            const list = items.filter((i) => i.kind === k.id);
-            return (
-              <section key={k.id} className="stack" style={{ gap: 8 }}>
-                <div className="between">
-                  <h2 className="caps">{k.label}{list.length ? ` · ${money(list.reduce((s, i) => s + Math.abs(i.amount), 0), 'EUR', true)} / mois` : ''}</h2>
-                  <span className="muted small">{list.length}</span>
-                </div>
-                {list.length ? (
-                  <div className="card-rows">{list.map((r) => <RegularRow key={r.key} r={r} onClick={() => setSheet({ type: 'recurring', item: r })} />)}</div>
-                ) : <p className="muted small" style={{ margin: 0 }}>Rien de repéré pour l’instant.</p>}
-              </section>
-            );
-          })}
-          <button className="btn block" onClick={() => setSheet({ type: 'recurring' })}><Icon name="plus" size={18} stroke={2} />Ajouter une charge ou un revenu régulier</button>
-          <p className="muted small" style={{ margin: 0 }}>Repérés automatiquement : même marchand, montant proche et même période du mois, sur plusieurs mois. Touche une ligne pour corriger son nom, son montant ou son jour.</p>
-          {regular.ignored.length > 0 && (
-            <section className="stack" style={{ gap: 8 }}>
-              <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setShowHidden((v) => !v)}>
-                {showHidden ? 'Masquer' : 'Voir'} les éléments non réguliers ({regular.ignored.length})
-              </button>
-              {showHidden && (
-                <div className="card-rows">
-                  {regular.ignored.map((r) => (
-                    <div key={r.key} className="item-row">
-                      <span className="grow ellipsis">{r.label} <span className="muted small">· {signed(r.amount)}</span></span>
-                      <button className="link" onClick={() => update('bank_recurring', r.override.id, { ignored: false })}>Rétablir</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
+            </>
           )}
         </>
       )}
 
-      {/* ---------- Dépenses ---------- */}
-      {tab === 'depenses' && (
-        <>
-          <section className="view-card stack" style={{ gap: 12 }}>
-            <div className="between">
-              <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="left" size={18} /></button>
-              <h2 style={{ fontSize: 17, margin: 0 }}>{monthName(month).charAt(0).toUpperCase() + monthName(month).slice(1)}</h2>
-              <button className="icon-btn ghost sm" aria-label="Mois suivant" disabled={month >= monthOf()} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="right" size={18} /></button>
-            </div>
-            <div className="stats-3">
-              <Stat label="Dépensé" value={money(stats.spent, 'EUR', true)}
-                sub={prevStats.spent ? `${stats.spent > prevStats.spent ? '+' : '−'}${money(Math.abs(stats.spent - prevStats.spent), 'EUR', true)} vs ${monthName(shiftMonth(month, -1)).split(' ')[0]}` : null} />
-              <Stat label="Reçu" value={money(stats.earned, 'EUR', true)} tone="plus" />
-              <Stat label="Bilan" value={signed(stats.earned - stats.spent, true)} tone={stats.earned - stats.spent < 0 ? 'minus' : 'plus'} />
-            </div>
-          </section>
-          <section className="view-card stack" style={{ gap: 8 }}>
-            <h2 style={{ fontSize: 15, margin: 0 }}>Par catégorie</h2>
-            <CategoryBars cats={stats.cats} total={stats.spent} prev={prevStats.cats} onPick={(id) => setSheet({ type: 'category', item: id })} />
-          </section>
-          <TopMerchants list={stats.list} />
-          <a className="btn block" href={href('/compte/tous')}>Toutes les opérations</a>
-        </>
-      )}
-
+      {sheet?.type === 'banks' && <BanksSheet active={active} connections={connections} onClose={() => setSheet(null)} onAdd={() => { setSheet(null); setAdding(true); }} onRenew={(c) => { setSheet(null); setRenew(c); }} />}
+      {sheet?.type === 'assign' && cur && <AssignSheet plan={cur.plan} actual={cur.actual} colors={cur.colors} tx={sheet.item} onClose={() => setSheet(null)} />}
       {sheet?.type === 'budgets' && <BudgetSheet budgets={budgets} onClose={() => setSheet(null)} />}
       {sheet?.type === 'category' && <CategorySheet cat={sheet.item} month={month} txs={scoped} onClose={() => setSheet(null)} />}
       {sheet?.type === 'recurring' && <RecurringSheet item={sheet.item || null} accounts={visible} onClose={() => setSheet(null)} />}

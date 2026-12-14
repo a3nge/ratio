@@ -316,70 +316,7 @@ function FlowBar({ data, totals, colors }) {
 }
 
 /* ---------- Suivi d'un plan validé ---------- */
-function Tracking({ actual, alerts, colors, period }) {
-  const today = ymdOf(new Date());
-  const live = today >= period.start && today <= period.end;
-  const lifeRatio = alerts.life.planned > 0 ? alerts.life.spent / alerts.life.planned : 0;
-  return (
-    <section className="stack" style={{ gap: 10 }}>
-      {alerts.over.length > 0 && (
-        <div className="plan-alert" role="alert">
-          <b><Icon name="M12 8v5M12 16h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={16} />
-            {alerts.over.map((o) => `${o.title} dépasse de ${eur(o.over)}`).join(' · ')}</b>
-          <span>Pour garder ton reste à vivre de {eur(alerts.life.planned)}, il faut trouver {eur(alerts.overTotal)} ailleurs :</span>
-          <ul>
-            {alerts.concessions.map((c) => (
-              <li key={c.title}>{c.fromLife ? `sur ton reste à vivre, qui passe à ${eur(alerts.leftAfter)}` : `${eur(c.amount)} de moins sur « ${c.title} »`}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div className="view-card stack" style={{ gap: 12 }}>
-        <div className="between" style={{ alignItems: 'flex-end' }}>
-          <span>
-            <span className="muted small">Reste à vivre {periodLabel(period)}</span>
-            <b className={'ltl-amount' + (alerts.life.left < 0 ? ' neg' : '')}>{eur(alerts.life.left)}</b>
-            <span className="muted small">sur {eur(alerts.life.planned)} prévus · {eur(alerts.life.spent)} dépensés en vie courante</span>
-          </span>
-        </div>
-        <span className={'pace-track ' + alerts.life.tone} aria-hidden="true">
-          <i style={{ width: `${Math.min(100, lifeRatio * 100)}%` }} />
-          {live && <em style={{ left: `${Math.min(100, alerts.elapsed * 100)}%` }} />}
-        </span>
-        <span className="small env-text" style={{ color: alerts.life.tone === 'ok' ? 'var(--muted)' : '#F2A7B5' }}>
-          {alerts.life.tone === 'over' ? 'Reste à vivre dépassé' : alerts.life.tone === 'fast' ? 'Rythme plus rapide que prévu pour ce stade de la période' : live ? 'Dans le rythme prévu (le trait marque aujourd’hui)' : 'Période terminée'}
-        </span>
-      </div>
-      <div className="view-card stack" style={{ gap: 14 }}>
-        <h3 style={{ margin: 0, fontSize: 15 }}>Blocs : réel contre prévu</h3>
-        {alerts.rows.map((r) => {
-          const risk = r.over <= 0.5 ? Math.max(0, r.spent + r.expected - r.budget) : 0; // dépassement à prévoir
-          const tone = r.over > 0.5 ? 'over' : risk > 0.5 || (r.ratio > alerts.elapsed + 0.15 && r.spent > 0 && r.expected === 0) ? 'fast' : 'ok';
-          return (
-            <div key={r.id} className={'envelope ' + tone}>
-              <div className="between" style={{ gap: 8 }}>
-                <span className="row" style={{ gap: 8, minWidth: 0 }}><span className="dot" style={{ background: colors[r.id], width: 10, height: 10 }} aria-hidden="true" /><b className="ellipsis">{r.title}</b></span>
-                <span className="small" style={{ whiteSpace: 'nowrap' }}><b>{eur(r.spent)}</b> <span className="muted">/ {eur(r.budget)}</span></span>
-              </div>
-              <span className="env-track" aria-hidden="true"><i style={{ width: `${Math.min(100, r.ratio * 100)}%`, background: tone === 'over' ? '#E06C7F' : colors[r.id] }} /></span>
-              <span className="small env-text">
-                {tone === 'over' && <Icon name="M12 8v5M12 16h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={13} />}
-                {tone === 'over' ? `Dépassé de ${eur(r.over)}` : `${eur(r.budget - r.spent)} restants${r.expected ? ` · ${eur(r.expected)} encore attendus` : ''}${risk > 0.5 ? ` · risque de dépasser de ${eur(risk)}` : ''}`}
-              </span>
-            </div>
-          );
-        })}
-        <div className="between small" style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 10 }}>
-          <span>Revenus reçus</span>
-          <span><b className="plus">{eur(alerts.income.received)}</b> <span className="muted">/ {eur(alerts.income.planned)} prévus</span></span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- Plan du mois ---------- */
-export default function MonthPlan({ regular, plans, txs }) {
+export default function MonthPlan({ regular, plans, txs, onTrack }) {
   const all = useStore((s) => s.bank_month_plans);
   const now = new Date();
   const current = monthOf(now);
@@ -451,7 +388,7 @@ export default function MonthPlan({ regular, plans, txs }) {
           <span className={'src-badge ' + it.source}>{it.source === 'reel' ? 'réel' : 'hypothèse'}</span>
           <b className={isIncome ? 'plus' : ''}>{eur(it.amount)}</b>
         </button>
-        {act != null && <span className={'plan-actual' + (act > it.amount + 0.5 ? ' over' : '')}>{act ? `réel ${eur(act)}` : 'pas encore passé'}</span>}
+        {act != null && <span className={'plan-actual' + (act > it.amount + 0.5 ? ' over' : '')}>{act ? `réel ${eur(act)}` : it.done ? 'terminée' : 'pas encore passé'}</span>}
       </div>
     );
   };
@@ -481,7 +418,18 @@ export default function MonthPlan({ regular, plans, txs }) {
 
       {plan && data && (
         <>
-          {tracking && <Tracking actual={actual} alerts={alerts} colors={colors} period={period} />}
+          {tracking && (
+            <button className="view-card plan-cta" onClick={onTrack}>
+              <span className={'cat-ico lg' + (alerts.over.length ? ' warn' : '')} style={{ background: alerts.over.length ? '#E06C7F' : PLAN_COLORS.reste, color: '#1A1214' }} aria-hidden="true">
+                <Icon name={alerts.over.length ? 'M12 8v5M12 16h.01' : 'M4 19V9M10 19V5M16 19v-7M22 19H2'} size={17} stroke={2.2} />
+              </span>
+              <span className="grow" style={{ minWidth: 0 }}>
+                <b style={{ display: 'block' }}>Suivi en cours : {eur(alerts.life.left)} de reste à vivre</b>
+                <span className="muted small">{alerts.over.length ? `${alerts.over.length} bloc${alerts.over.length > 1 ? 's' : ''} dépassé${alerts.over.length > 1 ? 's' : ''} · ` : ''}Voir où tu en es et attribuer tes dépenses dans « Mon mois ».</span>
+              </span>
+              <Icon name="right" size={18} />
+            </button>
+          )}
 
           <section className="view-card stack" style={{ gap: 10 }}>
             <span className="muted small">Reste à vivre prévu</span>

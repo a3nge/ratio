@@ -30,7 +30,7 @@ function BankCard() {
   }
   const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
   return (
-    <a className="bank-cta" href={href(alerts?.over.length ? '/comptes?vue=plan' : '/comptes')}>
+    <a className="bank-cta" href={href('/comptes')}>
       <span className="tile" style={{ background: 'linear-gradient(140deg,#E4DDD3,#FCCCDC)', color: '#1A1214' }}><Grain blend="multiply" /><span style={{ position: 'relative', display: 'flex' }}><Icon name={WALLET} size={22} /></span></span>
       <span className="grow" style={{ minWidth: 0 }}>
         <span className="muted small">Comptes · {money(total, 'EUR', true)}</span>
