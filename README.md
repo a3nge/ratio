@@ -119,7 +119,7 @@ Il faut ensuite un **secret** pour la synchronisation automatique :
 2. **SQL** : dans **SQL Editor → New query**, colle `supabase/migrations/006_phase3.sql`. Remplace en bas `VOTRE-PROJET` et `VOTRE-SECRET` (le même `CRON_SECRET`), puis clique sur **Run**. Une tâche vérifie alors les rappels chaque minute.
 3. **Dans Ratio**, sur l'iPhone, ouvre l'app installée (pas Safari), puis l'icône d'engrenage sur l'accueil (**Réglages**) :
    - **Activer les notifications**, puis **Tester** ;
-   - **Widgets** : installe l'app gratuite *Scriptable*, touche **Copier le script**, colle-le dans Scriptable (bouton **+**) sous le nom « Ratio ». Ajoute ensuite un widget Scriptable sur l'écran d'accueil et choisis un paramètre (`agenda`, `rebours`, `courses`, `liste:Nom`, `calendrier:Nom`).
+   - **Widgets** : installe l'app gratuite *Scriptable*, touche **Copier le script**, colle-le dans Scriptable (bouton **+**) sous le nom « Ratio ». Ajoute ensuite un widget Scriptable sur l'écran d'accueil et choisis un paramètre (`agenda`, `journee`, `rebours`, `courses`, `liste:Nom`, `calendrier:Nom`).
 
 > Les clés de chiffrement des notifications sont créées automatiquement au premier appel de la fonction `push`. Il n'y a rien à générer.
 
@@ -151,6 +151,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 **E. Plan du mois** : dans **SQL Editor → New query**, colle `supabase/migrations/017_plan_du_mois.sql` et clique sur **Run**. Il active l'espace **Plan** des Comptes (brouillon par blocs, validation, suivi et alertes).
 
 **F. Routines** : dans **SQL Editor → New query**, colle `supabase/migrations/018_routines.sql` et clique sur **Run**. Il active l'outil **Routines** (produits avec photo et prix, étapes avec ou sans produit, suivi du jour, rachats à prévoir).
+
+**G. Journée** : colle `supabase/migrations/019_journee.sql` dans **SQL Editor → New query** puis **Run** (tâches de la journée, actions par défaut, personnes). Pour le widget `journee`, remplace aussi le code de la fonction **widget** par la nouvelle version de `supabase/functions/widget/index.ts` (Edge Functions → widget → Code → Deploy), puis recopie le script Scriptable depuis Réglages → Widgets.
 
 ## 5. Mettre le site en ligne sur GitHub Pages
 

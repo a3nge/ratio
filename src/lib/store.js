@@ -4,10 +4,11 @@ import { demoData } from './demo.js';
 
 export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_rules', 'bank_budgets', 'bank_recurring', 'bank_plans', 'bank_month_plans'];
 export const ROUTINE_TABLES = ['routine_products', 'routines', 'routine_logs'];
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES];
+export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
-const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES]);
-const DEMO_KEY = 'ratio-demo-v13';
+const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES]);
+const DEMO_KEY = 'ratio-demo-v14';
 
 let state = {
   ready: false,
@@ -90,12 +91,12 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true });
     return;
   }
   try {
     const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t))));
-    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null };
+    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
     let { data: profile } = await supabase.from('profiles').select('*').maybeSingle();
     if (!profile) {

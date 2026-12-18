@@ -1,0 +1,581 @@
+/* Ratio — Journée : la frise des tâches du jour, avec l'heure qui avance. */
+import { useEffect, useMemo, useState } from 'react';
+import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import { go, href } from '../lib/router.js';
+import { haptic } from '../lib/haptics.js';
+import { inkFor } from '../lib/colors.js';
+import { MOIS, JOURS } from '../lib/dates.js';
+import {
+  paint, toMin, fromMin, nowMin, ymdLocal, durLabel, endOf, timing, clusters, heightFor, suggestStart, newSubId,
+  DEFAULT_PRESETS, DURATIONS,
+} from '../lib/day.js';
+import { Icon, BackButton } from '../components/ui.jsx';
+import Sheet from '../components/Sheet.jsx';
+import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar } from '../components/DayParts.jsx';
+
+const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
+const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdLocal(d); };
+const CHECK = 'M5 12l5 5L20 7';
+
+/** Actions par défaut : celles de l'utilisateur, sinon celles livrées avec Ratio */
+export function usePresets() {
+  const stored = useStore((s) => s.day_presets);
+  return useMemo(() => (stored.length ? [...stored].sort((a, b) => a.position - b.position) : DEFAULT_PRESETS.map((p, i) => ({ ...p, id: 'def-' + i, builtin: true }))), [stored]);
+}
+
+/** L'heure courante, rafraîchie toutes les 30 s */
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
+  return now;
+}
+
+/* ---------- Une capsule de la frise : couleur jusqu'à l'avancement, gris ensuite ---------- */
+function Pill({ t, tm, onClick, width }) {
+  const p = t.done ? 1 : tm.progress;
+  const ink = p >= 0.5 ? inkFor(t.color) : t.color;
+  return (
+    <button className={'tl-pill' + (tm.state === 'current' ? ' live' : '')} style={{ background: paint(t.color, t.texture), width }} onClick={onClick}
+      aria-label={`${t.title}${tm.state === 'current' ? `, en cours, ${Math.round(p * 100)} %` : ''}`}>
+      {p < 1 && <span className="tl-rest" style={{ height: `${(1 - p) * 100}%` }} aria-hidden="true" />}
+      <span className="tl-ico"><DayIcon icon={t.icon} color={ink} size={width && width < 48 ? 20 : 26} fallback={t.title} /></span>
+    </button>
+  );
+}
+
+function CheckButton({ t, small }) {
+  return (
+    <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')} style={{ '--c': t.color }}
+      aria-label={t.done ? `Décocher « ${t.title} »` : `Cocher « ${t.title} »`} aria-pressed={t.done}
+      onClick={(e) => { e.stopPropagation(); haptic(); update('day_tasks', t.id, { done: !t.done, done_at: t.done ? null : new Date().toISOString() }); }}>
+      {t.done && <Icon name={CHECK} size={small ? 13 : 16} stroke={2.6} />}
+    </button>
+  );
+}
+
+/** Petites infos d'une tâche : sous-tâches, lieu, prix, liste, personnes */
+function Meta({ t, people, lists }) {
+  const subs = t.subtasks || [];
+  const list = lists.find((l) => l.id === t.list_id);
+  const who = (t.people || []).map((id) => people.find((p) => p.id === id)).filter(Boolean);
+  if (!subs.length && !t.place && t.price == null && !list && !who.length) return null;
+  return (
+    <span className="tl-meta-row">
+      {subs.length > 0 && <span className="tl-chip"><Icon name="M4 12l4 4 8-8" size={12} stroke={2.4} />{subs.filter((s) => s.done).length}/{subs.length}</span>}
+      {who.length > 0 && <span className="tl-people">{who.map((p) => <Avatar key={p.id} person={p} size={18} />)}</span>}
+      {t.price != null && <span className="tl-chip">{euro(t.price)}</span>}
+      {t.place && <span className="tl-chip ellipsis"><Icon name="pin" size={11} />{t.place}</span>}
+      {list && <span className="tl-chip ellipsis"><Icon name="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" size={11} />{list.name}</span>}
+    </span>
+  );
+}
+
+function timeText(t, tm) {
+  if (t.start == null) return durLabel(t.duration);
+  if (tm.state === 'current' && !t.done) return `Il reste ${durLabel(Math.max(1, Math.round(tm.left)))}`;
+  return `${t.start} – ${fromMin(endOf(t))} (${durLabel(t.duration)})`;
+}
+
+/* ---------- Frise ---------- */
+function Timeline({ tasks, date, now, people, lists, onOpen }) {
+  const today = date === ymdLocal(now);
+  const n = nowMin(now);
+  const cs = clusters(tasks);
+  const rows = [];
+  let prevEnd = null;
+  cs.forEach((c, i) => {
+    if (prevEnd != null && c.start > prevEnd) {
+      const gap = c.start - prevEnd;
+      const inGap = today && n >= prevEnd && n < c.start;
+      rows.push(
+        <div key={'g' + i} className={'tl-gap' + (gap < 10 ? ' tiny' : '')}>
+          <div className="tl-times">{inGap && <b className="tl-now-label">{fromMin(n)}</b>}</div>
+          <div className="tl-rail"><span className={'tl-link' + (gap >= 10 ? ' dashed' : '')} /></div>
+          {gap >= 10 && (
+            <div className="tl-gap-text">
+              <Icon name={inGap ? 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z' : 'M5 12h14'} size={16} />
+              {inGap ? <span><b>{durLabel(Math.ceil(c.start - n))}</b> avant « {c.tasks[0].title} »</span> : <span><b>{durLabel(gap)}</b> de libre</span>}
+            </div>
+          )}
+        </div>,
+      );
+    } else if (prevEnd != null) rows.push(<div key={'g' + i} className="tl-gap tiny"><div className="tl-times" /><div className="tl-rail"><span className="tl-link" /></div></div>);
+    if (c.tasks.length === 1) {
+      const t = c.tasks[0];
+      const tm = timing(t, date, now);
+      const h = heightFor(t.duration);
+      rows.push(
+        <div key={t.id} className={'tl-row' + (t.done ? ' done' : '') + (tm.state === 'past' && !t.done ? ' missed' : '')} style={{ minHeight: h }} onClick={() => onOpen(t)}>
+          <div className="tl-times">
+            <span>{t.start}</span>
+            {tm.state === 'current' && <b className="tl-now-label" style={{ top: `${tm.progress * 100}%` }}>{fromMin(n)}</b>}
+            <span>{fromMin(endOf(t))}</span>
+          </div>
+          <div className="tl-rail"><Pill t={t} tm={tm} onClick={(e) => { e.stopPropagation(); onOpen(t); }} /></div>
+          <div className="tl-body">
+            <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{timeText(t, tm)}</span>
+            <b className="tl-title">{t.title}</b>
+            <Meta t={t} people={people} lists={lists} />
+          </div>
+          <CheckButton t={t} />
+        </div>,
+      );
+    } else {
+      // Tâches en parallèle : côte à côte, chacune à sa place dans le créneau commun
+      const span = c.end - c.start;
+      const longest = Math.max(...c.cols.map((col) => col.length));
+      const H = Math.max(heightFor(span) + 40, longest * 86);
+      const withPeople = c.tasks.some((t) => (t.people || []).length);
+      rows.push(
+        <div key={'c' + i} className="tl-row cluster" style={{ height: H + 26 }}>
+          <div className="tl-times" style={{ paddingTop: 26 }}>
+            <span>{fromMin(c.start)}</span>
+            {today && n >= c.start && n < c.end && <b className="tl-now-label" style={{ top: `calc(26px + ${((n - c.start) / span) * H}px)` }}>{fromMin(n)}</b>}
+            <span>{fromMin(c.end)}</span>
+          </div>
+          <div className="tl-cluster">
+            <span className="tl-cluster-tag">{withPeople ? 'En parallèle · à plusieurs' : 'En parallèle'}</span>
+            <div className="tl-cols" style={{ height: H }}>
+              {c.cols.map((col, ci) => (
+                <div key={ci} className="tl-col">
+                  {col.map((t) => {
+                    const tm = timing(t, date, now);
+                    const top = ((toMin(t.start) - c.start) / span) * H;
+                    const hh = Math.max(76, (t.duration / span) * H - 6);
+                    return (
+                      <div key={t.id} className={'tl-cell' + (t.done ? ' done' : '')} style={{ top, height: Math.min(hh, H - top) }} onClick={() => onOpen(t)}>
+                        <Pill t={t} tm={tm} width={42} onClick={(e) => { e.stopPropagation(); onOpen(t); }} />
+                        <div className="tl-body">
+                          <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{tm.state === 'current' && !t.done ? `Reste ${durLabel(Math.round(tm.left))}` : `${t.start} · ${durLabel(t.duration)}`}</span>
+                          <b className="tl-title">{t.title}</b>
+                          <Meta t={t} people={people} lists={lists} />
+                        </div>
+                        <CheckButton t={t} small />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>,
+      );
+    }
+    prevEnd = Math.max(prevEnd ?? 0, c.end);
+  });
+  if (!cs.length) return null;
+  return <div className="timeline">{rows}</div>;
+}
+
+/* ---------- Fiche d'une tâche ---------- */
+function TaskView({ t, onEdit, onClose, onParallel }) {
+  const people = useStore((s) => s.day_people);
+  const lists = useStore((s) => s.lists);
+  const items = useStore((s) => s.list_items);
+  const events = useStore((s) => s.events);
+  const now = useNow();
+  const tm = timing(t, t.date, now);
+  const subs = [...(t.subtasks || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const list = lists.find((l) => l.id === t.list_id);
+  const ev = events.find((e) => e.id === t.event_id);
+  const who = (t.people || []).map((id) => people.find((p) => p.id === id)).filter(Boolean);
+  const listItems = list ? items.filter((i) => i.list_id === list.id) : [];
+  const setSub = (id, patch) => update('day_tasks', t.id, { subtasks: (t.subtasks || []).map((s) => (s.id === id ? { ...s, ...patch } : s)) });
+  const shift = (m) => { haptic(); update('day_tasks', t.id, { start: fromMin(toMin(t.start) + m) }); };
+  return (
+    <Sheet title={t.title} onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="between">
+          <button className="link" onClick={onClose}>Fermer</button>
+          <button className="link" onClick={onEdit}>Modifier</button>
+        </div>
+        <div className="task-head">
+          <span className="task-big-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={30} fallback={t.title} /></span>
+          <span className="grow" style={{ minWidth: 0 }}>
+            <span className={'tl-time' + (tm.state === 'current' ? ' live' : '')} style={{ display: 'block' }}>{t.start ? `${t.start} – ${fromMin(endOf(t))} · ${durLabel(t.duration)}` : `Sans horaire · ${durLabel(t.duration)}`}</span>
+            <b style={{ fontSize: 22, display: 'block', overflowWrap: 'anywhere' }}>{t.title}</b>
+            {tm.state === 'current' && !t.done && <span className="small" style={{ color: t.color }}>En cours · il reste {durLabel(Math.round(tm.left))}</span>}
+          </span>
+          <CheckButton t={t} />
+        </div>
+        {tm.state === 'current' && <span className="task-progress" style={{ '--c': t.color }}><i style={{ width: `${tm.progress * 100}%` }} /></span>}
+        {t.start && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn sm" onClick={() => shift(-15)}>− 15 min</button>
+            <button className="btn sm" onClick={() => shift(15)}>+ 15 min</button>
+            <button className="btn sm" onClick={onParallel}><Icon name="M8 4v16M16 4v16" size={14} stroke={2.2} />En parallèle</button>
+          </div>
+        )}
+        {who.length > 0 && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {who.map((p) => <span key={p.id} className="person-chip"><Avatar person={p} size={20} />{p.name}</span>)}
+          </div>
+        )}
+        {subs.length > 0 && (
+          <section className="stack" style={{ gap: 6 }}>
+            <h3 className="caps" style={{ margin: 0 }}>Sous-tâches · {subs.filter((s) => s.done).length}/{subs.length}</h3>
+            <div className="card-rows">
+              {subs.map((s) => {
+                const p = people.find((x) => x.id === s.person);
+                return (
+                  <label key={s.id} className="item-row sub-row">
+                    <input type="checkbox" checked={!!s.done} onChange={() => { haptic(); setSub(s.id, { done: !s.done }); }} />
+                    <span className={'grow' + (s.done ? ' muted' : '')} style={{ textDecoration: s.done ? 'line-through' : 'none' }}>{s.title}</span>
+                    {s.time && <span className="muted small">{s.time}</span>}
+                    {p && <Avatar person={p} size={20} />}
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+        )}
+        {(t.place || t.price != null || list || ev) && (
+          <div className="card-rows">
+            {t.place && (
+              <a className="item-row" href={`https://maps.apple.com/?q=${encodeURIComponent(t.place)}`} target="_blank" rel="noreferrer">
+                <Icon name="pin" size={18} /><span className="grow">{t.place}</span><Icon name="right" size={16} />
+              </a>
+            )}
+            {t.price != null && <div className="item-row"><Icon name="M15 6.5A5.5 5.5 0 1 0 15 17.5M4 10.5h8M4 13.5h8" size={18} /><span className="grow">Coût</span><b>{euro(t.price)}</b></div>}
+            {list && (
+              <a className="item-row" href={href('/liste/' + list.id)}>
+                <span className="dot" style={{ background: list.color, width: 10, height: 10 }} aria-hidden="true" />
+                <span className="grow">{list.name}<span className="muted small"> · {listItems.filter((i) => !i.done).length} à faire</span></span>
+                <Icon name="right" size={16} />
+              </a>
+            )}
+            {ev && (
+              <a className="item-row" href={href('/evenement/' + ev.id)}>
+                <Icon name="calendar" size={18} />
+                <span className="grow">{ev.title}<span className="muted small"> · {ev.all_day ? 'journée' : new Date(ev.starts_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span></span>
+                <Icon name="right" size={16} />
+              </a>
+            )}
+          </div>
+        )}
+        {t.notes && <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{t.notes}</p>}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ---------- Création / modification ---------- */
+export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
+  const people = useStore((s) => s.day_people);
+  const lists = useStore((s) => s.lists);
+  const events = useStore((s) => s.events);
+  const presets = usePresets();
+  const isNew = !task;
+  const [f, setF] = useState(() => ({
+    title: '', duration: 30, color: '#F29CB8', texture: 'grain', icon: null, notes: '', price: '', place: '', subtasks: [], people: [], list_id: null, event_id: null,
+    date, start: suggestStart(tasks, date), ...task, ...initial,
+    price: task?.price != null ? String(task.price).replace('.', ',') : initial.price ?? '',
+  }));
+  const [picker, setPicker] = useState(null);
+  const [newPerson, setNewPerson] = useState(null);
+  const set = (p) => setF((x) => ({ ...x, ...p }));
+  const setSub = (id, p) => set({ subtasks: f.subtasks.map((s) => (s.id === id ? { ...s, ...p } : s)) });
+  const dayEvents = events.filter((e) => (e.all_day ? e.start_date <= f.date && e.end_date >= f.date : ymdLocal(new Date(e.starts_at)) === f.date));
+  const usableLists = lists.filter((l) => !l.archived);
+
+  async function save() {
+    const title = f.title.trim();
+    if (!title) { toast('Donne un nom à la tâche.'); return; }
+    const price = String(f.price ?? '').trim() ? Number(String(f.price).replace(/\s|€/g, '').replace(',', '.')) : null;
+    if (price != null && !Number.isFinite(price)) { toast('Le prix n’est pas un nombre.'); return; }
+    const row = {
+      date: f.date, start: f.start || null, duration: Math.max(5, Number(f.duration) || 30), title, color: f.color, texture: f.texture, icon: f.icon,
+      notes: f.notes?.trim() || null, price, place: f.place?.trim() || null, list_id: f.list_id || null, event_id: f.event_id || null,
+      people: f.people, subtasks: f.subtasks.filter((s) => s.title.trim()).map((s) => ({ ...s, title: s.title.trim() })),
+    };
+    haptic();
+    if (isNew) await insert('day_tasks', { ...row, done: false });
+    else await update('day_tasks', task.id, row);
+    onClose();
+  }
+  function applyPreset(p) {
+    haptic();
+    set({ title: p.title, duration: p.duration, color: p.color, texture: p.texture, icon: p.icon });
+  }
+  function pickEvent(id) {
+    const e = events.find((x) => x.id === id);
+    if (!e) { set({ event_id: null }); return; }
+    const patch = { event_id: id };
+    if (!f.title.trim()) patch.title = e.title;
+    if (!e.all_day) {
+      const s = new Date(e.starts_at), en = new Date(e.ends_at);
+      patch.start = fromMin(s.getHours() * 60 + s.getMinutes());
+      patch.duration = Math.max(5, Math.round((en - s) / 60000));
+    }
+    set(patch);
+  }
+  async function addPerson() {
+    const name = (newPerson || '').trim();
+    if (!name) { setNewPerson(null); return; }
+    const colors = ['#F29CB8', '#7EC4EE', '#F5C451', '#5DB37E', '#A99BE8', '#F2994A'];
+    const p = await insert('day_people', { name, color: colors[people.length % colors.length], position: people.length });
+    set({ people: [...f.people, p.id] });
+    setNewPerson(null);
+  }
+
+  return (
+    <Sheet title={isNew ? 'Nouvelle tâche' : 'Modifier la tâche'} onClose={onClose}>
+      <form className="stack task-editor" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>{isNew ? 'Nouvelle tâche' : 'Modifier'}</b>
+          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>{isNew ? 'Ajouter' : 'OK'}</button>
+        </div>
+
+        {isNew && (
+          <div className="preset-row" role="list" aria-label="Actions par défaut">
+            {presets.map((p) => (
+              <button type="button" key={p.id} role="listitem" className={'preset' + (f.title === p.title ? ' on' : '')} onClick={() => applyPreset(p)}>
+                <span className="preset-pill" style={{ background: paint(p.color, p.texture) }}><DayIcon icon={p.icon} color={inkFor(p.color)} size={20} fallback={p.title} /></span>
+                <span className="ellipsis">{p.title}</span>
+                <span className="muted">{durLabel(p.duration)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="task-title-row">
+          <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
+            <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title || '+'} />
+          </button>
+          <input className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de la tâche" autoFocus={isNew && !initial.title} />
+        </div>
+        <button type="button" className="form-row" onClick={() => setPicker('color')}>
+          <span>Couleur</span>
+          <span className="row" style={{ gap: 8 }}><PaintDot color={f.color} texture={f.texture} size={22} /><Icon name="right" size={16} /></span>
+        </button>
+
+        <div className="card-rows">
+          <label className="form-row"><span>Jour</span><input type="date" value={f.date} onChange={(e) => set({ date: e.target.value || f.date })} /></label>
+          <label className="form-row">
+            <span>Début</span>
+            {f.start ? <input type="time" value={f.start} onChange={(e) => set({ start: e.target.value || null })} aria-label="Heure de début" /> : <span className="muted">à placer</span>}
+          </label>
+          <div className="form-row"><span>Fin</span><span className="muted">{f.start ? fromMin(toMin(f.start) + Number(f.duration || 0)) : '—'}</span></div>
+        </div>
+        <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => set({ start: f.start ? null : suggestStart(tasks, f.date) })}>
+          {f.start ? 'Sans horaire (à placer plus tard)' : 'Donner une heure'}
+        </button>
+
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="field-label">Durée</span>
+          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+            {DURATIONS.map((d) => <button type="button" key={d} aria-pressed={Number(f.duration) === d} onClick={() => set({ duration: d })}>{durLabel(d)}</button>)}
+            <label className="dur-custom"><input type="number" inputMode="numeric" min="5" step="5" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
+          </div>
+        </div>
+
+        <section className="stack" style={{ gap: 6 }}>
+          <span className="field-label">Avec qui</span>
+          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+            {people.map((p) => (
+              <button type="button" key={p.id} aria-pressed={f.people.includes(p.id)}
+                onClick={() => set({ people: f.people.includes(p.id) ? f.people.filter((x) => x !== p.id) : [...f.people, p.id] })}>
+                <Avatar person={p} size={18} />{p.name}
+              </button>
+            ))}
+            {newPerson == null
+              ? <button type="button" onClick={() => setNewPerson('')}><Icon name="plus" size={14} stroke={2.2} />Personne</button>
+              : <input className="input" style={{ width: 150, height: 36 }} autoFocus value={newPerson} placeholder="Prénom" aria-label="Prénom de la personne"
+                  onChange={(e) => setNewPerson(e.target.value)} onBlur={addPerson} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }} />}
+          </div>
+          {!people.length && <span className="muted small">Ajoute des personnes pour répartir les tâches faites à plusieurs.</span>}
+        </section>
+
+        <section className="stack" style={{ gap: 8 }}>
+          <span className="field-label">Sous-tâches</span>
+          {f.subtasks.map((s) => (
+            <div key={s.id} className="sub-edit">
+              <input type="checkbox" checked={!!s.done} onChange={() => setSub(s.id, { done: !s.done })} aria-label="Fait" />
+              <input className="input grow" value={s.title} onChange={(e) => setSub(s.id, { title: e.target.value })} placeholder="Sous-tâche" aria-label="Sous-tâche" />
+              <input type="time" className="input sub-time" value={s.time || ''} onChange={(e) => setSub(s.id, { time: e.target.value || null })} aria-label="Heure de la sous-tâche" />
+              {people.length > 0 && (
+                <select className="input sub-person" value={s.person || ''} onChange={(e) => setSub(s.id, { person: e.target.value || null })} aria-label="Qui s’en charge">
+                  <option value="">—</option>
+                  {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              )}
+              <button type="button" className="icon-btn sm ghost" aria-label="Retirer la sous-tâche" onClick={() => set({ subtasks: f.subtasks.filter((x) => x.id !== s.id) })}><Icon name="M6 6l12 12M18 6L6 18" size={14} /></button>
+            </div>
+          ))}
+          <button type="button" className="btn" onClick={() => set({ subtasks: [...f.subtasks, { id: newSubId(), title: '', time: null, done: false, person: null }] })}>
+            <Icon name="plus" size={16} stroke={2} />Sous-tâche
+          </button>
+        </section>
+
+        <div className="card-rows">
+          <label className="form-row"><span>Lieu</span><input value={f.place || ''} onChange={(e) => set({ place: e.target.value })} placeholder="Adresse, magasin…" aria-label="Lieu" /></label>
+          <label className="form-row"><span>Prix</span><span className="row" style={{ gap: 4 }}><input inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" style={{ width: 90, textAlign: 'right' }} />€</span></label>
+          <label className="form-row">
+            <span>Liste</span>
+            <select value={f.list_id || ''} onChange={(e) => set({ list_id: e.target.value || null })} aria-label="Liste liée">
+              <option value="">Aucune</option>
+              {usableLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </label>
+          <label className="form-row">
+            <span>Événement</span>
+            <select value={f.event_id || ''} onChange={(e) => pickEvent(e.target.value)} aria-label="Événement lié">
+              <option value="">Aucun</option>
+              {dayEvents.map((e) => <option key={e.id} value={e.id}>{e.title}{e.all_day ? '' : ' · ' + new Date(e.starts_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</option>)}
+              {f.event_id && !dayEvents.some((e) => e.id === f.event_id) && <option value={f.event_id}>{events.find((e) => e.id === f.event_id)?.title || 'Événement'}</option>}
+            </select>
+          </label>
+        </div>
+        <textarea className="input" rows={3} value={f.notes || ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Notes" aria-label="Notes" />
+
+        <button type="submit" className="btn primary block">{isNew ? 'Ajouter à la journée' : 'Enregistrer'}</button>
+        {!isNew && (
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn grow" onClick={async () => { const { id, created_at, ...rest } = task; await insert('day_tasks', { ...rest, done: false, done_at: null }); toast('Tâche dupliquée.'); onClose(); }}>Dupliquer</button>
+            <button type="button" className="btn grow danger" onClick={async () => { if (!window.confirm(`Supprimer « ${task.title} » ?`)) return; await remove('day_tasks', task.id); onClose(); }}>Supprimer</button>
+          </div>
+        )}
+      </form>
+      {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
+      {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
+    </Sheet>
+  );
+}
+
+/* ---------- Écran ---------- */
+export default function Day({ query }) {
+  const all = useStore((s) => s.day_tasks);
+  const people = useStore((s) => s.day_people);
+  const lists = useStore((s) => s.lists);
+  const available = useStore((s) => s.dayAvailable);
+  const now = useNow();
+  const todayIso = ymdLocal(now);
+  const [date, setDate] = useState(query.jour || todayIso);
+  const [sheet, setSheet] = useState(null);
+  const tasks = useMemo(() => all.filter((t) => t.date === date), [all, date]);
+  const placed = tasks.filter((t) => t.start != null);
+  const unplaced = tasks.filter((t) => t.start == null);
+  const d = new Date(date + 'T12:00:00');
+  const monday = addDaysIso(date, -((d.getDay() + 6) % 7));
+  const week = Array.from({ length: 7 }, (_, i) => addDaysIso(monday, i));
+  const cost = tasks.reduce((s, t) => s + (t.price != null ? Number(t.price) : 0), 0);
+  const done = tasks.filter((t) => t.done).length;
+  const open = (t) => setSheet({ type: 'view', id: t.id });
+  const viewed = sheet?.id ? all.find((t) => t.id === sheet.id) : null;
+  const changeDate = (iso) => { haptic(); setDate(iso); window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/journee' + (iso === todayIso ? '' : '?jour=' + iso)); };
+
+  // Maintenant : tâche(s) en cours, sinon la prochaine
+  const live = date === todayIso ? placed.filter((t) => timing(t, date, now).state === 'current' && !t.done) : [];
+  const next = date === todayIso ? placed.filter((t) => timing(t, date, now).state === 'future').sort((a, b) => toMin(a.start) - toMin(b.start))[0] : null;
+
+  if (!available) {
+    return (
+      <main className="screen" style={{ gap: 16 }}>
+        <h1 style={{ fontSize: 34 }}>Journée</h1>
+        <p className="banner">Pour activer la Journée, lance une fois <b>019_journee.sql</b> dans Supabase (SQL Editor → New query → Run), puis recharge l’app.</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="screen day-screen" style={{ gap: 14 }}>
+      <header className="between day-header">
+        <BackButton to="/" />
+        <label className="day-title grow">
+          <span>{d.getDate()} {MOIS[d.getMonth()]} <em>{d.getFullYear()}</em></span>
+          <Icon name="right" size={20} stroke={2.4} />
+          <input type="date" value={date} onChange={(e) => e.target.value && changeDate(e.target.value)} aria-label="Choisir le jour" />
+        </label>
+        <div className="row" style={{ gap: 8 }}>
+          {date !== todayIso && <button className="btn sm" onClick={() => changeDate(todayIso)}>Auj.</button>}
+          <a className="icon-btn" href={href('/journee/reglages')} aria-label="Réglages de la journée"><Icon name="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" size={20} /></a>
+        </div>
+      </header>
+
+      <div className="week-strip" role="tablist" aria-label="Jours de la semaine">
+        <button className="icon-btn ghost sm" aria-label="Semaine précédente" onClick={() => changeDate(addDaysIso(date, -7))}><Icon name="M15 6l-6 6 6 6" size={16} /></button>
+        {week.map((iso) => {
+          const dd = new Date(iso + 'T12:00:00');
+          const dots = all.filter((t) => t.date === iso).slice(0, 5);
+          return (
+            <button key={iso} role="tab" aria-selected={iso === date} className={'week-day' + (iso === date ? ' on' : '') + (iso === todayIso ? ' today' : '')} onClick={() => changeDate(iso)}>
+              <span className="wd">{JOURS[dd.getDay()].slice(0, 3)}.</span>
+              <b>{dd.getDate()}</b>
+              <span className="week-dots">{dots.map((t) => <i key={t.id} style={{ background: t.color }} />)}</span>
+            </button>
+          );
+        })}
+        <button className="icon-btn ghost sm" aria-label="Semaine suivante" onClick={() => changeDate(addDaysIso(date, 7))}><Icon name="M9 6l6 6-6 6" size={16} /></button>
+      </div>
+
+      {(live.length > 0 || next) && (
+        <section className="now-card" style={{ '--c': (live[0] || next).color }}>
+          {live.length > 0 ? live.map((t) => {
+            const tm = timing(t, date, now);
+            return (
+              <button key={t.id} className="now-row" onClick={() => open(t)}>
+                <span className="now-ico" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={22} fallback={t.title} /></span>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="caps" style={{ color: t.color }}>Maintenant · il reste {durLabel(Math.round(tm.left))}</span>
+                  <b className="ellipsis" style={{ display: 'block', fontSize: 17 }}>{t.title}</b>
+                  <span className="task-progress" style={{ '--c': t.color }}><i style={{ width: `${tm.progress * 100}%` }} /></span>
+                </span>
+              </button>
+            );
+          }) : (
+            <button className="now-row" onClick={() => open(next)}>
+              <span className="now-ico" style={{ background: paint(next.color, next.texture) }}><DayIcon icon={next.icon} color={inkFor(next.color)} size={22} fallback={next.title} /></span>
+              <span className="grow" style={{ minWidth: 0 }}>
+                <span className="caps" style={{ color: next.color }}>Ensuite · dans {durLabel(Math.max(1, Math.round(toMin(next.start) - nowMin(now))))}</span>
+                <b className="ellipsis" style={{ display: 'block', fontSize: 17 }}>{next.title}</b>
+                <span className="muted small">{next.start} – {fromMin(endOf(next))}</span>
+              </span>
+            </button>
+          )}
+        </section>
+      )}
+
+      {tasks.length > 0 && (
+        <div className="between small muted day-summary">
+          <span>{done}/{tasks.length} fait{done > 1 ? 'es' : 'e'}{placed.length ? ` · de ${placed.map((t) => t.start).sort()[0]} à ${fromMin(Math.max(...placed.map(endOf)))}` : ''}</span>
+          {cost > 0 && <span>Coût prévu : <b style={{ color: 'var(--text)' }}>{euro(cost)}</b></span>}
+        </div>
+      )}
+
+      {unplaced.length > 0 && (
+        <section className="stack" style={{ gap: 6 }}>
+          <h2 className="caps">À placer · {unplaced.length}</h2>
+          <div className="unplaced">
+            {unplaced.map((t) => (
+              <button key={t.id} className={'unplaced-chip' + (t.done ? ' done' : '')} onClick={() => open(t)}>
+                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={16} fallback={t.title} /></span>
+                <span className="ellipsis">{t.title}</span>
+                <span className="muted small">{durLabel(t.duration)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Timeline tasks={tasks} date={date} now={now} people={people} lists={lists} onOpen={open} />
+
+      {!tasks.length && (
+        <button className="empty list-empty" onClick={() => setSheet({ type: 'new' })}>
+          <Icon name="plus" size={22} />
+          <b>Rien de prévu {date === todayIso ? 'aujourd’hui' : 'ce jour-là'}</b>
+          <span className="muted small">Ajoute une tâche ou une action par défaut (réveil, repas, sport…).</span>
+        </button>
+      )}
+
+      <button className="fab" aria-label="Nouvelle tâche" onClick={() => { haptic(); setSheet({ type: 'new' }); }}><Icon name="plus" size={26} stroke={2.4} /></button>
+
+      {sheet?.type === 'view' && viewed && (
+        <TaskView t={viewed} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'edit', id: viewed.id })}
+          onParallel={() => setSheet({ type: 'new', initial: { start: viewed.start, duration: viewed.duration } })} />
+      )}
+      {sheet?.type === 'edit' && viewed && <TaskEditor task={viewed} date={date} tasks={tasks} onClose={() => setSheet({ type: 'view', id: viewed.id })} />}
+      {sheet?.type === 'new' && <TaskEditor date={date} tasks={tasks} initial={sheet.initial} onClose={() => setSheet(null)} />}
+    </main>
+  );
+}

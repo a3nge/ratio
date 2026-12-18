@@ -1,5 +1,5 @@
 // Ratio — données des widgets (lecture seule, protégé par un jeton secret propre aux widgets).
-// GET ?token=<jeton>&type=agenda|rebours|courses|liste|calendrier[&nom=<nom de la liste ou du calendrier>]
+// GET ?token=<jeton>&type=agenda|rebours|courses|liste|calendrier|journee[&nom=<nom de la liste ou du calendrier>]
 // Réglage Supabase : désactiver « Verify JWT » pour cette fonction.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -110,6 +110,25 @@ Deno.serve(async (req) => {
     if (type === 'agenda') {
       const { items } = await upcoming(admin, uid, tz, 3, null);
       return json({ type, title: 'Agenda', items: items.slice(0, 12), path: '#/agenda' });
+    }
+
+    if (type === 'journee' || type === 'journée') {
+      // Journée : tâche en cours (avec son avancement) et suivantes, à l'heure locale
+      const now = new Date();
+      const today = localYmd(now, tz);
+      const [hh, mm] = localHm(now, tz).split(':').map(Number);
+      const n = hh * 60 + mm;
+      const { data: tasks, error } = await admin.from('day_tasks').select('id,title,start,duration,color,done').eq('user_id', uid).eq('date', today);
+      if (error) return json({ type, error: 'Journée non activée (019_journee.sql)' });
+      const toM = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+      const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      const placed = (tasks ?? []).filter((t: any) => t.start).map((t: any) => ({ ...t, s: toM(t.start), e: toM(t.start) + t.duration })).sort((a: any, b: any) => a.s - b.s);
+      const current = placed.filter((t: any) => !t.done && t.s <= n && n < t.e).map((t: any) => ({
+        title: t.title, color: t.color, start: t.start, end: hm(t.e), left: t.e - n, progress: Math.round(((n - t.s) / Math.max(1, t.duration)) * 100) / 100,
+      }));
+      const next = placed.filter((t: any) => !t.done && t.s > n).slice(0, 10).map((t: any) => ({ title: t.title, color: t.color, start: t.start, end: hm(t.e), inMin: t.s - n }));
+      const done = (tasks ?? []).filter((t: any) => t.done).length;
+      return json({ type, title: 'Journée', current, next, done, total: (tasks ?? []).length, path: '#/journee' });
     }
 
     if (type === 'calendrier') {

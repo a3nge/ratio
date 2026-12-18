@@ -8,6 +8,7 @@ import { Icon, Grain } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
 import { leftToLive, money } from '../lib/bank.js';
+import { timing, ymdLocal, durLabel, toMin, nowMin, fromMin, endOf, paint } from '../lib/day.js';
 
 /** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
 function BankCard() {
@@ -52,6 +53,7 @@ const TOOLS = [
   { to: '/voyages', label: 'Voyages', icon: 'plane', bg: 'linear-gradient(140deg,#FCCCDC,#702F3B)', ink: '#1A1214', blend: 'overlay' },
   { to: '/menus', label: 'Menus', icon: 'menus', bg: 'linear-gradient(140deg,#8DB051,#E4DDD3)', ink: '#1A1214' },
   { to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', bg: 'linear-gradient(140deg,#E4DDD3,#C76B86)', ink: '#1A1214' },
+  { to: '/journee', label: 'Journée', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8', bg: 'linear-gradient(140deg,#F5C451,#F08A75)', ink: '#1A1214' },
   { to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#FCCCDC', blend: 'overlay' },
 ];
 
@@ -63,6 +65,7 @@ export default function Home() {
   const lists = useStore((s) => s.lists);
   const items = useStore((s) => s.list_items);
   const meals = useStore((s) => s.meals);
+  const dayTasks = useStore((s) => s.day_tasks);
   const now = new Date();
   const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
 
@@ -123,6 +126,30 @@ export default function Home() {
           <p style={{ margin: '28px 0 0', fontSize: 16, fontWeight: 600 }}>Ajoute un événement et coche « Compte à rebours » pour le suivre ici.</p>
         </a>
       )}
+
+      {(() => {
+        // Journée : tâche en cours (avec son avancement), sinon la prochaine
+        const nowD = new Date();
+        const today = dayTasks.filter((t) => t.date === ymdLocal(nowD) && t.start != null && !t.done);
+        const live = today.find((t) => timing(t, t.date, nowD).state === 'current');
+        const nextT = live ? null : today.filter((t) => timing(t, t.date, nowD).state === 'future').sort((a, b) => toMin(a.start) - toMin(b.start))[0];
+        const t = live || nextT;
+        if (!t) return null;
+        const tm = timing(t, t.date, nowD);
+        return (
+          <a className="now-card home-now" href={href('/journee')} style={{ '--c': t.color }}>
+            <span className="now-row">
+              <span className="now-ico" style={{ background: paint(t.color, t.texture) }} aria-hidden="true" />
+              <span className="grow" style={{ minWidth: 0 }}>
+                <span className="caps" style={{ color: t.color }}>{live ? `Maintenant · il reste ${durLabel(Math.round(tm.left))}` : `Ensuite · dans ${durLabel(Math.max(1, Math.round(toMin(t.start) - nowMin(nowD))))}`}</span>
+                <b className="ellipsis" style={{ display: 'block', fontSize: 17 }}>{t.title}</b>
+                {live ? <span className="task-progress" style={{ '--c': t.color }}><i style={{ width: `${tm.progress * 100}%` }} /></span> : <span className="muted small">{t.start} – {fromMin(endOf(t))}</span>}
+              </span>
+              <Icon name="right" size={18} />
+            </span>
+          </a>
+        );
+      })()}
 
       <section className="stack" style={{ gap: 8 }}>
         <div className="between">

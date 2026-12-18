@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore, updateProfile, callFunction, signOut, resetDemo, toast } from '../lib/store.js';
 import { supabase, isDemo, SUPABASE_URL } from '../lib/supabase.js';
 import { buildWidgetScript } from '../lib/widgetScript.js';
+import { href } from '../lib/router.js';
 import { BackButton, Icon, Toggle } from '../components/ui.jsx';
 
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -126,6 +127,7 @@ function Widgets() {
     { p: 'agenda', l: 'Agenda des 3 prochains jours' },
     { p: 'rebours', l: 'Prochain compte à rebours' },
     { p: 'courses', l: 'Liste de courses' },
+    { p: 'journee', l: 'Journée : tâche en cours et suivantes' },
     ...calendars.filter((c) => c.widget && c.name).map((c) => ({ p: `calendrier:${c.name}`, l: `Calendrier « ${c.name} »` })),
     ...lists.filter((l) => l.kind !== 'courses').slice(0, 4).map((l) => ({ p: `liste:${l.name}`, l: `Liste « ${l.name} »` })),
   ];
@@ -177,6 +179,10 @@ export default function Settings() {
         <h1 style={{ fontSize: 30 }}>Réglages</h1>
       </header>
       <Notifications />
+      <section className="stack">
+        <h2 className="caps">Journée</h2>
+        <a className="card row" href={href('/journee/reglages')}><Icon name="M4 6h16M4 12h10M4 18h6" size={18} /><span className="grow">Actions par défaut et personnes</span><Icon name="right" size={16} /></a>
+      </section>
       <Widgets />
       <section className="stack">
         <h2 className="caps">Compte</h2>

@@ -27,6 +27,8 @@ const Transaction = lazy(() => import('./screens/Transaction.jsx'));
 const Routines = lazy(() => import('./screens/Routines.jsx'));
 const RoutineView = lazy(() => import('./screens/RoutineView.jsx'));
 const RoutineEditor = lazy(() => import('./screens/RoutineEditor.jsx'));
+const Day = lazy(() => import('./screens/Day.jsx'));
+const DaySettings = lazy(() => import('./screens/DaySettings.jsx'));
 const Loading = () => <main className="screen"><p className="muted">Chargement…</p></main>;
 
 export default function App() {
@@ -74,6 +76,10 @@ export default function App() {
       case 'routine':
         content = <Suspense fallback={<Loading />}>{parts[2] === 'modifier' ? <RoutineEditor key={parts[1]} id={parts[1]} /> : <RoutineView key={parts[1]} id={parts[1]} />}</Suspense>;
         tabs = false;
+        break;
+      case 'journee':
+        content = <Suspense fallback={<Loading />}>{parts[1] === 'reglages' ? <DaySettings /> : <Day key={query.jour || ''} query={query} />}</Suspense>;
+        tabs = parts[1] !== 'reglages';
         break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;

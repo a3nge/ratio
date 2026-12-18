@@ -131,5 +131,29 @@ export function demoData() {
     { id: id('rl2'), routine_id: id('ro1'), date: d(-2), done: ['s1', 's2', 's3', 's4', 's5'], created_at: now },
     { id: id('rl3'), routine_id: id('ro1'), date: d(0), done: ['s1'], created_at: now },
   ];
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, profile: { id: 'demo', ical_token: null, widget_token: null } };
+  // Journée : une frise autour de l'heure actuelle (tâche en cours, tâches en parallèle à deux)
+  const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+  const base = Math.min(Math.max(Math.floor(nowM / 15) * 15, 9 * 60), 19 * 60);
+  const day_people = [
+    { id: id('dp1'), name: 'Moi', color: '#F29CB8', position: 0, created_at: now },
+    { id: id('dp2'), name: 'Léa', color: '#7EC4EE', position: 1, created_at: now },
+  ];
+  const coursesList = lists.find((l) => l.kind === 'courses');
+  const task = (o) => ({ id: id('dt' + Math.random().toString(16).slice(2, 9)), date: d(0), start: null, duration: 30, color: '#F29CB8', texture: 'uni', icon: null, notes: null, price: null, place: null, subtasks: [], people: [], list_id: null, event_id: null, done: false, done_at: null, created_at: now, ...o });
+  const day_tasks = [
+    task({ start: hm(base - 150), duration: 20, title: 'Petit-déjeuner', color: '#F6B57A', texture: 'grain', icon: 'ph:coffee-fill', done: true }),
+    task({ start: hm(base - 120), duration: 45, title: 'Ménage du salon', color: '#A99BE8', icon: 'ph:broom-fill' }),
+    task({ start: hm(base - 30), duration: 90, title: 'Aller à la patinoire', color: '#6B94C8', texture: 'degrade', icon: 'ph:snowflake-fill', place: 'Patinoire Pailleron, Paris', price: 12.5,
+      subtasks: [{ id: 's1', title: 'Prendre les gants', time: null, done: true, person: null }, { id: 's2', title: 'Louer les patins', time: hm(base - 20), done: false, person: null }, { id: 's3', title: 'Goûter', time: hm(base + 30), done: false, person: null }] }),
+    task({ start: hm(base + 100), duration: 45, title: 'Cuisiner', color: '#E5605F', texture: 'grain', icon: 'ph:cooking-pot-fill', people: [id('dp2')], list_id: coursesList?.id || null,
+      subtasks: [{ id: 'c1', title: 'Éplucher les légumes', time: null, done: false, person: id('dp1') }, { id: 'c2', title: 'Lancer la cuisson', time: hm(base + 115), done: false, person: id('dp2') }] }),
+    task({ start: hm(base + 100), duration: 30, title: 'Mettre la table', color: '#F5C451', icon: 'ph:fork-knife-fill', people: [id('dp1')] }),
+    task({ start: hm(base + 150), duration: 45, title: 'Dîner', color: '#F08A75', texture: 'grain', icon: 'ph:fork-knife-fill' }),
+    task({ start: hm(base + 230), duration: 30, title: 'Lecture', color: '#C9A27E', texture: 'grain', icon: 'ph:book-open-fill' }),
+    task({ title: 'Appeler la banque', duration: 15, color: '#8DB051', icon: 'ph:phone-fill' }),
+    task({ date: d(1), start: '08:00', duration: 15, title: 'Se réveiller', color: '#F5C451', texture: 'degrade', icon: 'ph:sun-horizon-fill' }),
+    task({ date: d(1), start: '10:00', duration: 60, title: 'Sport', color: '#5DB37E', texture: 'degrade', icon: 'ph:barbell-fill' }),
+  ];
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, profile: { id: 'demo', ical_token: null, widget_token: null } };
 }
