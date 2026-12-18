@@ -118,6 +118,34 @@ export function clusters(tasks) {
   return out;
 }
 
+/**
+ * Branches d'un bloc en parallèle : une par personne (la première de la tâche), dans l'ordre d'arrivée ;
+ * une personne qui fait deux choses à la fois a deux branches. Les tâches sans personne ont les leurs.
+ */
+export function branchLanes(c, people = []) {
+  const groups = new Map();
+  for (const t of [...c.tasks].sort((a, b) => toMin(a.start) - toMin(b.start))) {
+    const who = (t.people || [])[0] || null;
+    if (!groups.has(who)) groups.set(who, []);
+    groups.get(who).push(t);
+  }
+  const rank = (id) => (id == null ? 999 : people.findIndex((p) => p.id === id) + 1 || 998);
+  const lanes = [];
+  for (const [who, list] of [...groups.entries()].sort((a, b) => rank(a[0]) - rank(b[0]))) {
+    const ends = [];
+    const mine = [];
+    for (const t of list) {
+      const s = toMin(t.start);
+      let i = ends.findIndex((e) => e <= s);
+      if (i < 0) { i = ends.length; ends.push(0); mine.push({ person: who, tasks: [] }); }
+      ends[i] = Math.max(s + 1, endOf(t));
+      mine[i].tasks.push(t);
+    }
+    lanes.push(...mine);
+  }
+  return lanes;
+}
+
 /** Hauteur à l'écran d'une durée (non linéaire : lisible pour 10 min comme pour 4 h) */
 export const heightFor = (min) => Math.round(Math.min(300, Math.max(64, 30 + Math.sqrt(Math.max(0, min)) * 14)));
 

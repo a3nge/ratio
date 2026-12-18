@@ -7,7 +7,7 @@ import { inkFor } from '../lib/colors.js';
 import { MOIS, MOIS_COURT, JOURS } from '../lib/dates.js';
 import {
   paint, toMin, fromMin, nowMin, ymdLocal, durLabel, endOf, timing, clusters, heightFor, suggestStart, newSubId,
-  DEFAULT_PRESETS, DURATIONS, scheduleSequence,
+  DEFAULT_PRESETS, DURATIONS, scheduleSequence, branchLanes,
 } from '../lib/day.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { BUNDLED } from '../lib/dayIcons.js';
@@ -78,6 +78,96 @@ function timeText(t, tm) {
   return `${t.start} – ${fromMin(endOf(t))} (${durLabel(t.duration)})`;
 }
 
+/** Largeur d'un élément, suivie quand l'écran change */
+function useWidth(ref) {
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    if (!ref.current) return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, [ref]);
+  return w;
+}
+
+/* ---------- Bloc en parallèle : la frise se sépare en branches (une par personne) puis se rejoint ---------- */
+const SPLIT = 44;      // hauteur de la courbe qui sépare (et rejoint) les branches
+const HEAD = 34;       // place de la pastille de la personne sous la courbe
+function Branches({ c, date, now, today, people, lists, onOpen }) {
+  const ref = useRef(null);
+  const width = useWidth(ref);
+  const lanes = branchLanes(c, people);
+  const n = lanes.length;
+  const span = c.end - c.start;
+  const nm = nowMin(now);
+  // Échelle du temps commune ; chaque branche décale ses tâches si elles se touchent
+  const scale = Math.max(heightFor(span) * 1.25, Math.max(...lanes.map((l) => l.tasks.length)) * 100) / span;
+  const top0 = SPLIT + HEAD;
+  let bottom = top0;
+  const placed = lanes.map((l) => {
+    let prev = top0 - 8;
+    return l.tasks.map((t) => {
+      const y = Math.max(top0 + (toMin(t.start) - c.start) * scale, prev + 8);
+      const h = Math.max(n >= 3 ? 96 : 90, t.duration * scale - 8); // place pour l'heure, deux lignes de titre et la case
+      prev = y + h;
+      bottom = Math.max(bottom, prev);
+      return { t, y, h };
+    });
+  });
+  const H = bottom + SPLIT + 8;
+  const X0 = 32;                                   // centre de la ligne principale (dans la zone des branches)
+  const lane = n > 1 ? Math.min(300, (width - X0 + 20) / n) : width;
+  const xs = lanes.map((_, k) => X0 + k * lane);
+  const nowY = today && nm >= c.start && nm < c.end ? top0 + (nm - c.start) * scale : null;
+  return (
+    <div className="tl-row branch" style={{ height: H }}>
+      <div className="tl-times">
+        <span style={{ position: 'absolute', top: top0 - 6, right: 0 }}>{fromMin(c.start)}</span>
+        {nowY != null && <b className="tl-now-label" style={{ top: nowY }}>{fromMin(nm)}</b>}
+        <span style={{ position: 'absolute', top: bottom - 14, right: 0 }}>{fromMin(c.end)}</span>
+      </div>
+      <div className="tl-branches" ref={ref}>
+        {width > 0 && (
+          <>
+            <svg className="tl-branch-lines" width={width} height={H} viewBox={`0 0 ${width} ${H}`} aria-hidden="true" fill="none">
+              <path d={`M${X0} 0 V${H}`} />
+              {xs.slice(1).map((x, k) => (
+                <path key={k} d={`M${X0} 0 C${X0} ${SPLIT * 0.6}, ${x} ${SPLIT * 0.3}, ${x} ${SPLIT} V${H - SPLIT} C${x} ${H - SPLIT * 0.3}, ${X0} ${H - SPLIT * 0.6}, ${X0} ${H}`} />
+              ))}
+            </svg>
+            {lanes.map((l, k) => {
+              const p = people.find((x) => x.id === l.person);
+              return p
+                ? <span key={'a' + k} className="tl-branch-head" style={{ left: xs[k] - 12, top: SPLIT + 2 }}><Avatar person={p} size={24} /></span>
+                : <span key={'a' + k} className="tl-branch-dot" style={{ left: xs[k] - 5, top: SPLIT + 9 }} aria-hidden="true" />;
+            })}
+            {placed.map((items, k) => items.map(({ t, y, h }) => {
+              const tm = timing(t, date, now);
+              // Texte : de la capsule jusqu'à la branche suivante (ou au bord pour la dernière)
+              const textW = Math.max(40, (k === n - 1 ? width - xs[k] - 28 : lane - 56));
+              const others = (t.people || []).slice(1).map((id) => people.find((x) => x.id === id)).filter(Boolean);
+              return (
+                <div key={t.id} className={'tl-branch-task' + (t.done ? ' done' : '') + (n >= 3 ? ' tight' : '')} style={{ left: xs[k] - 20, top: y, height: h, width: textW + 48 }} onClick={() => onOpen(t)}>
+                  <Pill t={t} tm={tm} width={40} onClick={(e) => { e.stopPropagation(); onOpen(t); }} />
+                  <div className="tl-body" style={{ width: textW }}>
+                    <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{tm.state === 'current' && !t.done ? `reste ${durLabel(Math.round(tm.left))}` : `${t.start} · ${durLabel(t.duration)}`}</span>
+                    <b className="tl-title">{t.title}</b>
+                    <span className="tl-meta-row">
+                      <CheckButton t={t} small />
+                      {(t.subtasks || []).length > 0 && <span className="tl-chip"><Icon name="M4 12l4 4 8-8" size={12} stroke={2.4} />{t.subtasks.filter((x) => x.done).length}/{t.subtasks.length}</span>}
+                      {others.length > 0 && <span className="tl-people">{others.map((x) => <Avatar key={x.id} person={x} size={18} />)}</span>}
+                    </span>
+                  </div>
+                </div>
+              );
+            }))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Frise ---------- */
 function Timeline({ tasks, date, now, people, lists, onOpen }) {
   const today = date === ymdLocal(now);
@@ -123,45 +213,8 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
         </div>,
       );
     } else {
-      // Tâches en parallèle : côte à côte, chacune à sa place dans le créneau commun
-      const span = c.end - c.start;
-      const longest = Math.max(...c.cols.map((col) => col.length));
-      const H = Math.max(heightFor(span) + 40, longest * 86);
-      const withPeople = c.tasks.some((t) => (t.people || []).length);
-      rows.push(
-        <div key={'c' + i} className="tl-row cluster" style={{ height: H + 26 }}>
-          <div className="tl-times" style={{ paddingTop: 26 }}>
-            <span>{fromMin(c.start)}</span>
-            {today && n >= c.start && n < c.end && <b className="tl-now-label" style={{ top: `calc(26px + ${((n - c.start) / span) * H}px)` }}>{fromMin(n)}</b>}
-            <span>{fromMin(c.end)}</span>
-          </div>
-          <div className="tl-cluster">
-            <span className="tl-cluster-tag">{withPeople ? 'En parallèle · à plusieurs' : 'En parallèle'}</span>
-            <div className="tl-cols" style={{ height: H }}>
-              {c.cols.map((col, ci) => (
-                <div key={ci} className="tl-col">
-                  {col.map((t) => {
-                    const tm = timing(t, date, now);
-                    const top = ((toMin(t.start) - c.start) / span) * H;
-                    const hh = Math.max(76, (t.duration / span) * H - 6);
-                    return (
-                      <div key={t.id} className={'tl-cell' + (t.done ? ' done' : '')} style={{ top, height: Math.min(hh, H - top) }} onClick={() => onOpen(t)}>
-                        <Pill t={t} tm={tm} width={42} onClick={(e) => { e.stopPropagation(); onOpen(t); }} />
-                        <div className="tl-body">
-                          <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{tm.state === 'current' && !t.done ? `Reste ${durLabel(Math.round(tm.left))}` : `${t.start} · ${durLabel(t.duration)}`}</span>
-                          <b className="tl-title">{t.title}</b>
-                          <Meta t={t} people={people} lists={lists} />
-                        </div>
-                        <CheckButton t={t} small />
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>,
-      );
+      // Tâches en parallèle : la ligne se sépare en une branche par personne, puis se rejoint
+      rows.push(<Branches key={'c' + i} c={c} date={date} now={now} today={today} people={people} lists={lists} onOpen={onOpen} />);
     }
     prevEnd = Math.max(prevEnd ?? 0, c.end);
   });

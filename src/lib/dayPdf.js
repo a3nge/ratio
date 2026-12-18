@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import { getState } from './store.js';
 import { MOIS, JOURS } from './dates.js';
 import { inkFor } from './colors.js';
-import { clusters, toMin, fromMin, endOf, durLabel, mixHex } from './day.js';
+import { clusters, toMin, fromMin, endOf, durLabel, mixHex, branchLanes } from './day.js';
 import { loadIconLib, iconSvg } from '../components/DayParts.jsx';
 
 const INK = [26, 18, 20];
@@ -138,12 +138,14 @@ export async function buildDayPdf(date, tasks) {
       details(t, XC, y + Math.max(0, (h - details(t, XC, 0, R - XC, true)) / 2), R - XC);
       y += h + 3;
     } else {
-      // En parallèle : une colonne par file de tâches
-      const n = c.cols.length;
+      // En parallèle : une colonne par personne (comme les branches de la frise)
+      const lanes = branchLanes(c, people);
+      const cols = lanes.map((l) => l.tasks);
+      const n = cols.length;
       const gapX = 4;
       const colW = (R - XP - gapX * (n - 1)) / n;
-      const hs = c.cols.map((col) => col.reduce((s, t) => s + Math.max(capH(t.duration) * 0.8, details(t, 0, 0, colW - 12, true) + 2) + 3, 0));
-      const H = Math.max(...hs) + 7;
+      const hs = cols.map((col) => col.reduce((s, t) => s + Math.max(capH(t.duration) * 0.8, details(t, 0, 0, colW - 12, true) + 2) + 3, 0));
+      const H = Math.max(...hs) + 7 + (lanes.some((l) => l.person) ? 8 : 0);
       ensure(H + 3);
       doc.setFillColor(...rgb(mixHex('#E4DDD3', '#FFFFFF', 0.5)));
       doc.roundedRect(XP - 2, y, R - XP + 2, H, 3, 3, 'F');
@@ -152,9 +154,19 @@ export async function buildDayPdf(date, tasks) {
       font('normal', 8.5, MUTED);
       doc.text(fromMin(c.start), XT + 12, y + 8, { align: 'right' });
       doc.text(fromMin(c.end), XT + 12, y + H - 0.5, { align: 'right' });
-      c.cols.forEach((col, ci) => {
+      cols.forEach((col, ci) => {
         let yy = y + 7;
         const x = XP + ci * (colW + gapX);
+        const who = people.find((p) => p.id === lanes[ci].person);
+        if (who) {
+          doc.setFillColor(...rgb(who.color));
+          doc.circle(x + 3, yy + 2.5, 2.6, 'F');
+          font('bold', 7.5, rgb(inkFor(who.color)));
+          doc.text(clean(who.name.slice(0, 1).toUpperCase()), x + 3, yy + 3.6, { align: 'center' });
+          font('bold', 9, INK);
+          doc.text(clean(who.name), x + 7.5, yy + 3.8);
+          yy += 8;
+        }
         for (const t of col) {
           const h = Math.max(capH(t.duration) * 0.8, details(t, 0, 0, colW - 12, true) + 2);
           capsule(t, x, yy, 9, h);
