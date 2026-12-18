@@ -140,7 +140,7 @@ export function demoData() {
     { id: id('dp2'), name: 'Léa', color: '#7EC4EE', position: 1, created_at: now },
   ];
   const coursesList = lists.find((l) => l.kind === 'courses');
-  const task = (o) => ({ id: id('dt' + Math.random().toString(16).slice(2, 9)), date: d(0), start: null, duration: 30, color: '#F29CB8', texture: 'uni', icon: null, notes: null, price: null, place: null, subtasks: [], people: [], list_id: null, event_id: null, done: false, done_at: null, created_at: now, ...o });
+  const task = (o) => ({ id: id('dt' + Math.random().toString(16).slice(2, 9)), date: d(0), start: null, duration: 30, color: '#F29CB8', texture: 'uni', icon: null, notes: null, price: null, place: null, subtasks: [], people: [], list_id: null, event_id: null, done: false, done_at: null, position: 0, created_at: now, ...o });
   const day_tasks = [
     task({ start: hm(base - 150), duration: 20, title: 'Petit-déjeuner', color: '#F6B57A', texture: 'grain', icon: 'ph:coffee-fill', done: true }),
     task({ start: hm(base - 120), duration: 45, title: 'Ménage du salon', color: '#A99BE8', icon: 'ph:broom-fill' }),
@@ -151,7 +151,9 @@ export function demoData() {
     task({ start: hm(base + 100), duration: 30, title: 'Mettre la table', color: '#F5C451', icon: 'ph:fork-knife-fill', people: [id('dp1')] }),
     task({ start: hm(base + 150), duration: 45, title: 'Dîner', color: '#F08A75', texture: 'grain', icon: 'ph:fork-knife-fill' }),
     task({ start: hm(base + 230), duration: 30, title: 'Lecture', color: '#C9A27E', texture: 'grain', icon: 'ph:book-open-fill' }),
-    task({ title: 'Appeler la banque', duration: 15, color: '#8DB051', icon: 'ph:phone-fill' }),
+    task({ title: 'Appeler la banque', duration: 15, color: '#8DB051', icon: 'ph:phone-fill', position: 0 }),
+    task({ title: 'Yoga', duration: 30, color: '#7FD1B2', texture: 'degrade', icon: 'mdi:yoga', position: 1 }),
+    task({ title: 'Repasser les chemises', duration: 20, color: '#A99BE8', icon: 'mdi:iron', position: 2 }),
     task({ date: d(1), start: '08:00', duration: 15, title: 'Se réveiller', color: '#F5C451', texture: 'degrade', icon: 'ph:sun-horizon-fill' }),
     task({ date: d(1), start: '10:00', duration: 60, title: 'Sport', color: '#5DB37E', texture: 'degrade', icon: 'ph:barbell-fill' }),
   ];

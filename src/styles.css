@@ -1103,3 +1103,40 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .day-palette button { border: none; background: none; padding: 2px; border-radius: 50%; }
 .chips button .paint-dot { margin-right: 2px; }
 .preset-setting { gap: 12px; cursor: pointer; }
+
+/* Journée : méli-mélo */
+.melimelo { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 22px; background: var(--surface); border: 1.5px dashed var(--line); }
+.melimelo h2 { margin: 0; }
+.mm-plan { gap: 6px; }
+.mm-list { display: flex; flex-direction: column; gap: 6px; }
+.mm-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 4px 8px 4px 0; border-radius: 18px; background: var(--surface-2); }
+.mm-row.done { opacity: .55; }
+.mm-row .drag-handle { display: grid; place-items: center; height: 44px; color: var(--muted); touch-action: none; cursor: grab; }
+.mm-main { display: flex; align-items: center; gap: 10px; min-width: 0; border: none; background: none; color: inherit; padding: 4px 0; text-align: left; font-size: 15px; font-weight: 600; }
+.mm-place { padding: 0 6px; min-height: 40px; }
+.mm-add { display: flex; align-items: center; gap: 8px; padding-left: 8px; color: var(--muted); }
+.mm-add .input { flex: 1; min-width: 0; height: 44px; background: var(--bg); }
+.drag-row.dragging { z-index: 5; box-shadow: 0 10px 24px rgba(0, 0, 0, .4); }
+
+/* Champs stables sur téléphone */
+.time-input, .date-input { width: 120px; text-align: right; flex-shrink: 0; }
+.date-input { width: 150px; }
+.task-editor .form-row input.time-input, .task-editor .form-row input.date-input { text-align: right; }
+.field-pair { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: end; }
+.field-pair .input { width: 100%; height: 44px; }
+.price-field .price-input .input { padding-right: 28px; text-align: right; }
+.form-row input.time-input { background: var(--surface-2); border: none; border-radius: 10px; height: 36px; padding: 0 10px; color: var(--text); }
+
+/* Choix d'icône plein écran : recherche et thèmes fixes en haut, grille qui défile */
+.bottom-sheet.full { height: 92dvh; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.bottom-sheet.full > .picker { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.picker-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.picker-head .search-field { position: relative; }
+.picker-head .search-field .icon-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.picker-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(var(--pad) * -1); padding-right: var(--pad); }
+.picker-tabs::-webkit-scrollbar { display: none; }
+.picker-tabs button { flex-shrink: 0; }
+.picker-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 0 calc(var(--safe-bottom) + 20px); -webkit-overflow-scrolling: touch; }
+.day-title .m-short { display: none; }
+@media (max-width: 430px) { .day-title .m-long { display: none; } .day-title .m-short { display: inline; } }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }

@@ -7,16 +7,48 @@ import { haptic } from '../lib/haptics.js';
 import { Icon } from './ui.jsx';
 import Sheet from './Sheet.jsx';
 
-/** Icône d'une tâche : embarquée (instantanée), sinon chargée depuis Iconify ; à défaut, l'initiale */
+/* ---------- Bibliothèque hors ligne (≈ 1 450 icônes), chargée à la première utilisation ---------- */
+let LIB = null;
+let loading = null;
+const waiting = new Set();
+export function loadIconLib() {
+  if (LIB) return Promise.resolve(LIB);
+  if (!loading) loading = import('../lib/iconLib.js').then((m) => { LIB = m; waiting.forEach((f) => f()); waiting.clear(); return m; });
+  return loading;
+}
+function useIconLib(need = true) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (LIB || !need) return undefined;
+    const f = () => force((x) => x + 1);
+    waiting.add(f);
+    loadIconLib();
+    return () => waiting.delete(f);
+  }, [need]);
+  return LIB;
+}
+/** Corps SVG et taille de grille d'une icône connue hors ligne, sinon null */
+export function iconSvg(icon) {
+  if (!icon) return null;
+  if (BUNDLED[icon]) return { body: BUNDLED[icon].b, vb: 256 };
+  const x = LIB?.ICONS[icon];
+  return x ? { body: x[0], vb: x[1] } : null;
+}
+
+/** Icône d'une tâche : hors ligne (instantanée), sinon chargée depuis Iconify ; à défaut, l'initiale */
 export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = '' }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [icon]);
-  if (icon && BUNDLED[icon]) {
+  const local = !!icon && !BUNDLED[icon] && /^(ph|mdi):/.test(icon);
+  useIconLib(local);
+  const svg = iconSvg(icon);
+  if (svg) {
     return (
-      <svg width={size} height={size} viewBox="0 0 256 256" aria-hidden="true" style={{ color, flexShrink: 0 }}
-        dangerouslySetInnerHTML={{ __html: BUNDLED[icon].b }} />
+      <svg width={size} height={size} viewBox={`0 0 ${svg.vb} ${svg.vb}`} fill="currentColor" aria-hidden="true" style={{ color, flexShrink: 0 }}
+        dangerouslySetInnerHTML={{ __html: svg.body }} />
     );
   }
+  if (local && !LIB) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
   if (icon && !failed) {
     const [set, name] = icon.split(':');
     const tint = color.startsWith('#') ? `?color=${encodeURIComponent(color)}` : '';
@@ -30,18 +62,39 @@ export function PaintDot({ color, texture, size = 28, selected = false }) {
   return <span className={'paint-dot' + (selected ? ' on' : '')} style={{ width: size, height: size, background: paint(color, texture) }} aria-hidden="true" />;
 }
 
-// Recherche Iconify en anglais : quelques mots français courants traduits
+// Recherche en français : chaque mot est aussi cherché dans sa traduction anglaise (noms et étiquettes des icônes)
 const FR_EN = {
-  neige: 'snow', manger: 'food', repas: 'food', cuisine: 'cooking', courses: 'shopping', sport: 'sport', dormir: 'sleep', lit: 'bed', voiture: 'car', travail: 'work',
-  ordinateur: 'computer', livre: 'book', lire: 'book', musique: 'music', chien: 'dog', chat: 'cat', bebe: 'baby', enfant: 'child', ecole: 'school', medecin: 'doctor',
-  sante: 'health', argent: 'money', maison: 'home', jardin: 'garden', plante: 'plant', fleur: 'flower', cafe: 'coffee', the: 'tea', eau: 'water', douche: 'shower', bain: 'bath',
-  menage: 'clean', linge: 'laundry', velo: 'bike', course: 'run', marcher: 'walk', piscine: 'swim', telephone: 'phone', appel: 'call', reunion: 'meeting', fete: 'party',
-  cadeau: 'gift', anniversaire: 'birthday', avion: 'plane', train: 'train', bus: 'bus', film: 'movie', jeu: 'game', photo: 'camera', peinture: 'paint', dessin: 'draw',
-  priere: 'pray', meditation: 'meditation', yoga: 'yoga', dents: 'tooth', cheveux: 'hair', vetements: 'clothes', poubelle: 'trash', soleil: 'sun', lune: 'moon', pluie: 'rain',
-  hiver: 'winter', noel: 'christmas', patinoire: 'skate', patin: 'skate', ski: 'ski', montagne: 'mountain', plage: 'beach', mer: 'sea', guitare: 'guitar', piano: 'piano',
-  ecrire: 'write', mail: 'mail', courrier: 'mail', banque: 'bank', pharmacie: 'pharmacy', medicament: 'pill', coiffeur: 'barber', boulangerie: 'bread', pain: 'bread',
+  neige: 'snow', hiver: 'winter', ete: 'summer', soleil: 'sun', lune: 'moon', nuit: 'night', pluie: 'rain', nuage: 'cloud', vent: 'wind', orage: 'lightning', froid: 'cold', chaud: 'hot',
+  manger: 'food eat', repas: 'food meal', dejeuner: 'lunch food', diner: 'dinner food', gouter: 'snack', cuisine: 'cooking kitchen', cuisiner: 'cooking', boire: 'drink', boisson: 'drink',
+  cafe: 'coffee', the: 'tea', eau: 'water drop', vin: 'wine', biere: 'beer', pain: 'bread', fruit: 'fruit', legume: 'vegetable carrot', viande: 'meat', poisson: 'fish', oeuf: 'egg', fromage: 'cheese', gateau: 'cake', bonbon: 'candy',
+  courses: 'shopping cart', achats: 'shopping bag', magasin: 'store shop', panier: 'basket', argent: 'money', banque: 'bank', carte: 'card', payer: 'pay money', facture: 'receipt invoice', epargne: 'piggy savings',
+  sport: 'sport fitness', courir: 'run', course: 'run', marcher: 'walk', marche: 'walk', velo: 'bike bicycle', nager: 'swim', natation: 'swim', piscine: 'pool swim', foot: 'soccer football', basket: 'basketball',
+  tennis: 'tennis', golf: 'golf', ski: 'ski', randonnee: 'hike', muscu: 'barbell dumbbell', musculation: 'barbell dumbbell', yoga: 'yoga meditation', meditation: 'meditation', danse: 'dance', boxe: 'boxing',
+  patinoire: 'skate', patin: 'skate', escalade: 'climbing', peche: 'fish', cheval: 'horse', equitation: 'horse', camping: 'tent camp', plage: 'beach', montagne: 'mountain', mer: 'sea wave', foret: 'tree forest',
+  dormir: 'sleep bed', sieste: 'sleep', lit: 'bed', reveil: 'alarm', douche: 'shower', bain: 'bath', dents: 'tooth', cheveux: 'hair', toilette: 'toilet', maquillage: 'makeup', soin: 'care heart',
+  medecin: 'doctor stethoscope', docteur: 'doctor', sante: 'health heart', medicament: 'pill medicine', pharmacie: 'pharmacy pill', hopital: 'hospital', dentiste: 'tooth', vaccin: 'syringe', sang: 'drop',
+  maison: 'house home', menage: 'broom clean', nettoyer: 'clean broom', balai: 'broom', aspirateur: 'vacuum', linge: 'laundry tshirt', lessive: 'washing laundry', repasser: 'iron', vaisselle: 'dishwasher',
+  poubelle: 'trash', jardin: 'garden plant', jardinage: 'gardening plant', plante: 'plant', fleur: 'flower', arroser: 'watering plant', bricolage: 'hammer wrench tool', outil: 'tool wrench', reparer: 'wrench tool',
+  travail: 'work briefcase', bureau: 'desk office', reunion: 'meeting users', ordinateur: 'computer laptop', ecran: 'monitor', code: 'code', mail: 'envelope mail', email: 'envelope', telephone: 'phone',
+  appel: 'phone call', message: 'chat message', visio: 'video camera', presentation: 'presentation', document: 'file document', imprimer: 'printer', dossier: 'folder',
+  ecole: 'school student', etudes: 'graduation student', cours: 'book student', lire: 'book read', livre: 'book', ecrire: 'pencil pen write', dessin: 'pencil draw', dessiner: 'paint draw',
+  peinture: 'paint brush', musique: 'music', chanter: 'microphone', guitare: 'guitar', piano: 'piano', ecouter: 'headphones', podcast: 'headphones microphone', film: 'film movie', cinema: 'film movie popcorn',
+  serie: 'television', tele: 'television', jeu: 'game', jeux: 'game dice', photo: 'camera', video: 'video', theatre: 'mask theater', concert: 'music ticket', fete: 'party confetti', anniversaire: 'cake gift',
+  cadeau: 'gift', noel: 'christmas tree gift', voiture: 'car', conduire: 'car steering', bus: 'bus', train: 'train', metro: 'subway train', tram: 'tram', avion: 'airplane', bateau: 'boat', taxi: 'taxi',
+  essence: 'gas', parking: 'parking', trajet: 'path road', voyage: 'suitcase airplane', valise: 'suitcase', hotel: 'bed hotel', carte_: 'map', plan: 'map',
+  bebe: 'baby', enfant: 'child baby', famille: 'family users', amis: 'users friends', couple: 'heart users', chien: 'dog', chat: 'cat', animal: 'paw', oiseau: 'bird', poisson_: 'fish',
+  priere: 'pray hands', eglise: 'church', meditation_: 'meditation', vote: 'vote', poste: 'mail post', colis: 'package', livraison: 'truck package',
+  rendez: 'calendar', agenda: 'calendar', heure: 'clock', minuteur: 'timer', pause: 'pause coffee', detente: 'couch armchair', canape: 'couch', bougie: 'candle', feu: 'fire',
 };
 const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+/** Variantes cherchées pour un mot : lui-même, sa traduction, sans « s » final */
+function variants(w) {
+  const out = new Set([w]);
+  const base = w.endsWith('s') && w.length > 3 ? w.slice(0, -1) : w;
+  out.add(base);
+  for (const k of [w, base]) if (FR_EN[k]) FR_EN[k].split(' ').forEach((x) => out.add(x));
+  return [...out];
+}
 const SETS = [
   { id: 'ph', label: 'Pleines', suffix: '-fill' },
   { id: 'ph-line', label: 'Traits', prefix: 'ph', suffix: '-bold' },
@@ -49,83 +102,105 @@ const SETS = [
   { id: 'mdi', label: 'Material' },
 ];
 
-/** Choix d'une icône : bibliothèque embarquée (mots-clés français) + recherche Iconify (des milliers d'icônes) */
+/** Choix d'une icône : ≈ 1 450 icônes hors ligne, rangées par thème et cherchables en français, + Iconify */
 export function IconPicker({ value, color, onPick, onClose }) {
+  const lib = useIconLib(true);
   const [q, setQ] = useState('');
+  const [section, setSection] = useState('courant');
   const [set, setSet] = useState(SETS[0]);
   const [remote, setRemote] = useState({ q: '', icons: [], loading: false, error: '' });
+  const [more, setMore] = useState(false);
   const timer = useRef();
-  const local = useMemo(() => {
-    const f = fold(q);
-    return Object.entries(BUNDLED).filter(([n, v]) => !f || fold(v.k).includes(f) || n.includes(f)).map(([n]) => n);
-  }, [q]);
+  const body = useRef(null);
+  const f = fold(q);
+  const found = useMemo(() => {
+    if (!lib || !f) return [];
+    const words = f.split(/\s+/).filter(Boolean).map(variants);
+    const hits = [];
+    for (const [n, text] of lib.INDEX) {
+      const t = fold(text);
+      if (words.every((vs) => vs.some((v) => t.includes(v)))) hits.push(n);
+    }
+    return hits.slice(0, 240);
+  }, [lib, f]);
   useEffect(() => {
     clearTimeout(timer.current);
-    const f = fold(q);
-    if (f.length < 2) { setRemote({ q: '', icons: [], loading: false, error: '' }); return; }
+    if (!more || f.length < 2) { setRemote({ q: '', icons: [], loading: false, error: '' }); return undefined; }
     timer.current = setTimeout(async () => {
-      const query = f.split(/\s+/).map((w) => FR_EN[w] || w).join(' ');
+      const query = f.split(/\s+/).map((w) => (FR_EN[w] || w).split(' ')[0]).join(' ');
       setRemote((r) => ({ ...r, loading: true, error: '' }));
       try {
         const prefix = set.prefix || set.id;
-        const res = await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=160&prefixes=${prefix}`);
-        const data = await res.json();
+        const data = await (await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=160&prefixes=${prefix}`)).json();
         let icons = data.icons || [];
         if (set.suffix) { const keep = icons.filter((n) => n.endsWith(set.suffix)); icons = keep.length ? keep : icons; }
         let wider = false;
         if (!icons.length) {
-          // Rien dans ce style : on cherche dans toutes les collections d'Iconify
           const all = await (await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=60`)).json();
           icons = all.icons || [];
           wider = icons.length > 0;
         }
-        setRemote({ q: f, icons: icons.filter((n) => !BUNDLED[n]).slice(0, 60), loading: false, error: '', wider });
+        setRemote({ q: f, icons: icons.filter((n) => !iconSvg(n)).slice(0, 60), loading: false, error: '', wider });
       } catch {
-        setRemote({ q: f, icons: [], loading: false, error: 'Recherche indisponible (hors ligne ?)' });
+        setRemote({ q: f, icons: [], loading: false, error: 'Recherche en ligne indisponible.' });
       }
     }, 350);
     return () => clearTimeout(timer.current);
-  }, [q, set]);
+  }, [f, set, more]);
+  useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [section, f]);
   const pick = (n) => { haptic(); onPick(n); onClose(); };
-  const Cell = ({ n }) => (
-    <button type="button" className={'icon-cell' + (value === n ? ' on' : '')} onClick={() => pick(n)} aria-label={n.split(':')[1]} title={n}>
+  const cell = (n) => (
+    <button type="button" key={n} className={'icon-cell' + (value === n ? ' on' : '')} onClick={() => pick(n)} aria-label={n.split(':')[1].replace(/-fill$/, '').replace(/-/g, ' ')} title={n}>
       <DayIcon icon={n} color={color} size={26} />
     </button>
   );
+  const current = lib?.SECTIONS.find((x) => x.id === section);
   return (
-    <Sheet title="Icône" onClose={onClose}>
-      <div className="stack" style={{ gap: 12 }}>
-        <div className="between">
-          <button className="link" style={{ color: 'var(--muted)' }} onClick={() => { onPick(null); onClose(); }}>Aucune</button>
-          <b>Icône</b>
-          <button className="link" onClick={onClose}>Fermer</button>
+    <Sheet title="Icône" onClose={onClose} full>
+      <div className="picker">
+        <div className="picker-head">
+          <div className="between">
+            <button className="link" style={{ color: 'var(--muted)', minHeight: 40 }} onClick={() => { onPick(null); onClose(); }}>Aucune</button>
+            <b>Icône</b>
+            <button className="link" style={{ minHeight: 40 }} onClick={onClose}>Fermer</button>
+          </div>
+          <label className="search-field">
+            <Icon name="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" size={18} />
+            <input className="input" type="search" enterKeyHint="search" value={q} onChange={(e) => { setQ(e.target.value); setMore(false); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} placeholder="Chercher : yoga, lessive, dentiste…" aria-label="Chercher une icône" />
+            {q && <button type="button" className="icon-btn ghost sm" aria-label="Effacer" onClick={() => setQ('')}><Icon name="M6 6l12 12M18 6L6 18" size={14} /></button>}
+          </label>
+          {!f && lib && (
+            <div className="chips picker-tabs" role="tablist" aria-label="Thèmes">
+              {lib.SECTIONS.map((x) => <button key={x.id} role="tab" aria-selected={section === x.id} aria-pressed={section === x.id} onClick={() => setSection(x.id)}>{x.label}</button>)}
+            </div>
+          )}
         </div>
-        <label className="search-field">
-          <Icon name="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" size={18} />
-          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher : café, sport, neige…" aria-label="Chercher une icône" />
-        </label>
-        {local.length > 0 && (
-          <section className="stack" style={{ gap: 6 }}>
-            {q && <h3 className="caps" style={{ margin: 0 }}>Bibliothèque</h3>}
-            <div className="icon-grid">{local.map((n) => <Cell key={n} n={n} />)}</div>
-          </section>
-        )}
-        {fold(q).length >= 2 && (
-          <section className="stack" style={{ gap: 8 }}>
-            <div className="between">
-              <h3 className="caps" style={{ margin: 0 }}>Plus d’icônes</h3>
-              <span className="muted small">via Iconify</span>
-            </div>
-            <div className="chips" role="tablist" aria-label="Style d’icônes">
-              {SETS.map((x) => <button key={x.id} role="tab" aria-selected={set.id === x.id} aria-pressed={set.id === x.id} onClick={() => setSet(x)}>{x.label}</button>)}
-            </div>
-            {remote.loading && <p className="muted small" style={{ margin: 0 }}>Recherche…</p>}
-            {!remote.loading && remote.wider && <p className="muted small" style={{ margin: 0 }}>Rien dans ce style : voici des icônes d’autres collections.</p>}
-            {remote.error && <p className="muted small" style={{ margin: 0 }}>{remote.error}</p>}
-            {!remote.loading && !remote.error && remote.q && !remote.icons.length && <p className="muted small" style={{ margin: 0 }}>Rien trouvé. Essaie un mot en anglais (« skate », « laundry »…).</p>}
-            <div className="icon-grid">{remote.icons.map((n) => <Cell key={n} n={n} />)}</div>
-          </section>
-        )}
+        <div className="picker-body" ref={body}>
+          {!lib && <p className="muted small">Chargement de la bibliothèque…</p>}
+          {lib && !f && current && <div className="icon-grid">{current.names.map(cell)}</div>}
+          {lib && f && (
+            <>
+              {found.length > 0 ? <div className="icon-grid">{found.map(cell)}</div> : <p className="muted small" style={{ margin: 0 }}>Rien dans la bibliothèque pour « {q} ».</p>}
+              <section className="stack" style={{ gap: 8, marginTop: 14 }}>
+                {!more ? (
+                  <button type="button" className="btn block" onClick={() => setMore(true)}><Icon name="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18" size={16} />Chercher plus en ligne (Iconify)</button>
+                ) : (
+                  <>
+                    <div className="chips" role="tablist" aria-label="Style d’icônes">
+                      {SETS.map((x) => <button key={x.id} role="tab" aria-selected={set.id === x.id} aria-pressed={set.id === x.id} onClick={() => setSet(x)}>{x.label}</button>)}
+                    </div>
+                    {remote.loading && <p className="muted small" style={{ margin: 0 }}>Recherche…</p>}
+                    {!remote.loading && remote.wider && <p className="muted small" style={{ margin: 0 }}>Rien dans ce style : voici d’autres collections.</p>}
+                    {remote.error && <p className="muted small" style={{ margin: 0 }}>{remote.error}</p>}
+                    {!remote.loading && !remote.error && remote.q && !remote.icons.length && <p className="muted small" style={{ margin: 0 }}>Rien trouvé en ligne non plus.</p>}
+                    <div className="icon-grid">{remote.icons.map(cell)}</div>
+                  </>
+                )}
+              </section>
+            </>
+          )}
+        </div>
       </div>
     </Sheet>
   );

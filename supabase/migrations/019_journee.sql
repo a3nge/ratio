@@ -44,8 +44,12 @@ create table if not exists public.day_tasks (
   event_id uuid references public.events on delete set null,
   done boolean not null default false,
   done_at timestamptz,
+  position int not null default 0,          -- ordre dans le méli-mélo (tâches sans horaire)
   created_at timestamptz not null default now()
 );
+-- Si la table existait déjà (première version de la Journée)
+alter table public.day_tasks add column if not exists position int not null default 0;
+
 create index if not exists day_tasks_user_date on public.day_tasks (user_id, date);
 
 do $$

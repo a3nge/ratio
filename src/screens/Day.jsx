@@ -1,17 +1,19 @@
 /* Ratio — Journée : la frise des tâches du jour, avec l'heure qui avance. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
-import { MOIS, JOURS } from '../lib/dates.js';
+import { MOIS, MOIS_COURT, JOURS } from '../lib/dates.js';
 import {
   paint, toMin, fromMin, nowMin, ymdLocal, durLabel, endOf, timing, clusters, heightFor, suggestStart, newSubId,
-  DEFAULT_PRESETS, DURATIONS,
+  DEFAULT_PRESETS, DURATIONS, scheduleSequence,
 } from '../lib/day.js';
-import { Icon, BackButton } from '../components/ui.jsx';
+import { useDragSort } from '../lib/dragSort.js';
+import { BUNDLED } from '../lib/dayIcons.js';
+import { Icon, BackButton, Toggle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
-import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib } from '../components/DayParts.jsx';
 
 const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdLocal(d); };
@@ -168,7 +170,7 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
 }
 
 /* ---------- Fiche d'une tâche ---------- */
-function TaskView({ t, onEdit, onClose, onParallel }) {
+function TaskView({ t, onEdit, onClose, onParallel, onPlace }) {
   const people = useStore((s) => s.day_people);
   const lists = useStore((s) => s.lists);
   const items = useStore((s) => s.list_items);
@@ -199,11 +201,13 @@ function TaskView({ t, onEdit, onClose, onParallel }) {
           <CheckButton t={t} />
         </div>
         {tm.state === 'current' && <span className="task-progress" style={{ '--c': t.color }}><i style={{ width: `${tm.progress * 100}%` }} /></span>}
+        {!t.start && <button className="btn primary block" onClick={onPlace}>Placer dans la journée</button>}
         {t.start && (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn sm" onClick={() => shift(-15)}>− 15 min</button>
             <button className="btn sm" onClick={() => shift(15)}>+ 15 min</button>
             <button className="btn sm" onClick={onParallel}><Icon name="M8 4v16M16 4v16" size={14} stroke={2.2} />En parallèle</button>
+            <button className="btn sm" onClick={() => { haptic(); update('day_tasks', t.id, { start: null, position: 999 }); onClose(); }}>Retirer l’horaire</button>
           </div>
         )}
         {who.length > 0 && (
@@ -343,7 +347,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title || '+'} />
           </button>
-          <input className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de la tâche" autoFocus={isNew && !initial.title} />
+          <input className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de la tâche" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
         </div>
         <button type="button" className="form-row" onClick={() => setPicker('color')}>
           <span>Couleur</span>
@@ -351,15 +355,15 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         </button>
 
         <div className="card-rows">
-          <label className="form-row"><span>Jour</span><input type="date" value={f.date} onChange={(e) => set({ date: e.target.value || f.date })} /></label>
+          <label className="form-row"><span>Jour</span><input type="date" className="date-input" value={f.date} onChange={(e) => set({ date: e.target.value || f.date })} /></label>
           <label className="form-row">
             <span>Début</span>
-            {f.start ? <input type="time" value={f.start} onChange={(e) => set({ start: e.target.value || null })} aria-label="Heure de début" /> : <span className="muted">à placer</span>}
+            {f.start ? <input type="time" className="time-input" value={f.start} onChange={(e) => set({ start: e.target.value || f.start })} aria-label="Heure de début" /> : <span className="muted">méli-mélo</span>}
           </label>
           <div className="form-row"><span>Fin</span><span className="muted">{f.start ? fromMin(toMin(f.start) + Number(f.duration || 0)) : '—'}</span></div>
         </div>
         <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => set({ start: f.start ? null : suggestStart(tasks, f.date) })}>
-          {f.start ? 'Sans horaire (à placer plus tard)' : 'Donner une heure'}
+          {f.start ? 'Sans horaire (dans le méli-mélo)' : 'Donner une heure'}
         </button>
 
         <div className="stack" style={{ gap: 6 }}>
@@ -408,9 +412,11 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           </button>
         </section>
 
+        <div className="field-pair">
+          <label className="field grow"><span className="field-label">Lieu</span><input className="input" value={f.place || ''} onChange={(e) => set({ place: e.target.value })} placeholder="Adresse, magasin…" aria-label="Lieu" enterKeyHint="done" /></label>
+          <label className="field price-field"><span className="field-label">Prix</span><span className="price-input"><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" /><span aria-hidden="true">€</span></span></label>
+        </div>
         <div className="card-rows">
-          <label className="form-row"><span>Lieu</span><input value={f.place || ''} onChange={(e) => set({ place: e.target.value })} placeholder="Adresse, magasin…" aria-label="Lieu" /></label>
-          <label className="form-row"><span>Prix</span><span className="row" style={{ gap: 4 }}><input inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" style={{ width: 90, textAlign: 'right' }} />€</span></label>
           <label className="form-row">
             <span>Liste</span>
             <select value={f.list_id || ''} onChange={(e) => set({ list_id: e.target.value || null })} aria-label="Liste liée">
@@ -443,6 +449,190 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   );
 }
 
+/* ---------- Méli-mélo : les tâches sans horaire, dans l'ordre voulu, avant de les placer ---------- */
+const MM_COLORS = ['#F29CB8', '#7EC4EE', '#F5C451', '#5DB37E', '#A99BE8', '#F08A75', '#7FD1B2', '#C9A27E'];
+const foldTxt = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Une action par défaut ou une icône dont les mots-clés correspondent au texte saisi */
+async function guessFrom(title, presets) {
+  const f = foldTxt(title);
+  const p = presets.find((x) => foldTxt(x.title) === f) || presets.find((x) => f.includes(foldTxt(x.title)));
+  if (p) return { color: p.color, texture: p.texture, icon: p.icon, duration: p.duration };
+  const words = f.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+  const fits = (kw) => words.some((w) => foldTxt(kw).split(/\s+/).some((k) => k === w || (w.length > 4 && k.length > 3 && (k.startsWith(w.slice(0, -1)) || w.startsWith(k)))));
+  const hit = Object.entries(BUNDLED).find(([, v]) => fits(v.k));
+  if (hit) return { icon: hit[0] };
+  // Bibliothèque complète : mots-clés français des icônes du quotidien et des activités
+  try {
+    const lib = await loadIconLib();
+    const names = new Set(lib.SECTIONS.filter((s) => s.id === 'courant' || s.id === 'activites').flatMap((s) => s.names));
+    const found = lib.INDEX.find(([n, text]) => names.has(n) && fits(text));
+    return found ? { icon: found[0] } : {};
+  } catch { return {}; }
+}
+
+function Melimelo({ items, date, onOpen, onPlace, onPlan }) {
+  const presets = usePresets();
+  const [text, setText] = useState('');
+  const listRef = useRef(null);
+  const dnd = useDragSort((ids) => ids.forEach((id, i) => update('day_tasks', id, { position: i })));
+  async function add() {
+    const title = text.trim();
+    if (!title) return;
+    haptic();
+    setText('');
+    const max = items.reduce((m, t) => Math.max(m, t.position || 0), -1);
+    await insert('day_tasks', {
+      date, start: null, duration: 30, title, color: MM_COLORS[items.length % MM_COLORS.length], texture: 'grain', icon: null,
+      subtasks: [], people: [], done: false, position: max + 1, ...(await guessFrom(title, presets)),
+    });
+  }
+  const total = items.reduce((s, t) => s + (Number(t.duration) || 0), 0);
+  return (
+    <section className="melimelo">
+      <div className="between">
+        <h2 className="caps" style={{ whiteSpace: 'nowrap' }}>Méli-mélo{items.length ? ` · ${durLabel(total)}` : ''}</h2>
+        {items.length > 0 && <button className="btn sm mm-plan" onClick={onPlan}><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={15} />Donner des horaires</button>}
+      </div>
+      {items.length > 0 && (
+        <div className="mm-list" ref={listRef}>
+          {items.map((t) => (
+            <div key={t.id} data-id={t.id} className={'drag-row mm-row' + (t.done ? ' done' : '')}>
+              <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${t.title}`}
+                onPointerDown={(e) => dnd.onPointerDown(e, t.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
+                <Icon name="M5 9h14M5 15h14" size={18} />
+              </span>
+              <button className="mm-main" onClick={() => onOpen(t)}>
+                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={17} fallback={t.title} /></span>
+                <span className="grow ellipsis">{t.title}</span>
+                <span className="muted small">{durLabel(t.duration)}</span>
+              </button>
+              <button className="link mm-place" onClick={() => onPlace(t)}>Placer</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <form className="mm-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <Icon name="plus" size={18} stroke={2} />
+        <input className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
+          placeholder={items.length ? 'Ajouter une idée…' : 'Jette ici tes tâches en vrac, sans horaire…'} aria-label="Ajouter au méli-mélo" />
+        {text.trim() && <button className="btn sm primary">Ajouter</button>}
+      </form>
+      {items.length > 1 && <p className="muted small" style={{ margin: 0 }}>Glisse ≡ pour choisir l’ordre, puis « Donner des horaires » les place à la suite.</p>}
+    </section>
+  );
+}
+
+/** Place tout le méli-mélo à la suite, à partir d'une heure, en sautant les créneaux déjà pris */
+function PlanSheet({ items, placed, date, onClose }) {
+  const [start, setStart] = useState(() => suggestStart(placed, date));
+  const [pause, setPause] = useState(5);
+  const [avoid, setAvoid] = useState(true);
+  const { out, overflow } = scheduleSequence(items, placed, toMin(start) ?? 540, pause, avoid);
+  async function apply() {
+    haptic();
+    await Promise.all(out.map((x) => update('day_tasks', x.id, { start: x.start })));
+    toast(`${out.length} tâche${out.length > 1 ? 's placées' : ' placée'} dans la journée.`);
+    onClose();
+  }
+  return (
+    <Sheet title="Donner des horaires" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="between">
+          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>Donner des horaires</b>
+          <span style={{ width: 60 }} />
+        </div>
+        <div className="card-rows">
+          <label className="form-row"><span>Commencer à</span><input type="time" className="time-input" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} aria-label="Heure de début" /></label>
+        </div>
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="field-label">Pause entre deux tâches</span>
+          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+            {[0, 5, 10, 15, 30].map((m) => <button key={m} aria-pressed={pause === m} onClick={() => setPause(m)}>{m ? durLabel(m) : 'Aucune'}</button>)}
+          </div>
+        </div>
+        {placed.length > 0 && (
+          <Toggle label="Éviter les tâches déjà placées" checked={avoid} onChange={setAvoid} />
+        )}
+        <div className="card-rows">
+          {out.map((x) => {
+            const t = items.find((i) => i.id === x.id);
+            return (
+              <div key={x.id} className="item-row" style={{ gap: 10 }}>
+                <span className="muted small" style={{ width: 92, fontVariantNumeric: 'tabular-nums' }}>{x.start} – {fromMin(toMin(x.start) + t.duration)}</span>
+                <span className="dot" style={{ background: t.color, width: 10, height: 10 }} aria-hidden="true" />
+                <span className="grow ellipsis">{t.title}</span>
+              </div>
+            );
+          })}
+        </div>
+        {overflow.length > 0 && <p className="small minus" style={{ margin: 0 }}>{overflow.length} tâche{overflow.length > 1 ? 's dépassent' : ' dépasse'} minuit et resteront dans le méli-mélo.</p>}
+        <button className="btn primary block" onClick={apply} disabled={!out.length}>Placer {out.length} tâche{out.length > 1 ? 's' : ''}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Placer une seule tâche du méli-mélo */
+function PlaceSheet({ t, placed, date, onClose }) {
+  const [start, setStart] = useState(() => suggestStart(placed, date));
+  return (
+    <Sheet title="Placer" onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={async (e) => { e.preventDefault(); haptic(); await update('day_tasks', t.id, { start }); onClose(); }}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b className="ellipsis" style={{ maxWidth: '60%' }}>{t.title}</b>
+          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>Placer</button>
+        </div>
+        <div className="card-rows">
+          <label className="form-row"><span>Début</span><input type="time" className="time-input" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} aria-label="Heure de début" /></label>
+          <div className="form-row"><span>Fin</span><span className="muted">{fromMin(toMin(start) + t.duration)} · {durLabel(t.duration)}</span></div>
+        </div>
+        <button type="submit" className="btn primary block">Placer à {start}</button>
+      </form>
+    </Sheet>
+  );
+}
+
+/** Export PDF : préparé d'abord (icônes dessinées), puis partagé d'un geste (exigence d'iOS) */
+function PdfSheet({ date, tasks, onClose }) {
+  const [file, setFile] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let alive = true;
+    import('../lib/dayPdf.js').then((m) => m.buildDayPdf(date, tasks)).then((f) => { if (alive) setFile(f); }).catch((e) => { console.error(e); if (alive) setErr('Impossible de créer le PDF.'); });
+    return () => { alive = false; };
+  }, []); // eslint-disable-line
+  async function share() {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }); onClose(); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    download();
+  }
+  function download() {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url; a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    onClose();
+  }
+  return (
+    <Sheet title="Exporter en PDF" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="between"><b>La journée en PDF</b><button className="link" onClick={onClose}>Fermer</button></div>
+        {err ? <p className="minus" style={{ margin: 0 }}>{err}</p> : !file ? <p className="muted" style={{ margin: 0 }}>Préparation du PDF…</p> : (
+          <>
+            <p className="muted small" style={{ margin: 0 }}>{file.name} · {Math.max(1, Math.round(file.size / 1024))} Ko</p>
+            <button className="btn primary block" onClick={share}><Icon name="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" size={18} />Partager ou enregistrer</button>
+            <button className="btn block" onClick={download}>Télécharger</button>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
 /* ---------- Écran ---------- */
 export default function Day({ query }) {
   const all = useStore((s) => s.day_tasks);
@@ -455,7 +645,7 @@ export default function Day({ query }) {
   const [sheet, setSheet] = useState(null);
   const tasks = useMemo(() => all.filter((t) => t.date === date), [all, date]);
   const placed = tasks.filter((t) => t.start != null);
-  const unplaced = tasks.filter((t) => t.start == null);
+  const unplaced = tasks.filter((t) => t.start == null).sort((a, b) => (a.position || 0) - (b.position || 0) || a.created_at.localeCompare(b.created_at));
   const d = new Date(date + 'T12:00:00');
   const monday = addDaysIso(date, -((d.getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDaysIso(monday, i));
@@ -483,12 +673,15 @@ export default function Day({ query }) {
       <header className="between day-header">
         <BackButton to="/" />
         <label className="day-title grow">
-          <span>{d.getDate()} {MOIS[d.getMonth()]} <em>{d.getFullYear()}</em></span>
+          <span><span className="m-long">{d.getDate()} {MOIS[d.getMonth()]}</span><span className="m-short">{d.getDate()} {MOIS_COURT[d.getMonth()]}</span> <em>{d.getFullYear()}</em></span>
           <Icon name="right" size={20} stroke={2.4} />
           <input type="date" value={date} onChange={(e) => e.target.value && changeDate(e.target.value)} aria-label="Choisir le jour" />
         </label>
         <div className="row" style={{ gap: 8 }}>
           {date !== todayIso && <button className="btn sm" onClick={() => changeDate(todayIso)}>Auj.</button>}
+          <button className="icon-btn" aria-label="Exporter la journée en PDF" onClick={() => setSheet({ type: 'pdf' })} disabled={!tasks.length}>
+            <Icon name="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5" size={20} />
+          </button>
           <a className="icon-btn" href={href('/journee/reglages')} aria-label="Réglages de la journée"><Icon name="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" size={20} /></a>
         </div>
       </header>
@@ -543,28 +736,15 @@ export default function Day({ query }) {
         </div>
       )}
 
-      {unplaced.length > 0 && (
-        <section className="stack" style={{ gap: 6 }}>
-          <h2 className="caps">À placer · {unplaced.length}</h2>
-          <div className="unplaced">
-            {unplaced.map((t) => (
-              <button key={t.id} className={'unplaced-chip' + (t.done ? ' done' : '')} onClick={() => open(t)}>
-                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={16} fallback={t.title} /></span>
-                <span className="ellipsis">{t.title}</span>
-                <span className="muted small">{durLabel(t.duration)}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      <Melimelo items={unplaced} date={date} onOpen={open} onPlace={(t) => setSheet({ type: 'place', id: t.id })} onPlan={() => setSheet({ type: 'plan' })} />
 
       <Timeline tasks={tasks} date={date} now={now} people={people} lists={lists} onOpen={open} />
 
-      {!tasks.length && (
+      {!placed.length && (
         <button className="empty list-empty" onClick={() => setSheet({ type: 'new' })}>
           <Icon name="plus" size={22} />
-          <b>Rien de prévu {date === todayIso ? 'aujourd’hui' : 'ce jour-là'}</b>
-          <span className="muted small">Ajoute une tâche ou une action par défaut (réveil, repas, sport…).</span>
+          <b>Aucune tâche à heure fixe {date === todayIso ? 'aujourd’hui' : 'ce jour-là'}</b>
+          <span className="muted small">Ajoute une tâche avec +, ou place celles du méli-mélo.</span>
         </button>
       )}
 
@@ -572,9 +752,12 @@ export default function Day({ query }) {
 
       {sheet?.type === 'view' && viewed && (
         <TaskView t={viewed} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'edit', id: viewed.id })}
-          onParallel={() => setSheet({ type: 'new', initial: { start: viewed.start, duration: viewed.duration } })} />
+          onParallel={() => setSheet({ type: 'new', initial: { start: viewed.start, duration: viewed.duration } })} onPlace={() => setSheet({ type: 'place', id: viewed.id })} />
       )}
       {sheet?.type === 'edit' && viewed && <TaskEditor task={viewed} date={date} tasks={tasks} onClose={() => setSheet({ type: 'view', id: viewed.id })} />}
+      {sheet?.type === 'plan' && <PlanSheet items={unplaced} placed={placed} date={date} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'place' && viewed && <PlaceSheet t={viewed} placed={placed} date={date} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'pdf' && <PdfSheet date={date} tasks={tasks} onClose={() => setSheet(null)} />}
       {sheet?.type === 'new' && <TaskEditor date={date} tasks={tasks} initial={sheet.initial} onClose={() => setSheet(null)} />}
     </main>
   );

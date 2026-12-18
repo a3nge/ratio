@@ -130,4 +130,28 @@ export function suggestStart(tasks, date, now = new Date()) {
   return fromMin(lastEnd ?? 9 * 60);
 }
 
+/**
+ * Méli-mélo → horaires : place les tâches dans l'ordre, à partir de `startMin`, avec une pause entre chacune.
+ * `avoid` : saute les créneaux déjà occupés par des tâches placées. Rend [{ id, start }] et ce qui déborde après minuit.
+ */
+export function scheduleSequence(items, placed, startMin, pause = 0, avoid = true) {
+  const busy = placed.map((t) => [toMin(t.start), endOf(t)]).sort((a, b) => a[0] - b[0]);
+  let cur = startMin;
+  const out = [], overflow = [];
+  for (const t of items) {
+    const dur = Math.max(5, Number(t.duration) || 30);
+    if (avoid) {
+      let moved = true;
+      while (moved) {
+        moved = false;
+        for (const [s, e] of busy) if (cur < e && cur + dur > s) { cur = e; moved = true; }
+      }
+    }
+    if (overflow.length || cur + dur > 1440) { overflow.push(t); continue; } // l'ordre est gardé : la suite reste au méli-mélo
+    out.push({ id: t.id, start: fromMin(cur) });
+    cur += dur + pause;
+  }
+  return { out, overflow };
+}
+
 export const newSubId = () => Math.random().toString(36).slice(2, 10);

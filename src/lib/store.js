@@ -8,7 +8,7 @@ export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES]);
-const DEMO_KEY = 'ratio-demo-v14';
+const DEMO_KEY = 'ratio-demo-v15';
 
 let state = {
   ready: false,
