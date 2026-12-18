@@ -91,8 +91,8 @@ function useWidth(ref) {
 }
 
 /* ---------- Bloc en parallèle : la frise se sépare en branches (une par personne) puis se rejoint ---------- */
-const SPLIT = 44;      // hauteur de la courbe qui sépare (et rejoint) les branches
-const HEAD = 34;       // place de la pastille de la personne sous la courbe
+const SPLIT = 26;      // niveau du trait horizontal qui sépare (et rejoint) les branches
+const HEAD = 46;       // place de la pastille de la personne sous ce trait
 function Branches({ c, date, now, today, people, lists, onOpen }) {
   const ref = useRef(null);
   const width = useWidth(ref);
@@ -101,20 +101,20 @@ function Branches({ c, date, now, today, people, lists, onOpen }) {
   const span = c.end - c.start;
   const nm = nowMin(now);
   // Échelle du temps commune ; chaque branche décale ses tâches si elles se touchent
-  const scale = Math.max(heightFor(span) * 1.25, Math.max(...lanes.map((l) => l.tasks.length)) * 100) / span;
+  const scale = Math.max(heightFor(span) * 1.3, Math.max(...lanes.map((l) => l.tasks.length)) * 118) / span;
   const top0 = SPLIT + HEAD;
   let bottom = top0;
   const placed = lanes.map((l) => {
-    let prev = top0 - 8;
+    let prev = top0 - 14;
     return l.tasks.map((t) => {
-      const y = Math.max(top0 + (toMin(t.start) - c.start) * scale, prev + 8);
-      const h = Math.max(n >= 3 ? 96 : 90, t.duration * scale - 8); // place pour l'heure, deux lignes de titre et la case
+      const y = Math.max(top0 + (toMin(t.start) - c.start) * scale, prev + 14);
+      const h = Math.max(n >= 3 ? 112 : 104, t.duration * scale - 14); // place pour l'heure, deux lignes de titre et la case
       prev = y + h;
       bottom = Math.max(bottom, prev);
       return { t, y, h };
     });
   });
-  const H = bottom + SPLIT + 8;
+  const H = bottom + SPLIT + 18;
   const X0 = 32;                                   // centre de la ligne principale (dans la zone des branches)
   const lane = n > 1 ? Math.min(300, (width - X0 + 20) / n) : width;
   const xs = lanes.map((_, k) => X0 + k * lane);
@@ -132,25 +132,27 @@ function Branches({ c, date, now, today, people, lists, onOpen }) {
             <svg className="tl-branch-lines" width={width} height={H} viewBox={`0 0 ${width} ${H}`} aria-hidden="true" fill="none">
               <path d={`M${X0} 0 V${H}`} />
               {xs.slice(1).map((x, k) => (
-                <path key={k} d={`M${X0} 0 C${X0} ${SPLIT * 0.6}, ${x} ${SPLIT * 0.3}, ${x} ${SPLIT} V${H - SPLIT} C${x} ${H - SPLIT * 0.3}, ${X0} ${H - SPLIT * 0.6}, ${X0} ${H}`} />
+                <path key={k} d={`M${X0} ${SPLIT} H${x} V${H - SPLIT} H${X0}`} />
               ))}
             </svg>
             {lanes.map((l, k) => {
               const p = people.find((x) => x.id === l.person);
               return p
-                ? <span key={'a' + k} className="tl-branch-head" style={{ left: xs[k] - 12, top: SPLIT + 2 }}><Avatar person={p} size={24} /></span>
-                : <span key={'a' + k} className="tl-branch-dot" style={{ left: xs[k] - 5, top: SPLIT + 9 }} aria-hidden="true" />;
+                ? <span key={'a' + k} className="tl-branch-head" style={{ left: xs[k] - 13, top: SPLIT + 10 }}><Avatar person={p} size={26} />{lane >= 150 && <b>{p.name}</b>}</span>
+                : <span key={'a' + k} className="tl-branch-dot" style={{ left: xs[k] - 5, top: SPLIT + 18 }} aria-hidden="true" />;
             })}
             {placed.map((items, k) => items.map(({ t, y, h }) => {
               const tm = timing(t, date, now);
               // Texte : de la capsule jusqu'à la branche suivante (ou au bord pour la dernière)
-              const textW = Math.max(40, (k === n - 1 ? width - xs[k] - 28 : lane - 56));
+              const textW = Math.max(40, (k === n - 1 ? width - xs[k] - 30 : lane - 62));
               const others = (t.people || []).slice(1).map((id) => people.find((x) => x.id === id)).filter(Boolean);
               return (
-                <div key={t.id} className={'tl-branch-task' + (t.done ? ' done' : '') + (n >= 3 ? ' tight' : '')} style={{ left: xs[k] - 20, top: y, height: h, width: textW + 48 }} onClick={() => onOpen(t)}>
-                  <Pill t={t} tm={tm} width={40} onClick={(e) => { e.stopPropagation(); onOpen(t); }} />
+                <div key={t.id} className={'tl-branch-task' + (t.done ? ' done' : '') + (n >= 3 ? ' tight' : '')} style={{ left: xs[k] - 18, top: y, height: h, width: textW + 48 }} onClick={() => onOpen(t)}>
+                  <Pill t={t} tm={tm} width={36} onClick={(e) => { e.stopPropagation(); onOpen(t); }} />
                   <div className="tl-body" style={{ width: textW }}>
-                    <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{tm.state === 'current' && !t.done ? `reste ${durLabel(Math.round(tm.left))}` : `${t.start} · ${durLabel(t.duration)}`}</span>
+                    <span className={'tl-time tl-time-tokens' + (tm.state === 'current' && !t.done ? ' live' : '')}>
+                      {tm.state === 'current' && !t.done ? <span>reste {durLabel(Math.round(tm.left))}</span> : <><span>{t.start}</span>{textW >= 120 && <span className="dur">{durLabel(t.duration)}</span>}</>}
+                    </span>
                     <b className="tl-title">{t.title}</b>
                     <span className="tl-meta-row">
                       <CheckButton t={t} small />
