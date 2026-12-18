@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import Sheet from '../components/Sheet.jsx';
+import { haptic } from '../lib/haptics.js';
 import { useStore, insert, insertMany, update, remove, toast, getState } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { JOURS_COURT, MOIS_COURT, ymd, addDays, mondayOf, sameDay, cap, longDay } from '../lib/dates.js';
@@ -10,7 +12,15 @@ const SLOTS = [
   { id: 'diner', label: 'Dîner', bg: 'linear-gradient(140deg,#B5CE8A,#8DB051)' },
 ];
 
-function MealForm({ meal, date, slot, onDone }) {
+const POOL = 'semaine';
+/** Ordre au hasard, tiré une fois par ouverture de l'écran : rien ne pousse à choisir le premier */
+const SEED = Math.random();
+function shuffled(list) {
+  const h = (s) => { let x = Math.floor(SEED * 1e9); for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+  return [...list].sort((a, b) => h(a.id) - h(b.id));
+}
+
+function MealForm({ meal, date, slot, onDone, onToPool }) {
   const [title, setTitle] = useState(meal?.title || '');
   const [tags, setTags] = useState(meal?.tags || '');
   const [ingredients, setIngredients] = useState(meal?.ingredients || '');
@@ -31,7 +41,7 @@ function MealForm({ meal, date, slot, onDone }) {
 
   return (
     <form className="sheet" onSubmit={save}>
-      <h2>{SLOTS.find((s) => s.id === slot).label} · {longDay(date)}</h2>
+      <h2>{slot === POOL ? 'Menu de la semaine, sans jour' : `${SLOTS.find((s) => s.id === slot).label} · ${longDay(date)}`}</h2>
       <label className="field"><span className="field-label">Plat</span>
         <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Soupe de potimarron" autoFocus /></label>
       <label className="field"><span className="field-label">Étiquettes (facultatif)</span>
@@ -45,7 +55,84 @@ function MealForm({ meal, date, slot, onDone }) {
         <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
         {meal && <button type="button" className="btn danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}
       </div>
+      {meal && slot !== POOL && onToPool && <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={onToPool}>Remettre dans les menus de la semaine, sans jour</button>}
     </form>
+  );
+}
+
+/** Prévoir un menu de la semaine pour un jour et un repas */
+function PlaceMeal({ meal, days, get, onClose, onEdit }) {
+  const [day, setDay] = useState(null);
+  async function place(d, slot) {
+    const taken = get(d, slot);
+    if (taken && !window.confirm(`« ${taken.title} » est déjà prévu ce ${SLOTS.find((s) => s.id === slot).label.toLowerCase()}. Le remettre dans les menus de la semaine ?`)) return;
+    haptic();
+    if (taken) await update('meals', taken.id, { date: ymd(days[0]), slot: POOL });
+    await update('meals', meal.id, { date: ymd(d), slot });
+    toast(`« ${meal.title} » prévu ${longDay(d)}, ${SLOTS.find((s) => s.id === slot).label.toLowerCase()}.`);
+    onClose();
+  }
+  return (
+    <Sheet title={meal.title} onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="between">
+          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Fermer</button>
+          <button className="link" style={{ minHeight: 44 }} onClick={onEdit}>Modifier</button>
+        </div>
+        <div>
+          <b style={{ fontFamily: 'var(--display)', fontSize: 24, lineHeight: 1.15 }}>{meal.title}</b>
+          {meal.tags && <p className="muted small" style={{ margin: '4px 0 0' }}>{meal.tags}</p>}
+          {meal.ingredients && <p className="small" style={{ margin: '8px 0 0' }}>{meal.ingredients.split('\n').filter(Boolean).join(' · ')}</p>}
+        </div>
+        <span className="field-label">Prévoir pour…</span>
+        <div className="menu-days">
+          {days.map((d) => (
+            <button key={ymd(d)} aria-pressed={day && sameDay(d, day)} onClick={() => setDay(d)}>
+              <span>{JOURS_COURT[d.getDay()]}</span><b>{d.getDate()}</b>
+            </button>
+          ))}
+        </div>
+        {day && (
+          <div className="row" style={{ gap: 8 }}>
+            {SLOTS.map((s) => (
+              <button key={s.id} className="btn grow" onClick={() => place(day, s.id)}>
+                {s.label}{get(day, s.id) ? <span className="muted small"> · {get(day, s.id).title}</span> : ''}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="muted small" style={{ margin: 0 }}>Ou laisse-le ici : il reste dans les menus de la semaine, sans jour.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Piocher dans les menus de la semaine pour un repas vide */
+function PickFromPool({ pool, date, slot, onClose }) {
+  async function take(m) {
+    haptic();
+    await update('meals', m.id, { date: ymd(date), slot });
+    onClose();
+  }
+  return (
+    <Sheet title="Piocher un menu" onClose={onClose}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="between">
+          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>{SLOTS.find((s) => s.id === slot).label} · {longDay(date)}</b>
+          <span style={{ width: 60 }} />
+        </div>
+        <div className="menu-pool">
+          {shuffled(pool).map((m) => (
+            <button key={m.id} className="menu-pool-card" onClick={() => take(m)}>
+              <b>{m.title}</b>
+              {m.tags && <span>{m.tags}</span>}
+            </button>
+          ))}
+        </div>
+        <button className="btn block" onClick={() => take(pool[Math.floor(Math.random() * pool.length)])}><Icon name="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M17 4l3 3-3 3M17 14l3 3-3 3" size={18} />Au hasard</button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -76,13 +163,16 @@ export default function Menus() {
   const [sel, setSel] = useState(today);
   const [week, setWeek] = useState(mondayOf(today));
   const [editing, setEditing] = useState(null); // 'midi' | 'diner' | null
+  const [sheet, setSheet] = useState(null);     // { type: 'place' | 'pick' | 'pool-edit' | 'pool-new', … }
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const byKey = useMemo(() => new Map(meals.map((m) => [`${m.date}|${m.slot}`, m])), [meals]);
   const get = (d, slot) => byKey.get(`${ymd(d)}|${slot}`);
   // Les 6 jours qui suivent le jour choisi, et les 7 jours à partir de lui pour les courses
   const others = Array.from({ length: 6 }, (_, i) => addDays(sel, i + 1));
-  const weekMeals = [sel, ...others].flatMap((d) => SLOTS.map((s) => get(d, s.id)).filter(Boolean));
+  const pool = meals.filter((m) => m.slot === POOL && m.date === ymd(week));
+  const weekMeals = [...[sel, ...others].flatMap((d) => SLOTS.map((s) => get(d, s.id)).filter(Boolean)), ...pool];
+  const toPool = async (m) => { haptic(); await update('meals', m.id, { date: ymd(mondayOf(new Date(m.date + 'T12:00:00'))), slot: POOL }); setEditing(null); };
 
   function shiftWeek(k) {
     const w = addDays(week, 7 * k);
@@ -124,12 +214,16 @@ export default function Menus() {
       <section className="stack" aria-label={`Repas du ${longDay(sel)}`}>
         {SLOTS.map((s) => {
           const m = get(sel, s.id);
-          if (editing === s.id) return <MealForm key={s.id + ymd(sel)} meal={m} date={sel} slot={s.id} onDone={() => setEditing(null)} />;
+          if (editing === s.id) return <MealForm key={s.id + ymd(sel)} meal={m} date={sel} slot={s.id} onDone={() => setEditing(null)} onToPool={() => toPool(m)} />;
           if (!m) {
             return (
-              <button key={s.id} className="empty" style={{ background: 'transparent', width: '100%', textAlign: 'left', cursor: 'pointer' }} onClick={() => setEditing(s.id)}>
-                <span className="caps">{s.label}</span><br />+ Ajouter un plat
-              </button>
+              <div key={s.id} className="empty meal-empty">
+                <span className="caps">{s.label}</span>
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn sm" onClick={() => setEditing(s.id)}><Icon name="plus" size={14} stroke={2.2} />Nouveau plat</button>
+                  {pool.length > 0 && <button className="btn sm" onClick={() => setSheet({ type: 'pick', slot: s.id })}>Piocher dans la semaine · {pool.length}</button>}
+                </div>
+              </div>
             );
           }
           return (
@@ -144,6 +238,31 @@ export default function Menus() {
             </button>
           );
         })}
+      </section>
+
+      <section className="stack menu-pool-section" aria-label="Menus de la semaine, sans jour">
+        <div className="between">
+          <h2>Menus de la semaine</h2>
+          <button className="link" onClick={() => setSheet({ type: 'pool-new' })}>+ Ajouter</button>
+        </div>
+        <p className="muted small" style={{ margin: 0 }}>Sans jour ni ordre : choisis selon ton envie du moment.</p>
+        {sheet?.type === 'pool-new' && <MealForm date={week} slot={POOL} onDone={() => setSheet(null)} />}
+        {sheet?.type === 'pool-edit' && <MealForm key={sheet.meal.id} meal={sheet.meal} date={week} slot={POOL} onDone={() => setSheet(null)} />}
+        {pool.length > 0 ? (
+          <div className="menu-pool">
+            {shuffled(pool).map((m) => (
+              <button key={m.id} className="menu-pool-card" onClick={() => setSheet({ type: 'place', meal: m })}>
+                <Grain />
+                <b>{m.title}</b>
+                {m.tags && <span>{m.tags}</span>}
+              </button>
+            ))}
+          </div>
+        ) : sheet?.type !== 'pool-new' && (
+          <button className="empty" style={{ background: 'transparent', width: '100%', cursor: 'pointer' }} onClick={() => setSheet({ type: 'pool-new' })}>
+            Note ici les plats prévus cette semaine, sans leur donner de jour.
+          </button>
+        )}
       </section>
 
       <section className="stack" style={{ gap: 6 }}>
@@ -163,6 +282,10 @@ export default function Menus() {
         })}
       </section>
       <a className="link" href={href('/listes?type=courses')} style={{ alignSelf: 'flex-start' }}>Voir mes listes de courses</a>
+      {sheet?.type === 'place' && (
+        <PlaceMeal meal={sheet.meal} days={days} get={get} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'pool-edit', meal: sheet.meal })} />
+      )}
+      {sheet?.type === 'pick' && <PickFromPool pool={pool} date={sel} slot={sheet.slot} onClose={() => setSheet(null)} />}
     </main>
   );
 }

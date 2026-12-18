@@ -8,7 +8,7 @@ export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES]);
-const DEMO_KEY = 'ratio-demo-v15';
+const DEMO_KEY = 'ratio-demo-v16';
 
 let state = {
   ready: false,
@@ -229,6 +229,27 @@ export async function removeWhere(table, predicate) {
   if (!gone.length) return true;
   set({ [table]: state[table].filter((r) => !predicate(r)) });
   return remote(() => supabase.from(table).delete().in('id', gone.map((r) => r.id)));
+}
+
+/**
+ * Préférences (accueil, couleurs enregistrées) : dans le profil, avec une copie locale.
+ * Si la colonne n'existe pas encore (020 non lancé), elles restent sur cet appareil.
+ */
+const PREFS_KEY = 'ratio-prefs';
+export function readLocalPrefs() { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { return {}; } }
+let prefsWarned = false;
+export async function setPrefs(patch) {
+  const next = { ...readLocalPrefs(), ...(state.profile?.prefs || {}), ...patch };
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* stockage indisponible */ }
+  set({ profile: { ...(state.profile || {}), prefs: next } });
+  if (isDemo || !state.profile?.id) { if (isDemo) persistDemo(); return true; }
+  const { error } = await supabase.from('profiles').update({ prefs: next }).eq('id', state.profile.id);
+  if (error) {
+    console.error(error);
+    if (!prefsWarned) { prefsWarned = true; toast('Réglage gardé sur cet appareil. Lance 020_preferences_menus_calendriers.sql pour le synchroniser.'); }
+    return false;
+  }
+  return true;
 }
 
 /** Modifie le profil (réglages) */

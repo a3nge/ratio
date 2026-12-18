@@ -154,6 +154,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **G. Journée** : colle `supabase/migrations/019_journee.sql` dans **SQL Editor → New query** puis **Run** (tâches de la journée, actions par défaut, personnes). Pour le widget `journee`, remplace aussi le code de la fonction **widget** par la nouvelle version de `supabase/functions/widget/index.ts` (Edge Functions → widget → Code → Deploy), puis recopie le script Scriptable depuis Réglages → Widgets.
 
+**H. Accueil, couleurs, menus et calendriers partagés** : colle `supabase/migrations/020_preferences_menus_calendriers.sql` dans **SQL Editor → New query** puis **Run** (préférences de l'accueil et couleurs enregistrées, menus de la semaine sans jour, calendriers sans doublons). Remplace aussi le code de la fonction **ical-sync** par la nouvelle version de `supabase/functions/ical-sync/index.ts` (Edge Functions → ical-sync → Code → Deploy).
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

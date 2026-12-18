@@ -7,6 +7,7 @@ import { useDragSort } from '../lib/dragSort.js';
 import { paint, durLabel, DEFAULT_PRESETS, DURATIONS, DAY_COLORS, dayColorName } from '../lib/day.js';
 import { BackButton, Icon } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
+import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar } from '../components/DayParts.jsx';
 import { usePresets } from './Day.jsx';
 
@@ -75,13 +76,7 @@ function PersonSheet({ person, onClose }) {
           <Avatar person={{ name: name || '?', color }} size={44} />
           <input className="title-input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Prénom" aria-label="Prénom" autoFocus={!person} />
         </div>
-        <div className="day-palette" role="radiogroup" aria-label="Couleur">
-          {DAY_COLORS.map((x) => (
-            <button type="button" key={x.c} role="radio" aria-checked={x.c === color} aria-label={x.name} onClick={() => setColor(x.c)}>
-              <PaintDot color={x.c} texture="uni" size={36} selected={x.c === color} />
-            </button>
-          ))}
-        </div>
+        <ColorField label="Couleur" value={color} onChange={setColor} />
         {person && (
           <button type="button" className="btn block danger" onClick={async () => {
             if (!window.confirm(`Retirer ${person.name} ? Ses tâches restent, sans attribution.`)) return;

@@ -51,6 +51,9 @@ export default function Calendars() {
     e.preventDefault();
     const clean = url.trim();
     if (!/^(webcal|https?):\/\/.+/i.test(clean)) { toast('Colle une adresse qui commence par webcal:// ou https://'); return; }
+    if (profile?.ical_token && clean.includes(profile.ical_token)) { toast('C’est ton propre lien Ratio : tes événements sont déjà dans ton agenda.'); return; }
+    const norm = (u) => u.replace(/^webcal:/i, 'https:').replace(/\/+$/, '').toLowerCase();
+    if (calendars.some((c) => norm(c.url) === norm(clean))) { toast('Ce calendrier est déjà ajouté.'); return; }
     setBusy(true);
     const cal = await insert('calendars', { url: clean, color, name: '', visible: true, widget: false });
     setUrl('');

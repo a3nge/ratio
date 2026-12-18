@@ -114,13 +114,44 @@ async function syncOne(admin: any, cal: any) {
     if (!res.ok) throw new Error(`Le serveur du calendrier a répondu ${res.status}`);
     const text = await res.text();
     if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Ce lien ne renvoie pas un calendrier iCal');
-    const { calName, rows } = toRows(text, cal);
+    const parsed = toRows(text, cal);
+    const { calName } = parsed;
+    let rows = parsed.rows;
 
-    const del = await admin.from('events').delete().eq('calendar_id', cal.id);
-    if (del.error) throw del.error;
+    // Calendrier Ratio qui renvoie nos propres événements (le sien, ou un écho) : on ne les importe pas deux fois
+    const own = new Set<string>();
+    const ratioIds = [...new Set(rows.map((r) => /^([0-9a-f-]{36})@ratio\|/i.exec(String(r.external_uid))?.[1]).filter(Boolean))] as string[];
+    for (let i = 0; i < ratioIds.length; i += 200) {
+      const { data } = await admin.from('events').select('id').eq('user_id', cal.user_id).in('id', ratioIds.slice(i, i + 200));
+      for (const e of data ?? []) own.add(e.id);
+    }
+    if (own.size) rows = rows.filter((r) => !own.has(String(r.external_uid).split('@')[0]));
+    if (ratioIds.length && own.size === ratioIds.length && !rows.length) throw new Error('C’est ton propre calendrier Ratio : ses événements sont déjà dans ton agenda.');
+
+    // Mise à jour sans doublons : chaque événement est unique par (calendrier, uid) ;
+    // ceux qui ne sont plus dans le flux sont retirés ensuite
+    const runAt = new Date().toISOString();
+    rows = rows.map((r) => ({ ...r, synced_at: runAt }));
+    let upserted = true;
     for (let i = 0; i < rows.length; i += 500) {
-      const ins = await admin.from('events').insert(rows.slice(i, i + 500));
-      if (ins.error) throw ins.error;
+      const up = await admin.from('events').upsert(rows.slice(i, i + 500), { onConflict: 'calendar_id,external_uid' });
+      if (up.error) {
+        // Base pas encore à jour (020_preferences_menus_calendriers.sql non lancé) : ancienne méthode
+        if (i === 0 && /synced_at|constraint|ON CONFLICT/i.test(up.error.message)) { upserted = false; break; }
+        throw up.error;
+      }
+    }
+    if (upserted) {
+      const stale = await admin.from('events').delete().eq('calendar_id', cal.id).or(`synced_at.is.null,synced_at.lt.${runAt}`);
+      if (stale.error) throw stale.error;
+    } else {
+      const del = await admin.from('events').delete().eq('calendar_id', cal.id);
+      if (del.error) throw del.error;
+      const plain = rows.map(({ synced_at, ...r }) => r);
+      for (let i = 0; i < plain.length; i += 500) {
+        const ins = await admin.from('events').insert(plain.slice(i, i + 500));
+        if (ins.error) throw ins.error;
+      }
     }
     const patch: Row = { last_synced_at: new Date().toISOString(), last_error: null };
     if (!cal.name && calName) patch.name = calName;

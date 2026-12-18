@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useStore, update } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
@@ -8,7 +8,13 @@ import { Icon, Grain } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
 import { leftToLive, money } from '../lib/bank.js';
-import { timing, ymdLocal, durLabel, toMin, nowMin, fromMin, endOf, paint } from '../lib/day.js';
+import { timing, ymdLocal, durLabel, toMin, nowMin, fromMin, endOf, paint, mixHex } from '../lib/day.js';
+import { inkFor } from '../lib/colors.js';
+import { usePrefs, setPrefs } from '../lib/prefs.js';
+import { useDragSort } from '../lib/dragSort.js';
+import { haptic } from '../lib/haptics.js';
+import Sheet from '../components/Sheet.jsx';
+import ColorField from '../components/ColorField.jsx';
 
 /** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
 function BankCard() {
@@ -45,17 +51,113 @@ function BankCard() {
 }
 
 const TOOLS = [
-  { to: '/agenda', label: 'Agenda', icon: 'calendar', bg: 'linear-gradient(140deg,#FCCCDC,#E4DDD3)', ink: '#1A1214' },
-  { to: '/listes?type=todo', label: 'À faire', icon: 'check', bg: 'linear-gradient(140deg,#A24A5B,#702F3B)', ink: '#FCCCDC', blend: 'overlay' },
-  { to: '/listes?type=achats', label: 'Achats', icon: 'bag', bg: 'linear-gradient(140deg,#F3EEE8,#E4DDD3)', ink: '#1A1214' },
-  { to: '/listes?type=courses', label: 'Courses', icon: 'cart', bg: 'linear-gradient(140deg,#B5CE8A,#8DB051)', ink: '#1A1214' },
-  { to: '/listes?type=chansons', label: 'Chansons', icon: 'music', bg: 'linear-gradient(140deg,#FCCCDC,#C76B86)', ink: '#1A1214' },
-  { to: '/voyages', label: 'Voyages', icon: 'plane', bg: 'linear-gradient(140deg,#FCCCDC,#702F3B)', ink: '#1A1214', blend: 'overlay' },
-  { to: '/menus', label: 'Menus', icon: 'menus', bg: 'linear-gradient(140deg,#8DB051,#E4DDD3)', ink: '#1A1214' },
-  { to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', bg: 'linear-gradient(140deg,#E4DDD3,#C76B86)', ink: '#1A1214' },
-  { to: '/journee', label: 'Journée', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8', bg: 'linear-gradient(140deg,#F5C451,#F08A75)', ink: '#1A1214' },
-  { to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#FCCCDC', blend: 'overlay' },
+  { id: 'agenda', to: '/agenda', label: 'Agenda', icon: 'calendar', bg: 'linear-gradient(140deg,#FCCCDC,#E4DDD3)', ink: '#1A1214' },
+  { id: 'todo', to: '/listes?type=todo', label: 'À faire', icon: 'check', bg: 'linear-gradient(140deg,#A24A5B,#702F3B)', ink: '#FCCCDC', blend: 'overlay' },
+  { id: 'achats', to: '/listes?type=achats', label: 'Achats', icon: 'bag', bg: 'linear-gradient(140deg,#F3EEE8,#E4DDD3)', ink: '#1A1214' },
+  { id: 'courses', to: '/listes?type=courses', label: 'Courses', icon: 'cart', bg: 'linear-gradient(140deg,#B5CE8A,#8DB051)', ink: '#1A1214' },
+  { id: 'chansons', to: '/listes?type=chansons', label: 'Chansons', icon: 'music', bg: 'linear-gradient(140deg,#FCCCDC,#C76B86)', ink: '#1A1214' },
+  { id: 'voyages', to: '/voyages', label: 'Voyages', icon: 'plane', bg: 'linear-gradient(140deg,#FCCCDC,#702F3B)', ink: '#1A1214', blend: 'overlay' },
+  { id: 'menus', to: '/menus', label: 'Menus', icon: 'menus', bg: 'linear-gradient(140deg,#8DB051,#E4DDD3)', ink: '#1A1214' },
+  { id: 'routines', to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', bg: 'linear-gradient(140deg,#E4DDD3,#C76B86)', ink: '#1A1214' },
+  { id: 'journee', to: '/journee', label: 'Journée', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8', bg: 'linear-gradient(140deg,#F5C451,#F08A75)', ink: '#1A1214' },
+  { id: 'rebours', to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#FCCCDC', blend: 'overlay' },
+  // Modules à ajouter si on le souhaite
+  { id: 'listes', to: '/listes', label: 'Listes', icon: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', bg: 'linear-gradient(140deg,#C9BBA8,#9C8B76)', ink: '#1A1214', extra: true },
+  { id: 'comptes', to: '/comptes', label: 'Comptes', icon: 'M3 7h18v12H3zM3 11h18M7 15h3', bg: 'linear-gradient(140deg,#C3D7A0,#5E7D35)', ink: '#1A1214', extra: true },
+  { id: 'reglages-journee', to: '/journee/reglages', label: 'Actions', icon: 'M5 6h14M5 12h10M5 18h6', bg: 'linear-gradient(140deg,#F6B57A,#F08A75)', ink: '#1A1214', extra: true },
+  { id: 'reglages', to: '/reglages', label: 'Réglages', icon: 'gear', bg: 'linear-gradient(140deg,#6B7A8C,#4A4A4F)', ink: '#FFFFFF', extra: true },
 ];
+
+/** Modules de l'accueil selon les préférences : ordre, masqués, couleurs */
+function homeTools(prefs) {
+  const home = prefs.home || {};
+  const hidden = new Set(home.hidden || TOOLS.filter((t) => t.extra).map((t) => t.id));
+  const order = home.order || [];
+  const rank = (t) => { const i = order.indexOf(t.id); return i < 0 ? 100 + TOOLS.indexOf(t) : i; };
+  const styled = (t) => {
+    const c = home.colors?.[t.id];
+    return c ? { ...t, bg: `linear-gradient(140deg, ${mixHex(c, '#FFFFFF', 0.3)}, ${c})`, ink: inkFor(c), blend: 'multiply', custom: c } : t;
+  };
+  const all = [...TOOLS].sort((a, b) => rank(a) - rank(b)).map(styled);
+  return { shown: all.filter((t) => !hidden.has(t.id)), hidden: all.filter((t) => hidden.has(t.id)), home };
+}
+
+function Tile({ t, size = 54 }) {
+  return (
+    <span className="tile" style={{ background: t.bg, color: t.ink, width: size, height: size, borderRadius: size * 0.31 }}>
+      <Grain blend={t.blend || 'multiply'} />
+      <span style={{ position: 'relative', display: 'flex' }}><Icon name={t.icon} size={size * 0.44} /></span>
+    </span>
+  );
+}
+
+/** Personnaliser l'accueil : ordre, couleur, modules affichés */
+function ToolsSheet({ prefs, onClose }) {
+  const { shown, hidden, home } = homeTools(prefs);
+  const [colorOf, setColorOf] = useState(null);
+  const listRef = useRef(null);
+  const save = (patch) => setPrefs({ home: { order: shown.map((t) => t.id), hidden: hidden.map((t) => t.id), colors: home.colors || {}, ...patch } });
+  const dnd = useDragSort((ids) => save({ order: ids }));
+  const editing = colorOf ? [...shown, ...hidden].find((t) => t.id === colorOf) : null;
+  return (
+    <Sheet title="Personnaliser l’accueil" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="between">
+          <span style={{ width: 60 }} />
+          <b>Mes outils</b>
+          <button className="link" onClick={onClose}>OK</button>
+        </div>
+        <p className="muted small" style={{ margin: 0 }}>Glisse ≡ pour l’ordre, touche une tuile pour sa couleur, − pour la retirer de l’accueil.</p>
+        <div className="card-rows" ref={listRef}>
+          {shown.map((t) => (
+            <div key={t.id} data-id={t.id} className="drag-row item-row tool-row">
+              <button className="tool-row-tile" onClick={() => setColorOf(t.id)} aria-label={`Couleur de ${t.label}`}><Tile t={t} size={40} /></button>
+              <span className="grow">{t.label}</span>
+              <button className="icon-btn sm ghost" aria-label={`Retirer ${t.label} de l’accueil`} onClick={() => { haptic(); save({ hidden: [...hidden.map((x) => x.id), t.id], order: shown.filter((x) => x.id !== t.id).map((x) => x.id) }); }}>
+                <Icon name="M5 12h14" size={18} stroke={2.4} />
+              </button>
+              <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${t.label}`}
+                onPointerDown={(e) => dnd.onPointerDown(e, t.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
+                <Icon name="M5 9h14M5 15h14" size={18} />
+              </span>
+            </div>
+          ))}
+        </div>
+        {hidden.length > 0 && (
+          <section className="stack" style={{ gap: 8 }}>
+            <h3 className="caps" style={{ margin: 0 }}>Modules à ajouter</h3>
+            <div className="card-rows">
+              {hidden.map((t) => (
+                <div key={t.id} className="item-row tool-row">
+                  <span className="tool-row-tile" style={{ opacity: 0.6 }}><Tile t={t} size={40} /></span>
+                  <span className="grow">{t.label}</span>
+                  <button className="icon-btn sm" aria-label={`Ajouter ${t.label} à l’accueil`} onClick={() => { haptic(); save({ hidden: hidden.filter((x) => x.id !== t.id).map((x) => x.id), order: [...shown.map((x) => x.id), t.id] }); }}>
+                    <Icon name="plus" size={18} stroke={2.4} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => { if (window.confirm('Remettre l’accueil d’origine (ordre, couleurs et modules) ?')) setPrefs({ home: {} }); }}>Rétablir l’accueil d’origine</button>
+      </div>
+      {editing && (
+        <Sheet title={`Couleur de ${editing.label}`} onClose={() => setColorOf(null)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="between">
+              <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={() => { const c = { ...(home.colors || {}) }; delete c[editing.id]; save({ colors: c }); setColorOf(null); }}>Couleur d’origine</button>
+              <b>{editing.label}</b>
+              <button className="link" style={{ minHeight: 44 }} onClick={() => setColorOf(null)}>OK</button>
+            </div>
+            <div className="row" style={{ justifyContent: 'center' }}><Tile t={editing} size={72} /></div>
+            <ColorField label="Couleur de la tuile" value={editing.custom || '#FCCCDC'} onChange={(c) => save({ colors: { ...(home.colors || {}), [editing.id]: c } })} />
+          </div>
+        </Sheet>
+      )}
+    </Sheet>
+  );
+}
+
 
 export default function Home() {
   const events = useStore((s) => s.events);
@@ -66,6 +168,9 @@ export default function Home() {
   const items = useStore((s) => s.list_items);
   const meals = useStore((s) => s.meals);
   const dayTasks = useStore((s) => s.day_tasks);
+  const prefs = usePrefs();
+  const tools = homeTools(prefs);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const now = new Date();
   const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
 
@@ -194,19 +299,24 @@ export default function Home() {
 
       </div>
       <section className="stack" style={{ gap: 12 }}>
-        <h2>Mes outils</h2>
+        <div className="between">
+          <h2>Mes outils</h2>
+          <button className="link" onClick={() => setToolsOpen(true)}>Modifier</button>
+        </div>
         <div className="tools">
-          {TOOLS.map((t) => (
-            <a key={t.label} className="tool" href={href(t.to)}>
-              <span className="tile" style={{ background: t.bg, color: t.ink }}>
-                <Grain blend={t.blend || 'multiply'} />
-                <span style={{ position: 'relative', display: 'flex' }}><Icon name={t.icon} size={24} /></span>
-              </span>
+          {tools.shown.map((t) => (
+            <a key={t.id} className="tool" href={href(t.to)}>
+              <Tile t={t} />
               {t.label}
             </a>
           ))}
+          <button className="tool tool-add" onClick={() => setToolsOpen(true)} aria-label="Ajouter ou ranger les modules">
+            <span className="tile"><Icon name="plus" size={22} stroke={2.2} /></span>
+            {tools.hidden.length ? 'Ajouter' : 'Ranger'}
+          </button>
         </div>
       </section>
+      {toolsOpen && <ToolsSheet prefs={prefs} onClose={() => setToolsOpen(false)} />}
       </div>
     </main>
   );

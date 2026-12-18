@@ -6,6 +6,7 @@ import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
 import { Icon } from './ui.jsx';
 import Sheet from './Sheet.jsx';
+import ColorField from './ColorField.jsx';
 
 /* ---------- Bibliothèque hors ligne (≈ 1 450 icônes), chargée à la première utilisation ---------- */
 let LIB = null;
@@ -227,13 +228,7 @@ export function ColorPicker({ color, texture, icon, onChange, onClose }) {
             </button>
           ))}
         </div>
-        <div className="day-palette" role="radiogroup" aria-label="Couleur">
-          {DAY_COLORS.map((x) => (
-            <button key={x.c} role="radio" aria-checked={x.c === color} aria-label={x.name} title={x.name} onClick={() => { haptic(); onChange({ color: x.c }); }}>
-              <PaintDot color={x.c} texture={texture} size={40} selected={x.c === color} />
-            </button>
-          ))}
-        </div>
+        <ColorField label="Couleur" value={color} onChange={(c) => onChange({ color: c })} />
       </div>
     </Sheet>
   );

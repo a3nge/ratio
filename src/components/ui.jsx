@@ -1,5 +1,6 @@
-import { inkFor, POP, HARMO } from '../lib/colors.js';
+import { inkFor } from '../lib/colors.js';
 import { href, back } from '../lib/router.js';
+import ColorField from './ColorField.jsx';
 
 const PATHS = {
   home: 'M4 11l8-7 8 7v9H4z',
@@ -110,25 +111,9 @@ export function TabBar({ parts, hideOnMobile, banked = false }) {
   );
 }
 
-export function Swatches({ value, onChange, label = 'Couleur' }) {
-  const row = (list) => (
-    <div className="swatches">
-      {list.map((s) => (
-        <button key={s.c} type="button" className={'swatch' + (s.c === value ? ' on' : '')}
-          style={{ background: s.c }} aria-label={s.name} aria-pressed={s.c === value} onClick={() => onChange(s.c)}>
-          <Grain />
-        </button>
-      ))}
-    </div>
-  );
-  return (
-    <div className="field">
-      <span className="field-label">{label} · couleurs pop</span>
-      {row(POP)}
-      <span className="field-label" style={{ marginTop: 10 }}>Nuances harmonisées</span>
-      {row(HARMO)}
-    </div>
-  );
+/** Choix d'une couleur : Ratio, Nuancier ou Personnalisée (voir ColorField) */
+export function Swatches(props) {
+  return <ColorField {...props} />;
 }
 
 export function Chip({ color, children }) {

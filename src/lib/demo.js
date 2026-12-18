@@ -1,5 +1,5 @@
 // Données d'exemple pour le mode démo (dates relatives à aujourd'hui).
-import { ymd, addDays, startOfDay } from './dates.js';
+import { ymd, addDays, startOfDay, mondayOf } from './dates.js';
 
 export function demoData() {
   const t0 = startOfDay(new Date());
@@ -77,6 +77,11 @@ export function demoData() {
     meal(2, 'diner', 'Curry de pois chiches', '30 min', 'Pois chiches\nLait de coco\nCurry\nRiz'),
     meal(3, 'midi', 'Déjeuner d’équipe', 'Dehors'),
     meal(3, 'diner', 'Omelette aux champignons', '15 min', 'Œufs\nChampignons'),
+    // Menus de la semaine, sans jour
+    { id: id('mp1'), date: ymd(mondayOf(t0)), slot: 'semaine', title: 'Gratin dauphinois', tags: '1 h', ingredients: 'Pommes de terre\nCrème\nAil', notes: null, created_at: now },
+    { id: id('mp2'), date: ymd(mondayOf(t0)), slot: 'semaine', title: 'Tacos maison', tags: 'À deux', ingredients: 'Tortillas\nAvocat\nHaricots rouges', notes: null, created_at: now },
+    { id: id('mp3'), date: ymd(mondayOf(t0)), slot: 'semaine', title: 'Risotto aux champignons', tags: '35 min', ingredients: 'Riz arborio\nChampignons\nParmesan', notes: null, created_at: now },
+    { id: id('mp4'), date: ymd(mondayOf(t0)), slot: 'semaine', title: 'Poke bowl', tags: 'Frais', ingredients: 'Saumon\nRiz\nMangue', notes: null, created_at: now },
     meal(4, 'diner', 'Pizza maison', '1 h', 'Pâte à pizza\nMozzarella\nTomates'),
   ];
   const t1 = id('t1');
@@ -157,5 +162,5 @@ export function demoData() {
     task({ date: d(1), start: '08:00', duration: 15, title: 'Se réveiller', color: '#F5C451', texture: 'degrade', icon: 'ph:sun-horizon-fill' }),
     task({ date: d(1), start: '10:00', duration: 60, title: 'Sport', color: '#5DB37E', texture: 'degrade', icon: 'ph:barbell-fill' }),
   ];
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, profile: { id: 'demo', ical_token: null, widget_token: null } };
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
 }
