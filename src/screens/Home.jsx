@@ -15,6 +15,7 @@ import { useDragSort } from '../lib/dragSort.js';
 import { haptic } from '../lib/haptics.js';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
+import { DayIcon } from '../components/DayParts.jsx';
 
 /** Accueil : « Connecter ma banque » tant qu'aucune n'est reliée, puis un résumé des comptes */
 function BankCard() {
@@ -244,7 +245,7 @@ export default function Home() {
         return (
           <a className="now-card home-now" href={href('/journee')} style={{ '--c': t.color }}>
             <span className="now-row">
-              <span className="now-ico" style={{ background: paint(t.color, t.texture) }} aria-hidden="true" />
+              <span className="now-ico" style={{ background: paint(t.color, t.texture) }} aria-hidden="true"><DayIcon icon={t.icon} color={inkFor(t.color)} size={22} fallback={t.title} /></span>
               <span className="grow" style={{ minWidth: 0 }}>
                 <span className="caps" style={{ color: t.color }}>{live ? `Maintenant · il reste ${durLabel(Math.round(tm.left))}` : `Ensuite · dans ${durLabel(Math.max(1, Math.round(toMin(t.start) - nowMin(nowD))))}`}</span>
                 <b className="ellipsis" style={{ display: 'block', fontSize: 17 }}>{t.title}</b>

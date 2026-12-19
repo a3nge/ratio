@@ -28,6 +28,7 @@ export default function Calendars() {
   const calendars = useStore((s) => s.calendars);
   const events = useStore((s) => s.events);
   const profile = useStore((s) => s.profile);
+  const hidden = useStore((s) => s.hiddenDuplicates) || {};
   const [url, setUrl] = useState('');
   const [color, setColor] = useState('#5E7D35');
   const [busy, setBusy] = useState(false);
@@ -103,6 +104,7 @@ export default function Calendars() {
                 </label>
                 <div className="muted small ellipsis" style={{ marginTop: 3 }}>
                   {hostOf(c.url)} · {c.last_error ? <span style={{ color: '#F2A7B5' }}>erreur de synchro</span> : since(c.last_synced_at)}
+                  {hidden[c.id] ? <> · {hidden[c.id]} doublon{hidden[c.id] > 1 ? 's' : ''} masqué{hidden[c.id] > 1 ? 's' : ''}</> : null}
                 </div>
               </div>
             </div>

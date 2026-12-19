@@ -87,6 +87,32 @@ async function fetchAll(table) {
   }
 }
 
+/**
+ * Doublons d'événements : on garde l'événement créé dans Ratio et une seule copie de chaque événement importé.
+ * Une copie importée est un doublon si son identifiant renvoie à un événement à soi (« <id>@ratio »),
+ * si le même uid est déjà importé, ou si un événement identique (titre, début, fin) existe déjà.
+ */
+export function dedupeEvents(events) {
+  const norm = (s) => (s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const sig = (e) => `${norm(e.title)}|${e.all_day ? `j${e.start_date}|${e.end_date}` : `${Date.parse(e.starts_at)}|${Date.parse(e.ends_at)}`}`;
+  const own = events.filter((e) => !e.calendar_id);
+  const ownIds = new Set(own.map((e) => e.id));
+  const seenSig = new Set(own.map(sig));
+  const seenUid = new Set();
+  const kept = [...own];
+  const hidden = {};
+  for (const e of events.filter((x) => x.calendar_id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
+    const uid = String(e.external_uid || '').split('|')[0];
+    const echo = /^([0-9a-f-]{36})@ratio$/i.exec(uid);
+    const dup = (echo && ownIds.has(echo[1])) || (uid && seenUid.has(e.calendar_id + uid)) || seenSig.has(sig(e));
+    if (dup) { hidden[e.calendar_id] = (hidden[e.calendar_id] || 0) + 1; continue; }
+    if (uid) seenUid.add(e.calendar_id + uid);
+    seenSig.add(sig(e));
+    kept.push(e);
+  }
+  return { kept, hidden };
+}
+
 export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
@@ -98,6 +124,10 @@ export async function loadAll() {
     const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t))));
     const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
+    // Calendriers partagés : un événement déjà présent (le sien renvoyé par un autre, ou importé deux fois) n'apparaît qu'une fois
+    const { kept, hidden } = dedupeEvents(patch.events);
+    patch.events = kept;
+    patch.hiddenDuplicates = hidden;
     let { data: profile } = await supabase.from('profiles').select('*').maybeSingle();
     if (!profile) {
       const uid = state.session?.user?.id;

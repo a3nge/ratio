@@ -11,10 +11,17 @@ import ColorField from './ColorField.jsx';
 /* ---------- Bibliothèque hors ligne (≈ 1 450 icônes), chargée à la première utilisation ---------- */
 let LIB = null;
 let loading = null;
+let failed = false;
 const waiting = new Set();
+const wake = () => { waiting.forEach((f) => f()); waiting.clear(); };
 export function loadIconLib() {
   if (LIB) return Promise.resolve(LIB);
-  if (!loading) loading = import('../lib/iconLib.js').then((m) => { LIB = m; waiting.forEach((f) => f()); waiting.clear(); return m; });
+  if (!loading) {
+    loading = import('../lib/iconLib.js')
+      .then((m) => { LIB = m; failed = false; wake(); return m; })
+      // Hors ligne ou ancienne version en cache : les icônes passent par Iconify, et on réessaiera plus tard
+      .catch((e) => { console.error(e); failed = true; loading = null; wake(); throw e; });
+  }
   return loading;
 }
 function useIconLib(need = true) {
@@ -23,7 +30,7 @@ function useIconLib(need = true) {
     if (LIB || !need) return undefined;
     const f = () => force((x) => x + 1);
     waiting.add(f);
-    loadIconLib();
+    loadIconLib().catch(() => {});
     return () => waiting.delete(f);
   }, [need]);
   return LIB;
@@ -49,7 +56,7 @@ export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = ''
         dangerouslySetInnerHTML={{ __html: svg.body }} />
     );
   }
-  if (local && !LIB) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
+  if (local && !LIB && !failed) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
   if (icon && !failed) {
     const [set, name] = icon.split(':');
     const tint = color.startsWith('#') ? `?color=${encodeURIComponent(color)}` : '';

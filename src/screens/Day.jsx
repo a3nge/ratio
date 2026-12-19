@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
-import { inkFor } from '../lib/colors.js';
+import { inkFor, readableOnDark } from '../lib/colors.js';
 import { MOIS, MOIS_COURT, JOURS } from '../lib/dates.js';
 import {
   paint, toMin, fromMin, nowMin, ymdLocal, durLabel, endOf, timing, clusters, heightFor, suggestStart, newSubId,
@@ -35,7 +35,7 @@ function useNow() {
 /* ---------- Une capsule de la frise : couleur jusqu'à l'avancement, gris ensuite ---------- */
 function Pill({ t, tm, onClick, width }) {
   const p = t.done ? 1 : tm.progress;
-  const ink = p >= 0.5 ? inkFor(t.color) : t.color;
+  const ink = p >= 0.5 ? inkFor(t.color) : readableOnDark(t.color);
   return (
     <button className={'tl-pill' + (tm.state === 'current' ? ' live' : '')} style={{ background: paint(t.color, t.texture), width }} onClick={onClick}
       aria-label={`${t.title}${tm.state === 'current' ? `, en cours, ${Math.round(p * 100)} %` : ''}`}>
@@ -47,7 +47,7 @@ function Pill({ t, tm, onClick, width }) {
 
 function CheckButton({ t, small }) {
   return (
-    <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')} style={{ '--c': t.color }}
+    <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')} style={{ '--c': readableOnDark(t.color, '#141213') }}
       aria-label={t.done ? `Décocher « ${t.title} »` : `Cocher « ${t.title} »`} aria-pressed={t.done}
       onClick={(e) => { e.stopPropagation(); haptic(); update('day_tasks', t.id, { done: !t.done, done_at: t.done ? null : new Date().toISOString() }); }}>
       {t.done && <Icon name={CHECK} size={small ? 13 : 16} stroke={2.6} />}
