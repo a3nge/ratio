@@ -156,6 +156,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **H. Accueil, couleurs, menus et calendriers partagés** : colle `supabase/migrations/020_preferences_menus_calendriers.sql` dans **SQL Editor → New query** puis **Run** (préférences de l'accueil et couleurs enregistrées, menus de la semaine sans jour, calendriers sans doublons). Remplace aussi le code de la fonction **ical-sync** par la nouvelle version de `supabase/functions/ical-sync/index.ts` (Edge Functions → ical-sync → Code → Deploy).
 
+**I. Listes partagées** : colle `supabase/migrations/021_listes_partagees.sql` dans **SQL Editor → New query** puis **Run**. Sur une liste, le bouton des personnes permet ensuite d'inviter quelqu'un qui a un compte Ratio, par son adresse e-mail ; les changements s'affichent chez vous deux en direct.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

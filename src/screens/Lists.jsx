@@ -9,6 +9,8 @@ import { Icon, Grain, Swatches } from '../components/ui.jsx';
 export default function Lists({ query }) {
   const lists = useStore((s) => s.lists);
   const items = useStore((s) => s.list_items);
+  const me = useStore((s) => s.session?.user?.id);
+  const members = useStore((s) => s.list_members);
   const [filter, setFilter] = useState(query.type || 'toutes');
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
@@ -139,13 +141,18 @@ export default function Lists({ query }) {
           const all = items.filter((i) => i.list_id === l.id);
           const its = all.filter((i) => !i.parent_id);
           const ink = inkFor(l.color);
+          const mine = !me || !l.user_id || l.user_id === me;
+          const shared = !mine || members.some((m) => m.list_id === l.id);
           return (
             <a key={l.id} data-id={l.id} className="list-card" href={href('/liste/' + l.id)}
               onClick={(e) => { if (arranging) e.preventDefault(); }}
               onPointerDown={(e) => down(e, l.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
               aria-roledescription={arranging ? 'carte déplaçable' : undefined} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink }}>
               <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
-              <span style={{ position: 'relative', fontSize: 12, fontWeight: 600 }}>{kindOf(l.kind).label}</span>
+              <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                {kindOf(l.kind).label}
+                {shared && <><Icon name="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5" size={13} stroke={2.2} /><span className="sr-only">partagée</span></>}
+              </span>
               {its.some((i) => !i.done) && <span className="count" aria-hidden="true">{its.filter((i) => !i.done).length}</span>}
               <span style={{ position: 'relative' }}>
                 <span className="name" style={{ display: 'block' }}>{l.name}</span>

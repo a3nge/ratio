@@ -21,6 +21,8 @@ let state = {
   events: [],
   lists: [],
   list_items: [],
+  list_members: [],   // personnes invitées sur une liste (021_listes_partagees.sql)
+  sharingAvailable: false,
   meals: [],
   trips: [],
   bookings: [],
@@ -33,6 +35,8 @@ function set(patch) {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 }
+// Tests en développement uniquement : modifier l'état depuis la console
+if (import.meta.env.DEV && typeof window !== 'undefined') { window.__ratioSet = set; window.__ratioGet = () => state; }
 function subscribe(l) {
   listeners.add(l);
   return () => listeners.delete(l);
@@ -151,6 +155,55 @@ async function remapNuancier() {
   try { await Promise.all(jobs); localStorage.setItem(REMAP_KEY, '1'); } catch (e) { console.error(e); }
 }
 
+/* ---------- Listes partagées ---------- */
+async function fetchMembers() {
+  const { data, error } = await supabase.from('list_members').select('*').order('created_at');
+  return error ? null : data;
+}
+/** Recharge les listes, leurs éléments et les invités (après un changement fait par l'autre personne) */
+export async function refreshShared() {
+  if (isDemo || !supabase || !state.ready) return;
+  try {
+    const [lists, items, members] = await Promise.all([fetchAll('lists'), fetchAll('list_items'), fetchMembers()]);
+    set({ lists, list_items: items, ...(members ? { list_members: members } : {}) });
+  } catch (e) { console.error(e); }
+}
+let channel = null;
+let refreshTimer = null;
+const soon = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshShared, 600); };
+function listenShared() {
+  if (channel || isDemo || !supabase) return;
+  channel = supabase.channel('listes-partagees')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items' }, soon)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'lists' }, soon)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'list_members' }, soon)
+    .subscribe();
+  // Au retour dans l'appli, on rattrape ce qui a pu changer pendant l'absence
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(); });
+}
+/** Inviter quelqu'un qui a un compte Ratio sur une liste (par son adresse e-mail) */
+export async function shareList(listId, email) {
+  if (isDemo) throw new Error('Le partage n’est pas disponible en mode démo.');
+  const { data, error } = await supabase.rpc('share_list', { p_list: listId, p_email: email });
+  if (error) throw new Error(error.message);
+  if (!state.list_members.some((m) => m.list_id === listId && m.user_id === data.user_id)) {
+    set({ list_members: [...state.list_members, { ...data, created_at: new Date().toISOString() }] });
+  }
+  return data;
+}
+/** Retirer une personne (ou soi-même : quitter la liste) */
+export async function unshareList(listId, userId) {
+  const before = state.list_members;
+  const leaving = userId === state.session?.user?.id;
+  set({
+    list_members: before.filter((m) => !(m.list_id === listId && m.user_id === userId)),
+    ...(leaving ? { lists: state.lists.filter((l) => l.id !== listId), list_items: state.list_items.filter((i) => i.list_id !== listId) } : {}),
+  });
+  const { error } = await supabase.from('list_members').delete().eq('list_id', listId).eq('user_id', userId);
+  if (error) { console.error(error); set({ list_members: before }); toast('Impossible de retirer cette personne. Réessaie.'); return false; }
+  return true;
+}
+
 export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
@@ -174,8 +227,12 @@ export async function loadAll() {
       profile = ins.data;
     }
     patch.profile = profile;
+    const members = await fetchMembers();
+    patch.list_members = members || [];
+    patch.sharingAvailable = members !== null;
     set(patch);
     remapNuancier();
+    if (members !== null) listenShared();
   } catch (e) {
     console.error(e);
     set({ ready: true });

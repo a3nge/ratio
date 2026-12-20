@@ -1294,3 +1294,14 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; d
 .accent-preview-link { color: var(--pink-text, var(--pink)); font-weight: 600; font-size: 15px; line-height: 1; }
 .ink-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
 .cell.out { background: color-mix(in srgb, var(--surface) 45%, transparent); color: var(--faint); pointer-events: none; }
+/* Listes partagées */
+.list-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.shared-faces-btn { background: none; border: none; padding: 0; color: inherit; }
+.shared-faces { display: inline-flex; }
+.shared-faces > span { display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .55); color: #1A1214; font-weight: 700; border: 2px solid; margin-left: -7px; }
+.shared-faces > span:first-child { margin-left: 0; }
+.share-invite { display: flex; gap: 8px; }
+.share-invite .input { flex: 1; min-width: 0; }
+.share-error { margin: -6px 0 0; color: #F2A7B5; font-size: 13px; }
+.share-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 4px 4px 0; border-bottom: 1px solid var(--line-soft); }
+.share-face { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--surface-2); color: var(--pink-text, var(--pink)); font-weight: 700; }
