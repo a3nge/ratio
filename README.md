@@ -158,6 +158,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **I. Listes partagées** : colle `supabase/migrations/021_listes_partagees.sql` dans **SQL Editor → New query** puis **Run**. Sur une liste, le bouton des personnes permet ensuite d'inviter quelqu'un qui a un compte Ratio, par son adresse e-mail ; les changements s'affichent chez vous deux en direct.
 
+**J. Temps de préparation des menus** : colle `supabase/migrations/022_menus_semaines.sql` dans **SQL Editor → New query** puis **Run**.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

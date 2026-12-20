@@ -102,7 +102,7 @@ const DURATIONS = [5, 15, 30, 45, 60, 90, 120];
 const durLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) : ''}` : `${m} min`);
 
 /** Durée d'une tâche, en minutes (null = non précisée) */
-export function DurationField({ value, onChange }) {
+export function DurationField({ value, onChange, label = 'Temps d’exécution' }) {
   const custom = value != null && !DURATIONS.includes(value);
   const [open, setOpen] = useState(custom);
   const h = value != null ? Math.floor(value / 60) : '';
@@ -113,8 +113,8 @@ export function DurationField({ value, onChange }) {
   };
   return (
     <div className="field">
-      <span className="field-label">Temps d’exécution</span>
-      <div className="chips" role="radiogroup" aria-label="Temps d’exécution" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
+      <span className="field-label">{label}</span>
+      <div className="chips" role="radiogroup" aria-label={label} style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
         <button type="button" role="radio" aria-checked={value == null} aria-pressed={value == null} onClick={() => { onChange(null); setOpen(false); }}>Aucun</button>
         {DURATIONS.map((d) => (
           <button type="button" key={d} role="radio" aria-checked={value === d && !open} aria-pressed={value === d && !open} onClick={() => { onChange(d); setOpen(false); }}>{durLabel(d)}</button>

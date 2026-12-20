@@ -983,16 +983,16 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .day-header { gap: 8px; }
 .day-title { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; font-family: var(--display); font-size: 27px; font-weight: 700; letter-spacing: -0.02em; cursor: pointer; }
 .day-title > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.day-title em { font-style: normal; color: #F08A75; }
-.day-title svg { color: #F08A75; flex-shrink: 0; }
+.day-title em { font-style: normal; color: var(--pink-text, var(--pink)); }
+.day-title svg { color: var(--pink-text, var(--pink)); flex-shrink: 0; }
 .day-title input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .week-strip { display: grid; grid-template-columns: 28px repeat(7, minmax(0, 1fr)) 28px; align-items: start; gap: 2px; margin: 0 -6px; }
 .week-strip > .icon-btn { margin-top: 18px; width: 28px; height: 28px; }
 .week-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0; border: none; background: none; color: var(--text); min-width: 0; }
 .week-day .wd { font-size: 12px; color: var(--muted); }
 .week-day b { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; font-size: 17px; }
-.week-day.today b { color: #F08A75; }
-.week-day.on b { background: #F08A75; color: #1A1214; }
+.week-day.today b { color: var(--pink-text, var(--pink)); }
+.week-day.on b { background: var(--pink); color: var(--on-pink); }
 .week-dots { display: flex; height: 8px; }
 .week-dots i { width: 8px; height: 8px; border-radius: 4px; margin-left: -2px; box-shadow: 0 0 0 1.5px var(--bg); }
 .week-dots i:first-child { margin-left: 0; }
@@ -1041,7 +1041,7 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .tl-link { width: 4px; height: 100%; border-radius: 2px; background: var(--surface-2); }
 .tl-link.dashed { background: repeating-linear-gradient(to bottom, var(--surface-2) 0 7px, transparent 7px 13px); }
 .tl-gap-text { grid-column: 3 / 5; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14.5px; }
-.tl-gap-text b { color: #F08A75; }
+.tl-gap-text b { color: var(--pink-text, var(--pink)); }
 
 .tl-row.cluster { cursor: default; grid-template-columns: 46px minmax(0, 1fr); }
 .tl-cluster { position: relative; min-width: 0; }
@@ -1056,7 +1056,7 @@ html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var
 .tl-cell .tl-check { position: absolute; right: 6px; bottom: 6px; }
 .tl-cell .tl-meta-row { padding-right: 30px; }
 
-.fab { position: fixed; right: max(18px, calc(50vw - 330px)); bottom: calc(var(--safe-bottom) + 82px); z-index: 25; width: 60px; height: 60px; border-radius: 30px; border: none; background: #F08A75; color: #1A1214; display: grid; place-items: center; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+.fab { position: fixed; right: max(18px, calc(50vw - 330px)); bottom: calc(var(--safe-bottom) + 82px); z-index: 25; width: 60px; height: 60px; border-radius: 30px; border: none; background: var(--pink); color: var(--on-pink); display: grid; place-items: center; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
 @media (min-width: 900px) { .fab { bottom: 32px; right: 40px; } }
 .day-screen { padding-bottom: calc(var(--safe-bottom) + 170px); }
 
@@ -1212,8 +1212,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; d
 /* Menus de la semaine, sans jour ni ordre */
 .menu-pool { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .menu-pool-card { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 16px; border: none; border-radius: 20px; background: linear-gradient(140deg, #F3EEE8, #E4DDD3); color: var(--ink); text-align: center; max-width: 100%; }
-.menu-pool-card:nth-child(3n+2) { background: linear-gradient(140deg, #B5CE8A, #8DB051); }
-.menu-pool-card:nth-child(3n) { background: linear-gradient(140deg, #FCCCDC, #E8A3B8); }
+.menu-pool-card:nth-child(3n+2) { background: linear-gradient(140deg, color-mix(in oklab, var(--pink) 45%, #F3EEE8), color-mix(in oklab, var(--pink) 70%, #E4DDD3)); color: #1A1214; }
+.menu-pool-card:nth-child(3n) { background: linear-gradient(140deg, color-mix(in oklab, var(--pink) 85%, white), var(--pink)); color: var(--on-pink); }
 .menu-pool-card b { position: relative; font-family: var(--display); font-size: 17px; line-height: 1.15; }
 .menu-pool-card span { position: relative; font-size: 12px; opacity: .8; }
 .meal-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; text-align: left; }
@@ -1305,3 +1305,15 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; d
 .share-error { margin: -6px 0 0; color: #F2A7B5; font-size: 13px; }
 .share-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 4px 4px 0; border-bottom: 1px solid var(--line-soft); }
 .share-face { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--surface-2); color: var(--pink-text, var(--pink)); font-weight: 700; }
+/* Menus : semaine (début et type de menus) */
+.week-mode { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); text-align: left; }
+.week-mode .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.week-mode b { font-size: 15px; }
+.week-mode .grow span { font-size: 12.5px; color: var(--muted); }
+.week-mode-ico { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--pink); color: var(--on-pink); }
+.mode-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode-cards button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--text); text-align: left; }
+.mode-cards button b { font-size: 15px; }
+.mode-cards button span { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.mode-cards button[aria-checked="true"] { border-color: var(--pink); background: color-mix(in srgb, var(--pink) 14%, var(--surface-2)); }
+.mode-cards button[aria-checked="true"] svg { color: var(--pink-text, var(--pink)); }

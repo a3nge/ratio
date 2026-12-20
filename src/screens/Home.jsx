@@ -280,7 +280,7 @@ export default function Home() {
         ))}
         {todayMeals.map((m) => (
           <a key={m.id} className="event-row" href={href('/menus')}>
-            <span className="time" style={{ color: 'var(--green)' }}>{m.slot === 'midi' ? 'Midi' : 'Dîner'}</span>
+            <span className="time" style={{ color: 'var(--pink-text, var(--pink))' }}>{m.slot === 'midi' ? 'Midi' : 'Dîner'}</span>
             <span className="grow"><span className="title" style={{ display: 'block' }}>{m.title}</span><span className="meta">Menus{m.tags ? ' · ' + m.tags : ''}</span></span>
           </a>
         ))}
