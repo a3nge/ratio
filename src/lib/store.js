@@ -121,11 +121,42 @@ export function dedupeEvents(events) {
   return { kept, hidden };
 }
 
+/** Nuancier retouché : les couleurs choisies dans l'ancienne version passent une fois aux nouvelles teintes */
+const REMAP_KEY = 'ratio-nuancier-v2';
+let remapDone = false;   // une seule tentative par session, même si un enregistrement échoue
+async function remapNuancier() {
+  if (remapDone) return;
+  remapDone = true;
+  try { if (localStorage.getItem(REMAP_KEY)) return; } catch { return; }
+  const { NUANCIER_REMAP: R } = await import('./day.js');
+  const to = (c) => (typeof c === 'string' && R[c.toUpperCase()]) || null;
+  const jobs = [];
+  for (const t of ['categories', 'calendars', 'lists', 'trips', 'bank_accounts', 'routines', 'day_people', 'day_presets', 'day_tasks']) {
+    for (const row of state[t] || []) { const n = to(row.color); if (n) jobs.push(update(t, row.id, { color: n })); }
+  }
+  for (const t of ['bank_plans', 'bank_month_plans']) {
+    for (const row of state[t] || []) {
+      const blocks = row.data?.blocks;
+      if (!Array.isArray(blocks) || !blocks.some((b) => to(b.color))) continue;
+      jobs.push(update(t, row.id, { data: { ...row.data, blocks: blocks.map((b) => (to(b.color) ? { ...b, color: to(b.color) } : b)) } }));
+    }
+  }
+  const p = { ...readLocalPrefs(), ...(state.profile?.prefs || {}) };
+  const patch = {};
+  if (to(p.accent)) patch.accent = to(p.accent);
+  if (p.home?.colors && Object.values(p.home.colors).some(to)) {
+    patch.home = { ...p.home, colors: Object.fromEntries(Object.entries(p.home.colors).map(([k, v]) => [k, to(v) || v])) };
+  }
+  if (Object.keys(patch).length) jobs.push(setPrefs(patch));
+  try { await Promise.all(jobs); localStorage.setItem(REMAP_KEY, '1'); } catch (e) { console.error(e); }
+}
+
 export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
     set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true });
+    remapNuancier();
     return;
   }
   try {
@@ -144,6 +175,7 @@ export async function loadAll() {
     }
     patch.profile = profile;
     set(patch);
+    remapNuancier();
   } catch (e) {
     console.error(e);
     set({ ready: true });

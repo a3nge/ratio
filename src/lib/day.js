@@ -4,17 +4,19 @@
 /** Nuancier : 9 thèmes, chacun décliné en 5 teintes du plus clair au plus foncé.
     Les rangs sont harmonisés (même clarté à rang égal, couleurs moins criardes) pour aller ensemble côte à côte. */
 export const NUANCIER = [
-  { theme: 'Rouge', colors: [['#FED6D2', 'Coquillage'], ['#FF7C7D', 'Corail'], ['#E14941', 'Cramoisi'], ['#A12525', 'Carmin'], ['#780E0A', 'Grenat']] },
-  { theme: 'Orange', colors: [['#FAD490', 'Melon'], ['#EFB81F', 'Ambre'], ['#F1700D', 'Orange'], ['#CE510B', 'Kaki'], ['#96261D', 'Sanguine']] },
-  { theme: 'Jaune', colors: [['#F5E395', 'Beurre'], ['#F5D13E', 'Tournesol'], ['#EAAF01', 'Mimosa'], ['#DC9A0B', 'Miel'], ['#CE810D', 'Safran']] },
-  { theme: 'Vert', colors: [['#E1EDCD', 'Rosée'], ['#A6C888', 'Tilleul'], ['#589856', 'Prairie'], ['#336040', 'Fougère'], ['#1E3728', 'Sapin']] },
-  { theme: 'Océan', colors: [['#DCF3F8', 'Écume'], ['#8EC3EC', 'Ciel clair'], ['#4B92CC', 'Lagon'], ['#1460AC', 'Myrtille'], ['#20365B', 'Abysses']] },
-  { theme: 'Bleu', colors: [['#E6EDF5', 'Givre'], ['#C0D4E4', 'Glace'], ['#86A1BC', 'Bleu poussière'], ['#2B5C98', 'Cobalt'], ['#1B3557', 'Marine']] },
-  { theme: 'Violet', colors: [['#EDE3F7', 'Lilas pâle'], ['#D0B5ED', 'Glycine'], ['#A87CD8', 'Lavande'], ['#7D4EBC', 'Violet'], ['#4D3086', 'Aubergine']] },
-  { theme: 'Rose', colors: [['#FDBEDB', 'Dragée'], ['#EF98C0', 'Pivoine'], ['#DC6FA2', 'Orchidée'], ['#C84483', 'Fuchsia'], ['#9C3164', 'Framboise']] },
-  { theme: 'Brun', colors: [['#F0E5D3', 'Crème'], ['#D2B99B', 'Latte'], ['#AD8359', 'Caramel'], ['#7F614D', 'Noyer'], ['#47362B', 'Moka']] },
+  { theme: 'Rouge', colors: [['#FFD4D0', 'Coquillage'], ['#FE666C', 'Corail'], ['#E42B29', 'Cramoisi'], ['#981118', 'Carmin'], ['#730504', 'Grenat']] },
+  { theme: 'Orange', colors: [['#F5CF8B', 'Melon'], ['#F0B921', 'Ambre'], ['#F47416', 'Orange'], ['#DD5501', 'Kaki'], ['#AD0403', 'Sanguine']] },
+  { theme: 'Jaune', colors: [['#FEE25F', 'Beurre'], ['#F9D11F', 'Tournesol'], ['#EDB20F', 'Mimosa'], ['#E09F19', 'Miel'], ['#D58715', 'Safran']] },
+  { theme: 'Vert', colors: [['#E3EFCF', 'Rosée'], ['#A3C784', 'Tilleul'], ['#4E914C', 'Prairie'], ['#255534', 'Fougère'], ['#132B1D', 'Sapin']] },
+  { theme: 'Océan', colors: [['#DFFBFF', 'Écume'], ['#8BC2EC', 'Ciel clair'], ['#428ECA', 'Lagon'], ['#0859A5', 'Myrtille'], ['#172E51', 'Abysses']] },
+  { theme: 'Bleu', colors: [['#EAF6FF', 'Givre'], ['#C8DDEE', 'Glace'], ['#89A6C2', 'Bleu poussière'], ['#205391', 'Cobalt'], ['#112B4C', 'Marine']] },
+  { theme: 'Violet', colors: [['#EFE5F9', 'Lilas pâle'], ['#D2B6F1', 'Glycine'], ['#A97BDB', 'Lavande'], ['#7D4BBE', 'Violet'], ['#4C2F84', 'Aubergine']] },
+  { theme: 'Rose', colors: [['#F5B6D2', 'Dragée'], ['#ED93BC', 'Pivoine'], ['#E16EA4', 'Orchidée'], ['#D44A8C', 'Fuchsia'], ['#AB3C70', 'Framboise']] },
+  { theme: 'Brun', colors: [['#F1E6D4', 'Crème'], ['#D2B899', 'Latte'], ['#AA7E52', 'Caramel'], ['#7D5F4A', 'Noyer'], ['#402F24', 'Moka']] },
 ].map((t) => ({ theme: t.theme, colors: t.colors.map(([c, name]) => ({ c, name })) }));
 export const DAY_COLORS = NUANCIER.flatMap((t) => t.colors);
+/** Première version du nuancier (trop terne) → teintes actuelles : appliqué une fois aux couleurs déjà choisies */
+export const NUANCIER_REMAP = {"#FED6D2": "#FFD4D0", "#FF7C7D": "#FE666C", "#E14941": "#E42B29", "#A12525": "#981118", "#780E0A": "#730504", "#FAD490": "#F5CF8B", "#EFB81F": "#F0B921", "#F1700D": "#F47416", "#CE510B": "#DD5501", "#96261D": "#AD0403", "#F5E395": "#FEE25F", "#F5D13E": "#F9D11F", "#EAAF01": "#EDB20F", "#DC9A0B": "#E09F19", "#CE810D": "#D58715", "#E1EDCD": "#E3EFCF", "#A6C888": "#A3C784", "#589856": "#4E914C", "#336040": "#255534", "#1E3728": "#132B1D", "#DCF3F8": "#DFFBFF", "#8EC3EC": "#8BC2EC", "#4B92CC": "#428ECA", "#1460AC": "#0859A5", "#20365B": "#172E51", "#E6EDF5": "#EAF6FF", "#C0D4E4": "#C8DDEE", "#86A1BC": "#89A6C2", "#2B5C98": "#205391", "#1B3557": "#112B4C", "#EDE3F7": "#EFE5F9", "#D0B5ED": "#D2B6F1", "#A87CD8": "#A97BDB", "#7D4EBC": "#7D4BBE", "#4D3086": "#4C2F84", "#FDBEDB": "#F5B6D2", "#EF98C0": "#ED93BC", "#DC6FA2": "#E16EA4", "#C84483": "#D44A8C", "#9C3164": "#AB3C70", "#F0E5D3": "#F1E6D4", "#D2B99B": "#D2B899", "#AD8359": "#AA7E52", "#7F614D": "#7D5F4A", "#47362B": "#402F24"};
 // Anciennes couleurs du nuancier : gardées pour nommer les tâches déjà créées
 const OLD_NAMES = { '#E5605F': 'Coquelicot', '#F08A75': 'Corail', '#F2994A': 'Orange', '#F6B57A': 'Abricot', '#E9B44C': 'Ambre', '#F5C451': 'Tournesol', '#E3DC6B': 'Citron', '#A3B35A': 'Olive', '#8DB051': 'Pousse', '#5DB37E': 'Prairie', '#7FD1B2': 'Menthe', '#2FA37A': 'Émeraude', '#2E6B57': 'Sapin', '#3FB8C4': 'Lagon', '#7EC4EE': 'Ciel', '#6B94C8': 'Bleu', '#5A64C8': 'Indigo', '#A99BE8': 'Lavande', '#8B5CC7': 'Violet', '#7A3E6E': 'Prune', '#F29CB8': 'Rose', '#FCCCDC': 'Rose poudré', '#C76B86': 'Framboise', '#702F3B': 'Bordeaux', '#E4DDD3': 'Lin', '#C9A27E': 'Sable', '#9C8B76': 'Taupe', '#8A5A3C': 'Noisette', '#6B7A8C': 'Ardoise', '#4A4A4F': 'Graphite' };
 export const dayColorName = (hex) => DAY_COLORS.find((x) => x.c.toUpperCase() === (hex || '').toUpperCase())?.name || OLD_NAMES[(hex || '').toUpperCase()] || hex;
@@ -56,18 +58,18 @@ export function paint(color, texture = 'uni') {
 
 /** Actions par défaut (modifiables dans les réglages) */
 export const DEFAULT_PRESETS = [
-  { title: 'Se réveiller', duration: 15, color: '#F5D13E', texture: 'degrade', icon: 'ph:sun-horizon-fill' },
-  { title: 'Petit-déjeuner', duration: 20, color: '#FAD490', texture: 'grain', icon: 'ph:coffee-fill' },
-  { title: 'Douche', duration: 15, color: '#8EC3EC', texture: 'uni', icon: 'ph:shower-fill' },
-  { title: 'Travail', duration: 240, color: '#4B92CC', texture: 'uni', icon: 'ph:briefcase-fill' },
-  { title: 'Déjeuner', duration: 45, color: '#F1700D', texture: 'grain', icon: 'ph:fork-knife-fill' },
-  { title: 'Sport', duration: 60, color: '#589856', texture: 'degrade', icon: 'ph:barbell-fill' },
-  { title: 'Courses', duration: 45, color: '#A6C888', texture: 'uni', icon: 'ph:shopping-cart-fill' },
-  { title: 'Ménage', duration: 30, color: '#A87CD8', texture: 'uni', icon: 'ph:broom-fill' },
-  { title: 'Cuisiner', duration: 40, color: '#E14941', texture: 'grain', icon: 'ph:cooking-pot-fill' },
-  { title: 'Dîner', duration: 45, color: '#FF7C7D', texture: 'grain', icon: 'ph:fork-knife-fill' },
-  { title: 'Lecture', duration: 30, color: '#AD8359', texture: 'grain', icon: 'ph:book-open-fill' },
-  { title: 'Se coucher', duration: 15, color: '#7D4EBC', texture: 'aurore', icon: 'ph:moon-stars-fill' },
+  { title: 'Se réveiller', duration: 15, color: '#F9D11F', texture: 'degrade', icon: 'ph:sun-horizon-fill' },
+  { title: 'Petit-déjeuner', duration: 20, color: '#F5CF8B', texture: 'grain', icon: 'ph:coffee-fill' },
+  { title: 'Douche', duration: 15, color: '#8BC2EC', texture: 'uni', icon: 'ph:shower-fill' },
+  { title: 'Travail', duration: 240, color: '#428ECA', texture: 'uni', icon: 'ph:briefcase-fill' },
+  { title: 'Déjeuner', duration: 45, color: '#F47416', texture: 'grain', icon: 'ph:fork-knife-fill' },
+  { title: 'Sport', duration: 60, color: '#4E914C', texture: 'degrade', icon: 'ph:barbell-fill' },
+  { title: 'Courses', duration: 45, color: '#A3C784', texture: 'uni', icon: 'ph:shopping-cart-fill' },
+  { title: 'Ménage', duration: 30, color: '#A97BDB', texture: 'uni', icon: 'ph:broom-fill' },
+  { title: 'Cuisiner', duration: 40, color: '#E42B29', texture: 'grain', icon: 'ph:cooking-pot-fill' },
+  { title: 'Dîner', duration: 45, color: '#FE666C', texture: 'grain', icon: 'ph:fork-knife-fill' },
+  { title: 'Lecture', duration: 30, color: '#AA7E52', texture: 'grain', icon: 'ph:book-open-fill' },
+  { title: 'Se coucher', duration: 15, color: '#7D4BBE', texture: 'aurore', icon: 'ph:moon-stars-fill' },
 ];
 
 export const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180];
