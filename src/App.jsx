@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
+import { usePrefs } from './lib/prefs.js';
+import { inkFor } from './lib/colors.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
@@ -90,6 +92,13 @@ export default function App() {
   const inApp = !!session && mfa?.step === 'ok' && ready;
   // Retour de la banque après l'autorisation (?code=…&state=…)
   useEffect(() => { if (inApp) completeFromUrl(); }, [inApp]);
+  // Couleur d'accent choisie dans les réglages (rose Ratio par défaut)
+  const accent = usePrefs().accent;
+  useEffect(() => {
+    const root = document.documentElement.style;
+    if (accent) { root.setProperty('--pink', accent); root.setProperty('--on-pink', inkFor(accent)); }
+    else { root.removeProperty('--pink'); root.removeProperty('--on-pink'); }
+  }, [accent]);
   return (
     <>
       <GrainDefs />

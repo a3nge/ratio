@@ -3,6 +3,8 @@ import { useStore, insert, update, remove, toast, callFunction, loadAll } from '
 import { isDemo, SUPABASE_URL } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { BackButton, Swatches, Icon } from '../components/ui.jsx';
+import Sheet from '../components/Sheet.jsx';
+import ColorField from '../components/ColorField.jsx';
 
 function hostOf(url) {
   try { return new URL(url.replace(/^webcal:/i, 'https:')).hostname; } catch { return url; }
@@ -32,6 +34,8 @@ export default function Calendars() {
   const [url, setUrl] = useState('');
   const [color, setColor] = useState('#5E7D35');
   const [busy, setBusy] = useState(false);
+  const [colorOf, setColorOf] = useState(null);
+  const editing = calendars.find((c) => c.id === colorOf);
 
   const own = events.filter((e) => !e.calendar_id).length;
   const feed = profile?.ical_token && SUPABASE_URL
@@ -93,7 +97,7 @@ export default function Calendars() {
         {calendars.map((c) => (
           <div key={c.id} className="card stack" style={{ gap: 6, paddingRight: 6 }}>
             <div className="row">
-              <span aria-hidden="true" className="bar" style={{ height: 36, background: c.color }} />
+              <button className="cal-color" style={{ background: c.color }} aria-label={`Couleur de ${c.name || 'ce calendrier'}`} onClick={() => setColorOf(c.id)} />
               <div className="grow">
                 <label>
                   <span className="sr-only">Nom du calendrier</span>
@@ -135,6 +139,19 @@ export default function Calendars() {
         <button className="btn primary block" disabled={busy}>{busy ? 'Synchronisation…' : 'S’abonner'}</button>
         <p className="muted small" style={{ margin: 0 }}>Le nom est repris du calendrier, tu peux le renommer ensuite. Mise à jour automatique toutes les 30 min.</p>
       </form>
+      {editing && (
+        <Sheet title="Couleur du calendrier" onClose={() => setColorOf(null)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="between">
+              <span style={{ width: 60 }} />
+              <b className="ellipsis" style={{ maxWidth: '60%' }}>{editing.name || 'Calendrier'}</b>
+              <button className="link" style={{ minHeight: 44 }} onClick={() => setColorOf(null)}>OK</button>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>Ses événements prennent cette couleur dans ton agenda.</p>
+            <ColorField label="Couleur" value={editing.color} onChange={(color) => update('calendars', editing.id, { color })} />
+          </div>
+        </Sheet>
+      )}
     </main>
   );
 }

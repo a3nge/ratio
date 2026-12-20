@@ -1,7 +1,7 @@
 /* Ratio — choix d'une couleur, partout dans l'appli :
    Couleurs de Ratio · Nuancier (celui de la Journée) · Personnalisée (grille, spectre, curseurs, HEX, couleurs enregistrées). */
 import { useEffect, useRef, useState } from 'react';
-import { POP, HARMO } from '../lib/colors.js';
+import { POP } from '../lib/colors.js';
 import { DAY_COLORS } from '../lib/day.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { haptic } from '../lib/haptics.js';
@@ -42,7 +42,7 @@ const GRID = [
   ...[18, 26, 35, 44, 53, 62, 71, 80, 88].map((l) => GRID_HUES.map((h) => hslHex(h, l > 80 ? 75 : 85, l))),
 ];
 
-const SITE = [...POP, ...HARMO];
+const SITE = POP;
 const tabOf = (v) => (SITE.some((x) => same(x.c, v)) ? 'ratio' : DAY_COLORS.some((x) => same(x.c, v)) ? 'nuancier' : 'perso');
 
 /** Spectre : teinte de gauche à droite, du clair (haut) au sombre (bas) */
@@ -123,7 +123,6 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
       {tab === 'ratio' && (
         <>
           <div className="swatches">{POP.map((x) => swatch(x.c, x.name))}</div>
-          <div className="swatches">{HARMO.map((x) => swatch(x.c, x.name))}</div>
         </>
       )}
       {tab === 'nuancier' && <div className="swatches cf-six">{DAY_COLORS.map((x) => swatch(x.c, x.name))}</div>}

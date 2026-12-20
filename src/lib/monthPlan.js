@@ -22,7 +22,8 @@ const keyOf = (ref) => (ref || '').replace(/[+-]$/, '');
 /** Couleur de chaque bloc selon son thème et sa place parmi les blocs perso */
 export function blockColors(blocks) {
   let n = 0;
-  return Object.fromEntries(blocks.map((b) => [b.id, b.theme === 'perso' ? (PERSO_COLORS[n++] ?? OTHER_COLOR) : PLAN_COLORS[b.theme] || OTHER_COLOR]));
+  // Couleur choisie pour le bloc, sinon celle de son thème
+  return Object.fromEntries(blocks.map((b) => { const auto = b.theme === 'perso' ? (PERSO_COLORS[n++] ?? OTHER_COLOR) : PLAN_COLORS[b.theme] || OTHER_COLOR; return [b.id, b.color || auto]; }));
 }
 
 export const newBlock = (theme, title) => ({ id: id(), theme, title: title || THEMES[theme].title, limit: null, categories: [...THEMES[theme].categories], items: [] });

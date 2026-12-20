@@ -9,6 +9,7 @@ import { accountColor } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
 import { Icon, Toggle } from './ui.jsx';
 import Sheet from './Sheet.jsx';
+import ColorField from './ColorField.jsx';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const monthLabel = (m) => { const [y, mo] = m.split('-').map(Number); return `${MOIS[mo - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; };
@@ -251,8 +252,9 @@ function AddSheet({ isIncome, regular, usedRefs, onAdd, onClose, title }) {
   );
 }
 
-function BlockSheet({ block, onSave, onDelete, onClose }) {
+function BlockSheet({ block, color: autoColor, colorOnly = false, onSave, onDelete, onClose }) {
   const [title, setTitle] = useState(block.title);
+  const [color, setColor] = useState(block.color || null);
   const [limit, setLimit] = useState(block.limit ?? '');
   const [cats, setCats] = useState(new Set(block.categories || []));
   const toggle = (c) => setCats((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n; });
@@ -260,7 +262,7 @@ function BlockSheet({ block, onSave, onDelete, onClose }) {
     <Sheet title={block.title} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => {
         e.preventDefault();
-        onSave({ ...block, title: title.trim() || block.title, limit: limit === '' ? null : Math.max(0, Number(limit)), categories: [...cats] });
+        onSave({ ...block, title: title.trim() || block.title, limit: limit === '' ? null : Math.max(0, Number(limit)), categories: [...cats], color: color || null });
         onClose();
       }}>
         <div className="between">
@@ -268,21 +270,24 @@ function BlockSheet({ block, onSave, onDelete, onClose }) {
           <b>Bloc</b>
           <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
         </div>
-        <label className="field"><span className="field-label">Nom du bloc</span>
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="field"><span className="field-label">Plafond du mois (€, facultatif)</span>
-          <input className="input" type="number" inputMode="decimal" min="0" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Sans plafond : la somme des lignes" /></label>
-        <div className="field">
+        {colorOnly && <p className="muted small" style={{ margin: 0 }}>Plan validé : seule la couleur se change ici. Pour le reste, touche « Ajuster le plan ».</p>}
+        {!colorOnly && <label className="field"><span className="field-label">Nom du bloc</span>
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
+        {!colorOnly && <label className="field"><span className="field-label">Plafond du mois (€, facultatif)</span>
+          <input className="input" type="number" inputMode="decimal" min="0" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Sans plafond : la somme des lignes" /></label>}
+        <ColorField label="Couleur du bloc" value={color || autoColor} onChange={setColor} />
+        {color && <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)', marginTop: -6 }} onClick={() => setColor(null)}>Couleur d’origine</button>}
+        {!colorOnly && <div className="field">
           <span className="field-label">Pour le suivi, compter aussi ces catégories</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
             {SPENDING.map((c) => <button type="button" key={c.id} aria-pressed={cats.has(c.id)} onClick={() => toggle(c.id)}>{c.label}</button>)}
           </div>
           <span className="muted small">Les dépenses de ces catégories qui ne correspondent à aucune ligne du plan seront comptées dans ce bloc.</span>
-        </div>
-        <button type="button" className="btn danger block" onClick={() => {
+        </div>}
+        {!colorOnly && <button type="button" className="btn danger block" onClick={() => {
           if (block.items.length && !window.confirm(`Supprimer « ${block.title} » et ses ${block.items.length} ligne${block.items.length > 1 ? 's' : ''} ?`)) return;
           onDelete(); onClose();
-        }}><Icon name="trash" size={18} />Supprimer le bloc</button>
+        }}><Icon name="trash" size={18} />Supprimer le bloc</button>}
       </form>
     </Sheet>
   );
@@ -560,7 +565,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
                           <Icon name={GRIP} size={16} stroke={2.6} />
                         </span>
                       )}
-                      <button className="grow plan-block-title" disabled={locked} onClick={() => setSheet({ type: 'block', b })}>
+                      <button className="grow plan-block-title" onClick={() => setSheet({ type: 'block', b })}>
                         <span className="dot" style={{ background: colors[b.id] }} aria-hidden="true" />
                         <b className="ellipsis">{b.title}</b>
                       </button>
@@ -643,8 +648,8 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
           onAdd={(it) => { usedRefs.add(it.ref); mutate((d) => { (sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items).push(it); }); }} />
       )}
       {sheet?.type === 'block' && (
-        <BlockSheet block={sheet.b} onClose={() => setSheet(null)}
-          onSave={(nb) => mutate((d) => { const i = d.blocks.findIndex((b) => b.id === nb.id); d.blocks[i] = { ...d.blocks[i], title: nb.title, limit: nb.limit, categories: nb.categories }; })}
+        <BlockSheet block={sheet.b} color={colors[sheet.b.id]} colorOnly={locked} onClose={() => setSheet(null)}
+          onSave={(nb) => mutate((d) => { const i = d.blocks.findIndex((b) => b.id === nb.id); d.blocks[i] = { ...d.blocks[i], title: nb.title, limit: nb.limit, categories: nb.categories, color: nb.color }; })}
           onDelete={() => mutate((d) => { d.blocks.splice(d.blocks.findIndex((b) => b.id === sheet.b.id), 1); })} />
       )}
     </div>

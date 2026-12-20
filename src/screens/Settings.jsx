@@ -4,6 +4,8 @@ import { supabase, isDemo, SUPABASE_URL } from '../lib/supabase.js';
 import { buildWidgetScript } from '../lib/widgetScript.js';
 import { href } from '../lib/router.js';
 import { BackButton, Icon, Toggle } from '../components/ui.jsx';
+import ColorField from '../components/ColorField.jsx';
+import { usePrefs, setPrefs } from '../lib/prefs.js';
 
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -169,6 +171,25 @@ function Widgets() {
   );
 }
 
+/** Apparence : couleur d'accent de tout le site */
+function Appearance() {
+  const prefs = usePrefs();
+  const accent = prefs.accent || '#FCCCDC';
+  return (
+    <section className="stack">
+      <h2 className="caps">Apparence</h2>
+      <div className="card stack" style={{ gap: 12 }}>
+        <div className="row" style={{ gap: 10 }}>
+          <span className="btn primary sm" aria-hidden="true">Bouton</span>
+          <span style={{ color: 'var(--pink)', fontWeight: 600 }}>Lien et accents</span>
+        </div>
+        <ColorField label="Couleur d’accent" value={accent} onChange={(c) => setPrefs({ accent: c })} />
+        {prefs.accent && <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => setPrefs({ accent: null })}>Revenir au rose Ratio</button>}
+      </div>
+    </section>
+  );
+}
+
 export default function Settings() {
   const [email, setEmail] = useState('');
   useEffect(() => { if (supabase) supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email || '')); }, []);
@@ -178,6 +199,7 @@ export default function Settings() {
         <BackButton to="/" />
         <h1 style={{ fontSize: 30 }}>Réglages</h1>
       </header>
+      <Appearance />
       <Notifications />
       <section className="stack">
         <h2 className="caps">Journée</h2>
