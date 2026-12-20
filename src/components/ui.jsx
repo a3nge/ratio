@@ -130,7 +130,8 @@ export function Toggle({ checked, onChange, label }) {
     // l'interrupteur via :checked, il fallait quitter la page pour voir le changement.
     <label className={'toggle-row' + (checked ? ' on' : '')}>
       <span>{label}</span>
-      <input type="checkbox" role="switch" aria-checked={!!checked} checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+      {/* Vrai interrupteur iOS (attribut switch), invisible mais sous le doigt sur toute la ligne : iOS le fait vibrer de lui-même */}
+      <input type="checkbox" switch="" role="switch" aria-checked={!!checked} checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
       <span className={'toggle' + (checked ? ' on' : '')} aria-hidden="true" />
     </label>
   );
