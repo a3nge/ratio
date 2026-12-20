@@ -1,17 +1,23 @@
 // Ratio — Journée : couleurs, textures, actions par défaut, calcul de la frise.
 
 /** Palette large : les couleurs classiques, en teintes douces qui tiennent sur fond sombre */
-export const DAY_COLORS = [
-  { c: '#E5605F', name: 'Coquelicot' }, { c: '#F08A75', name: 'Corail' }, { c: '#F2994A', name: 'Orange' }, { c: '#F6B57A', name: 'Abricot' },
-  { c: '#E9B44C', name: 'Ambre' }, { c: '#F5C451', name: 'Tournesol' }, { c: '#E3DC6B', name: 'Citron' }, { c: '#A3B35A', name: 'Olive' },
-  { c: '#8DB051', name: 'Pousse' }, { c: '#5DB37E', name: 'Prairie' }, { c: '#7FD1B2', name: 'Menthe' }, { c: '#2FA37A', name: 'Émeraude' },
-  { c: '#2E6B57', name: 'Sapin' }, { c: '#3FB8C4', name: 'Lagon' }, { c: '#7EC4EE', name: 'Ciel' }, { c: '#6B94C8', name: 'Bleu' },
-  { c: '#5A64C8', name: 'Indigo' }, { c: '#A99BE8', name: 'Lavande' }, { c: '#8B5CC7', name: 'Violet' }, { c: '#7A3E6E', name: 'Prune' },
-  { c: '#F29CB8', name: 'Rose' }, { c: '#FCCCDC', name: 'Rose poudré' }, { c: '#C76B86', name: 'Framboise' }, { c: '#702F3B', name: 'Bordeaux' },
-  { c: '#E4DDD3', name: 'Lin' }, { c: '#C9A27E', name: 'Sable' }, { c: '#9C8B76', name: 'Taupe' }, { c: '#8A5A3C', name: 'Noisette' },
-  { c: '#6B7A8C', name: 'Ardoise' }, { c: '#4A4A4F', name: 'Graphite' },
-];
-export const dayColorName = (hex) => DAY_COLORS.find((x) => x.c.toUpperCase() === (hex || '').toUpperCase())?.name || hex;
+/** Nuancier : 9 thèmes, chacun décliné en 5 teintes du plus clair au plus foncé.
+    Les rangs sont harmonisés (même clarté à rang égal, couleurs moins criardes) pour aller ensemble côte à côte. */
+export const NUANCIER = [
+  { theme: 'Rouge', colors: [['#FED6D2', 'Coquillage'], ['#FF7C7D', 'Corail'], ['#E14941', 'Cramoisi'], ['#A12525', 'Carmin'], ['#780E0A', 'Grenat']] },
+  { theme: 'Orange', colors: [['#FAD490', 'Melon'], ['#EFB81F', 'Ambre'], ['#F1700D', 'Orange'], ['#CE510B', 'Kaki'], ['#96261D', 'Sanguine']] },
+  { theme: 'Jaune', colors: [['#F5E395', 'Beurre'], ['#F5D13E', 'Tournesol'], ['#EAAF01', 'Mimosa'], ['#DC9A0B', 'Miel'], ['#CE810D', 'Safran']] },
+  { theme: 'Vert', colors: [['#E1EDCD', 'Rosée'], ['#A6C888', 'Tilleul'], ['#589856', 'Prairie'], ['#336040', 'Fougère'], ['#1E3728', 'Sapin']] },
+  { theme: 'Océan', colors: [['#DCF3F8', 'Écume'], ['#8EC3EC', 'Ciel clair'], ['#4B92CC', 'Lagon'], ['#1460AC', 'Myrtille'], ['#20365B', 'Abysses']] },
+  { theme: 'Bleu', colors: [['#E6EDF5', 'Givre'], ['#C0D4E4', 'Glace'], ['#86A1BC', 'Bleu poussière'], ['#2B5C98', 'Cobalt'], ['#1B3557', 'Marine']] },
+  { theme: 'Violet', colors: [['#EDE3F7', 'Lilas pâle'], ['#D0B5ED', 'Glycine'], ['#A87CD8', 'Lavande'], ['#7D4EBC', 'Violet'], ['#4D3086', 'Aubergine']] },
+  { theme: 'Rose', colors: [['#FDBEDB', 'Dragée'], ['#EF98C0', 'Pivoine'], ['#DC6FA2', 'Orchidée'], ['#C84483', 'Fuchsia'], ['#9C3164', 'Framboise']] },
+  { theme: 'Brun', colors: [['#F0E5D3', 'Crème'], ['#D2B99B', 'Latte'], ['#AD8359', 'Caramel'], ['#7F614D', 'Noyer'], ['#47362B', 'Moka']] },
+].map((t) => ({ theme: t.theme, colors: t.colors.map(([c, name]) => ({ c, name })) }));
+export const DAY_COLORS = NUANCIER.flatMap((t) => t.colors);
+// Anciennes couleurs du nuancier : gardées pour nommer les tâches déjà créées
+const OLD_NAMES = { '#E5605F': 'Coquelicot', '#F08A75': 'Corail', '#F2994A': 'Orange', '#F6B57A': 'Abricot', '#E9B44C': 'Ambre', '#F5C451': 'Tournesol', '#E3DC6B': 'Citron', '#A3B35A': 'Olive', '#8DB051': 'Pousse', '#5DB37E': 'Prairie', '#7FD1B2': 'Menthe', '#2FA37A': 'Émeraude', '#2E6B57': 'Sapin', '#3FB8C4': 'Lagon', '#7EC4EE': 'Ciel', '#6B94C8': 'Bleu', '#5A64C8': 'Indigo', '#A99BE8': 'Lavande', '#8B5CC7': 'Violet', '#7A3E6E': 'Prune', '#F29CB8': 'Rose', '#FCCCDC': 'Rose poudré', '#C76B86': 'Framboise', '#702F3B': 'Bordeaux', '#E4DDD3': 'Lin', '#C9A27E': 'Sable', '#9C8B76': 'Taupe', '#8A5A3C': 'Noisette', '#6B7A8C': 'Ardoise', '#4A4A4F': 'Graphite' };
+export const dayColorName = (hex) => DAY_COLORS.find((x) => x.c.toUpperCase() === (hex || '').toUpperCase())?.name || OLD_NAMES[(hex || '').toUpperCase()] || hex;
 
 /** Textures : aplat, grain, dégradé grainé, aurore (dégradé vers une teinte voisine) */
 export const TEXTURES = [
@@ -28,8 +34,11 @@ export function mixHex(a, b, t) {
 }
 /** Teinte voisine dans la palette (pour l'aurore) */
 function neighbour(hex) {
-  const i = DAY_COLORS.findIndex((x) => x.c.toUpperCase() === hex.toUpperCase());
-  return i < 0 ? mixHex(hex, '#FFFFFF', 0.35) : DAY_COLORS[(i + 2) % DAY_COLORS.length].c;
+  const H = (hex || '').toUpperCase();
+  const t = NUANCIER.findIndex((x) => x.colors.some((y) => y.c === H));
+  if (t < 0) return mixHex(hex, '#FFFFFF', 0.35);
+  const i = NUANCIER[t].colors.findIndex((y) => y.c === H);
+  return NUANCIER[(t + 1) % NUANCIER.length].colors[i].c;   // même rang, thème voisin
 }
 // Grain : bruit fractal en points sombres et clairs, en image de fond répétée
 const NOISE = (dark) => `url("data:image/svg+xml,${encodeURIComponent(
@@ -47,18 +56,18 @@ export function paint(color, texture = 'uni') {
 
 /** Actions par défaut (modifiables dans les réglages) */
 export const DEFAULT_PRESETS = [
-  { title: 'Se réveiller', duration: 15, color: '#F5C451', texture: 'degrade', icon: 'ph:sun-horizon-fill' },
-  { title: 'Petit-déjeuner', duration: 20, color: '#F6B57A', texture: 'grain', icon: 'ph:coffee-fill' },
-  { title: 'Douche', duration: 15, color: '#7EC4EE', texture: 'uni', icon: 'ph:shower-fill' },
-  { title: 'Travail', duration: 240, color: '#6B94C8', texture: 'uni', icon: 'ph:briefcase-fill' },
-  { title: 'Déjeuner', duration: 45, color: '#F2994A', texture: 'grain', icon: 'ph:fork-knife-fill' },
-  { title: 'Sport', duration: 60, color: '#5DB37E', texture: 'degrade', icon: 'ph:barbell-fill' },
-  { title: 'Courses', duration: 45, color: '#8DB051', texture: 'uni', icon: 'ph:shopping-cart-fill' },
-  { title: 'Ménage', duration: 30, color: '#A99BE8', texture: 'uni', icon: 'ph:broom-fill' },
-  { title: 'Cuisiner', duration: 40, color: '#E5605F', texture: 'grain', icon: 'ph:cooking-pot-fill' },
-  { title: 'Dîner', duration: 45, color: '#F08A75', texture: 'grain', icon: 'ph:fork-knife-fill' },
-  { title: 'Lecture', duration: 30, color: '#C9A27E', texture: 'grain', icon: 'ph:book-open-fill' },
-  { title: 'Se coucher', duration: 15, color: '#5A64C8', texture: 'aurore', icon: 'ph:moon-stars-fill' },
+  { title: 'Se réveiller', duration: 15, color: '#F5D13E', texture: 'degrade', icon: 'ph:sun-horizon-fill' },
+  { title: 'Petit-déjeuner', duration: 20, color: '#FAD490', texture: 'grain', icon: 'ph:coffee-fill' },
+  { title: 'Douche', duration: 15, color: '#8EC3EC', texture: 'uni', icon: 'ph:shower-fill' },
+  { title: 'Travail', duration: 240, color: '#4B92CC', texture: 'uni', icon: 'ph:briefcase-fill' },
+  { title: 'Déjeuner', duration: 45, color: '#F1700D', texture: 'grain', icon: 'ph:fork-knife-fill' },
+  { title: 'Sport', duration: 60, color: '#589856', texture: 'degrade', icon: 'ph:barbell-fill' },
+  { title: 'Courses', duration: 45, color: '#A6C888', texture: 'uni', icon: 'ph:shopping-cart-fill' },
+  { title: 'Ménage', duration: 30, color: '#A87CD8', texture: 'uni', icon: 'ph:broom-fill' },
+  { title: 'Cuisiner', duration: 40, color: '#E14941', texture: 'grain', icon: 'ph:cooking-pot-fill' },
+  { title: 'Dîner', duration: 45, color: '#FF7C7D', texture: 'grain', icon: 'ph:fork-knife-fill' },
+  { title: 'Lecture', duration: 30, color: '#AD8359', texture: 'grain', icon: 'ph:book-open-fill' },
+  { title: 'Se coucher', duration: 15, color: '#7D4EBC', texture: 'aurore', icon: 'ph:moon-stars-fill' },
 ];
 
 export const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180];

@@ -57,7 +57,7 @@ function PresetSheet({ preset, onSave, onDelete, onClose }) {
 function PersonSheet({ person, onClose }) {
   const people = useStore((s) => s.day_people);
   const [name, setName] = useState(person?.name || '');
-  const [color, setColor] = useState(person?.color || DAY_COLORS[20].c);
+  const [color, setColor] = useState(person?.color || DAY_COLORS[36].c);
   async function save() {
     if (!name.trim()) { toast('Donne un prénom.'); return; }
     if (person) await update('day_people', person.id, { name: name.trim(), color });

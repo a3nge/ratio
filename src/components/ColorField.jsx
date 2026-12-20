@@ -2,7 +2,7 @@
    Couleurs de Ratio · Nuancier (celui de la Journée) · Personnalisée (grille, spectre, curseurs, HEX, couleurs enregistrées). */
 import { useEffect, useRef, useState } from 'react';
 import { POP } from '../lib/colors.js';
-import { DAY_COLORS } from '../lib/day.js';
+import { DAY_COLORS, NUANCIER } from '../lib/day.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { haptic } from '../lib/haptics.js';
 import { toast } from '../lib/store.js';
@@ -125,7 +125,16 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
           <div className="swatches">{POP.map((x) => swatch(x.c, x.name))}</div>
         </>
       )}
-      {tab === 'nuancier' && <div className="swatches cf-six">{DAY_COLORS.map((x) => swatch(x.c, x.name))}</div>}
+      {tab === 'nuancier' && (
+        <div className="cf-themes">
+          {NUANCIER.map((t) => (
+            <div key={t.theme} className="cf-theme">
+              <span className="cf-theme-name">{t.theme}</span>
+              <div className="cf-ramp">{t.colors.map((x) => swatch(x.c, `${x.name} (${t.theme})`))}</div>
+            </div>
+          ))}
+        </div>
+      )}
       {tab === 'perso' && (
         <div className="cf-perso">
           <div className="cf-current">
