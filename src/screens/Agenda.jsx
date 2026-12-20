@@ -4,7 +4,7 @@ import { haptic } from '../lib/haptics.js';
 import { useStore, update } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
-import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf } from '../lib/events.js';
+import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf, getTripAgendaColor } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
 
@@ -44,7 +44,7 @@ function FilterSheet({ categories, calendars, filter, onChange, onClose }) {
         ))}
         <div className="filter-group">
           <Chip k="aucune" label="Sans catégorie" color="#9C8B76" />
-          <Chip k="voyages" label="Voyages" color="#FCCCDC" />
+          <Chip k="voyages" label="Voyages" color={getTripAgendaColor()} />
           {calendars.map((c) => <Chip key={c.id} k={'cal:' + c.id} label={c.name} color={c.color} />)}
         </div>
       </div>

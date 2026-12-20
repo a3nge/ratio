@@ -378,6 +378,8 @@ export default function Menus() {
   // Courses : tous les plats de la semaine (jours et menus libres)
   const weekMeals = [...days.flatMap((d) => SLOTS.map((s) => get(d, s.id)).filter(Boolean)), ...pool];
   const toPool = async (m) => { haptic(); await update('meals', m.id, { date: ymd(weekOf(parseYmd(m.date), saved, incoming).start), slot: POOL }); setEditing(null); };
+  // Menus libres : les plats qu'on a quand même mis sur un jour
+  const placedList = days.flatMap((d) => SLOTS.map((x) => get(d, x.id)).filter(Boolean).map((m) => ({ d, m })));
   const prepTotal = weekMeals.reduce((t, m) => t + (m.prep_minutes || 0), 0);
 
   function shiftWeek(k) {
@@ -400,14 +402,14 @@ export default function Menus() {
         <h2>{libres ? 'Plats de la semaine' : 'Menus de la semaine'}</h2>
         <button className="link" onClick={() => setSheet({ type: 'pool-new' })}>+ Ajouter</button>
       </div>
-      <p className="muted small" style={{ margin: 0 }}>{libres ? 'Sans jour ni ordre : au moment de cuisiner, choisis selon ton envie et ton temps.' : 'Sans jour ni ordre : choisis selon ton envie du moment.'}</p>
+      <p className="muted small" style={{ margin: 0 }}>{libres ? 'Sans jour ni ordre : choisis selon ton envie et ton temps. Touche un plat pour le prévoir quand même un jour.' : 'Sans jour ni ordre : choisis selon ton envie du moment.'}</p>
       {sheet?.type === 'pool-new' && <MealForm date={wk.start} slot={POOL} ownerId={ownerId} onDone={() => setSheet(null)} />}
       {sheet?.type === 'pool-edit' && <MealForm key={sheet.meal.id} meal={sheet.meal} date={wk.start} slot={POOL} onDone={() => setSheet(null)} />}
       {pool.length > 0 ? (
         <>
           <div className="menu-pool">
             {shuffled(pool).map((m) => (
-              <button key={m.id} className="menu-pool-card" onClick={() => setSheet(libres ? { type: 'pool-edit', meal: m } : { type: 'place', meal: m })}
+              <button key={m.id} className="menu-pool-card" onClick={() => setSheet({ type: 'place', meal: m })}
                 style={catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)) } : undefined}>
                 <Grain />
                 <b>{m.title}</b>
@@ -454,7 +456,23 @@ export default function Menus() {
       </div>
       {wk.share && <p className="muted small" style={{ margin: '-6px 0 0' }}>Semaine partagée avec toi : tu peux ajouter, placer et modifier les plats. Ses réglages restent ceux de la personne qui la partage.</p>}
 
-      {libres ? poolSection : (
+      {libres ? (
+        <>
+          {placedList.length > 0 && (
+            <section className="stack" style={{ gap: 6 }} aria-label="Plats déjà prévus un jour">
+              <h2>Déjà prévus</h2>
+              {placedList.map(({ d, m }) => (
+                <div key={m.id} className="placed-row">
+                  <span className="placed-day">{JOURS_COURT[d.getDay()]}. {d.getDate()}<span>{SLOTS.find((x) => x.id === m.slot).label}</span></span>
+                  <span className="grow ellipsis">{m.title}</span>
+                  <button className="link" onClick={() => toPool(m)}>Sans jour</button>
+                </div>
+              ))}
+            </section>
+          )}
+          {poolSection}
+        </>
+      ) : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
             {days.map((d) => {

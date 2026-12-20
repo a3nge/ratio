@@ -76,7 +76,7 @@ function CheckButton({ t, small }) {
   return (
     <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')} style={{ '--c': readableOnDark(t.color, '#141213') }}
       aria-label={t.done ? `Décocher « ${t.title} »` : `Cocher « ${t.title} »`} aria-pressed={t.done}
-      onClick={(e) => { e.stopPropagation(); haptic(); update('day_tasks', t.id, { done: !t.done, done_at: t.done ? null : new Date().toISOString() }); }}>
+      onClick={(e) => { e.stopPropagation(); haptic(t.done ? 'tap' : 'success'); update('day_tasks', t.id, { done: !t.done, done_at: t.done ? null : new Date().toISOString() }); }}>
       {t.done && <Icon name={CHECK} size={small ? 13 : 16} stroke={2.6} />}
     </button>
   );

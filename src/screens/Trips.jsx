@@ -7,6 +7,9 @@ import { syncTripEvent, eur } from '../lib/trips.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { PEOPLE_ICON } from '../components/People.jsx';
+import ColorField from '../components/ColorField.jsx';
+import { usePrefs, setPrefs } from '../lib/prefs.js';
+import { TRIP_AGENDA_DEFAULT } from '../lib/events.js';
 
 export function dateRange(trip) {
   const a = parseYmd(trip.start_date), b = parseYmd(trip.end_date);
@@ -35,6 +38,8 @@ export function TripForm({ trip, onDone }) {
   const categories = useStore((s) => s.categories);
   const span = useStore((s) => (trip ? s.events.find((e) => e.external_uid === 'trip:' + trip.id) : null));
   const [cat, setCat] = useState(span?.category_id || null);
+  const agendaColor = usePrefs().tripAgendaColor || TRIP_AGENDA_DEFAULT;
+  const [pickAgenda, setPickAgenda] = useState(false);
   const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position);
   const subsOf = (id) => categories.filter((c) => c.parent_id === id).sort((a, b) => a.position - b.position);
 
@@ -70,14 +75,14 @@ export function TripForm({ trip, onDone }) {
       <label className="field"><span className="field-label">Budget total en € (facultatif)</span>
         <input className="input" type="number" inputMode="decimal" min="0" step="1" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
       <div className="field">
-        <span className="field-label">Couleur du voyage (page Voyages)</span>
+        <span className="field-label">Couleur du voyage (page Voyages seulement)</span>
         <Swatches value={color} onChange={setColor} />
       </div>
       <div className="field">
         <span className="field-label">Dans l’agenda</span>
         <div className="chips" role="radiogroup" aria-label="Catégorie dans l’agenda" style={{ flexWrap: 'wrap', marginRight: 0 }}>
           <button type="button" role="radio" aria-checked={!cat} aria-pressed={!cat} onClick={() => setCat(null)}>
-            <span className="dot" style={{ background: color, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />Couleur du voyage
+            <span className="dot" style={{ background: agendaColor, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />Voyages
           </button>
           {tops.flatMap((c) => [c, ...subsOf(c.id)]).map((c) => (
             <button key={c.id} type="button" role="radio" aria-checked={cat === c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
@@ -85,7 +90,9 @@ export function TripForm({ trip, onDone }) {
             </button>
           ))}
         </div>
-        <span className="muted small">Le voyage prend la couleur de cette catégorie dans l’agenda, sans changer sa couleur ici.</span>
+        <span className="muted small">La couleur dans l’agenda ne dépend pas de celle du voyage ici : soit la couleur commune « Voyages », soit celle d’une catégorie.{' '}
+          <button type="button" className="link" style={{ minHeight: 0, fontSize: 'inherit' }} onClick={() => setPickAgenda((v) => !v)}>{pickAgenda ? 'Fermer' : 'Changer la couleur « Voyages »'}</button></span>
+        {pickAgenda && <ColorField label="Couleur des voyages dans l’agenda" value={agendaColor} onChange={(c) => setPrefs({ tripAgendaColor: c })} />}
       </div>
       <button className="btn primary block">{trip ? 'Enregistrer' : 'Créer le voyage'}</button>
       <button type="button" className="link" style={{ color: 'var(--muted)', alignSelf: 'flex-start' }} onClick={() => onDone(null)}>Annuler</button>

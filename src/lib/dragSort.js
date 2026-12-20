@@ -17,7 +17,7 @@ export function useDragSort(onDrop) {
     drag.current = { id, rows, rects, idx, target: idx, startY: e.clientY, el: rows[idx] };
     rows[idx].classList.add('dragging');
     rows.forEach((r, i) => { if (i !== idx) r.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1)'; });
-    haptic();
+    haptic('heavy');
   }
   function onPointerMove(e) {
     const d = drag.current;

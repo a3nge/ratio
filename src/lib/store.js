@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { supabase, isDemo } from './supabase.js';
 import { demoData } from './demo.js';
+import { haptic } from './haptics.js';
 
 export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_rules', 'bank_budgets', 'bank_recurring', 'bank_plans', 'bank_month_plans'];
 export const ROUTINE_TABLES = ['routine_products', 'routines', 'routine_logs'];
@@ -182,6 +183,7 @@ const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', '
 /** Recharge ce qui peut être partagé (après un changement fait par une autre personne) */
 export async function refreshShared() {
   if (isDemo || !supabase || !state.ready) return;
+  await flushWrites();   // ne pas écraser à l'écran ce qui part encore vers le serveur
   try {
     const rows = await Promise.all(SHARED_TABLES.map((t) => fetchAll(t).catch(() => null)));
     const [members, shares] = await Promise.all([fetchMembers(), state.collabAvailable ? fetchShares() : null]);
@@ -272,7 +274,12 @@ export async function loadAll() {
     return;
   }
   try {
-    const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t))));
+    // Avancement du chargement (pour l'écran de chargement s'il dure)
+    let done = 0;
+    const total = TABLES.length + 8;
+    set({ loadProgress: { done: 0, total, start: Date.now() } });
+    const tick = (x) => { done += 1; if (done % 3 === 0 || done === TABLES.length) set({ loadProgress: { done, total, start: state.loadProgress.start } }); return x; };
+    const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t)).then(tick)));
     const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
     // Calendriers partagés : un événement déjà présent (le sien renvoyé par un autre, ou importé deux fois) n'apparaît qu'une fois
@@ -371,16 +378,33 @@ function uuid() {
   });
 }
 
-async function remote(fn) {
-  if (isDemo) { persistDemo(); return true; }
-  const { error } = await fn();
-  if (error) {
-    console.error(error);
-    toast('L’enregistrement a échoué. Les données ont été rechargées.');
-    await loadAll();
-    return false;
-  }
-  return true;
+/*
+ * Enregistrement : l'écran change tout de suite, puis les écritures partent vers le serveur, une à une et dans l'ordre
+ * (une liste avant ses éléments, un voyage avant son événement…). On n'attend pas le serveur pour continuer.
+ */
+let writeQueue = Promise.resolve();
+let pending = 0;
+const setPending = (n) => { pending = n; set({ pendingWrites: n }); };
+/** Attend que tout ce qui est en cours d'enregistrement soit arrivé au serveur */
+export const flushWrites = () => writeQueue;
+function remote(fn) {
+  if (isDemo) { persistDemo(); return Promise.resolve(true); }
+  setPending(pending + 1);
+  const run = writeQueue.then(async () => {
+    try {
+      const { error } = await fn();
+      if (error) throw error;
+      return true;
+    } catch (error) {
+      console.error(error);
+      toast('L’enregistrement a échoué. Les données ont été rechargées.');
+      haptic('warning');
+      loadAll();
+      return false;
+    } finally { setPending(pending - 1); }
+  });
+  writeQueue = run.catch(() => false);
+  return run;
 }
 
 export async function insert(table, row) {
@@ -388,20 +412,21 @@ export async function insert(table, row) {
   set({ [table]: [...state[table], full] });
   const clean = { ...full };
   delete clean.created_at;
-  await remote(() => supabase.from(table).insert(clean));
+  remote(() => supabase.from(table).insert(clean));
   return full;
 }
 
 export async function insertMany(table, rows) {
   const full = rows.map((r) => ({ id: uuid(), created_at: new Date().toISOString(), ...r }));
   set({ [table]: [...state[table], ...full] });
-  await remote(() => supabase.from(table).insert(full.map(({ created_at, ...r }) => r)));
+  remote(() => supabase.from(table).insert(full.map(({ created_at, ...r }) => r)));
   return full;
 }
 
 export async function update(table, id, patch) {
   set({ [table]: state[table].map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-  return remote(() => supabase.from(table).update(patch).eq('id', id));
+  remote(() => supabase.from(table).update(patch).eq('id', id));
+  return true;
 }
 
 export async function remove(table, id) {
@@ -418,14 +443,16 @@ export async function remove(table, id) {
   }
   if (table === 'categories') patch.events = state.events.map((e) => (e.category_id === id ? { ...e, category_id: null } : e));
   set(patch);
-  return remote(() => supabase.from(table).delete().eq('id', id));
+  remote(() => supabase.from(table).delete().eq('id', id));
+  return true;
 }
 
 export async function removeWhere(table, predicate) {
   const gone = state[table].filter(predicate);
   if (!gone.length) return true;
   set({ [table]: state[table].filter((r) => !predicate(r)) });
-  return remote(() => supabase.from(table).delete().in('id', gone.map((r) => r.id)));
+  remote(() => supabase.from(table).delete().in('id', gone.map((r) => r.id)));
+  return true;
 }
 
 /**
@@ -440,12 +467,18 @@ export async function setPrefs(patch) {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* stockage indisponible */ }
   set({ profile: { ...(state.profile || {}), prefs: next } });
   if (isDemo || !state.profile?.id) { if (isDemo) persistDemo(); return true; }
-  const { error } = await supabase.from('profiles').update({ prefs: next }).eq('id', state.profile.id);
-  if (error) {
-    console.error(error);
-    if (!prefsWarned) { prefsWarned = true; toast('Réglage gardé sur cet appareil. Lance 020_preferences_menus_calendriers.sql pour le synchroniser.'); }
-    return false;
-  }
+  // Enregistré ensuite, dans la file des écritures (sans recharger tout en cas d'échec : le réglage reste sur l'appareil)
+  const id = state.profile.id;
+  setPending(pending + 1);
+  const run = writeQueue.then(async () => {
+    const { error } = await supabase.from('profiles').update({ prefs: next }).eq('id', id);
+    setPending(pending - 1);
+    if (error) {
+      console.error(error);
+      if (!prefsWarned) { prefsWarned = true; toast('Réglage gardé sur cet appareil. Lance 020_preferences_menus_calendriers.sql pour le synchroniser.'); }
+    }
+  });
+  writeQueue = run.catch(() => false);
   return true;
 }
 
@@ -453,7 +486,8 @@ export async function setPrefs(patch) {
 export async function updateProfile(patch) {
   const profile = { ...state.profile, ...patch };
   set({ profile });
-  return remote(() => supabase.from('profiles').update(patch).eq('id', profile.id));
+  remote(() => supabase.from('profiles').update(patch).eq('id', profile.id));
+  return true;
 }
 
 /** Appelle une fonction Supabase (ex. synchronisation iCal). */

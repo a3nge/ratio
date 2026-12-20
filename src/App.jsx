@@ -3,6 +3,8 @@ import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
 import { usePrefs } from './lib/prefs.js';
 import { inkFor, readableOnDark } from './lib/colors.js';
+import { LoadScreen, SavingBadge } from './components/Loading.jsx';
+import { setTripAgendaColor } from './lib/events.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
@@ -31,7 +33,7 @@ const RoutineView = lazy(() => import('./screens/RoutineView.jsx'));
 const RoutineEditor = lazy(() => import('./screens/RoutineEditor.jsx'));
 const Day = lazy(() => import('./screens/Day.jsx'));
 const DaySettings = lazy(() => import('./screens/DaySettings.jsx'));
-const Loading = () => <main className="screen"><p className="muted">Chargement…</p></main>;
+const Loading = () => <LoadScreen route={window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]} />;
 
 export default function App() {
   const session = useStore((s) => s.session);
@@ -44,7 +46,7 @@ export default function App() {
   let content;
   let tabs = true;
   if (session === undefined) {
-    content = <div className="screen" aria-busy="true"><p className="eyebrow">Chargement…</p></div>;
+    content = <LoadScreen route={parts[0] || ''} />;
     tabs = false;
   } else if (!session) {
     content = <Login />;
@@ -53,7 +55,7 @@ export default function App() {
     content = <TwoFactor />;
     tabs = false;
   } else if (!mfa || !ready) {
-    content = <div className="screen" aria-busy="true"><p className="eyebrow">Chargement…</p></div>;
+    content = <LoadScreen route={parts[0] || ''} />;
     tabs = false;
   } else {
     switch (parts[0]) {
@@ -93,7 +95,8 @@ export default function App() {
   // Retour de la banque après l'autorisation (?code=…&state=…)
   useEffect(() => { if (inApp) completeFromUrl(); }, [inApp]);
   // Couleur d'accent choisie dans les réglages (rose Ratio par défaut)
-  const { accent, accentInk } = usePrefs();
+  const { accent, accentInk, tripAgendaColor } = usePrefs();
+  setTripAgendaColor(tripAgendaColor);
   useEffect(() => {
     const root = document.documentElement.style;
     const c = accent || '#FCCCDC';
@@ -113,6 +116,7 @@ export default function App() {
         {inApp && <TabBar parts={parts} hideOnMobile={!tabs} banked={banked} />}
       </div>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {inApp && <SavingBadge />}
     </>
   );
 }

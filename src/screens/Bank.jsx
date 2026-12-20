@@ -8,6 +8,7 @@ import {
 } from '../lib/bank.js';
 import { listBanks, connectBank, syncBanks, disconnectBank } from '../lib/bankApi.js';
 import { haptic } from '../lib/haptics.js';
+import { useElapsed, phaseOf, LongTask } from '../components/Loading.jsx';
 import { Icon, Grain, BackButton, Toggle, Swatches } from '../components/ui.jsx';
 import { inkFor } from '../lib/colors.js';
 import Sheet from '../components/Sheet.jsx';
@@ -441,6 +442,7 @@ export default function Bank({ query }) {
   const [renew, setRenew] = useState(null);
   const [sheet, setSheet] = useState(null); // { type, item }
   const [busy, setBusy] = useState(false);
+  const syncElapsed = useElapsed(busy);
   const [horizon, setHorizon] = useState(() => { try { return localStorage.getItem('ratio-horizon') || 'mois'; } catch { return 'mois'; } });
   const [usual, setUsual] = useState(() => { try { return localStorage.getItem('ratio-hyp-courant') !== '0'; } catch { return true; } });
   const [showHidden, setShowHidden] = useState(false);
@@ -469,7 +471,10 @@ export default function Bank({ query }) {
   async function refresh(silent = false) {
     if (busy) return;
     setBusy(true);
-    try { await syncBanks(); if (!silent) toast('Comptes à jour.'); } catch (e) { if (!silent) toast(e.message); }
+    const t0 = Date.now();
+    try { await syncBanks(); if (!silent) { toast('Comptes à jour.'); haptic('success'); } } catch (e) { if (!silent) toast(e.message); }
+    // Durée habituelle d'une actualisation : sert à estimer le temps restant la prochaine fois
+    try { localStorage.setItem('ratio-duree-sync', String(Math.round((Number(localStorage.getItem('ratio-duree-sync')) || Date.now() - t0) * 0.5 + (Date.now() - t0) * 0.5))); } catch { /* rien */ }
     setBusy(false);
   }
 
@@ -551,10 +556,11 @@ export default function Bank({ query }) {
 
   return (
     <main className="screen" style={{ gap: 16 }}>
+      <LongTask active={busy} label="Actualisation des comptes" expectedMs={(() => { try { return Number(localStorage.getItem('ratio-duree-sync')) || 20000; } catch { return 20000; } })()} />
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Comptes</h1>
         <div className="row" style={{ gap: 8 }}>
-          <button className={'icon-btn' + (busy ? ' spinning' : '')} aria-label="Actualiser les comptes" onClick={() => refresh()} disabled={busy}>
+          <button className={'icon-btn' + (busy && phaseOf(syncElapsed) !== 'none' ? ' spinning' : '')} aria-label="Actualiser les comptes" onClick={() => refresh()} disabled={busy}>
             <Icon name="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" size={20} />
           </button>
           <button className={'icon-btn' + (expiring.length ? ' badge-dot' : '')} aria-label="Banques reliées" onClick={() => setSheet({ type: 'banks' })}>

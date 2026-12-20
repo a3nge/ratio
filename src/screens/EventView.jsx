@@ -3,7 +3,7 @@ import { useStore, update } from '../lib/store.js';
 import { osmPlace } from '../lib/maps.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, hhmm, parseYmd, sameDay } from '../lib/dates.js';
-import { makeLookup, spanOf, isTripEvent, TRANSPORTS, legsOf, legsByDirection, minutesLabel } from '../lib/events.js';
+import { makeLookup, spanOf, isTripEvent, TRANSPORTS, legsOf, legsByDirection, minutesLabel, getTripAgendaColor } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { BackButton, Icon, Grain, Swatches } from '../components/ui.jsx';
 import { lazy, Suspense } from 'react';
@@ -147,8 +147,19 @@ export default function EventView({ id }) {
 
       {tripEvent && <p className="banner">Ce voyage s’affiche automatiquement dans l’agenda. Ses dates se modifient depuis le voyage.</p>}
       {tripEvent && trip && (
-        <section className="view-card">
-          <Swatches label="Couleur du voyage dans l’agenda" value={trip.color} onChange={(c) => update('trips', trip.id, { color: c })} />
+        <section className="view-card stack" style={{ gap: 8 }}>
+          <span className="field-label">Couleur dans l’agenda</span>
+          <div className="chips" role="radiogroup" aria-label="Catégorie dans l’agenda" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+            <button type="button" role="radio" aria-checked={!ev.category_id} aria-pressed={!ev.category_id} onClick={() => update('events', ev.id, { category_id: null })}>
+              <span className="dot" style={{ background: getTripAgendaColor(), width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />Voyages
+            </button>
+            {categories.filter((c) => !c.parent_id).flatMap((c) => [c, ...categories.filter((x) => x.parent_id === c.id)]).map((c) => (
+              <button key={c.id} type="button" role="radio" aria-checked={ev.category_id === c.id} aria-pressed={ev.category_id === c.id} onClick={() => update('events', ev.id, { category_id: c.id })}>
+                <span className="dot" style={{ background: c.color, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />{c.parent_id ? '· ' : ''}{c.name}
+              </button>
+            ))}
+          </div>
+          <span className="muted small">Indépendante de la couleur du voyage dans Voyages.</span>
         </section>
       )}
       {ev.alsoIn?.length > 0 && (

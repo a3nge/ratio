@@ -26,6 +26,12 @@ export function eventStart(e) {
 /** Événement qui représente un voyage (créé et mis à jour depuis le voyage) */
 export const isTripEvent = (e) => typeof e.external_uid === 'string' && e.external_uid.startsWith('trip:');
 
+/** Couleur des voyages dans l'agenda (sans catégorie) : indépendante de la couleur du voyage dans Voyages */
+export const TRIP_AGENDA_DEFAULT = '#FCCCDC';
+let tripAgendaColor = TRIP_AGENDA_DEFAULT;
+export const setTripAgendaColor = (c) => { tripAgendaColor = c || TRIP_AGENDA_DEFAULT; };
+export const getTripAgendaColor = () => tripAgendaColor;
+
 export function makeLookup(categories, calendars, trips = [], filter = null) {
   const cat = new Map(categories.map((c) => [c.id, c]));
   const cal = new Map(calendars.map((c) => [c.id, c]));
@@ -35,7 +41,7 @@ export function makeLookup(categories, calendars, trips = [], filter = null) {
     color(e) {
       // Un voyage prend la couleur de sa catégorie d'agenda si on lui en a donné une, sinon celle du voyage
       if (isTripEvent(e) && e.category_id && cat.get(e.category_id)) return cat.get(e.category_id).color;
-      if (isTripEvent(e) && trip.get(e.trip_id)) return trip.get(e.trip_id).color;
+      if (isTripEvent(e)) return tripAgendaColor;
       if (e.category_id && cat.get(e.category_id)) return cat.get(e.category_id).color;
       if (e.calendar_id && cal.get(e.calendar_id)) return cal.get(e.calendar_id).color;
       return NO_CATEGORY;
