@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from '../lib/store.js';
 import { money, bankCat, ymdOf, accountName } from '../lib/bank.js';
-import { PLAN_COLORS, OTHER_COLOR, lineStatus } from '../lib/monthPlan.js';
+import { PLAN_COLORS, OTHER_COLOR, lineStatus, dayBudget } from '../lib/monthPlan.js';
 import { assignTx, setLineDone } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
 import { href } from '../lib/router.js';
@@ -226,6 +226,97 @@ export function SortRow({ t, data, where, colors, onAssign, onConfirm }) {
   );
 }
 
+/* ---------- Rythme : dépenses de vie courante cumulées, face au plan ---------- */
+function PaceChart({ b, period }) {
+  const [hover, setHover] = useState(null);
+  const W = 320, H = 132, PL = 6, PR = 6, PT = 14, PB = 20;
+  const max = Math.max(b.planned, b.projected, b.cumul[b.cumul.length - 1] || 0, 1) * 1.08;
+  const x = (i) => PL + (i / Math.max(1, b.N - 1)) * (W - PL - PR);
+  const y = (v) => PT + (1 - v / max) * (H - PT - PB);
+  const plan = (i) => b.base * (i + 1);
+  const real = b.cumul.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const last = b.cumul.length - 1;
+  const dateOf = (i) => { const d = new Date(period.start + 'T12:00:00'); d.setDate(d.getDate() + i); return dayLabel(ymdOf(d)); };
+  const over = b.cumul[last] > plan(last) + 1;
+  const pick = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left) / r.width * W - PL) / (W - PL - PR) * (b.N - 1));
+    setHover(Math.max(0, Math.min(b.N - 1, i)));
+  };
+  const h = hover;
+  return (
+    <div className="pace-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Vie courante : ${eur(b.cumul[last] || 0)} dépensés, le plan en prévoyait ${eur(plan(last))} à ce jour`}
+        onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHover(null)}>
+        {[0.5, 1].map((f) => <line key={f} x1={PL} x2={W - PR} y1={y(b.planned * f)} y2={y(b.planned * f)} className="pc-grid" />)}
+        <line x1={x(0)} y1={y(b.base)} x2={x(b.N - 1)} y2={y(b.planned)} className="pc-plan" />
+        {last < b.N - 1 && <line x1={x(last)} y1={y(b.cumul[last] || 0)} x2={x(b.N - 1)} y2={y(b.projected)} className={'pc-proj' + (b.endLeft < 0 ? ' bad' : '')} />}
+        <path d={real} className={'pc-real' + (over ? ' over' : '')} />
+        <line x1={x(last)} x2={x(last)} y1={PT - 6} y2={H - PB} className="pc-today" />
+        <circle cx={x(last)} cy={y(b.cumul[last] || 0)} r="4" className={'pc-dot' + (over ? ' over' : '')} />
+        <text x={x(last)} y={H - 6} textAnchor={last > b.N * 0.8 ? 'end' : 'middle'} className="pc-label">aujourd’hui</text>
+        <text x={W - PR} y={y(b.planned) - 5} textAnchor="end" className="pc-label">plan {eur(b.planned)}</text>
+        {h != null && (
+          <g>
+            <line x1={x(h)} x2={x(h)} y1={PT} y2={H - PB} className="pc-cross" />
+            {h <= last && <circle cx={x(h)} cy={y(b.cumul[h])} r="3.5" className="pc-dot" />}
+          </g>
+        )}
+      </svg>
+      <div className="pc-legend small">
+        {h != null ? (
+          <span><b>{dateOf(h)}</b> · {h <= last ? `${eur(b.cumul[h])} dépensés` : 'à venir'} · plan {eur(plan(h))}</span>
+        ) : (
+          <>
+            <span><i className="sw real" />Dépensé</span>
+            <span><i className="sw plan" />Plan</span>
+            {last < b.N - 1 && <span><i className="sw proj" />À ce rythme</span>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Verdict du jour : combien dépenser aujourd'hui, et où j'en suis par rapport au plan */
+function TodayCard({ b, period }) {
+  const V = {
+    ok: { tone: 'ok', title: <>Tu peux dépenser jusqu’à <b>{eur(Math.max(0, b.todayLeft))}</b> aujourd’hui</>, icon: 'M5 12l5 5L20 7' },
+    careful: { tone: 'careful', title: <>Doucement : <b>{eur(Math.max(0, b.todayLeft))}</b> au plus aujourd’hui</>, icon: 'M12 8v5M12 16h.01' },
+    spent: { tone: 'stop', title: <>Budget du jour atteint (<b>{eur(b.spentToday)}</b> sur {eur(b.perDay)}) : évite d’autres dépenses aujourd’hui</>, icon: 'M6 6l12 12M18 6L6 18' },
+    stop: { tone: 'stop', title: <>Évite toute dépense : ton reste à vivre est épuisé</>, icon: 'M6 6l12 12M18 6L6 18' },
+  }[b.level];
+  const behind = -b.ahead;
+  const catchUp = b.D > 1 ? Math.max(0, b.available) / b.D : 0;
+  return (
+    <section className={'today-card ' + V.tone} aria-label="Budget du jour">
+      <div className="today-head">
+        <span className="today-ico" aria-hidden="true"><Icon name={V.icon} size={18} stroke={2.6} /></span>
+        <p className="today-title">{V.title}</p>
+      </div>
+      <div className="today-facts">
+        <div><span className="muted small">Dépensé aujourd’hui</span><b>{eur(b.spentToday)}</b></div>
+        <div><span className="muted small">Budget du jour</span><b>{eur(b.perDay)}</b></div>
+        <div><span className="muted small">Plan de base</span><b>{eur(b.base)} / jour</b></div>
+      </div>
+      <p className="today-pace small">
+        {Math.abs(b.ahead) < Math.max(5, b.base * 0.25)
+          ? <>Tu es <b>dans le rythme prévu</b>.</>
+          : b.ahead > 0
+            ? <>Tu as <b>{eur(b.ahead)} d’avance</b> sur ton plan : ce que tu n’as pas dépensé les jours passés est réparti sur les {b.D} jours qui restent.</>
+            : <>Tu as <b>{eur(behind)} de retard</b> sur ton plan. Pour te rattraper : <b>{eur(catchUp)} par jour</b> pendant les {b.D} derniers jours.</>}
+        {b.fromLife > 0.5 && <> Un bloc dépassé prend déjà {eur(b.fromLife)} sur ton reste à vivre.</>}
+      </p>
+      <PaceChart b={b} period={period} />
+      {b.idx < b.N - 1 && (
+        <p className={'small today-proj' + (b.endLeft < 0 ? ' bad' : '')}>
+          {b.endLeft >= 0 ? <>À ce rythme, il te restera environ <b>{eur(b.endLeft)}</b> le {dayLabel(period.end)}</> : <>À ce rythme, il manquera environ <b>{eur(-b.endLeft)}</b> le {dayLabel(period.end)}</>}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /* ---------- Tableau de bord du plan validé ---------- */
 export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAll }) {
   const { plan, period, actual, alerts, colors } = cur;
@@ -235,7 +326,8 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
   const today = ymdOf(new Date());
   const daysLeft = Math.max(1, Math.round((Date.parse(period.end) - Date.parse(today)) / 86400000) + 1);
   const life = alerts.life;
-  const perDay = Math.max(0, life.left) / daysLeft;
+  const budget = dayBudget(alerts, actual, period);
+  const perDay = budget.perDay; // même calcul que le budget du jour (dépenses du jour comprises)
   const lifeRatio = life.planned > 0 ? life.spent / life.planned : 0;
   const toSort = useMemo(() => [...actual.toSort].sort((a, b) => b.booking_date.localeCompare(a.booking_date)), [actual]);
   const confirm = (t) => { haptic(); const w = actual.where[t.id]; assignTx(plan, t, w?.block ? 'block:' + w.block : 'vie'); };
@@ -259,6 +351,8 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
           <span className={'pace-chip ' + life.tone}>{toneText}</span>
         </span>
       </section>
+
+      <TodayCard b={budget} period={period} />
 
       {alerts.over.length > 0 && (
         <div className="plan-alert" role="alert">

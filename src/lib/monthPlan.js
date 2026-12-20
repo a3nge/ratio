@@ -279,3 +279,42 @@ export function planAlerts(data, actual, now = new Date(), period) {
     income: { planned: totals.income, received: actual.received },
   };
 }
+
+/**
+ * Budget du jour (vie courante) : ce qu'on peut dépenser aujourd'hui pour tenir le plan, le rythme, la projection.
+ * Le reste à vivre disponible tient compte des dépassements de blocs qu'il faudra absorber.
+ */
+export function dayBudget(alerts, actual, period, now = new Date()) {
+  const DAY = 86400000;
+  const today = ymdOf(now);
+  const t0 = Date.parse(period.start + 'T12:00:00');
+  const N = Math.round((Date.parse(period.end + 'T12:00:00') - t0) / DAY) + 1;
+  const idx = Math.min(N - 1, Math.max(0, Math.round((Date.parse(today + 'T12:00:00') - t0) / DAY)));
+  const D = N - idx;                                              // jours restants, aujourd'hui compris
+  const planned = Math.max(0, alerts.life.planned);
+  const fromLife = alerts.concessions.find((c) => c.fromLife)?.amount || 0;
+  const available = alerts.life.left - fromLife;                  // ce qui reste vraiment pour la vie courante
+  const dayOf = (t) => (t.status === 'PDNG' ? today : t.booking_date);
+  const spentToday = actual.vie.txs.filter((t) => dayOf(t) === today).reduce((s, t) => s - Number(t.amount), 0);
+  const spentBefore = alerts.life.spent - spentToday;
+  const base = planned / N;                                       // ce que prévoyait le plan par jour
+  const startOfDay = available + spentToday;
+  const perDay = Math.max(0, startOfDay) / D;                     // budget par jour à partir d'aujourd'hui
+  const todayLeft = perDay - spentToday;
+  const expectedBefore = base * idx;
+  const ahead = expectedBefore - spentBefore;                     // > 0 : en avance (moins dépensé que prévu)
+  const elapsedDays = idx + 1;
+  const projected = (alerts.life.spent / elapsedDays) * N;        // à ce rythme, total de la période
+  const endLeft = planned - fromLife - projected;
+  const level = available <= 0 ? 'stop' : todayLeft <= 0.5 ? 'spent' : perDay < base * 0.75 ? 'careful' : 'ok';
+  // Cumul jour après jour (pour le graphique)
+  const byDay = new Array(N).fill(0);
+  for (const t of actual.vie.txs) {
+    const i = Math.round((Date.parse(dayOf(t) + 'T12:00:00') - t0) / DAY);
+    if (i >= 0 && i < N) byDay[i] -= Number(t.amount);
+  }
+  const cumul = [];
+  byDay.reduce((acc, v, i) => { const x = acc + v; if (i <= idx) cumul.push(Math.round(x * 100) / 100); return x; }, 0);
+  return { N, idx, D, planned, fromLife, available, spentToday, spentBefore, base, perDay, todayLeft, ahead, projected, endLeft, level, cumul };
+}
+
