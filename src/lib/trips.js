@@ -63,8 +63,9 @@ export async function syncTripEvent(trip, categoryId) {
 export function budgetLines(trip, bookings, expenses) {
   const fromBookings = bookings
     .filter((b) => b.trip_id === trip.id && b.amount != null)
-    .map((b) => ({ id: b.id, label: b.title, category: kindOf(b.kind).cat, amount: Number(b.amount), paid: b.paid, booking: true }));
-  const own = expenses.filter((x) => x.trip_id === trip.id).map((x) => ({ ...x, amount: Number(x.amount), booking: false }));
+    .map((b) => ({ id: b.id, label: b.title, category: kindOf(b.kind).cat, amount: Number(b.amount), paid: b.paid, booking: true, paid_by: b.paid_by, split: b.split }));
+  // Les remboursements entre voyageurs ne sont pas des dépenses du voyage (ils comptent seulement dans « qui doit quoi »)
+  const own = expenses.filter((x) => x.trip_id === trip.id && !x.is_transfer).map((x) => ({ ...x, amount: Number(x.amount), booking: false }));
   const lines = [...fromBookings, ...own];
   const planned = lines.reduce((s, l) => s + l.amount, 0);
   const paid = lines.filter((l) => l.paid).reduce((s, l) => s + l.amount, 0);
@@ -85,4 +86,69 @@ export function guessPackingGroup(text) {
   if (t.trim().length < 2) return null;
   for (const [group, words] of PACKING_GUESS) if (words.some((w) => t.includes(norm(w)))) return group;
   return null;
+}
+
+
+/* ---------- Répartition des dépenses entre voyageurs ---------- */
+const cents = (n) => Math.round(n * 100);
+/** Voyageurs : la personne qui a créé le voyage, les personnes invitées, puis les voyageurs sans compte */
+export function tripPeople(trip, shares = [], me) {
+  const owner = trip.user_id || me || 'moi';
+  return [
+    { id: owner, email: shares[0]?.owner_email },
+    ...shares.filter((x) => x.kind === 'trip' && x.trip_id === trip.id).map((x) => ({ id: x.user_id, email: x.email })),
+    ...(trip.travelers || []).map((t) => ({ id: t.id, name: t.name, color: t.color, guest: true })),
+  ].filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i);
+}
+/** Part de chacun dans une dépense : { id: montant } (au centime près, le reste va aux premiers) */
+export function shareOf(line, ids) {
+  const sp = line.split || {};
+  const who = (sp.ids?.length ? sp.ids.filter((id) => ids.includes(id)) : ids);
+  if (!who.length) return {};
+  const total = cents(Number(line.amount) || 0);
+  const out = {};
+  if (sp.mode === 'montants') {
+    who.forEach((id) => { out[id] = cents(Number(sp.values?.[id]) || 0); });
+  } else {
+    const w = who.map((id) => (sp.mode === 'parts' ? Math.max(0, Number(sp.values?.[id]) || 0) : 1));
+    const sum = w.reduce((a, b) => a + b, 0) || who.length;
+    let given = 0;
+    who.forEach((id, i) => { out[id] = Math.floor((total * (w[i] || (sum === who.length ? 1 : 0))) / sum); given += out[id]; });
+    for (let i = 0; given < total && i < who.length * 2; i++) { const id = who[i % who.length]; if ((w[i % who.length] || 0) > 0 || sp.mode !== 'parts') { out[id] += 1; given += 1; } }
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v / 100]));
+}
+/**
+ * Qui a payé quoi, qui a consommé quoi, et les remboursements les moins nombreux pour être quittes.
+ * Seules les dépenses déjà payées comptent ; sans « payé par », c'est la personne qui a créé le voyage.
+ */
+export function settle(lines, transfers, people) {
+  const ids = people.map((p) => p.id);
+  // paid / owed : tout compris (remboursements inclus) pour l'équilibre ; spent / share : seulement les dépenses du voyage
+  const by = Object.fromEntries(ids.map((id) => [id, { paid: 0, owed: 0, spent: 0, share: 0, net: 0, byCat: {} }]));
+  for (const l of [...lines, ...transfers]) {
+    if (!l.paid && !l.is_transfer) continue;
+    const payer = ids.includes(l.paid_by) ? l.paid_by : ids[0];
+    by[payer].paid += cents(Number(l.amount) || 0);
+    if (!l.is_transfer) by[payer].spent += cents(Number(l.amount) || 0);
+    for (const [id, v] of Object.entries(shareOf(l, ids))) {
+      by[id].owed += cents(v);
+      if (!l.is_transfer) { by[id].share += cents(v); by[id].byCat[l.category] = (by[id].byCat[l.category] || 0) + v; }
+    }
+  }
+  ids.forEach((id) => { by[id].net = by[id].paid - by[id].owed; });
+  // Remboursements : à chaque fois, la personne qui doit le plus rembourse celle à qui l'on doit le plus
+  const debt = ids.map((id) => ({ id, v: -by[id].net })).filter((x) => x.v > 0);
+  const cred = ids.map((id) => ({ id, v: by[id].net })).filter((x) => x.v > 0);
+  const moves = [];
+  while (debt.length && cred.length) {
+    debt.sort((a, b) => b.v - a.v); cred.sort((a, b) => b.v - a.v);
+    const d = debt[0], c = cred[0], v = Math.min(d.v, c.v);
+    if (v > 0) moves.push({ from: d.id, to: c.id, amount: v / 100 });
+    d.v -= v; c.v -= v;
+    if (d.v <= 0) debt.shift();
+    if (c.v <= 0) cred.shift();
+  }
+  for (const id of ids) { const x = by[id]; by[id] = { paid: x.paid / 100, owed: x.owed / 100, spent: x.spent / 100, share: x.share / 100, net: x.net / 100, byCat: x.byCat }; }
+  return { by, moves };
 }

@@ -1,6 +1,7 @@
 /* Ratio — Journée : la frise des tâches du jour, avec l'heure qui avance. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { osmPlace } from '../lib/maps.js';
+import PlaceInput from '../components/PlaceInput.jsx';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
@@ -92,7 +93,7 @@ function Meta({ t, people, lists }) {
       {subs.length > 0 && <span className="tl-chip"><Icon name="M4 12l4 4 8-8" size={12} stroke={2.4} />{subs.filter((s) => s.done).length}/{subs.length}</span>}
       {who.length > 0 && <span className="tl-people">{who.map((p) => <Avatar key={p.id} person={p} size={18} />)}</span>}
       {t.price != null && <span className="tl-chip">{euro(t.price)}</span>}
-      {t.place && <span className="tl-chip ellipsis"><Icon name="pin" size={11} />{t.place}</span>}
+      {t.place && <a className="tl-chip ellipsis tl-place" href={osmPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`${t.place}, ouvrir dans OpenStreetMap`}><Icon name="pin" size={11} />{t.place}</a>}
       {list && <span className="tl-chip ellipsis"><Icon name="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" size={11} />{list.name}</span>}
     </span>
   );
@@ -329,8 +330,8 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
         {(t.place || t.price != null || list || ev) && (
           <div className="card-rows">
             {t.place && (
-              <a className="item-row" href={osmPlace(t.place)} target="_blank" rel="noreferrer">
-                <Icon name="pin" size={18} /><span className="grow">{t.place}</span><Icon name="right" size={16} />
+              <a className="item-row" href={osmPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noreferrer">
+                <Icon name="pin" size={18} /><span className="grow">{t.place}<span className="muted small" style={{ display: 'block' }}>Ouvrir dans OpenStreetMap</span></span><Icon name="right" size={16} />
               </a>
             )}
             {t.price != null && <div className="item-row"><Icon name="M15 6.5A5.5 5.5 0 1 0 15 17.5M4 10.5h8M4 13.5h8" size={18} /><span className="grow">Coût</span><b>{euro(t.price)}</b></div>}
@@ -372,6 +373,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   const [picker, setPicker] = useState(null);
   const [newPerson, setNewPerson] = useState(null);
   const backlogOk = useStore((s) => s.dayBacklogAvailable);
+  const placeOk = useStore((s) => s.tripSplitAvailable);   // colonnes place_lat / place_lon (025)
   // Quand : un jour précis, cette semaine (sans jour) ou plus tard
   const [when, setWhen] = useState(() => (f0(task, initial).date === null ? (f0(task, initial).backlog_week ? 'semaine' : 'plus-tard') : 'jour'));
   const set = (p) => setF((x) => ({ ...x, ...p }));
@@ -388,7 +390,8 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
     const row = {
       date: dated ? (f.date || date) : null, start: dated ? f.start || null : null,
       ...(backlogOk ? { backlog_week: when === 'semaine' ? mondayIso(f.backlog_week || f.date || date) : null } : {}), duration: Math.max(5, Number(f.duration) || 30), title, color: f.color, texture: f.texture, icon: f.icon,
-      notes: f.notes?.trim() || null, price, place: f.place?.trim() || null, list_id: f.list_id || null, event_id: f.event_id || null,
+      notes: f.notes?.trim() || null, price, place: f.place?.trim() || null,
+      ...(placeOk ? { place_lat: f.place?.trim() ? f.place_lat ?? null : null, place_lon: f.place?.trim() ? f.place_lon ?? null : null } : {}), list_id: f.list_id || null, event_id: f.event_id || null,
       people: f.people, subtasks: f.subtasks.filter((s) => s.title.trim()).map((s) => ({ ...s, title: s.title.trim() })),
     };
     haptic();
@@ -524,8 +527,13 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           </button>
         </section>
 
+        {/* Lieu : recherche OpenStreetMap (ou texte libre) */}
+        <div className="card-rows">
+          <PlaceInput label="Lieu" value={f.place ? { label: f.place, name: f.place.split(',')[0], lat: f.place_lat ?? null, lon: f.place_lon ?? null } : null} allowFreeText
+            placeholder="Adresse, magasin, parc…" onPick={(p) => set({ place: p.label, place_lat: p.lat ?? null, place_lon: p.lon ?? null })} onClear={() => set({ place: '', place_lat: null, place_lon: null })} />
+        </div>
+        {f.place && <a className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} href={osmPlace(f.place, f.place_lat, f.place_lon)} target="_blank" rel="noopener">Voir sur OpenStreetMap</a>}
         <div className="field-pair">
-          <label className="field grow"><span className="field-label">Lieu</span><input className="input" value={f.place || ''} onChange={(e) => set({ place: e.target.value })} placeholder="Adresse, magasin…" aria-label="Lieu" enterKeyHint="done" /></label>
           <label className="field price-field"><span className="field-label">Prix</span><span className="price-input"><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" /><span aria-hidden="true">€</span></span></label>
         </div>
         <div className="card-rows">

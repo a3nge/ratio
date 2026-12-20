@@ -8,7 +8,8 @@ import LegsEditor, { legToForm, legFromForm, legsError } from '../components/Leg
 import PlaceInput from '../components/PlaceInput.jsx';
 import LazyMap from '../components/LazyMap.jsx';
 import { useStore, insert, insertMany, update, remove, removeWhere, toast, getState, shareItem, unshareItem } from '../lib/store.js';
-import { ShareSheet, Faces, PEOPLE_ICON } from '../components/People.jsx';
+import { ShareSheet, Faces, Face, PEOPLE_ICON } from '../components/People.jsx';
+import { useTripPeople, SplitFields, TravelersSheet, Balance } from '../components/TripSplit.jsx';
 import { go, href } from '../lib/router.js';
 import { ymd, parseYmd, hhmm, cap, longDay, shortDay } from '../lib/dates.js';
 import { inkFor, readableOnDark } from '../lib/colors.js';
@@ -20,7 +21,31 @@ import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 const TABS = ['Programme', 'Réservations', 'Budget', 'Valise'];
 
 /* ---------- Programme ---------- */
+/** Ajouter une activité pour un jour, sans heure ni durée */
+function DayActivityAdd({ trip, day }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const splitOk = useStore((s) => s.tripSplitAvailable);
+  async function add(e) {
+    e.preventDefault();
+    const t = title.trim();
+    if (!t) return;
+    haptic();
+    await insert('events', { title: t, all_day: true, start_date: day, end_date: day, starts_at: null, ends_at: null, trip_id: trip.id, category_id: null, countdown: false, ...(splitOk ? { show_in_agenda: true } : {}) });
+    setTitle('');
+  }
+  if (!open) return <button className="link day-act-btn" onClick={() => setOpen(true)}>+ Activité dans la journée</button>;
+  return (
+    <form className="mm-add day-act-form" onSubmit={add}>
+      <Icon name="plus" size={18} stroke={2} />
+      <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Musée, marché, plage… (sans heure)" aria-label="Activité dans la journée" autoFocus enterKeyHint="done" onBlur={() => !title.trim() && setOpen(false)} />
+      {title.trim() && <button className="btn sm primary">Ajouter</button>}
+    </form>
+  );
+}
+
 function Programme({ trip, onTab }) {
+  const splitOk = useStore((s) => s.tripSplitAvailable);
   const events = useStore((s) => s.events);
   const bookings = useStore((s) => s.bookings);
   const categories = useStore((s) => s.categories);
@@ -53,14 +78,23 @@ function Programme({ trip, onTab }) {
             </div>
             {[...list.map((e) => ({ e, at: e.all_day ? '' : e.starts_at })), ...rides.filter((r) => r.day === key).map((r) => ({ r, at: r.at }))]
               .sort((x, y) => String(x.at).localeCompare(String(y.at))).map(({ e, r }) => (e ? (
-              <a key={e.id} className="event-row" href={href('/evenement/' + e.id)}>
-                <span className="time">{e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
-                <span className="dot" style={{ background: lookup.color(e) }} />
-                <span className="grow">
-                  <span className="title" style={{ display: 'block' }}>{e.title}</span>
-                  <span className="meta">{[transportSummary(e) || null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}</span>
-                </span>
-              </a>
+              <div key={e.id} className={'prog-row' + (e.show_in_agenda === false ? ' off-agenda' : '')}>
+                <a className="event-row" href={href('/evenement/' + e.id)}>
+                  <span className="time">{e.all_day ? 'Dans la journée' : hhmm(new Date(e.starts_at))}</span>
+                  <span className="dot" style={{ background: lookup.color(e) }} />
+                  <span className="grow">
+                    <span className="title" style={{ display: 'block' }}>{e.title}</span>
+                    <span className="meta">{[transportSummary(e) || null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}{e.show_in_agenda === false ? ' · pas dans l’agenda' : ''}</span>
+                  </span>
+                </a>
+                {splitOk && (
+                  <button className="agenda-toggle" aria-pressed={e.show_in_agenda !== false}
+                    aria-label={e.show_in_agenda === false ? `Afficher « ${e.title} » dans l’agenda` : `Ne plus afficher « ${e.title} » dans l’agenda`}
+                    onClick={() => { haptic(); update('events', e.id, { show_in_agenda: e.show_in_agenda === false }); }}>
+                    <Icon name={e.show_in_agenda === false ? 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4M4 21L20 4' : 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4'} size={18} />
+                  </button>
+                )}
+              </div>
             ) : (
               <button key={r.key} className="event-row" onClick={() => onTab(1)} style={{ width: '100%', border: 'none', textAlign: 'left' }}>
                 <span className="time">{hhmm(new Date(r.at))}</span>
@@ -72,6 +106,7 @@ function Programme({ trip, onTab }) {
               </button>
             )))}
             {!list.length && !rides.some((r) => r.day === key) && <p className="muted small" style={{ margin: 0 }}>Rien de prévu ce jour-là.</p>}
+            <DayActivityAdd trip={trip} day={key} />
           </div>
         );
       })}
@@ -102,6 +137,9 @@ function autoTitle(legs) {
 }
 
 function BookingForm({ trip, booking, onDone }) {
+  const people = useTripPeople(trip);
+  const splitOk = useStore((s) => s.tripSplitAvailable);
+  const [who, setWho] = useState({ paid_by: booking?.paid_by || null, split: booking?.split || null });
   const startKind = booking ? (LEGACY_MODE[booking.kind] ? 'transport' : booking.kind) : 'transport';
   const [f, setF] = useState(() => ({
     kind: startKind, title: booking?.title || '', date: booking?.date || trip.start_date, time: booking?.time || '',
@@ -120,6 +158,7 @@ function BookingForm({ trip, booking, onDone }) {
       kind: f.kind, details: f.details.trim() || null,
       reference: f.reference.trim() || null, status: f.status, deadline: f.status === 'a_reserver' && f.deadline ? f.deadline : null,
       amount: f.amount === '' ? null : Number(f.amount), paid: f.paid,
+      ...(splitOk && people.length > 1 ? { paid_by: who.paid_by || people.find((p) => p.me)?.id || people[0].id, split: who.split } : {}),
     };
     if (k.legs) {
       const err = legsError(f.legs);
@@ -198,6 +237,7 @@ function BookingForm({ trip, booking, onDone }) {
       <label className="field"><span className="field-label">Montant en € (facultatif, compté dans le budget)</span>
         <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
       {f.amount !== '' && <Toggle label="Déjà payé" checked={f.paid} onChange={(v) => set({ paid: v })} />}
+      {f.amount !== '' && splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={f.amount} onChange={setWho} />}
       <button className="btn primary block">Enregistrer</button>
       <div className="between">
         <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
@@ -293,6 +333,9 @@ function Bookings({ trip }) {
 
 /* ---------- Budget ---------- */
 function ExpenseForm({ trip, expense, onDone }) {
+  const people = useTripPeople(trip);
+  const splitOk = useStore((s) => s.tripSplitAvailable);
+  const [who, setWho] = useState({ paid_by: expense?.paid_by || null, split: expense?.split || null });
   const [label, setLabel] = useState(expense?.label || '');
   const [category, setCategory] = useState(expense?.category || 'repas');
   const [amount, setAmount] = useState(expense?.amount ?? '');
@@ -300,7 +343,7 @@ function ExpenseForm({ trip, expense, onDone }) {
   async function save(e) {
     e.preventDefault();
     if (!label.trim() || amount === '') { toast('Indique un libellé et un montant.'); return; }
-    const row = { label: label.trim(), category, amount: Number(amount), paid };
+    const row = { label: label.trim(), category, amount: Number(amount), paid, ...(splitOk && people.length > 1 ? { paid_by: who.paid_by || people.find((p) => p.me)?.id || people[0].id, split: who.split } : {}) };
     if (expense) await update('expenses', expense.id, row);
     else await insert('expenses', { ...row, trip_id: trip.id });
     onDone();
@@ -319,6 +362,7 @@ function ExpenseForm({ trip, expense, onDone }) {
           <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       </div>
       <Toggle label="Déjà payé" checked={paid} onChange={setPaid} />
+      {splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={amount} onChange={setWho} />}
       <button className="btn primary block">Enregistrer</button>
       <div className="between">
         <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
@@ -331,6 +375,9 @@ function ExpenseForm({ trip, expense, onDone }) {
 function Budget({ trip, onTab }) {
   const bookings = useStore((s) => s.bookings);
   const expenses = useStore((s) => s.expenses);
+  const splitOk = useStore((s) => s.tripSplitAvailable);
+  const people = useTripPeople(trip);
+  const [travelers, setTravelers] = useState(false);
   const [editing, setEditing] = useState(null);
   const { lines, planned, paid, byCat } = budgetLines(trip, bookings, expenses);
   const budget = trip.budget != null ? Number(trip.budget) : null;
@@ -373,6 +420,15 @@ function Budget({ trip, onTab }) {
         </div>
       )}
 
+      {splitOk && (people.length > 1
+        ? <Balance trip={trip} lines={lines} people={people} onTravelers={() => setTravelers(true)} />
+        : <button className="card row" style={{ gap: 10, padding: 14, width: '100%', textAlign: 'left', color: 'var(--text)' }} onClick={() => setTravelers(true)}>
+            <Icon name={PEOPLE_ICON} size={20} />
+            <span className="grow"><b style={{ display: 'block' }}>Partager les frais</b><span className="muted small">Ajoute des voyageurs (ou invite quelqu’un) pour noter qui paie quoi et savoir qui doit combien.</span></span>
+            <Icon name="right" size={16} />
+          </button>)}
+      {travelers && <TravelersSheet trip={trip} people={people} onClose={() => setTravelers(false)} />}
+
       <div className="between">
         <h2>Dépenses</h2>
         <button className="icon-btn primary" aria-label="Ajouter une dépense" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2} /></button>
@@ -387,6 +443,7 @@ function Budget({ trip, onTab }) {
                 style={{ width: '100%', border: 'none', background: 'transparent', padding: 0, textAlign: 'left', minHeight: 52 }}>
                 <span aria-hidden="true" className="dot" style={{ width: 8, height: 8, background: catOf(l.category).color }} />
                 <span className="grow"><span style={{ display: 'block', fontSize: 14 }}>{l.label}</span>{l.booking && <span className="muted small">Réservation</span>}</span>
+                {splitOk && people.length > 1 && l.paid && (() => { const p = people.find((x) => x.id === l.paid_by) || people[0]; return <span className="row" style={{ gap: 4 }} title={`Payé par ${p.short}`}><Face person={p} size={18} /></span>; })()}
                 <span className="small" style={{ color: l.paid ? '#A9C878' : 'var(--muted)' }}>{l.paid ? 'Payé' : 'Prévu'}</span>
                 <b style={{ width: 70, textAlign: 'right', fontSize: 14 }}>{eur(l.amount)}</b>
               </button>
@@ -399,7 +456,7 @@ function Budget({ trip, onTab }) {
 }
 
 /* ---------- Valise : même système de groupes que les listes ---------- */
-function PackingSheet({ trip, item, groups, lastGroup, onClose }) {
+function PackingSheet({ trip, item, groups, lastGroup, bag, onClose }) {
   const [text, setText] = useState(item?.text || '');
   const [section, setSection] = useState(item ? item.section || '' : lastGroup || '');
   const [manual, setManual] = useState(!!item);
@@ -421,7 +478,7 @@ function PackingSheet({ trip, item, groups, lastGroup, onClose }) {
       return;
     }
     const all = getState().packing.filter((i) => i.trip_id === trip.id);
-    await insert('packing', { trip_id: trip.id, text: text.trim(), section: section || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 });
+    await insert('packing', { trip_id: trip.id, text: text.trim(), section: section || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1, ...(bag ? { owner: bag } : {}) });
     haptic();
     setAdded((n) => n + 1);
     setText('');
@@ -451,7 +508,13 @@ function PackingSheet({ trip, item, groups, lastGroup, onClose }) {
 }
 
 function Packing({ trip }) {
-  const all = useStore((s) => s.packing);
+  const splitOk = useStore((s) => s.tripSplitAvailable);
+  const people = useTripPeople(trip);
+  const bags = splitOk && people.length > 1;
+  // Valise affichée : la commune (null) ou celle d'une personne ; la sienne par défaut
+  const [bag, setBag] = useState(() => (bags ? people.find((p) => p.me)?.id ?? null : null));
+  const everything = useStore((s) => s.packing);
+  const all = bags ? everything.filter((i) => (i.owner || null) === bag) : everything;
   const [sheet, setSheet] = useState(null); // 'new', un id, ou null
   const [templates, setTemplates] = useState(false);
   const [hideDone, setHideDone] = useState(false);
@@ -476,13 +539,26 @@ function Packing({ trip }) {
     const have = new Set(items.map((i) => i.text.toLowerCase()));
     const fresh = t.items.filter(([x]) => !have.has(x.toLowerCase()));
     const p = Math.max(0, ...items.map((i) => i.position)) + 1;
-    if (fresh.length) await insertMany('packing', fresh.map(([x, s], k) => ({ trip_id: trip.id, text: x, section: s, done: false, position: p + k })));
+    if (fresh.length) await insertMany('packing', fresh.map(([x, s], k) => ({ trip_id: trip.id, text: x, section: s, done: false, position: p + k, ...(bags && bag ? { owner: bag } : {}) })));
     toast(fresh.length ? `${fresh.length} objet${fresh.length > 1 ? 's' : ''} ajouté${fresh.length > 1 ? 's' : ''}.` : 'Tout y est déjà.');
     setTemplates(false);
   }
 
+  const bagCount = (id) => everything.filter((i) => i.trip_id === trip.id && (i.owner || null) === id && !i.done).length;
   return (
     <section className="stack" style={{ gap: 12 }}>
+      {bags && (
+        <div className="chips bag-tabs" role="tablist" aria-label="Valises">
+          {[{ id: null, short: 'Commune' }, ...people].map((p) => (
+            <button key={p.id || 'commune'} role="tab" aria-selected={bag === p.id} aria-pressed={bag === p.id} onClick={() => { haptic(); setBag(p.id); }}>
+              {p.id ? <Face person={p} size={20} /> : <Icon name="M4 8h16v12H4zM9 8V5h6v3" size={16} />}
+              {p.id ? (p.me ? 'Ma valise' : p.short) : 'Commune'}
+              {bagCount(p.id) > 0 && <span className="bag-count">{bagCount(p.id)}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {bags && <p className="muted small" style={{ margin: '-4px 0 0' }}>{bag === null ? 'Ce qu’on emporte pour tout le monde : tente, trousse de secours, chargeurs…' : 'Chacun sa valise : ce qui est ici ne se mélange pas avec celle des autres.'}</p>}
       <div className="row" style={{ gap: 10 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{done} / {items.length} prêts</span>
         <span className="grow" style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
@@ -505,7 +581,7 @@ function Packing({ trip }) {
           <button className="btn" style={{ height: 36, fontSize: 13 }} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
             {hideDone ? `Afficher les objets prêts (${done})` : 'Masquer les objets prêts'}
           </button>
-          <button className="link" style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Retirer les ${done} objets cochés de la valise ?`) && removeWhere('packing', (i) => i.trip_id === trip.id && i.done)}>Retirer les cochés</button>
+          <button className="link" style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Retirer les ${done} objets cochés de la valise ?`) && removeWhere('packing', (i) => i.trip_id === trip.id && i.done && (!bags || (i.owner || null) === bag))}>Retirer les cochés</button>
         </div>
       )}
       {sections.map((s) => {
@@ -543,7 +619,7 @@ function Packing({ trip }) {
         </button>
       )}
       {items.length > 1 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un objet pour le modifier ou changer son groupe, fais-le glisser par ≡ pour le déplacer.</p>}
-      {sheet && <PackingSheet key={sheet} trip={trip} item={editing} groups={groups} lastGroup={items.at(-1)?.section} onClose={() => setSheet(null)} />}
+      {sheet && <PackingSheet key={sheet} trip={trip} item={editing} groups={groups} lastGroup={items.at(-1)?.section} bag={bags ? bag : null} onClose={() => setSheet(null)} />}
     </section>
   );
 }

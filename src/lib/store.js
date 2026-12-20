@@ -267,7 +267,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true });
     remapNuancier();
     return;
   }
@@ -291,6 +291,7 @@ export async function loadAll() {
     // Activités sans jour de la Journée (023_journee_a_caser.sql)
     patch.mealExtrasAvailable = !(await supabase.from('meals').select('servings,category').limit(1)).error;
     patch.dayCategoriesAvailable = patch.dayAvailable && !(await supabase.from('day_presets').select('kind,parent_id').limit(1)).error;
+    patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;
     patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;
     const members = await fetchMembers();
     patch.list_members = members || [];

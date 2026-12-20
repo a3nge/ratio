@@ -54,6 +54,7 @@ export function makeLookup(categories, calendars, trips = [], filter = null) {
     },
     visible(e) {
       if (e.calendar_id && cal.get(e.calendar_id)?.visible === false) return false;
+      if (e.show_in_agenda === false) return false;   // activité de voyage masquée de l'agenda
       return !filter || filter.size === 0 || filterKeys(e, cat).some((k) => filter.has(k));
     },
   };
