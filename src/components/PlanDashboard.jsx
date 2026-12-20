@@ -317,6 +317,72 @@ function TodayCard({ b, period }) {
   );
 }
 
+/** Et si je ne dépense rien d'ici là ? Budget de demain, ou d'un jour choisi */
+const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdOf(d); };
+function AheadCard({ b, period }) {
+  const today = ymdOf(new Date());
+  const tomorrow = addDaysIso(today, 1);
+  const [target, setTarget] = useState(() => { try { const v = localStorage.getItem('ratio-jour-cible'); return v && v > today && v <= period.end ? v : tomorrow; } catch { return tomorrow; } });
+  const choose = (v) => { setTarget(v); try { localStorage.setItem('ratio-jour-cible', v); } catch { /* rien */ } };
+  const left = Math.max(0, b.available);                     // ce qui reste, dépenses d'aujourd'hui déduites
+  const DAY = 86400000;
+  const daysUntil = Math.round((Date.parse(target + 'T12:00:00') - Date.parse(today + 'T12:00:00')) / DAY);
+  const fromTarget = b.D - daysUntil;                         // jours de la période à partir du jour choisi (compris)
+  const lastDay = b.D <= 1;
+  const valid = !lastDay && target > today && target <= period.end;
+  const even = valid ? left / fromTarget : 0;                 // réparti à parts égales à partir de ce jour
+  const lump = valid ? Math.max(0, left - b.base * (fromTarget - 1)) : 0; // en une fois, puis le plan de base
+  const isTomorrow = target === tomorrow;
+  const nothing = b.spentToday > 0.5 ? 'plus rien aujourd’hui' : 'rien aujourd’hui';
+  const sat = (() => { const d = new Date(today + 'T12:00:00'); const k = (6 - d.getDay() + 7) % 7 || 7; return addDaysIso(today, k); })();
+  const options = [
+    { v: tomorrow, l: 'Demain' },
+    { v: addDaysIso(today, 2), l: 'Après-demain' },
+    { v: sat, l: 'Samedi' },
+  ].filter((o, i, a) => o.v <= period.end && a.findIndex((x) => x.v === o.v) === i);
+  if (lastDay) {
+    return (
+      <section className="today-card ahead-card" aria-label="Si tu ne dépenses rien">
+        <p className="today-title">C’est le dernier jour de la période : il reste <b>{eur(left)}</b> pour aujourd’hui.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="today-card ahead-card" aria-label="Si tu ne dépenses rien d’ici là">
+      <div className="today-head">
+        <span className="today-ico" aria-hidden="true"><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={18} stroke={2.4} /></span>
+        <p className="today-title">
+          {isTomorrow
+            ? <>Si tu ne dépenses {nothing}, tu pourras dépenser <b>{eur(even)}</b> demain</>
+            : <>Si tu ne dépenses rien avant le {dayLabel(target)}, tu pourras dépenser <b>{eur(even)}</b> ce jour-là</>}
+        </p>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        {b.perDay > 0 && even > b.perDay + 0.5 ? <>Soit {eur(even - b.perDay)} de plus qu’aujourd’hui, </> : null}
+        puis autant chaque jour jusqu’au {dayLabel(period.end)}
+      </p>
+      {fromTarget > 1 && lump > even + 0.5 && (
+        <div className="ahead-lump">
+          <span className="muted small">Ou en une seule fois ce jour-là</span>
+          <b>{eur(lump)}</b>
+          <span className="muted small">en gardant ensuite ton plan de base ({eur(b.base)} / jour)</span>
+        </div>
+      )}
+      <div className="stack" style={{ gap: 6 }}>
+        <span className="field-label">Je ne prévois rien avant…</span>
+        <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+          {options.map((o) => <button key={o.v} aria-pressed={target === o.v} onClick={() => choose(o.v)}>{o.l}</button>)}
+          <label className="date-chip" aria-pressed={!options.some((o) => o.v === target)}>
+            <Icon name="calendar" size={14} />
+            {options.some((o) => o.v === target) ? 'Autre jour' : dayLabel(target)}
+            <input type="date" min={tomorrow} max={period.end} value={target} onChange={(e) => e.target.value && choose(e.target.value)} aria-label="Choisir le jour" />
+          </label>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Tableau de bord du plan validé ---------- */
 export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAll }) {
   const { plan, period, actual, alerts, colors } = cur;
@@ -352,7 +418,10 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
         </span>
       </section>
 
-      <TodayCard b={budget} period={period} />
+      <div className="today-row">
+        <TodayCard b={budget} period={period} />
+        <AheadCard b={budget} period={period} />
+      </div>
 
       {alerts.over.length > 0 && (
         <div className="plan-alert" role="alert">

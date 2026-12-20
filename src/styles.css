@@ -1255,3 +1255,17 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; d
 .pc-legend .sw { width: 16px; height: 0; border-top: 2.5px solid var(--text); }
 .pc-legend .sw.plan { border-top: 2px dashed #8C8580; }
 .pc-legend .sw.proj { border-top: 2px dotted var(--text); }
+/* Budget du jour + « si tu ne dépenses rien » : côte à côte, ou à faire défiler sur téléphone */
+.today-row { display: grid; grid-auto-flow: column; grid-auto-columns: 88%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad) 4px; scrollbar-width: none; align-items: start; }
+.today-row::-webkit-scrollbar { display: none; }
+.today-row > * { scroll-snap-align: center; }
+@media (min-width: 760px) { .today-row { grid-auto-flow: row; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); overflow: visible; margin: 0; padding: 0; } }
+.ahead-card { --tone: #7EC4EE; }
+.ahead-lump { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.ahead-lump b { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--tone); }
+.date-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.date-chip input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.chips .date-chip { flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500; color: var(--text); }
+.chips .date-chip[aria-pressed="true"] { background: var(--text); color: var(--ink); border-color: transparent; font-weight: 600; }
+.today-card .chips button { background: var(--surface-2); }
+.today-card .chips button[aria-pressed="true"] { background: var(--text); }
