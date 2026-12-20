@@ -6,6 +6,7 @@ import { inkFor } from '../lib/colors.js';
 import { syncTripEvent, eur } from '../lib/trips.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
+import { PEOPLE_ICON } from '../components/People.jsx';
 
 export function dateRange(trip) {
   const a = parseYmd(trip.start_date), b = parseYmd(trip.end_date);
@@ -31,6 +32,11 @@ export function TripForm({ trip, onDone }) {
   const [end, setEnd] = useState(trip?.end_date || today);
   const [budget, setBudget] = useState(trip?.budget ?? '');
   const [color, setColor] = useState(trip?.color || '#FCCCDC');
+  const categories = useStore((s) => s.categories);
+  const span = useStore((s) => (trip ? s.events.find((e) => e.external_uid === 'trip:' + trip.id) : null));
+  const [cat, setCat] = useState(span?.category_id || null);
+  const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position);
+  const subsOf = (id) => categories.filter((c) => c.parent_id === id).sort((a, b) => a.position - b.position);
 
   async function save(e) {
     e.preventDefault();
@@ -42,7 +48,7 @@ export function TripForm({ trip, onDone }) {
     let saved;
     if (trip) { await update('trips', trip.id, row); saved = { ...trip, ...row }; }
     else saved = await insert('trips', row);
-    await syncTripEvent(saved);
+    await syncTripEvent(saved, cat);
     onDone(saved);
   }
 
@@ -63,7 +69,24 @@ export function TripForm({ trip, onDone }) {
       </div>
       <label className="field"><span className="field-label">Budget total en € (facultatif)</span>
         <input className="input" type="number" inputMode="decimal" min="0" step="1" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
-      <Swatches value={color} onChange={setColor} />
+      <div className="field">
+        <span className="field-label">Couleur du voyage (page Voyages)</span>
+        <Swatches value={color} onChange={setColor} />
+      </div>
+      <div className="field">
+        <span className="field-label">Dans l’agenda</span>
+        <div className="chips" role="radiogroup" aria-label="Catégorie dans l’agenda" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+          <button type="button" role="radio" aria-checked={!cat} aria-pressed={!cat} onClick={() => setCat(null)}>
+            <span className="dot" style={{ background: color, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />Couleur du voyage
+          </button>
+          {tops.flatMap((c) => [c, ...subsOf(c.id)]).map((c) => (
+            <button key={c.id} type="button" role="radio" aria-checked={cat === c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
+              <span className="dot" style={{ background: c.color, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />{c.parent_id ? '· ' : ''}{c.name}
+            </button>
+          ))}
+        </div>
+        <span className="muted small">Le voyage prend la couleur de cette catégorie dans l’agenda, sans changer sa couleur ici.</span>
+      </div>
       <button className="btn primary block">{trip ? 'Enregistrer' : 'Créer le voyage'}</button>
       <button type="button" className="link" style={{ color: 'var(--muted)', alignSelf: 'flex-start' }} onClick={() => onDone(null)}>Annuler</button>
     </form>
@@ -72,6 +95,8 @@ export function TripForm({ trip, onDone }) {
 
 export default function Trips() {
   const trips = useStore((s) => s.trips);
+  const me = useStore((s) => s.session?.user?.id);
+  const shares = useStore((s) => s.shares);
   const [creating, setCreating] = useState(false);
   const today = ymd(new Date());
   const upcoming = trips.filter((t) => t.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -84,7 +109,8 @@ export default function Trips() {
         style={{ display: 'block', borderRadius: 24, padding: '16px 18px', background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink }}>
         <Grain />
         <span className="between" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-          <span>{dateRange(t)}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{dateRange(t)}
+            {((me && t.user_id && t.user_id !== me) || shares.some((x) => x.kind === 'trip' && x.trip_id === t.id)) && <><Icon name={PEOPLE_ICON} size={14} stroke={2.2} /><span className="sr-only">partagé</span></>}</span>
           <span className="pill" style={{ background: 'rgba(20,18,19,0.14)', color: ink, fontSize: 12 }}>{countdownLabel(t)}</span>
         </span>
         <span style={{ display: 'block', fontFamily: 'var(--display)', fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.05, marginTop: 18 }}>{t.name}</span>

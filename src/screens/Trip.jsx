@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
+import { osmRoute } from '../lib/maps.js';
 import { GroupPicker } from '../components/ListParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { haptic } from '../lib/haptics.js';
 import LegsEditor, { legToForm, legFromForm, legsError } from '../components/LegsEditor.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import LazyMap from '../components/LazyMap.jsx';
-import { useStore, insert, insertMany, update, remove, removeWhere, toast, getState } from '../lib/store.js';
+import { useStore, insert, insertMany, update, remove, removeWhere, toast, getState, shareItem, unshareItem } from '../lib/store.js';
+import { ShareSheet, Faces, PEOPLE_ICON } from '../components/People.jsx';
 import { go, href } from '../lib/router.js';
 import { ymd, parseYmd, hhmm, cap, longDay, shortDay } from '../lib/dates.js';
-import { inkFor } from '../lib/colors.js';
+import { inkFor, readableOnDark } from '../lib/colors.js';
 import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
-import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines } from '../lib/trips.js';
+import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines, syncTripEvent } from '../lib/trips.js';
 import { Icon, Grain, BackButton, Toggle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 
@@ -210,11 +212,13 @@ function BookingCard({ b, onEdit }) {
   const legs = bookingLegs(b);
   const { aller, retour } = legsByDirection(legs);
   const mode = legs.length ? TRANSPORTS.find((t) => t.id === legs[0].mode) : null;
-  const tile = k.cat === 'logement' ? '#E4DDD3' : k.cat === 'activites' ? '#C76B86' : '#FCCCDC';
+  // Tuiles aux couleurs du voyage : logement en version douce, activités en pleine couleur, transports entre les deux
+  const tile = k.cat === 'logement' ? 'color-mix(in oklab, var(--pink) 30%, #E4DDD3)' : k.cat === 'activites' ? 'var(--pink)' : 'color-mix(in oklab, var(--pink) 62%, white)';
+  const tileInk = k.cat === 'activites' ? 'var(--on-pink)' : '#1A1214';
   return (
     <div className="card booking-card">
       <button className="row grow" onClick={onEdit} aria-label={`Modifier ${b.title}`}>
-        <span aria-hidden="true" className="booking-tile" style={{ background: tile }}>
+        <span aria-hidden="true" className="booking-tile" style={{ background: tile, color: tileInk }}>
           <Icon name={mode?.d || k.icon} size={20} stroke={1.7} />
         </span>
         <span className="grow" style={{ minWidth: 0 }}>
@@ -243,7 +247,7 @@ function BookingCard({ b, onEdit }) {
       </button>
       {b.address && (
         <a className="booking-maps" target="_blank" rel="noopener"
-          href={`https://maps.apple.com/?q=${encodeURIComponent(b.address)}${b.address_lat != null ? `&ll=${b.address_lat},${b.address_lon}` : ''}`}>
+          href={osmRoute(b.address, b.address_lat, b.address_lon)}>
           <Icon name="M3 11l18-8-8 18-2-8z" size={15} />Itinéraire
         </a>
       )}
@@ -334,11 +338,11 @@ function Budget({ trip, onTab }) {
 
   return (
     <section className="stack" style={{ gap: 12 }}>
-      <div className="pop" style={{ borderRadius: 22, padding: 16, background: 'linear-gradient(140deg,#FCCCDC,#E4DDD3)', color: 'var(--ink)' }}>
+      <div className="pop" style={{ borderRadius: 22, padding: 16, background: 'linear-gradient(140deg, var(--pink), color-mix(in oklab, var(--pink) 45%, #E4DDD3))', color: 'var(--on-pink)' }}>
         <Grain />
         <div className="between" style={{ alignItems: 'flex-end' }}>
           <div>
-            <div className="caps" style={{ color: 'var(--ink)' }}>Déjà payé</div>
+            <div className="caps" style={{ color: 'inherit', opacity: .75 }}>Déjà payé</div>
             <div style={{ fontFamily: 'var(--display)', fontSize: 40, fontWeight: 700, lineHeight: 1, marginTop: 4 }}>{eur(paid)}</div>
           </div>
           <div style={{ textAlign: 'right', fontSize: 13, lineHeight: 1.45 }}>
@@ -347,7 +351,7 @@ function Budget({ trip, onTab }) {
           </div>
         </div>
         {left != null && (
-          <div style={{ marginTop: 10, fontSize: 13, fontWeight: 600, color: left < 0 ? '#702F3B' : 'var(--ink)' }}>
+          <div style={{ marginTop: 10, fontSize: 13, fontWeight: 600, color: 'inherit' }}>
             {left >= 0 ? `Marge restante : ${eur(left)}` : `Dépassement prévu : ${eur(-left)}`}
           </div>
         )}
@@ -434,7 +438,7 @@ function PackingSheet({ trip, item, groups, lastGroup, onClose }) {
         </div>
         <label className="field"><span className="field-label">Objet</span>
           <input ref={inputRef} className="input big-input" value={text} enterKeyHint="done" onChange={(e) => onText(e.target.value)} placeholder="Adaptateur, pull, chargeur…" /></label>
-        <GroupPicker groups={groups} value={section} label="Groupe (choisi automatiquement)" accent="#FCCCDC"
+        <GroupPicker groups={groups} value={section} label="Groupe (choisi automatiquement)" accent="var(--pink)"
           onChange={(g) => { setSection(g); setManual(true); }} />
         {item && (
           <button type="button" className="btn danger block" onClick={async () => { await remove('packing', item.id); onClose(); }}>
@@ -511,7 +515,7 @@ function Packing({ trip }) {
             {(s || groups.length > 0) && (
               <header className="group-head">
                 <span className="dot" style={{ width: 8, height: 8, background: s ? 'var(--pink)' : 'var(--faint)' }} aria-hidden="true" />
-                <h2 style={{ color: s ? 'var(--pink)' : 'var(--muted)' }}>{s || 'Sans groupe'}</h2>
+                <h2 style={{ color: s ? 'var(--pink-text)' : 'var(--muted)' }}>{s || 'Sans groupe'}</h2>
                 <span className="muted small">{its.filter((i) => !i.done).length}</span>
               </header>
             )}
@@ -519,7 +523,7 @@ function Packing({ trip }) {
               {its.map((i) => (
                 <div key={i.id} data-id={i.id} className={'drag-row check-row item-row2' + (i.done ? ' done' : '')}>
                   <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
-                    onChange={() => { haptic(); update('packing', i.id, { done: !i.done }); }} style={{ accentColor: '#FCCCDC' }} />
+                    onChange={() => { haptic(); update('packing', i.id, { done: !i.done }); }} style={{ accentColor: 'var(--pink)' }} />
                   <button className="item-main" onClick={() => setSheet(i.id)} aria-label={`Modifier ${i.text}`}><span className="txt">{i.text}</span></button>
                   <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${i.text}`}
                     onPointerDown={(e) => dnd.onPointerDown(e, i.id, containers.current[s])}
@@ -534,7 +538,7 @@ function Packing({ trip }) {
       })}
       {!items.length && (
         <button className="empty list-empty" onClick={() => setSheet('new')}>
-          <span className="add-circle" style={{ background: 'var(--pink)', color: 'var(--ink)' }}><Icon name="plus" size={22} stroke={2.2} /></span>
+          <span className="add-circle" style={{ background: 'var(--pink)', color: 'var(--on-pink)' }}><Icon name="plus" size={22} stroke={2.2} /></span>
           Valise vide : ajoute un objet ou pars d’un modèle
         </button>
       )}
@@ -547,6 +551,14 @@ function Packing({ trip }) {
 /* ---------- Écran du voyage ---------- */
 export default function Trip({ id, query }) {
   const trip = useStore((s) => s.trips.find((t) => t.id === id));
+  const me = useStore((s) => s.session?.user?.id);
+  const allShares = useStore((s) => s.shares);
+  const collabOk = useStore((s) => s.collabAvailable);
+  const shares = useMemo(() => allShares.filter((x) => x.kind === 'trip' && x.trip_id === id), [allShares, id]);
+  const [sharing, setSharing] = useState(false);
+  const hasSpan = useStore((s) => s.events.some((e) => e.external_uid === 'trip:' + id));
+  // Voyage reçu : il apparaît aussi dans son propre agenda (avec son compte à rebours)
+  useEffect(() => { if (trip && me && trip.user_id && trip.user_id !== me && !hasSpan) syncTripEvent(trip); }, [trip?.id, me, hasSpan]);
   const [tab, setTab] = useState(() => Math.max(0, TABS.findIndex((t) => t.toLowerCase().startsWith((query.onglet || 'prog').slice(0, 4)))));
   const [editing, setEditing] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -560,6 +572,11 @@ export default function Trip({ id, query }) {
     );
   }
   const ink = inkFor(trip.color);
+  const owner = !me || !trip.user_id || trip.user_id === me;
+  const people = [...(owner ? [] : [{ id: trip.user_id, email: shares[0]?.owner_email }]), ...shares.filter((x) => x.user_id !== me).map((x) => ({ id: x.user_id, email: x.email }))];
+  // Toute la page prend la couleur du voyage (boutons, liens, tuiles, budget)
+  const themed = { '--pink': trip.color, '--on-pink': ink, '--pink-text': readableOnDark(trip.color, '#1F1B1C') };
+  const myShare = shares.find((x) => x.user_id === me);
 
   async function exportPdf() {
     setExporting(true);
@@ -580,17 +597,20 @@ export default function Trip({ id, query }) {
   }
 
   return (
-    <main className="screen" style={{ paddingTop: 0, gap: 16 }}>
+    <main className="screen" style={{ paddingTop: 0, gap: 16, ...themed }}>
       <header className="pop trip-hero" style={{
         background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${trip.color} 55%)`, color: ink }}>
         <Grain />
         <div className="between">
           <BackButton to="/voyages" />
           <div className="row" style={{ gap: 6 }}>
+            <button className="icon-btn" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} aria-label={people.length ? 'Voyage partagé : gérer' : 'Partager le voyage'} onClick={() => setSharing(true)}>
+              {people.length ? <Faces people={people} size={24} ring={trip.color} /> : <Icon name={PEOPLE_ICON} size={20} />}
+            </button>
             <button className="icon-btn" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} aria-label="Modifier le voyage" onClick={() => setEditing((v) => !v)}>
               <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={20} />
             </button>
-            <button className="btn wine" onClick={exportPdf} disabled={exporting}>
+            <button className="btn" style={{ background: 'rgba(20,18,19,0.16)', border: 'none', color: ink }} onClick={exportPdf} disabled={exporting}>
               <Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={18} />{exporting ? 'Création…' : 'Exporter en PDF'}
             </button>
           </div>
@@ -603,7 +623,9 @@ export default function Trip({ id, query }) {
       {editing && (
         <>
           <TripForm trip={trip} onDone={() => setEditing(false)} />
-          <button className="btn danger block" onClick={delTrip}><Icon name="trash" size={18} />Supprimer le voyage</button>
+          {owner
+            ? <button className="btn danger block" onClick={delTrip}><Icon name="trash" size={18} />Supprimer le voyage</button>
+            : <button className="btn block" onClick={() => setSharing(true)}><Icon name="logout" size={18} />Quitter le voyage…</button>}
         </>
       )}
 
@@ -615,6 +637,17 @@ export default function Trip({ id, query }) {
       {tab === 1 && <Bookings trip={trip} />}
       {tab === 2 && <Budget trip={trip} onTab={setTab} />}
       {tab === 3 && <Packing trip={trip} />}
+      {sharing && (
+        <ShareSheet title="Partager le voyage" what={`« ${trip.name} »`} owner={owner} available={collabOk}
+          intro="Elle verra le voyage dans ses Voyages et pourra modifier le programme, les réservations, le budget et la valise."
+          setupHint="Pour partager un voyage, lance la migration 024_collaboration.sql dans Supabase (étape L du README)."
+          ownerRef={{ id: trip.user_id, email: shares[0]?.owner_email }}
+          people={shares.map((x) => ({ id: x.user_id, email: x.email, key: x.id, share: x }))}
+          onInvite={(email) => shareItem('trip', { trip: trip.id }, email)}
+          onRemove={(m) => unshareItem(m.share.id)}
+          onLeave={async () => { if (myShare && await unshareItem(myShare.id)) { await removeWhere('events', (e) => e.external_uid === 'trip:' + trip.id); setSharing(false); go('/voyages'); } }}
+          onClose={() => setSharing(false)} />
+      )}
     </main>
   );
 }

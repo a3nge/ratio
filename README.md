@@ -162,6 +162,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **K. Activités « à caser » et libellés bancaires** : colle `supabase/migrations/023_journee_a_caser.sql` dans **SQL Editor → New query** puis **Run** (activités sans jour dans la Journée). Remplace aussi le code de la fonction **bank** par la nouvelle version de `supabase/functions/bank/index.ts` (Edge Functions → bank → Code → Deploy) : les libellés, catégories et notes modifiés sur une opération « à venir » sont gardés quand la banque la comptabilise.
 
+**L. Collaboration** (après l'étape I) : colle `supabase/migrations/024_collaboration.sql` dans **SQL Editor → New query** puis **Run**. Active : profil (nom, pronoms, couleur, photo) dans Réglages, voyages et semaines de menus partagés, nombre de personnes et catégories des repas, catégories d'actions dans la Journée.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

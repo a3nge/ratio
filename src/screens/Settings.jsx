@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { useStore, updateProfile, callFunction, signOut, resetDemo, toast } from '../lib/store.js';
+import { useEffect, useRef, useState } from 'react';
+import { useStore, updateProfile, callFunction, signOut, resetDemo, toast, getState, setCollaborator } from '../lib/store.js';
+import { Face, personOf } from '../components/People.jsx';
+import { fileToAvatar } from '../lib/image.js';
 import { supabase, isDemo, SUPABASE_URL } from '../lib/supabase.js';
 import { buildWidgetScript } from '../lib/widgetScript.js';
 import { href } from '../lib/router.js';
@@ -172,6 +174,71 @@ function Widgets() {
 }
 
 /** Apparence : couleur d'accent de tout le site */
+/** Profil Ratio : ce que voient les personnes avec qui tu partages */
+function Profile() {
+  const profile = useStore((s) => s.profile) || {};
+  const ok = useStore((s) => s.collabAvailable);
+  const [name, setName] = useState(profile.display_name || '');
+  const [pronouns, setPronouns] = useState(profile.pronouns || '');
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
+  useEffect(() => { setName(profile.display_name || ''); setPronouns(profile.pronouns || ''); }, [profile.id]);
+  const save = (patch) => {
+    updateProfile(patch);
+    const me = getState().session?.user?.id;
+    if (me) setCollaborator(me, patch);
+  };
+  const person = personOf({ ...profile, display_name: name, pronouns }, getState().session?.user?.email);
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try { save({ avatar: await fileToAvatar(file) }); } catch (err) { toast(err.message); }
+    setBusy(false);
+  }
+  if (!ok && !isDemo) {
+    return (
+      <section className="stack">
+        <h2 className="caps">Profil</h2>
+        <p className="banner" style={{ margin: 0 }}>Pour personnaliser ton profil (nom, pronoms, couleur, photo), lance la migration <b>024_collaboration.sql</b> dans Supabase (étape L du README).</p>
+      </section>
+    );
+  }
+  return (
+    <section className="stack">
+      <h2 className="caps">Profil</h2>
+      <div className="card stack" style={{ gap: 14 }}>
+        <p className="muted small" style={{ margin: 0 }}>Ce que voient les personnes avec qui tu partages une liste, un voyage ou une semaine de menus.</p>
+        <div className="profile-head">
+          <button type="button" className="profile-photo" onClick={() => fileRef.current?.click()} aria-label={profile.avatar ? 'Changer la photo de profil' : 'Ajouter une photo de profil'} disabled={busy}>
+            <Face person={person} size={76} />
+            <span className="profile-photo-badge"><Icon name="plus" size={14} stroke={2.6} /></span>
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
+          <span className="grow" style={{ minWidth: 0 }}>
+            <b style={{ fontSize: 18, display: 'block' }} className="ellipsis">{person.name}</b>
+            <span className="muted small">{[pronouns, person.email].filter(Boolean).join(' · ')}</span>
+            {profile.avatar && <button className="link" style={{ display: 'block', color: 'var(--muted)', minHeight: 30 }} onClick={() => save({ avatar: null })}>Retirer la photo</button>}
+          </span>
+        </div>
+        <label className="field"><span className="field-label">Nom affiché</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() !== (profile.display_name || '') && save({ display_name: name.trim() || null })} placeholder="Ton prénom" /></label>
+        <div className="field">
+          <span className="field-label">Pronoms</span>
+          <input className="input" value={pronouns} onChange={(e) => setPronouns(e.target.value)} onBlur={() => pronouns.trim() !== (profile.pronouns || '') && save({ pronouns: pronouns.trim() || null })} placeholder="elle, il, iel…" />
+          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, marginTop: 6 }}>
+            {['elle', 'il', 'iel', 'elle/iel', 'il/iel'].map((x) => (
+              <button key={x} type="button" aria-pressed={pronouns === x} onClick={() => { setPronouns(x); save({ pronouns: x }); }}>{x}</button>
+            ))}
+          </div>
+        </div>
+        <ColorField label="Ta couleur" value={profile.color || '#E4DDD3'} onChange={(c) => save({ color: c })} />
+      </div>
+    </section>
+  );
+}
+
 function Appearance() {
   const prefs = usePrefs();
   const accent = prefs.accent || '#FCCCDC';
@@ -211,6 +278,7 @@ export default function Settings() {
         <BackButton to="/" />
         <h1 style={{ fontSize: 30 }}>Réglages</h1>
       </header>
+      <Profile />
       <Appearance />
       <Notifications />
       <section className="stack">

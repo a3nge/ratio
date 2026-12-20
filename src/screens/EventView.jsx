@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useStore, update } from '../lib/store.js';
+import { osmPlace } from '../lib/maps.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, hhmm, parseYmd, sameDay } from '../lib/dates.js';
 import { makeLookup, spanOf, isTripEvent, TRANSPORTS, legsOf, legsByDirection, minutesLabel } from '../lib/events.js';
@@ -168,10 +169,8 @@ export default function EventView({ id }) {
           {ev.location && (
             <Row icon="pin" label="Lieu">
               {ev.location}
-              {place && (
-                <a className="link" style={{ display: 'block', marginTop: 2 }} target="_blank" rel="noopener"
-                  href={`https://maps.apple.com/?q=${encodeURIComponent(ev.location)}&ll=${place.lat},${place.lon}`}>Ouvrir dans Plans</a>
-              )}
+              <a className="link" style={{ display: 'block', marginTop: 2 }} target="_blank" rel="noopener"
+                href={osmPlace(ev.location, place?.lat, place?.lon)}>Ouvrir dans OpenStreetMap</a>
             </Row>
           )}
           {ev.reminder_minutes != null && <Row icon="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a2 2 0 0 0 3.4 0" label="Rappel">{REMINDERS[ev.reminder_minutes] || `${ev.reminder_minutes} min avant`}</Row>}

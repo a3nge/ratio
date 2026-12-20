@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useStore, update } from '../lib/store.js';
+import { useStore, update, getState } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
@@ -189,7 +189,9 @@ export default function Home() {
     .map((r) => ({ r, p: progress(r, routineLogs.find((l) => l.routine_id === r.id && l.date === ymd(now))) }))
     .filter((x) => !x.p.complete)
     .sort((a, b) => MOMENTS.findIndex((m) => m.id === a.r.moment) - MOMENTS.findIndex((m) => m.id === b.r.moment));
-  const todayMeals = ['midi', 'diner'].map((slot) => meals.find((m) => m.date === ymd(now) && m.slot === slot)).filter(Boolean);
+  // Ses propres repas d'abord ; sinon ceux d'une semaine partagée avec soi
+  const meId = getState().session?.user?.id;
+  const todayMeals = ['midi', 'diner'].map((slot) => { const day = meals.filter((m) => m.date === ymd(now) && m.slot === slot); return day.find((m) => !meId || m.user_id === meId) || day[0]; }).filter(Boolean);
 
   let countText = null;
   if (next) {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { useStore, insert, update, remove, removeWhere, getState, toast, shareList, unshareList } from '../lib/store.js';
-import { isDemo } from '../lib/supabase.js';
+import { ShareSheet, Faces } from '../components/People.jsx';
 import { usePersonalList, usePrefs, setPrefs } from '../lib/prefs.js';
 import { go, href } from '../lib/router.js';
 import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
@@ -306,81 +306,21 @@ const PEOPLE_ICON = 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3
 const initial = (email) => (email || '?').trim().charAt(0).toUpperCase();
 const nameOf = (email) => (email || '').split('@')[0];
 
-/** Avatars ronds des personnes qui partagent la liste */
-export function SharedFaces({ emails, ink, size = 26 }) {
-  if (!emails.length) return null;
-  return (
-    <span className="shared-faces" aria-label={'Partagée avec ' + emails.map(nameOf).join(', ')}>
-      {emails.slice(0, 3).map((e) => <span key={e} style={{ width: size, height: size, fontSize: size * 0.45, borderColor: ink }}>{initial(e)}</span>)}
-      {emails.length > 3 && <span style={{ width: size, height: size, fontSize: size * 0.4, borderColor: ink }}>+{emails.length - 3}</span>}
-    </span>
-  );
-}
-
 /** Partager la liste : inviter par adresse e-mail, voir et retirer les personnes, ou quitter une liste reçue */
-function ShareSheet({ list, owner, members, onClose }) {
+function ListShare({ list, owner, members, onClose }) {
   const available = useStore((s) => s.sharingAvailable);
   const me = useStore((s) => s.session?.user?.id);
-  const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const others = members.filter((m) => m.user_id !== me);
-  const sharer = members[0]?.owner_email;
-  async function invite(e) {
-    e.preventDefault();
-    const v = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(v)) { setError('Écris une adresse e-mail complète.'); return; }
-    setBusy(true); setError('');
-    try { const m = await shareList(list.id, v); haptic(); setEmail(''); toast(`${nameOf(m.email)} a maintenant accès à « ${list.name} ».`); }
-    catch (err) { setError(err.message || 'L’invitation n’a pas abouti.'); }
-    setBusy(false);
-  }
-  async function removeOne(m) {
-    if (!window.confirm(`Retirer ${m.email} de la liste « ${list.name} » ? Cette personne ne la verra plus.`)) return;
-    await unshareList(list.id, m.user_id);
-  }
-  async function leave() {
-    if (!window.confirm(`Quitter la liste « ${list.name} » ? Tu ne la verras plus, sauf si on t’invite à nouveau.`)) return;
-    if (await unshareList(list.id, me)) { onClose(); go('/listes'); }
-  }
+  const ownerMail = members[0]?.owner_email;
   return (
-    <Sheet title="Partager la liste" onClose={onClose}>
-      <div className="stack" style={{ gap: 14 }}>
-        {!available ? (
-          <p className="banner" style={{ margin: 0 }}>{isDemo
-            ? 'Le partage fonctionne avec de vrais comptes Ratio : il n’est pas disponible en mode démo.'
-            : <>Pour activer le partage, lance la migration <b>021_listes_partagees.sql</b> dans Supabase (étape I du README).</>}</p>
-        ) : owner ? (
-          <>
-            <p className="muted small" style={{ margin: 0 }}>La personne doit avoir un compte Ratio. Elle verra « {list.name} » dans ses listes et pourra ajouter, cocher et modifier les éléments. Les changements s’affichent chez vous deux en direct.</p>
-            <form className="share-invite" onSubmit={invite}>
-              <input className="input" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" placeholder="adresse@exemple.fr"
-                value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} aria-label="Adresse e-mail de la personne à inviter" aria-invalid={!!error} />
-              <button className="btn primary" disabled={busy || !email.trim()}>{busy ? 'Invitation…' : 'Inviter'}</button>
-            </form>
-            {error && <p className="share-error" role="alert">{error}</p>}
-          </>
-        ) : (
-          <p className="muted small" style={{ margin: 0 }}>Liste partagée avec toi{sharer ? <> par <b>{sharer}</b></> : null}. Tu peux tout y modifier ; seule la personne qui l’a créée peut la supprimer ou inviter.</p>
-        )}
-        {available && (
-          <div className="stack" style={{ gap: 6 }}>
-            <span className="field-label">{owner ? (others.length ? 'Personnes invitées' : 'Personne d’autre pour l’instant') : 'Sur cette liste'}</span>
-            {!owner && sharer && (
-              <div className="share-row"><span className="share-face">{initial(sharer)}</span><span className="grow ellipsis">{sharer}</span><span className="muted small">a créé la liste</span></div>
-            )}
-            {others.map((m) => (
-              <div key={m.user_id} className="share-row">
-                <span className="share-face">{initial(m.email)}</span>
-                <span className="grow ellipsis">{m.email}</span>
-                {owner && <button className="icon-btn ghost" aria-label={`Retirer ${m.email}`} onClick={() => removeOne(m)}><Icon name="close" size={18} /></button>}
-              </div>
-            ))}
-            {!owner && <button className="btn danger block" style={{ marginTop: 8 }} onClick={leave}><Icon name="logout" size={18} />Quitter la liste</button>}
-          </div>
-        )}
-      </div>
-    </Sheet>
+    <ShareSheet title="Partager la liste" what={`« ${list.name} »`} owner={owner} available={available}
+      intro={`Elle verra « ${list.name} » dans ses listes et pourra ajouter, cocher et modifier les éléments.`}
+      setupHint="Pour activer le partage, lance la migration 021_listes_partagees.sql dans Supabase (étape I du README)."
+      ownerRef={{ id: list.user_id, email: ownerMail }}
+      people={members.map((m) => ({ id: m.user_id, email: m.email }))}
+      onInvite={(email) => shareList(list.id, email)}
+      onRemove={(m) => unshareList(list.id, m.id)}
+      onLeave={async () => { if (await unshareList(list.id, me)) { onClose(); go('/listes'); } }}
+      onClose={onClose} />
   );
 }
 
@@ -424,7 +364,8 @@ export default function ListDetail({ id }) {
     );
   }
   const owner = !me || !list.user_id || list.user_id === me;
-  const faces = [...new Set([...(owner ? [] : [members[0]?.owner_email]), ...members.filter((m) => m.user_id !== me).map((m) => m.email)].filter(Boolean))];
+  const facePeople = [...(owner ? [] : [{ id: list.user_id, email: members[0]?.owner_email }]), ...members.filter((m) => m.user_id !== me).map((m) => ({ id: m.user_id, email: m.email }))];
+  const faces = facePeople;
   const k = kindOf(list.kind);
   const accent = list.color;
   const ink = inkFor(accent);
@@ -479,7 +420,7 @@ export default function ListDetail({ id }) {
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="list-hero-top">
           <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}{faces.length ? ' · partagée' : ''}</span>
-          <button type="button" className="shared-faces-btn" onClick={() => setSharing(true)} hidden={!faces.length} aria-label="Personnes sur la liste"><SharedFaces emails={faces} ink={ink} /></button>
+          <button type="button" className="shared-faces-btn" onClick={() => setSharing(true)} hidden={!faces.length} aria-label="Personnes sur la liste"><Faces people={facePeople} ring={ink} /></button>
         </span>
         <h1>{list.name}</h1>
         <div className="list-hero-foot">
@@ -546,7 +487,7 @@ export default function ListDetail({ id }) {
       )}
       {top.length > 0 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un élément pour le modifier{hasTasks(list.kind) ? ' ou lui ajouter des sous-tâches' : ''}, fais-le glisser par ≡ pour le déplacer.</p>}
 
-      {sharing && <ShareSheet list={list} owner={owner} members={members} onClose={() => setSharing(false)} />}
+      {sharing && <ListShare list={list} owner={owner} members={members} onClose={() => setSharing(false)} />}
       {adding && <AddSheet key={adding === true ? 'top' : adding.id} list={list} items={adding === true ? top : childrenOf(items, adding.id)} groups={groups}
         parent={adding === true ? null : adding} onClose={() => setAdding(false)} />}
       {editItem && <EditSheet item={editItem} list={list} items={items} groups={groups} onClose={() => setEditing(null)}

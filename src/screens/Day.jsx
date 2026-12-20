@@ -1,5 +1,6 @@
 /* Ratio — Journée : la frise des tâches du jour, avec l'heure qui avance. */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { osmPlace } from '../lib/maps.js';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
@@ -34,6 +35,17 @@ async function unassignDay(t) {
 const CHECK = 'M5 12l5 5L20 7';
 
 /** Actions par défaut : celles de l'utilisateur, sinon celles livrées avec Ratio */
+/** Actions rangées : celles sans catégorie, puis chaque catégorie suivie de ses actions dérivées */
+export function groupPresets(presets) {
+  const cats = presets.filter((p) => p.kind === 'categorie');
+  const ids = new Set(cats.map((c) => c.id));
+  const loose = presets.filter((p) => p.kind !== 'categorie' && !ids.has(p.parent_id));
+  return { cats, loose, childrenOf: (id) => presets.filter((p) => p.kind !== 'categorie' && p.parent_id === id) };
+}
+export function orderedPresets(presets) {
+  const g = groupPresets(presets);
+  return [...g.loose, ...g.cats.flatMap((c) => [c, ...g.childrenOf(c.id)])];
+}
 export function usePresets() {
   const stored = useStore((s) => s.day_presets);
   return useMemo(() => (stored.length ? [...stored].sort((a, b) => a.position - b.position) : DEFAULT_PRESETS.map((p, i) => ({ ...p, id: 'def-' + i, builtin: true }))), [stored]);
@@ -317,7 +329,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
         {(t.place || t.price != null || list || ev) && (
           <div className="card-rows">
             {t.place && (
-              <a className="item-row" href={`https://maps.apple.com/?q=${encodeURIComponent(t.place)}`} target="_blank" rel="noreferrer">
+              <a className="item-row" href={osmPlace(t.place)} target="_blank" rel="noreferrer">
                 <Icon name="pin" size={18} /><span className="grow">{t.place}</span><Icon name="right" size={16} />
               </a>
             )}
@@ -420,8 +432,8 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
 
         {isNew && (
           <div className="preset-row" role="list" aria-label="Actions par défaut">
-            {presets.map((p) => (
-              <button type="button" key={p.id} role="listitem" className={'preset' + (f.title === p.title ? ' on' : '')} onClick={() => applyPreset(p)}>
+            {orderedPresets(presets).map((p) => (
+              <button type="button" key={p.id} role="listitem" className={'preset' + (f.title === p.title ? ' on' : '') + (p.kind === 'categorie' ? ' is-cat' : '')} onClick={() => applyPreset(p)}>
                 <span className="preset-pill" style={{ background: paint(p.color, p.texture) }}><DayIcon icon={p.icon} color={inkFor(p.color)} size={20} fallback={p.title} /></span>
                 <span className="ellipsis">{p.title}</span>
                 <span className="muted">{durLabel(p.duration)}</span>

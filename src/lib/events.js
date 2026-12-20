@@ -33,6 +33,8 @@ export function makeLookup(categories, calendars, trips = [], filter = null) {
   return {
     cat, cal, trip,
     color(e) {
+      // Un voyage prend la couleur de sa catégorie d'agenda si on lui en a donné une, sinon celle du voyage
+      if (isTripEvent(e) && e.category_id && cat.get(e.category_id)) return cat.get(e.category_id).color;
       if (isTripEvent(e) && trip.get(e.trip_id)) return trip.get(e.trip_id).color;
       if (e.category_id && cat.get(e.category_id)) return cat.get(e.category_id).color;
       if (e.calendar_id && cal.get(e.calendar_id)) return cal.get(e.calendar_id).color;

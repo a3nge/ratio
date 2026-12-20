@@ -9,7 +9,7 @@ import { BackButton, Icon } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar } from '../components/DayParts.jsx';
-import { usePresets } from './Day.jsx';
+import { usePresets, groupPresets } from './Day.jsx';
 
 /** Les actions livrées avec Ratio deviennent les tiennes dès la première modification */
 async function materialize(presets) {
@@ -17,36 +17,55 @@ async function materialize(presets) {
   return insertMany('day_presets', DEFAULT_PRESETS.map((p, i) => ({ ...p, position: i })));
 }
 
-function PresetSheet({ preset, onSave, onDelete, onClose }) {
-  const [f, setF] = useState(() => ({ title: '', duration: 30, color: '#F29CB8', texture: 'grain', icon: null, ...preset }));
+function PresetSheet({ preset, kind = 'action', categories = [], parentId = null, onSave, onDelete, onClose }) {
+  const isCat = (preset?.kind || kind) === 'categorie';
+  const catsOk = useStore((s) => s.dayCategoriesAvailable);
+  const parent0 = categories.find((c) => c.id === (preset?.parent_id ?? parentId));
+  const [f, setF] = useState(() => ({ title: '', duration: 30, color: '#F29CB8', texture: 'grain', icon: null, ...(parent0 && !preset ? { color: parent0.color, texture: parent0.texture, icon: parent0.icon, duration: parent0.duration } : {}), ...preset, parent_id: preset?.parent_id ?? parentId ?? null }));
+  // Choisir une catégorie : l'action dérivée prend sa couleur, sa texture, son icône et sa durée
+  const pickParent = (c) => set(c ? { parent_id: c.id, color: c.color, texture: c.texture, icon: c.icon || f.icon, duration: preset ? f.duration : c.duration } : { parent_id: null });
   const [picker, setPicker] = useState(null);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   return (
     <Sheet title="Action par défaut" onClose={onClose}>
-      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!f.title.trim()) { toast('Donne un nom.'); return; } onSave({ title: f.title.trim(), duration: Math.max(5, Number(f.duration) || 30), color: f.color, texture: f.texture, icon: f.icon }); }}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!f.title.trim()) { toast('Donne un nom.'); return; } onSave({ title: f.title.trim(), duration: Math.max(5, Number(f.duration) || 30), color: f.color, texture: f.texture, icon: f.icon, ...(catsOk ? { kind: isCat ? 'categorie' : 'action', parent_id: isCat ? null : f.parent_id } : {}) }); }}>
         <div className="between">
           <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{preset ? 'Modifier l’action' : 'Nouvelle action'}</b>
+          <b>{isCat ? (preset ? 'Modifier la catégorie' : 'Nouvelle catégorie') : preset ? 'Modifier l’action' : 'Nouvelle action'}</b>
           <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
         </div>
         <div className="task-title-row">
           <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title || '+'} />
           </button>
-          <input className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Nom de l’action" aria-label="Nom de l’action" autoFocus={!preset} />
+          <input className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder={isCat ? 'Sport, Maison, Travail…' : 'Nom de l’action'} aria-label={isCat ? 'Nom de la catégorie' : 'Nom de l’action'} autoFocus={!preset} />
         </div>
+        {isCat && <p className="muted small" style={{ margin: '-6px 0 0' }}>Les actions dérivées de cette catégorie prennent sa couleur, son icône et sa durée. Si tu les changes ici, elles suivent (sauf celles que tu as personnalisées).</p>}
+        {!isCat && catsOk && categories.length > 0 && (
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="field-label">Catégorie</span>
+            <div className="chips" role="radiogroup" aria-label="Catégorie" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+              <button type="button" role="radio" aria-checked={!f.parent_id} aria-pressed={!f.parent_id} onClick={() => pickParent(null)}>Aucune</button>
+              {categories.map((c) => (
+                <button type="button" key={c.id} role="radio" aria-checked={f.parent_id === c.id} aria-pressed={f.parent_id === c.id} onClick={() => pickParent(c)}>
+                  <PaintDot color={c.color} texture={c.texture} size={14} />{c.title}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <button type="button" className="form-row" onClick={() => setPicker('color')}>
           <span>Couleur</span>
           <span className="row" style={{ gap: 8 }}><span className="muted small">{dayColorName(f.color)}</span><PaintDot color={f.color} texture={f.texture} size={22} /><Icon name="right" size={16} /></span>
         </button>
         <div className="stack" style={{ gap: 6 }}>
-          <span className="field-label">Durée</span>
+          <span className="field-label">{isCat ? 'Durée par défaut' : 'Durée'}</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
             {DURATIONS.map((d) => <button type="button" key={d} aria-pressed={Number(f.duration) === d} onClick={() => set({ duration: d })}>{durLabel(d)}</button>)}
             <label className="dur-custom"><input type="number" inputMode="numeric" min="5" step="5" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
           </div>
         </div>
-        {preset && <button type="button" className="btn block danger" onClick={onDelete}>Supprimer l’action</button>}
+        {preset && <button type="button" className="btn block danger" onClick={onDelete}>{isCat ? 'Supprimer la catégorie' : 'Supprimer l’action'}</button>}
       </form>
       {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
       {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
@@ -94,10 +113,15 @@ export default function DaySettings() {
   const people = [...useStore((s) => s.day_people)].sort((a, b) => a.position - b.position);
   const [sheet, setSheet] = useState(null);
   const listRef = useRef(null);
+  const groups = groupPresets(presets);
+  const boxes = useRef({});
+  // Réordonner dans un groupe : les éléments reprennent les places qu'ils occupaient, dans le nouvel ordre
   const dnd = useDragSort(async (ids) => {
     const rows = await materialize(presets);
     const byTitle = (id) => (id.startsWith('def-') ? rows[Number(id.slice(4))] : rows.find((r) => r.id === id));
-    ids.forEach((id, i) => { const r = byTitle(id); if (r) update('day_presets', r.id, { position: i }); });
+    const picked = ids.map(byTitle).filter(Boolean);
+    const slots = picked.map((r) => r.position).sort((a, b) => a - b);
+    picked.forEach((r, i) => { if (r.position !== slots[i]) update('day_presets', r.id, { position: slots[i] }); });
   });
 
   async function savePreset(patch) {
@@ -105,9 +129,17 @@ export default function DaySettings() {
       const rows = await materialize(presets);
       const target = sheet.preset.builtin ? rows[Number(sheet.preset.id.slice(4))] : sheet.preset;
       await update('day_presets', target.id, patch);
+      // Catégorie modifiée : ses actions dérivées suivent, sauf ce qu'on y a personnalisé
+      if (target.kind === 'categorie') {
+        for (const child of rows.filter((r) => r.parent_id === target.id)) {
+          const follow = {};
+          for (const k of ['color', 'texture', 'icon', 'duration']) if (child[k] === target[k] && patch[k] !== target[k]) follow[k] = patch[k];
+          if (Object.keys(follow).length) await update('day_presets', child.id, follow);
+        }
+      }
     } else {
       await materialize(presets);
-      await insert('day_presets', { ...patch, position: presets.length });
+      await insert('day_presets', { ...patch, position: presets.reduce((m, p) => Math.max(m, p.position ?? 0), -1) + 1 });
     }
     haptic();
     setSheet(null);
@@ -119,6 +151,18 @@ export default function DaySettings() {
     setSheet(null);
   }
 
+  const presetRow = (p, child) => (
+            <div key={p.id} data-id={p.id} className={'drag-row item-row preset-setting' + (child ? ' preset-child' : '')} onClick={() => setSheet({ type: 'preset', preset: p })}>
+              <span className="preset-pill" style={{ background: paint(p.color, p.texture) }}><DayIcon icon={p.icon} color={inkFor(p.color)} size={20} fallback={p.title} /></span>
+              <span className="grow ellipsis">{p.title}</span>
+              <span className="muted small">{durLabel(p.duration)}</span>
+              <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${p.title}`} onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => dnd.onPointerDown(e, p.id, boxes.current[child ? p.parent_id : 'loose'])} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
+                <Icon name="M5 9h14M5 15h14" size={18} />
+              </span>
+            </div>
+          );
+
   return (
     <main className="screen no-tabs" style={{ gap: 18 }}>
       <header className="row" style={{ gap: 8 }}>
@@ -129,22 +173,30 @@ export default function DaySettings() {
       <section className="stack" style={{ gap: 8 }}>
         <div className="between">
           <h2 className="caps">Actions par défaut</h2>
-          <button className="link" onClick={() => setSheet({ type: 'preset', preset: null })}>Ajouter</button>
+          <span className="row" style={{ gap: 14 }}>
+            <button className="link" onClick={() => setSheet({ type: 'preset', preset: null, kind: 'categorie' })}>+ Catégorie</button>
+            <button className="link" onClick={() => setSheet({ type: 'preset', preset: null })}>+ Action</button>
+          </span>
         </div>
-        <p className="muted small" style={{ margin: 0 }}>Proposées en un geste quand tu ajoutes une tâche. Règle leur durée, leur couleur et leur icône ; glisse ≡ pour les réordonner.</p>
-        <div className="card-rows" ref={listRef}>
-          {presets.map((p) => (
-            <div key={p.id} data-id={p.id} className="drag-row item-row preset-setting" onClick={() => setSheet({ type: 'preset', preset: p })}>
-              <span className="preset-pill" style={{ background: paint(p.color, p.texture) }}><DayIcon icon={p.icon} color={inkFor(p.color)} size={20} fallback={p.title} /></span>
-              <span className="grow ellipsis">{p.title}</span>
-              <span className="muted small">{durLabel(p.duration)}</span>
-              <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${p.title}`} onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => dnd.onPointerDown(e, p.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                <Icon name="M5 9h14M5 15h14" size={18} />
-              </span>
+        <p className="muted small" style={{ margin: 0 }}>Proposées en un geste quand tu ajoutes une tâche. Range-les dans des catégories (Sport, Maison…) : leurs actions dérivées en prennent la couleur, l’icône et la durée. Glisse ≡ pour réordonner.</p>
+        {groups.loose.length > 0 && (
+          <div className="card-rows" ref={(el) => { boxes.current.loose = el; }}>
+            {groups.loose.map((p) => presetRow(p, false))}
+          </div>
+        )}
+        {groups.cats.map((c) => (
+          <div key={c.id} className="preset-group">
+            <button className="preset-cat" onClick={() => setSheet({ type: 'preset', preset: c })}>
+              <span className="preset-pill" style={{ background: paint(c.color, c.texture) }}><DayIcon icon={c.icon} color={inkFor(c.color)} size={20} fallback={c.title} /></span>
+              <span className="grow ellipsis"><b>{c.title}</b><span className="muted small"> · catégorie · {groups.childrenOf(c.id).length} action{groups.childrenOf(c.id).length > 1 ? 's' : ''}</span></span>
+              <Icon name="right" size={16} />
+            </button>
+            <div className="card-rows" ref={(el) => { boxes.current[c.id] = el; }}>
+              {groups.childrenOf(c.id).map((p) => presetRow(p, true))}
+              <button className="item-row preset-add-child" onClick={() => setSheet({ type: 'preset', preset: null, parentId: c.id })}><Icon name="plus" size={16} stroke={2.2} />Action dérivée de « {c.title} »</button>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
         {!presets[0]?.builtin && (
           <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={async () => {
             if (!window.confirm('Remettre les actions livrées avec Ratio ? Tes actions personnalisées seront remplacées.')) return;
@@ -178,7 +230,7 @@ export default function DaySettings() {
         <p className="muted small" style={{ margin: 0 }}>Dans Scriptable, mets le paramètre <code style={{ color: 'var(--pink-text, var(--pink))' }}>journee</code> pour voir la tâche en cours et les suivantes (Réglages → Widgets).</p>
       </section>
 
-      {sheet?.type === 'preset' && <PresetSheet preset={sheet.preset} onSave={savePreset} onDelete={deletePreset} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'preset' && <PresetSheet preset={sheet.preset} kind={sheet.kind} parentId={sheet.parentId} categories={groups.cats} onSave={savePreset} onDelete={deletePreset} onClose={() => setSheet(null)} />}
       {sheet?.type === 'person' && <PersonSheet person={sheet.person} onClose={() => setSheet(null)} />}
     </main>
   );

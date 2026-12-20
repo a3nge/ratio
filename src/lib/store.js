@@ -23,6 +23,9 @@ let state = {
   list_items: [],
   list_members: [],   // personnes invitées sur une liste (021_listes_partagees.sql)
   sharingAvailable: false,
+  shares: [],         // voyages et semaines de menus partagés (024_collaboration.sql)
+  collaborators: {},  // profils des personnes avec qui on partage : id → { email, display_name, pronouns, color, avatar }
+  collabAvailable: false,
   meals: [],
   trips: [],
   bookings: [],
@@ -160,12 +163,34 @@ async function fetchMembers() {
   const { data, error } = await supabase.from('list_members').select('*').order('created_at');
   return error ? null : data;
 }
-/** Recharge les listes, leurs éléments et les invités (après un changement fait par l'autre personne) */
+async function fetchShares() {
+  const { data, error } = await supabase.from('shares').select('*').order('created_at');
+  return error ? null : data;
+}
+/** Met à jour son propre profil dans l'annuaire local (aperçu immédiat) */
+export function setCollaborator(id, patch) {
+  set({ collaborators: { ...state.collaborators, [id]: { ...(state.collaborators[id] || { id }), ...patch } } });
+}
+/** Profils (nom, pronoms, couleur, photo) des personnes avec qui on partage quelque chose */
+export async function loadCollaborators() {
+  if (isDemo || !supabase) return;
+  const { data, error } = await supabase.rpc('collaborators');
+  if (error) return;
+  set({ collaborators: Object.fromEntries(data.map((p) => [p.id, p])) });
+}
+const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', 'packing', 'meals'];
+/** Recharge ce qui peut être partagé (après un changement fait par une autre personne) */
 export async function refreshShared() {
   if (isDemo || !supabase || !state.ready) return;
   try {
-    const [lists, items, members] = await Promise.all([fetchAll('lists'), fetchAll('list_items'), fetchMembers()]);
-    set({ lists, list_items: items, ...(members ? { list_members: members } : {}) });
+    const rows = await Promise.all(SHARED_TABLES.map((t) => fetchAll(t).catch(() => null)));
+    const [members, shares] = await Promise.all([fetchMembers(), state.collabAvailable ? fetchShares() : null]);
+    const patch = {};
+    rows.forEach((r, i) => { if (r) patch[SHARED_TABLES[i]] = r; });
+    if (members) patch.list_members = members;
+    if (shares) patch.shares = shares;
+    set(patch);
+    loadCollaborators();
   } catch (e) { console.error(e); }
 }
 let channel = null;
@@ -176,11 +201,45 @@ function listenShared() {
   channel = supabase.channel('listes-partagees')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items' }, soon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'lists' }, soon)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'list_members' }, soon)
-    .subscribe();
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'list_members' }, soon);
+  for (const t of ['shares', 'trips', 'bookings', 'expenses', 'packing', 'meals']) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, soon);
+  channel.subscribe();
   // Au retour dans l'appli, on rattrape ce qui a pu changer pendant l'absence
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(); });
 }
+/** Inviter quelqu'un sur un voyage ({ trip }) ou une semaine de menus ({ week, mode }) */
+export async function shareItem(kind, { trip = null, week = null, mode = null }, email) {
+  if (isDemo) throw new Error('Le partage n’est pas disponible en mode démo.');
+  const { data, error } = await supabase.rpc('share_item', { p_kind: kind, p_trip: trip, p_week: week, p_mode: mode, p_email: email });
+  if (error) throw new Error(error.message);
+  if (data && !state.shares.some((x) => x.id === data.id)) set({ shares: [...state.shares, data] });
+  loadCollaborators();
+  return data;
+}
+/** Retirer une personne d'un partage, ou partir soi-même */
+export async function unshareItem(id) {
+  const before = state.shares;
+  const gone = before.find((x) => x.id === id);
+  const me = state.session?.user?.id;
+  const patch = { shares: before.filter((x) => x.id !== id) };
+  // En partant d'un voyage, il disparaît de chez soi avec tout son contenu
+  if (gone?.kind === 'trip' && gone.user_id === me) {
+    patch.trips = state.trips.filter((t) => t.id !== gone.trip_id);
+    for (const t of ['bookings', 'expenses', 'packing']) patch[t] = state[t].filter((x) => x.trip_id !== gone.trip_id);
+  }
+  if (gone?.kind === 'menu_week' && gone.user_id === me) patch.meals = state.meals.filter((m) => m.user_id === me);
+  set(patch);
+  const { error } = await supabase.from('shares').delete().eq('id', id);
+  if (error) { console.error(error); set({ shares: before }); toast('Impossible de retirer ce partage. Réessaie.'); return false; }
+  return true;
+}
+/** Le propriétaire déplace ou change le type d'une semaine partagée : les invitations suivent */
+export async function updateWeekShares(fromStart, patch) {
+  const me = state.session?.user?.id;
+  const mine = state.shares.filter((x) => x.kind === 'menu_week' && x.owner_id === me && x.week_start === fromStart);
+  for (const x of mine) await update('shares', x.id, patch);
+}
+
 /** Inviter quelqu'un qui a un compte Ratio sur une liste (par son adresse e-mail) */
 export async function shareList(listId, email) {
   if (isDemo) throw new Error('Le partage n’est pas disponible en mode démo.');
@@ -208,7 +267,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true });
     remapNuancier();
     return;
   }
@@ -230,13 +289,19 @@ export async function loadAll() {
     // Temps de préparation des plats (022_menus_semaines.sql)
     patch.mealPrepAvailable = !(await supabase.from('meals').select('prep_minutes').limit(1)).error;
     // Activités sans jour de la Journée (023_journee_a_caser.sql)
+    patch.mealExtrasAvailable = !(await supabase.from('meals').select('servings,category').limit(1)).error;
+    patch.dayCategoriesAvailable = patch.dayAvailable && !(await supabase.from('day_presets').select('kind,parent_id').limit(1)).error;
     patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;
     const members = await fetchMembers();
     patch.list_members = members || [];
     patch.sharingAvailable = members !== null;
+    const shares = await fetchShares();
+    patch.shares = shares || [];
+    patch.collabAvailable = shares !== null;
     set(patch);
     remapNuancier();
     if (members !== null) listenShared();
+    if (shares !== null || members !== null) loadCollaborators();
   } catch (e) {
     console.error(e);
     set({ ready: true });

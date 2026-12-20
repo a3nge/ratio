@@ -48,13 +48,15 @@ export function tripDays(trip) {
 export const isSpanEvent = (e, trip) => e.external_uid === 'trip:' + trip.id;
 
 /** Événement « journée entière » qui représente le voyage dans l'agenda (compte à rebours compris) */
-export async function syncTripEvent(trip) {
+export async function syncTripEvent(trip, categoryId) {
   const st = getState();
   const ev = st.events.find((e) => e.external_uid === 'trip:' + trip.id);
   const row = { title: trip.name, all_day: true, start_date: trip.start_date, end_date: trip.end_date, starts_at: null, ends_at: null, trip_id: trip.id, location: trip.destination || null };
   if (trip.destination_lat != null || ev?.location_lat != null) { row.location_lat = trip.destination_lat ?? null; row.location_lon = trip.destination_lon ?? null; }
+  // Catégorie dans l'agenda (undefined : on ne change rien ; null : la couleur du voyage)
+  if (categoryId !== undefined) row.category_id = categoryId;
   if (ev) return update('events', ev.id, row);
-  return insert('events', { ...row, countdown: true, category_id: null, external_uid: 'trip:' + trip.id });
+  return insert('events', { category_id: null, ...row, countdown: true, external_uid: 'trip:' + trip.id });
 }
 
 /** Lignes du budget : dépenses saisies + réservations qui ont un montant */

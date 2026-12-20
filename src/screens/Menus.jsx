@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { haptic } from '../lib/haptics.js';
-import { useStore, insert, insertMany, update, remove, toast, getState } from '../lib/store.js';
+import { useStore, insert, insertMany, update, remove, toast, getState, shareItem, unshareItem, updateWeekShares } from '../lib/store.js';
+import { ShareSheet, Faces, PEOPLE_ICON } from '../components/People.jsx';
 import { href } from '../lib/router.js';
 import { JOURS_COURT, MOIS_COURT, ymd, parseYmd, addDays, startOfDay, sameDay, cap, longDay } from '../lib/dates.js';
 import { Icon, Grain } from '../components/ui.jsx';
 import { DurationField } from '../components/ListParts.jsx';
 import { durationLabel } from '../lib/lists.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
+import ColorField from '../components/ColorField.jsx';
+import { inkFor } from '../lib/colors.js';
 import { guessAisle } from '../lib/aisles.js';
 
 // Couleurs des repas : tirées de la couleur d'accent (midi en version douce, dîner en pleine couleur)
@@ -17,7 +20,72 @@ const SLOTS = [
 ];
 const CLOCK = 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z';
 /** « ≈ 25 min · Végé » : temps de préparation puis étiquettes */
-const mealMeta = (m) => [m.prep_minutes ? `≈ ${durationLabel(m.prep_minutes)}` : '', m.tags || ''].filter(Boolean).join(' · ');
+const mealMeta = (m) => [m.category || '', m.servings ? `${m.servings} pers.` : '', m.prep_minutes ? `≈ ${durationLabel(m.prep_minutes)}` : '', m.tags || ''].filter(Boolean).join(' · ');
+const PERSON = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0';
+/** Couleur d'une catégorie de repas : choisie par chacun dans ses préférences (une catégorie inconnue reste neutre) */
+const catColor = (name, cats) => (name && cats.find((c) => c.name.toLowerCase() === name.toLowerCase())?.color) || null;
+const CAT_DEFAULTS = ['#A6C888', '#FAD490', '#EF98C0', '#8EC3EC', '#D0B5ED', '#D2B99B'];
+
+/** Gérer les catégories de repas : nom et couleur */
+function MealCategories({ onClose, startNew = false, onCreated }) {
+  const cats = usePrefs().mealCategories || [];
+  const [edit, setEdit] = useState(startNew ? 'new' : null);   // index, ou 'new'
+  const [name, setName] = useState('');
+  const [color, setColor] = useState(CAT_DEFAULTS[cats.length % CAT_DEFAULTS.length]);
+  const open = (i) => { setEdit(i); setName(i === 'new' ? '' : cats[i].name); setColor(i === 'new' ? CAT_DEFAULTS[cats.length % CAT_DEFAULTS.length] : cats[i].color); };
+  function save() {
+    const n = name.trim();
+    if (!n) { toast('Donne un nom à la catégorie.'); return; }
+    if (cats.some((c, i) => i !== edit && c.name.toLowerCase() === n.toLowerCase())) { toast('Cette catégorie existe déjà.'); return; }
+    const next = [...cats];
+    if (edit === 'new') next.push({ name: n, color });
+    else {
+      const old = cats[edit].name;
+      next[edit] = { name: n, color };
+      // Renommer : les repas de cette catégorie suivent
+      if (old !== n) getState().meals.filter((m) => m.category === old).forEach((m) => update('meals', m.id, { category: n }));
+    }
+    setPrefs({ mealCategories: next });
+    haptic();
+    if (edit === 'new' && onCreated) { onCreated(n); onClose(); return; }
+    setEdit(null);
+  }
+  function del() {
+    if (!window.confirm(`Supprimer la catégorie « ${cats[edit].name} » ? Les repas la gardent comme simple étiquette.`)) return;
+    setPrefs({ mealCategories: cats.filter((_, i) => i !== edit) });
+    setEdit(null);
+  }
+  return (
+    <Sheet title="Catégories de repas" onClose={onClose}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="between">
+          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={edit == null || startNew ? onClose : () => setEdit(null)}>{edit == null ? 'Fermer' : 'Annuler'}</button>
+          <b>{edit == null ? 'Catégories' : edit === 'new' ? 'Nouvelle catégorie' : 'Modifier'}</b>
+          {edit == null ? <button className="link" style={{ minHeight: 44 }} onClick={() => open('new')}>+ Ajouter</button> : <button className="btn primary" style={{ height: 40 }} onClick={save}>OK</button>}
+        </div>
+        {edit == null ? (
+          cats.length ? (
+            <div className="card-rows">
+              {cats.map((c, i) => (
+                <button key={c.name} className="item-row" onClick={() => open(i)}>
+                  <span className="dot" style={{ background: c.color, width: 14, height: 14 }} aria-hidden="true" />
+                  <span className="grow">{c.name}</span><Icon name="right" size={16} />
+                </button>
+              ))}
+            </div>
+          ) : <p className="muted small" style={{ margin: 0 }}>Par exemple Végé, Rapide, Plat du dimanche, Invités… Chaque repas peut en avoir une, avec sa couleur.</p>
+        ) : (
+          <>
+            <label className="field"><span className="field-label">Nom</span>
+              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Végé, Rapide, Invités…" autoFocus /></label>
+            <ColorField label="Couleur" value={color} onChange={setColor} />
+            {edit !== 'new' && <button className="btn danger block" onClick={del}><Icon name="trash" size={18} />Supprimer la catégorie</button>}
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
 
 /* ---------- Semaines de menus : date de début au choix, menus libres ou attribués ---------- */
 const MODES = {
@@ -25,14 +93,19 @@ const MODES = {
   libres: { label: 'Libres', long: 'Menus libres', desc: 'Une liste de plats pour la semaine, sans jour : tu choisis au moment.' },
 };
 /** Semaine qui contient le jour d : celle enregistrée, sinon une semaine qui commence le même jour que la dernière enregistrée (lundi par défaut) */
-export function weekOf(d, saved = []) {
+export function weekOf(d, saved = [], incoming = []) {
   const key = ymd(d);
+  // Semaine partagée avec moi : son début, son type et la personne qui la partage
+  const shared = incoming.find((x) => x.week_start <= key && key < ymd(addDays(parseYmd(x.week_start), 7)));
+  if (shared) return { start: parseYmd(shared.week_start), mode: shared.mode || 'attribues', saved: true, owner: shared.owner_id, share: shared };
   const sorted = [...saved].sort((a, b) => b.start.localeCompare(a.start));
   const hit = sorted.find((w) => w.start <= key && key < ymd(addDays(parseYmd(w.start), 7)));
   if (hit) return { start: parseYmd(hit.start), mode: hit.mode, saved: true };
-  const wd = sorted.length ? parseYmd(sorted[0].start).getDay() : 1;
+  // Même jour de début et même type de menus que la dernière semaine réglée avant celle-ci (sinon la plus récente)
+  const ref = sorted.find((w) => w.start <= key) || sorted[0];
+  const wd = ref ? parseYmd(ref.start).getDay() : 1;
   const start = addDays(startOfDay(d), -((d.getDay() - wd + 7) % 7));
-  return { start, mode: 'attribues', saved: false };
+  return { start, mode: ref?.mode || 'attribues', saved: false };
 }
 
 /** Régler la semaine : date de début et type de menus */
@@ -55,6 +128,7 @@ function WeekSheet({ wk, saved, meals, onClose, onSaved }) {
     next.push({ start, mode });
     next.sort((a, b) => a.start.localeCompare(b.start));
     await setPrefs({ menuWeeks: next.slice(-80) });
+    await updateWeekShares(from, { week_start: start, mode });
     onSaved(parseYmd(start));
     onClose();
   }
@@ -97,7 +171,12 @@ function shuffled(list) {
   return [...list].sort((a, b) => h(a.id) - h(b.id));
 }
 
-function MealForm({ meal, date, slot, onDone, onToPool }) {
+function MealForm({ meal, date, slot, onDone, onToPool, ownerId }) {
+  const extras = useStore((st) => st.mealExtrasAvailable);
+  const cats = usePrefs().mealCategories || [];
+  const [servings, setServings] = useState(meal?.servings ?? null);
+  const [category, setCategory] = useState(meal?.category || null);
+  const [managing, setManaging] = useState(false);
   const [title, setTitle] = useState(meal?.title || '');
   const [tags, setTags] = useState(meal?.tags || '');
   const [ingredients, setIngredients] = useState(meal?.ingredients || '');
@@ -108,9 +187,9 @@ function MealForm({ meal, date, slot, onDone, onToPool }) {
   async function save(e) {
     e.preventDefault();
     if (!title.trim()) { toast('Indique le plat.'); return; }
-    const row = { title: title.trim(), tags: tags.trim() || null, ingredients: ingredients.trim() || null, notes: notes.trim() || null, ...(prepOk ? { prep_minutes: prep } : {}) };
+    const row = { title: title.trim(), tags: tags.trim() || null, ingredients: ingredients.trim() || null, notes: notes.trim() || null, ...(prepOk ? { prep_minutes: prep } : {}), ...(extras ? { servings, category } : {}) };
     if (meal) await update('meals', meal.id, row);
-    else await insert('meals', { ...row, date: ymd(date), slot });
+    else await insert('meals', { ...row, date: ymd(date), slot, ...(ownerId ? { user_id: ownerId } : {}) });
     onDone();
   }
   async function del() {
@@ -123,6 +202,32 @@ function MealForm({ meal, date, slot, onDone, onToPool }) {
       <h2>{slot === POOL ? 'Menu de la semaine, sans jour' : `${SLOTS.find((s) => s.id === slot).label} · ${longDay(date)}`}</h2>
       <label className="field"><span className="field-label">Plat</span>
         <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Soupe de potimarron" autoFocus /></label>
+      {extras && (
+        <>
+          <div className="field">
+            <span className="field-label">Nombre de personnes</span>
+            <div className="servings">
+              <button type="button" className="icon-btn" aria-label="Une personne de moins" disabled={!servings} onClick={() => setServings(servings > 1 ? servings - 1 : null)}><Icon name="M5 12h14" size={18} /></button>
+              <b aria-live="polite"><Icon name={PERSON} size={16} stroke={2.2} />{servings ? `${servings} personne${servings > 1 ? 's' : ''}` : 'Non précisé'}</b>
+              <button type="button" className="icon-btn" aria-label="Une personne de plus" onClick={() => setServings(Math.min(99, (servings || 0) + 1))}><Icon name="plus" size={18} /></button>
+            </div>
+          </div>
+          <div className="field">
+            <span className="field-label between" style={{ display: 'flex' }}>Catégorie<button type="button" className="link" style={{ minHeight: 0, fontSize: 12.5 }} onClick={() => setManaging(true)}>Gérer</button></span>
+            <div className="chips" role="radiogroup" aria-label="Catégorie" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+              <button type="button" role="radio" aria-checked={!category} aria-pressed={!category} onClick={() => setCategory(null)}>Aucune</button>
+              {cats.map((c) => (
+                <button key={c.name} type="button" role="radio" aria-checked={category === c.name} aria-pressed={category === c.name} onClick={() => setCategory(c.name)}>
+                  <span className="dot" style={{ background: c.color, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />{c.name}
+                </button>
+              ))}
+              {category && !cats.some((c) => c.name === category) && <button type="button" role="radio" aria-checked aria-pressed>{category}</button>}
+              <button type="button" onClick={() => setManaging('new')}><Icon name="plus" size={14} stroke={2.2} />Nouvelle</button>
+            </div>
+          </div>
+          {managing && <MealCategories startNew={managing === 'new'} onCreated={setCategory} onClose={() => setManaging(false)} />}
+        </>
+      )}
       <label className="field"><span className="field-label">Étiquettes (facultatif)</span>
         <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Végé · À deux" /></label>
       {prepOk
@@ -240,11 +345,24 @@ export async function sendToShopping(weekMeals) {
 }
 
 export default function Menus() {
-  const meals = useStore((s) => s.meals);
-  const saved = usePrefs().menuWeeks || [];
+  const allMeals = useStore((s) => s.meals);
+  const me = useStore((s) => s.session?.user?.id);
+  const shares = useStore((s) => s.shares);
+  const collabOk = useStore((s) => s.collabAvailable);
+  const prefs = usePrefs();
+  const saved = prefs.menuWeeks || [];
+  const cats = prefs.mealCategories || [];
+  const incoming = useMemo(() => shares.filter((x) => x.kind === 'menu_week' && me && x.user_id === me), [shares, me]);
   const today = new Date();
   const [anchor, setAnchor] = useState(today);          // un jour de la semaine affichée
-  const wk = weekOf(anchor, saved);
+  const [sharing, setSharing] = useState(false);
+  const wk = weekOf(anchor, saved, incoming);
+  const owner = wk.owner || me;
+  // Les repas de la semaine affichée : les miens, ou ceux de la personne qui la partage avec moi
+  const meals = useMemo(() => allMeals.filter((m) => !me || !m.user_id || m.user_id === owner), [allMeals, me, owner]);
+  const ownerId = owner && owner !== me ? owner : null;
+  const weekShares = shares.filter((x) => x.kind === 'menu_week' && (wk.share ? x.id === wk.share.id : x.owner_id === me && x.week_start === ymd(wk.start)));
+  const people = wk.share ? [{ id: wk.share.owner_id, email: wk.share.owner_email }] : weekShares.map((x) => ({ id: x.user_id, email: x.email }));
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk.start, i));
   const inWeek = (d) => days.some((x) => sameDay(x, d));
   const [selRaw, setSel] = useState(today);
@@ -259,11 +377,11 @@ export default function Menus() {
   const pool = meals.filter((m) => m.slot === POOL && m.date === ymd(wk.start));
   // Courses : tous les plats de la semaine (jours et menus libres)
   const weekMeals = [...days.flatMap((d) => SLOTS.map((s) => get(d, s.id)).filter(Boolean)), ...pool];
-  const toPool = async (m) => { haptic(); await update('meals', m.id, { date: ymd(weekOf(parseYmd(m.date), saved).start), slot: POOL }); setEditing(null); };
+  const toPool = async (m) => { haptic(); await update('meals', m.id, { date: ymd(weekOf(parseYmd(m.date), saved, incoming).start), slot: POOL }); setEditing(null); };
   const prepTotal = weekMeals.reduce((t, m) => t + (m.prep_minutes || 0), 0);
 
   function shiftWeek(k) {
-    const next = weekOf(addDays(wk.start, 7 * k), saved);
+    const next = weekOf(addDays(wk.start, 7 * k), saved, incoming);
     setAnchor(next.start);
     setSel(next.start);
     setEditing(null);
@@ -283,13 +401,14 @@ export default function Menus() {
         <button className="link" onClick={() => setSheet({ type: 'pool-new' })}>+ Ajouter</button>
       </div>
       <p className="muted small" style={{ margin: 0 }}>{libres ? 'Sans jour ni ordre : au moment de cuisiner, choisis selon ton envie et ton temps.' : 'Sans jour ni ordre : choisis selon ton envie du moment.'}</p>
-      {sheet?.type === 'pool-new' && <MealForm date={wk.start} slot={POOL} onDone={() => setSheet(null)} />}
+      {sheet?.type === 'pool-new' && <MealForm date={wk.start} slot={POOL} ownerId={ownerId} onDone={() => setSheet(null)} />}
       {sheet?.type === 'pool-edit' && <MealForm key={sheet.meal.id} meal={sheet.meal} date={wk.start} slot={POOL} onDone={() => setSheet(null)} />}
       {pool.length > 0 ? (
         <>
           <div className="menu-pool">
             {shuffled(pool).map((m) => (
-              <button key={m.id} className="menu-pool-card" onClick={() => setSheet(libres ? { type: 'pool-edit', meal: m } : { type: 'place', meal: m })}>
+              <button key={m.id} className="menu-pool-card" onClick={() => setSheet(libres ? { type: 'pool-edit', meal: m } : { type: 'place', meal: m })}
+                style={catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)) } : undefined}>
                 <Grain />
                 <b>{m.title}</b>
                 {mealMeta(m) && <span>{mealMeta(m)}</span>}
@@ -320,14 +439,20 @@ export default function Menus() {
         <button className="btn primary" onClick={() => sendToShopping(weekMeals)} title="Ingrédients de tous les plats de la semaine"><Icon name="cart" size={18} />Vers les courses</button>
       </header>
 
-      <button className="week-mode" onClick={() => setSheet({ type: 'week' })} aria-label={`Semaine du ${longDay(wk.start)}, ${MODES[wk.mode].long.toLowerCase()} : régler`}>
+      <div className="week-mode-row">
+      <button className="week-mode" onClick={() => (wk.share ? setSharing(true) : setSheet({ type: 'week' }))} aria-label={`Semaine du ${longDay(wk.start)}, ${MODES[wk.mode].long.toLowerCase()} : régler`}>
         <span className="week-mode-ico" aria-hidden="true"><Icon name={libres ? 'M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M17 4l3 3-3 3M17 14l3 3-3 3' : 'calendar'} size={18} /></span>
         <span className="grow">
           <b>{MODES[wk.mode].long}</b>
-          <span>{wk.saved ? `Du ${longDay(wk.start)} au ${longDay(days[6])}` : 'Touche pour choisir le début de la semaine et le type de menus'}{prepTotal ? ` · ≈ ${durationLabel(prepTotal)} de cuisine` : ''}</span>
+          <span>{`Du ${longDay(wk.start)} au ${longDay(days[6])}`}{!wk.saved && !saved.length ? ' · touche pour régler' : ''}{prepTotal ? ` · ≈ ${durationLabel(prepTotal)} de cuisine` : ''}</span>
         </span>
         <Icon name="right" size={16} />
       </button>
+      <button className="icon-btn week-share" onClick={() => setSharing(true)} aria-label={people.length ? 'Semaine partagée : gérer' : 'Partager cette semaine de menus'}>
+        {people.length ? <Faces people={people} size={24} /> : <Icon name={PEOPLE_ICON} size={20} />}
+      </button>
+      </div>
+      {wk.share && <p className="muted small" style={{ margin: '-6px 0 0' }}>Semaine partagée avec toi : tu peux ajouter, placer et modifier les plats. Ses réglages restent ceux de la personne qui la partage.</p>}
 
       {libres ? poolSection : (
         <>
@@ -350,7 +475,7 @@ export default function Menus() {
           <section className="stack" aria-label={`Repas du ${longDay(sel)}`}>
             {SLOTS.map((s) => {
               const m = get(sel, s.id);
-              if (editing === s.id) return <MealForm key={s.id + ymd(sel)} meal={m} date={sel} slot={s.id} onDone={() => setEditing(null)} onToPool={() => toPool(m)} />;
+              if (editing === s.id) return <MealForm key={s.id + ymd(sel)} meal={m} date={sel} slot={s.id} ownerId={ownerId} onDone={() => setEditing(null)} onToPool={() => toPool(m)} />;
               if (!m) {
                 return (
                   <div key={s.id} className="empty meal-empty">
@@ -364,11 +489,13 @@ export default function Menus() {
               }
               return (
                 <button key={s.id} className="pop" onClick={() => setEditing(s.id)}
-                  style={{ border: 'none', borderRadius: 22, padding: '14px 16px', background: s.bg, color: s.ink, textAlign: 'left', width: '100%' }}>
+                  style={{ border: 'none', borderRadius: 22, padding: '14px 16px', textAlign: 'left', width: '100%',
+                    ...(catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)) } : { background: s.bg, color: s.ink }) }}>
                   <Grain />
                   <span className="between" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                    <span>{s.label}</span>
+                    <span>{s.label}{m.category ? <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}> · {m.category}</span> : null}</span>
                     <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      {m.servings ? <><Icon name={PERSON} size={13} stroke={2.2} />{m.servings}{m.prep_minutes || m.tags ? ' · ' : ''}</> : null}
                       {m.prep_minutes ? <><Icon name={CLOCK} size={13} stroke={2.2} />{durationLabel(m.prep_minutes)}{m.tags ? ' · ' : ''}</> : null}{m.tags}
                     </span>
                   </span>
@@ -406,6 +533,17 @@ export default function Menus() {
         <PlaceMeal meal={sheet.meal} days={days} get={get} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'pool-edit', meal: sheet.meal })} />
       )}
       {sheet?.type === 'pick' && <PickFromPool pool={pool} date={sel} slot={sheet.slot} onClose={() => setSheet(null)} />}
+      {sharing && (
+        <ShareSheet title="Partager la semaine" what={`la semaine du ${longDay(wk.start)}`} owner={!wk.share} available={collabOk}
+          intro="Elle verra cette semaine de menus dans ses Menus et pourra ajouter, placer et modifier les plats."
+          setupHint="Pour partager une semaine de menus, lance la migration 024_collaboration.sql dans Supabase (étape L du README)."
+          ownerRef={wk.share ? { id: wk.share.owner_id, email: wk.share.owner_email } : null}
+          people={wk.share ? [] : weekShares.map((x) => ({ id: x.user_id, email: x.email, key: x.id, share: x }))}
+          onInvite={(email) => shareItem('menu_week', { week: ymd(wk.start), mode: wk.mode }, email)}
+          onRemove={(m) => unshareItem(m.share.id)}
+          onLeave={async () => { if (await unshareItem(wk.share.id)) setSharing(false); }}
+          onClose={() => setSharing(false)} />
+      )}
       {sheet?.type === 'week' && <WeekSheet wk={wk} saved={saved} meals={meals} onClose={() => setSheet(null)} onSaved={(d) => { setAnchor(d); setSel(d); }} />}
     </main>
   );
