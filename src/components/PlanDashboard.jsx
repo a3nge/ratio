@@ -330,8 +330,9 @@ function AheadCard({ b, period }) {
   const fromTarget = b.D - daysUntil;                         // jours de la période à partir du jour choisi (compris)
   const lastDay = b.D <= 1;
   const valid = !lastDay && target > today && target <= period.end;
-  const even = valid ? left / fromTarget : 0;                 // réparti à parts égales à partir de ce jour
-  const lump = valid ? Math.max(0, left - b.base * (fromTarget - 1)) : 0; // en une fois, puis le plan de base
+  // Ce que tu mets de côté d'ici là (le reste d'aujourd'hui + chaque jour sauté) s'ajoute au budget du jour choisi.
+  // Ensuite, le budget par jour reste le même qu'aujourd'hui : rien n'est pris sur les jours suivants.
+  const lump = valid ? Math.max(0, left - b.perDay * (fromTarget - 1)) : 0;
   const isTomorrow = target === tomorrow;
   const nothing = b.spentToday > 0.5 ? 'plus rien aujourd’hui' : 'rien aujourd’hui';
   const sat = (() => { const d = new Date(today + 'T12:00:00'); const k = (6 - d.getDay() + 7) % 7 || 7; return addDaysIso(today, k); })();
@@ -352,21 +353,17 @@ function AheadCard({ b, period }) {
       <div className="today-head">
         <span className="today-ico" aria-hidden="true"><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={18} stroke={2.4} /></span>
         <p className="today-title">
-          {isTomorrow
-            ? <>Si tu ne dépenses {nothing}, tu pourras dépenser <b>{eur(even)}</b> demain</>
-            : <>Si tu ne dépenses rien avant le {dayLabel(target)}, tu pourras dépenser <b>{eur(even)}</b> ce jour-là</>}
+          {lump <= 0.5
+            ? <>Rien à mettre de côté pour l’instant : ton reste à vivre est épuisé</>
+            : isTomorrow
+              ? <>Si tu ne dépenses {nothing}, tu pourras dépenser <b>{eur(lump)}</b> demain</>
+              : <>Si tu ne dépenses rien avant le {dayLabel(target)}, tu pourras dépenser <b>{eur(lump)}</b> ce jour-là</>}
         </p>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        {b.perDay > 0 && even > b.perDay + 0.5 ? <>Soit {eur(even - b.perDay)} de plus qu’aujourd’hui, </> : null}
-        puis autant chaque jour jusqu’au {dayLabel(period.end)}
-      </p>
-      {fromTarget > 1 && lump > even + 0.5 && (
-        <div className="ahead-lump">
-          <span className="muted small">Ou en une seule fois ce jour-là</span>
-          <b>{eur(lump)}</b>
-          <span className="muted small">en gardant ensuite ton plan de base ({eur(b.base)} / jour)</span>
-        </div>
+      {lump > 0.5 && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Sans rien prendre sur la suite : ton budget reste de {eur(b.perDay)} par jour jusqu’au {dayLabel(period.end)}
+        </p>
       )}
       <div className="stack" style={{ gap: 6 }}>
         <span className="field-label">Je ne prévois rien avant…</span>
