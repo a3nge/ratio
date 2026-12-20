@@ -272,7 +272,7 @@ export default function Menus() {
           return (
             <button key={ymd(d)} onClick={() => { setSel(d); setWeek(mondayOf(d)); setEditing(null); }} className="row"
               style={{ gap: 12, background: 'var(--surface)', border: 'none', borderRadius: 16, padding: '9px 14px', textAlign: 'left', width: '100%' }}>
-              <span style={{ width: 54, fontSize: 12, fontWeight: 600, color: 'var(--pink)' }}>{JOURS_COURT[d.getDay()]}. {d.getDate()} {MOIS_COURT[d.getMonth()]}</span>
+              <span style={{ width: 54, fontSize: 12, fontWeight: 600, color: 'var(--pink-text, var(--pink))' }}>{JOURS_COURT[d.getDay()]}. {d.getDate()} {MOIS_COURT[d.getMonth()]}</span>
               <span className="grow" style={{ fontSize: 13, lineHeight: 1.35 }}>
                 <span className="ellipsis" style={{ display: 'block' }}><span className="muted">Midi</span> {mi?.title || '—'}</span>
                 <span className="ellipsis" style={{ display: 'block' }}><span className="muted">Dîner</span> {di?.title || '—'}</span>

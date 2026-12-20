@@ -157,7 +157,7 @@ function Widgets() {
       <div className="card-rows">
         {params.map((x) => (
           <div key={x.p} className="item-row" style={{ minHeight: 52 }}>
-            <span className="grow"><code style={{ fontSize: 13, color: 'var(--pink)' }}>{x.p}</code><br /><span className="muted small">{x.l}</span></span>
+            <span className="grow"><code style={{ fontSize: 13, color: 'var(--pink-text, var(--pink))' }}>{x.p}</code><br /><span className="muted small">{x.l}</span></span>
             <button className="link" onClick={() => copy(x.p, 'Paramètre copié.')}>Copier</button>
           </div>
         ))}
@@ -179,11 +179,23 @@ function Appearance() {
     <section className="stack">
       <h2 className="caps">Apparence</h2>
       <div className="card stack" style={{ gap: 12 }}>
-        <div className="row" style={{ gap: 10 }}>
-          <span className="btn primary sm" aria-hidden="true">Bouton</span>
-          <span style={{ color: 'var(--pink)', fontWeight: 600 }}>Lien et accents</span>
+        <div className="accent-preview" aria-hidden="true">
+          <span className="btn primary sm">Bouton</span>
+          <span className="accent-preview-link">Lien et accents</span>
         </div>
         <ColorField label="Couleur d’accent" value={accent} onChange={(c) => setPrefs({ accent: c })} />
+        <div className="field">
+          <span className="field-label">Texte sur la couleur d’accent</span>
+          <div className="segmented light" role="radiogroup" aria-label="Texte sur la couleur d’accent">
+            {[['auto', 'Auto'], ['blanc', 'Blanc'], ['noir', 'Noir']].map(([id, l]) => (
+              <button key={id} type="button" role="radio" aria-checked={(prefs.accentInk || 'auto') === id}
+                onClick={() => setPrefs({ accentInk: id === 'auto' ? null : id })}>
+                <span className="ink-dot" style={{ background: id === 'blanc' ? '#fff' : id === 'noir' ? '#1A1214' : 'linear-gradient(90deg,#fff 50%,#1A1214 50%)' }} aria-hidden="true" />{l}
+              </button>
+            ))}
+          </div>
+          <span className="muted small">Pour les boutons, la date du jour et le compte à rebours de l’accueil.</span>
+        </div>
         {prefs.accent && <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => setPrefs({ accent: null })}>Revenir au rose Ratio</button>}
       </div>
     </section>

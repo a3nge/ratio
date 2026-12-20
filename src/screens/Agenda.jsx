@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { haptic } from '../lib/haptics.js';
-import { useStore } from '../lib/store.js';
+import { useStore, update } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf } from '../lib/events.js';
@@ -63,7 +63,28 @@ function dayStyle(longs, lookup) {
   if (!bg) return { style: null, mixed: false };
   const inks = [...new Set(colors.map(inkFor))];
   const mixed = inks.length > 1;
-  return { style: { background: bg, color: mixed ? '#1A1214' : inks[0] }, mixed };
+  const ink = mixed ? '#1A1214' : inks[0];
+  return { style: { background: bg, color: ink }, mixed, soft: ink === '#FFFFFF' ? 'soft-dark' : 'soft-light' };
+}
+
+/** Calendriers abonnés : un appui pour les montrer ou les masquer, directement depuis l'agenda */
+function CalendarToggles({ calendars }) {
+  if (!calendars.length) return null;
+  return (
+    <div className="chips cal-toggles" role="group" aria-label="Calendriers abonnés à afficher">
+      {calendars.map((c) => {
+        const on = c.visible !== false;
+        return (
+          <button key={c.id} type="button" aria-pressed={on} onClick={() => { haptic(); update('calendars', c.id, { visible: !on }); }}
+            aria-label={`${c.name || 'Calendrier abonné'} : ${on ? 'affiché, toucher pour masquer' : 'masqué, toucher pour afficher'}`}>
+            <span className="dot" style={{ background: on ? c.color : 'transparent', boxShadow: `inset 0 0 0 2px ${c.color}` }} aria-hidden="true" />
+            {c.name || 'Calendrier abonné'}
+            <Icon name={on ? 'eye' : 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c5 0 9 5 9 7a10 10 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.4 3 12c0 2 4 7 9 7a9.5 9.5 0 0 0 4.4-1.1'} size={15} />
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function Agenda({ query }) {
@@ -141,6 +162,7 @@ export default function Agenda({ query }) {
           </div>
         </div>
       </header>
+      <CalendarToggles calendars={calendars} />
 
       {view === 'mois' ? (
         <div className="agenda-layout">
@@ -148,9 +170,14 @@ export default function Agenda({ query }) {
             <div className="weekdays" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
             <div className={'month-grid ' + dir} key={`${cursor.y}-${cursor.m}`}>
               {cells.map((d, i) => {
-                if (!d) return <span key={i} className="cell blank" />;
+                if (!d) {
+                  // Jours du mois précédent ou suivant : estompés plutôt qu'une case noire vide
+                  const lead = cells.findIndex(Boolean);
+                  const od = new Date(cursor.y, cursor.m, 1 + i - lead);
+                  return <span key={i} className="cell out" aria-hidden="true"><span className="num">{od.getDate()}</span></span>;
+                }
                 const { longs, timed } = eventsOnDay(events, d, lookup);
-                const { style, mixed } = dayStyle(longs, lookup);
+                const { style, mixed, soft } = dayStyle(longs, lookup);
                 const key = ymd(d);
                 const labels = longs.filter((e) => spanOf(e)[0] === key || d.getDay() === 1 || d.getDate() === 1);
                 const isSel = sameDay(d, sel);
@@ -161,12 +188,12 @@ export default function Agenda({ query }) {
                     {style && <Grain />}
                     <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
                     {labels.slice(0, 2).map((e) => (
-                      <span key={e.id} lang="fr" className={mixed ? 'tchip' : 'label'} style={mixed ? { fontWeight: 700 } : undefined}>{short(e.title)}</span>
+                      <span key={e.id} lang="fr" className={mixed ? 'tchip ' + soft : 'label'} style={mixed ? { fontWeight: 700 } : undefined}>{short(e.title)}</span>
                     ))}
                     {timed.slice(0, Math.max(1, 3 - Math.min(labels.length, 2))).map((e) => {
                       const c = lookup.color(e);
                       const clash = longs.some((l) => lookup.color(l).toUpperCase() === c.toUpperCase());
-                      return <span key={e.id} lang="fr" className="tchip" style={clash ? undefined : { background: c, color: inkFor(c) }}>{short(e.title)}</span>;
+                      return <span key={e.id} lang="fr" className={'tchip' + (clash ? ' ' + soft : '')} style={clash ? undefined : { background: c, color: inkFor(c) }}>{short(e.title)}</span>;
                     })}
                     {timed.length > Math.max(1, 3 - Math.min(labels.length, 2)) && <span className="more">+{timed.length - Math.max(1, 3 - Math.min(labels.length, 2))}</span>}
                   </button>
@@ -206,7 +233,7 @@ export default function Agenda({ query }) {
         <section className={'stack week-stack ' + dir} key={ymd(week)} style={{ gap: 1 }} aria-label={'Semaine du ' + heading}>
           {weekDays.map((d) => {
             const { longs, timed } = eventsOnDay(events, d, lookup);
-            const { style, mixed } = dayStyle(longs, lookup);
+            const { style, mixed, soft } = dayStyle(longs, lookup);
             const isToday = sameDay(d, today);
             return (
               <div key={ymd(d)} className="week-row" style={style || undefined}>
@@ -219,11 +246,11 @@ export default function Agenda({ query }) {
                     const range = a === b ? ' · journée'
                       : A.getMonth() === Bd.getMonth() ? ` · ${A.getDate()}–${Bd.getDate()} ${MOIS_COURT[Bd.getMonth()]}`
                       : ` · ${A.getDate()} ${MOIS_COURT[A.getMonth()]} – ${Bd.getDate()} ${MOIS_COURT[Bd.getMonth()]}`;
-                    return <a key={e.id} className={mixed ? 'timed' : 'long'} style={mixed ? { fontWeight: 700 } : undefined} href={href('/evenement/' + e.id)}>{e.title}{range}</a>;
+                    return <a key={e.id} className={mixed ? 'timed ' + soft : 'long'} style={mixed ? { fontWeight: 700 } : undefined} href={href('/evenement/' + e.id)}>{e.title}{range}</a>;
                   })}
                   {timed.map((e) => (
-                    <a key={e.id} className="timed" href={href('/evenement/' + e.id)}
-                      style={longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? undefined : { background: lookup.color(e), color: inkFor(lookup.color(e)) }}>
+                    <a key={e.id} className={'timed' + (style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? ' ' + soft : '')} href={href('/evenement/' + e.id)}
+                      style={style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? undefined : { background: lookup.color(e), color: inkFor(lookup.color(e)) }}>
                       {hhmm(new Date(e.starts_at))}  {e.title}
                     </a>
                   ))}

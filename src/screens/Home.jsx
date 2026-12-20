@@ -218,7 +218,7 @@ export default function Home() {
           <Grain />
           <div className="between">
             <span className="caps" style={{ color: 'var(--ink)' }}>Compte à rebours</span>
-            {countdowns.length > 1 && <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink)', fontSize: 12 }}>{countdowns.length} en cours</span>}
+            {countdowns.length > 1 && <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink-text, var(--pink))', fontSize: 12 }}>{countdowns.length} en cours</span>}
           </div>
           <div className="row" style={{ alignItems: 'baseline', gap: 12, marginTop: 26, flexWrap: 'wrap' }}>
             <span className="big">{countText.big}<span style={{ fontSize: 20, fontWeight: 500, letterSpacing: 0 }}> {countText.unit}</span></span>

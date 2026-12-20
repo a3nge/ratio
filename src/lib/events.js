@@ -1,4 +1,5 @@
 import { ymd, parseYmd, addDays, startOfDay } from './dates.js';
+import { hueMid } from './colors.js';
 /** Couleur des événements « Aucune » catégorie : taupe neutre (nuance harmonisée) */
 export const NO_CATEGORY = '#9C8B76';
 
@@ -86,7 +87,14 @@ export function eventsOnDay(events, day, lookup) {
 export function cellBackground(colors) {
   if (!colors.length) return null;
   if (colors.length === 1) return colors[0];
-  return `linear-gradient(180deg, ${colors.join(', ')})`;
+  // Entre deux couleurs, la teinte du milieu sur le cercle chromatique : pas de zone grise au milieu
+  const stops = [colors[0]];
+  for (let i = 1; i < colors.length; i++) {
+    const mid = colors[i - 1].toUpperCase() === colors[i].toUpperCase() ? null : hueMid(colors[i - 1], colors[i]);
+    if (mid) stops.push(mid);
+    stops.push(colors[i]);
+  }
+  return `linear-gradient(180deg, ${stops.join(', ')})`;
 }
 
 /** Prochain compte à rebours (événement marqué, à venir ou en cours) */

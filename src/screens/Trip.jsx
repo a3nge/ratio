@@ -222,7 +222,7 @@ function BookingCard({ b, onEdit }) {
             <span style={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{b.title}</span>
             {b.status === 'confirme'
               ? <span className="pill" style={{ background: 'rgba(141,176,81,0.16)', color: '#A9C878', flexShrink: 0 }}>Confirmé</span>
-              : <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink)', flexShrink: 0 }}>À réserver</span>}
+              : <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink-text, var(--pink))', flexShrink: 0 }}>À réserver</span>}
           </span>
           {legs.length > 0 ? (
             <>
