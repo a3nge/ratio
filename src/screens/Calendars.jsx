@@ -103,7 +103,7 @@ export default function Calendars() {
                     style={{ width: '100%', border: 'none', borderBottom: '1px dashed #4A4344', background: 'transparent', fontWeight: 600, fontSize: 15, padding: '0 0 2px', outline: 'none' }} />
                 </label>
                 <div className="muted small ellipsis" style={{ marginTop: 3 }}>
-                  {hostOf(c.url)} · {c.last_error ? <span style={{ color: '#F2A7B5' }}>erreur de synchro</span> : since(c.last_synced_at)}
+                  {hostOf(c.url)} · {c.last_error ? <span style={{ color: '#F2A7B5' }}>{/propre calendrier/i.test(c.last_error) ? c.last_error : 'erreur de synchro'}</span> : since(c.last_synced_at)}
                   {hidden[c.id] ? <> · {hidden[c.id]} doublon{hidden[c.id] > 1 ? 's' : ''} masqué{hidden[c.id] > 1 ? 's' : ''}</> : null}
                 </div>
               </div>

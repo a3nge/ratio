@@ -97,18 +97,26 @@ export function dedupeEvents(events) {
   const sig = (e) => `${norm(e.title)}|${e.all_day ? `j${e.start_date}|${e.end_date}` : `${Date.parse(e.starts_at)}|${Date.parse(e.ends_at)}`}`;
   const own = events.filter((e) => !e.calendar_id);
   const ownIds = new Set(own.map((e) => e.id));
-  const seenSig = new Set(own.map(sig));
+  const bySig = new Map(own.map((e) => [sig(e), e]));
   const seenUid = new Set();
-  const kept = [...own];
+  const kept = own.map((e) => ({ ...e }));
+  kept.forEach((e) => bySig.set(sig(e), e));
   const hidden = {};
   for (const e of events.filter((x) => x.calendar_id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
     const uid = String(e.external_uid || '').split('|')[0];
     const echo = /^([0-9a-f-]{36})@ratio$/i.exec(uid);
-    const dup = (echo && ownIds.has(echo[1])) || (uid && seenUid.has(e.calendar_id + uid)) || seenSig.has(sig(e));
-    if (dup) { hidden[e.calendar_id] = (hidden[e.calendar_id] || 0) + 1; continue; }
+    const twin = bySig.get(sig(e));
+    const dup = (echo && ownIds.has(echo[1])) || (uid && seenUid.has(e.calendar_id + uid)) || twin;
+    if (dup) {
+      hidden[e.calendar_id] = (hidden[e.calendar_id] || 0) + 1;
+      // Le même événement est aussi dans ce calendrier (créé des deux côtés) : on le note sur celui qu'on garde
+      if (twin && twin.calendar_id !== e.calendar_id) twin.alsoIn = [...new Set([...(twin.alsoIn || []), e.calendar_id])];
+      continue;
+    }
     if (uid) seenUid.add(e.calendar_id + uid);
-    seenSig.add(sig(e));
-    kept.push(e);
+    const copy = { ...e };
+    bySig.set(sig(e), copy);
+    kept.push(copy);
   }
   return { kept, hidden };
 }

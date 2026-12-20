@@ -126,7 +126,11 @@ async function syncOne(admin: any, cal: any) {
       for (const e of data ?? []) own.add(e.id);
     }
     if (own.size) rows = rows.filter((r) => !own.has(String(r.external_uid).split('@')[0]));
-    if (ratioIds.length && own.size === ratioIds.length && !rows.length) throw new Error('C’est ton propre calendrier Ratio : ses événements sont déjà dans ton agenda.');
+    if (ratioIds.length && own.size === ratioIds.length && !rows.length) {
+      // Son propre lien Ratio : on retire les copies déjà importées (sinon elles restent en double)
+      await admin.from('events').delete().eq('calendar_id', cal.id);
+      throw new Error('C’est ton propre calendrier Ratio : ses événements sont déjà dans ton agenda. Tu peux retirer cet abonnement.');
+    }
 
     // Mise à jour sans doublons : chaque événement est unique par (calendrier, uid) ;
     // ceux qui ne sont plus dans le flux sont retirés ensuite

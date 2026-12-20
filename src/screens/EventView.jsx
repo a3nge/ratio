@@ -150,6 +150,9 @@ export default function EventView({ id }) {
           <Swatches label="Couleur du voyage dans l’agenda" value={trip.color} onChange={(c) => update('trips', trip.id, { color: c })} />
         </section>
       )}
+      {ev.alsoIn?.length > 0 && (
+        <p className="banner">Aussi dans {ev.alsoIn.map((id) => `« ${calendars.find((c) => c.id === id)?.name || 'un calendrier abonné'} »`).join(', ')} : le même événement (titre et horaires) y existe, il n’est affiché qu’une fois.</p>
+      )}
       {subscribed && <p className="banner">Événement du calendrier abonné « {subscribed.name || 'sans nom'} » : il se modifie à la source.</p>}
 
       {legs.length > 0 && (
