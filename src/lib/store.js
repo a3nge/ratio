@@ -208,7 +208,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true });
     remapNuancier();
     return;
   }
@@ -229,6 +229,8 @@ export async function loadAll() {
     patch.profile = profile;
     // Temps de préparation des plats (022_menus_semaines.sql)
     patch.mealPrepAvailable = !(await supabase.from('meals').select('prep_minutes').limit(1)).error;
+    // Activités sans jour de la Journée (023_journee_a_caser.sql)
+    patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;
     const members = await fetchMembers();
     patch.list_members = members || [];
     patch.sharingAvailable = members !== null;

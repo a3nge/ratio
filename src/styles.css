@@ -1317,3 +1317,11 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; d
 .mode-cards button span { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .mode-cards button[aria-checked="true"] { border-color: var(--pink); background: color-mix(in srgb, var(--pink) 14%, var(--surface-2)); }
 .mode-cards button[aria-checked="true"] svg { color: var(--pink-text, var(--pink)); }
+/* Journée : à caser (sans jour) */
+.backlog { border-style: solid; border-color: var(--line-soft); }
+.backlog-tabs { padding: 3px; border-radius: 14px; background: var(--surface-2); }
+.backlog-tabs button { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 11px; flex: none; }
+.backlog-row { grid-template-columns: minmax(0, 1fr) auto; padding-left: 10px; }
+.when-seg button { font-size: 13px; }
+.date-btn { position: relative; overflow: hidden; }
+.date-btn input { position: absolute; inset: 0; opacity: 0; }

@@ -17,6 +17,20 @@ import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib } from 
 
 const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdLocal(d); };
+const mondayIso = (iso) => addDaysIso(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
+const shortDay = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${JOURS[d.getDay()].slice(0, 3)}. ${d.getDate()}`; };
+/** Mettre une activité sans jour sur un jour : elle rejoint le méli-mélo de ce jour */
+async function assignDay(t, iso, all) {
+  haptic();
+  const max = all.filter((x) => x.date === iso && x.start == null).reduce((m, x) => Math.max(m, x.position || 0), -1);
+  await update('day_tasks', t.id, { date: iso, start: null, backlog_week: null, position: max + 1 });
+  toast(`« ${t.title} » mis au ${shortDay(iso)}, dans le méli-mélo.`);
+}
+/** Retirer le jour d'une tâche : elle repart dans « À caser », pour la semaine de ce jour */
+async function unassignDay(t) {
+  haptic();
+  await update('day_tasks', t.id, { date: null, start: null, backlog_week: t.date ? mondayIso(t.date) : null });
+}
 const CHECK = 'M5 12l5 5L20 7';
 
 /** Actions par défaut : celles de l'utilisateur, sinon celles livrées avec Ratio */
@@ -225,7 +239,9 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
 }
 
 /* ---------- Fiche d'une tâche ---------- */
-function TaskView({ t, onEdit, onClose, onParallel, onPlace }) {
+function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
+  const allTasks = useStore((s) => s.day_tasks);
+  const backlogOk = useStore((s) => s.dayBacklogAvailable);
   const people = useStore((s) => s.day_people);
   const lists = useStore((s) => s.lists);
   const items = useStore((s) => s.list_items);
@@ -256,7 +272,17 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace }) {
           <CheckButton t={t} />
         </div>
         {tm.state === 'current' && <span className="task-progress" style={{ '--c': t.color }}><i style={{ width: `${tm.progress * 100}%` }} /></span>}
-        {!t.start && <button className="btn primary block" onClick={onPlace}>Placer dans la journée</button>}
+        {!t.date ? (
+          <div className="stack" style={{ gap: 8 }}>
+            <span className="muted small">{t.backlog_week ? `À caser la semaine du ${shortDay(t.backlog_week)}` : 'À caser plus tard'} · sans jour</span>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn primary grow" onClick={async () => { await assignDay(t, viewDate, allTasks); onClose(); }}>Mettre au {shortDay(viewDate)}</button>
+              <label className="btn date-btn"><Icon name="calendar" size={16} />Autre jour
+                <input type="date" onChange={async (e) => { if (e.target.value) { await assignDay(t, e.target.value, allTasks); onClose(); } }} aria-label="Choisir le jour" /></label>
+            </div>
+          </div>
+        ) : !t.start && <button className="btn primary block" onClick={onPlace}>Placer dans la journée</button>}
+        {t.date && !t.start && backlogOk && <button className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={async () => { await unassignDay(t); onClose(); }}>Retirer le jour (remettre « à caser »)</button>}
         {t.start && (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn sm" onClick={() => shift(-15)}>− 15 min</button>
@@ -319,6 +345,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace }) {
 }
 
 /* ---------- Création / modification ---------- */
+const f0 = (task, initial) => ({ ...task, ...initial });
 export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   const people = useStore((s) => s.day_people);
   const lists = useStore((s) => s.lists);
@@ -332,6 +359,9 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   }));
   const [picker, setPicker] = useState(null);
   const [newPerson, setNewPerson] = useState(null);
+  const backlogOk = useStore((s) => s.dayBacklogAvailable);
+  // Quand : un jour précis, cette semaine (sans jour) ou plus tard
+  const [when, setWhen] = useState(() => (f0(task, initial).date === null ? (f0(task, initial).backlog_week ? 'semaine' : 'plus-tard') : 'jour'));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const setSub = (id, p) => set({ subtasks: f.subtasks.map((s) => (s.id === id ? { ...s, ...p } : s)) });
   const dayEvents = events.filter((e) => (e.all_day ? e.start_date <= f.date && e.end_date >= f.date : ymdLocal(new Date(e.starts_at)) === f.date));
@@ -342,8 +372,10 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
     if (!title) { toast('Donne un nom à la tâche.'); return; }
     const price = String(f.price ?? '').trim() ? Number(String(f.price).replace(/\s|€/g, '').replace(',', '.')) : null;
     if (price != null && !Number.isFinite(price)) { toast('Le prix n’est pas un nombre.'); return; }
+    const dated = when === 'jour';
     const row = {
-      date: f.date, start: f.start || null, duration: Math.max(5, Number(f.duration) || 30), title, color: f.color, texture: f.texture, icon: f.icon,
+      date: dated ? (f.date || date) : null, start: dated ? f.start || null : null,
+      ...(backlogOk ? { backlog_week: when === 'semaine' ? mondayIso(f.backlog_week || f.date || date) : null } : {}), duration: Math.max(5, Number(f.duration) || 30), title, color: f.color, texture: f.texture, icon: f.icon,
       notes: f.notes?.trim() || null, price, place: f.place?.trim() || null, list_id: f.list_id || null, event_id: f.event_id || null,
       people: f.people, subtasks: f.subtasks.filter((s) => s.title.trim()).map((s) => ({ ...s, title: s.title.trim() })),
     };
@@ -409,8 +441,20 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           <span className="row" style={{ gap: 8 }}><PaintDot color={f.color} texture={f.texture} size={22} /><Icon name="right" size={16} /></span>
         </button>
 
+        {backlogOk && (
+          <div className="segmented light when-seg" role="radiogroup" aria-label="Quand">
+            {[['jour', 'Un jour'], ['semaine', 'Cette semaine'], ['plus-tard', 'Plus tard']].map(([id, l]) => (
+              <button key={id} type="button" role="radio" aria-checked={when === id} onClick={() => { setWhen(id); if (id === 'jour' && !f.date) set({ date }); }}>{l}</button>
+            ))}
+          </div>
+        )}
+        {when !== 'jour' ? (
+          <p className="muted small" style={{ margin: '-4px 0 0' }}>{when === 'semaine'
+            ? `Sans jour, pour la semaine du ${shortDay(mondayIso(f.backlog_week || f.date || date))} : tu la mettras sur un jour plus tard, depuis « À caser ».`
+            : 'Sans jour ni semaine : elle attend dans « À caser », onglet Plus tard.'}</p>
+        ) : (<>
         <div className="card-rows">
-          <label className="form-row"><span>Jour</span><input type="date" className="date-input" value={f.date} onChange={(e) => set({ date: e.target.value || f.date })} /></label>
+          <label className="form-row"><span>Jour</span><input type="date" className="date-input" value={f.date || date} onChange={(e) => set({ date: e.target.value || f.date })} /></label>
           <label className="form-row">
             <span>Début</span>
             {f.start ? <input type="time" className="time-input" value={f.start} onChange={(e) => set({ start: e.target.value || f.start })} aria-label="Heure de début" /> : <span className="muted">méli-mélo</span>}
@@ -420,6 +464,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => set({ start: f.start ? null : suggestStart(tasks, f.date) })}>
           {f.start ? 'Sans horaire (dans le méli-mélo)' : 'Donner une heure'}
         </button>
+        </>)}
 
         <div className="stack" style={{ gap: 6 }}>
           <span className="field-label">Durée</span>
@@ -689,6 +734,63 @@ function PdfSheet({ date, tasks, onClose }) {
 }
 
 /* ---------- Écran ---------- */
+/* ---------- À caser : activités sans jour, pour la semaine ou plus tard ---------- */
+function Backlog({ items, monday, date, all, onOpen }) {
+  const presets = usePresets();
+  const ok = useStore((s) => s.dayBacklogAvailable);
+  const week = items.filter((t) => t.backlog_week && t.backlog_week <= monday);
+  const later = items.filter((t) => !t.backlog_week || t.backlog_week > monday);
+  const [tab, setTab] = useState(() => (week.length || !later.length ? 'semaine' : 'plus-tard'));
+  const [text, setText] = useState('');
+  const shown = (tab === 'semaine' ? week : later).sort((a, b) => (a.backlog_week || '9').localeCompare(b.backlog_week || '9') || a.created_at.localeCompare(b.created_at));
+  async function add() {
+    const title = text.trim();
+    if (!title) return;
+    haptic();
+    setText('');
+    await insert('day_tasks', {
+      date: null, backlog_week: tab === 'semaine' ? monday : null, start: null, duration: 30, title,
+      color: MM_COLORS[items.length % MM_COLORS.length], texture: 'grain', icon: null, subtasks: [], people: [], done: false, position: 0,
+      ...(await guessFrom(title, presets)),
+    });
+  }
+  if (!ok) return null;
+  return (
+    <section className="melimelo backlog">
+      <div className="between">
+        <h2 className="caps">À caser</h2>
+        <div className="segmented light backlog-tabs" role="tablist" aria-label="Quand">
+          <button role="tab" aria-selected={tab === 'semaine'} onClick={() => setTab('semaine')}>Cette semaine{week.length ? ` · ${week.length}` : ''}</button>
+          <button role="tab" aria-selected={tab === 'plus-tard'} onClick={() => setTab('plus-tard')}>Plus tard{later.length ? ` · ${later.length}` : ''}</button>
+        </div>
+      </div>
+      {shown.length > 0 && (
+        <div className="mm-list">
+          {shown.map((t) => (
+            <div key={t.id} className={'mm-row backlog-row' + (t.done ? ' done' : '')}>
+              <button className="mm-main" onClick={() => onOpen(t)}>
+                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={17} fallback={t.title} /></span>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="ellipsis" style={{ display: 'block' }}>{t.title}</span>
+                  <span className="muted small" style={{ fontWeight: 400 }}>{durLabel(t.duration)}{tab === 'plus-tard' && t.backlog_week ? ` · semaine du ${shortDay(t.backlog_week)}` : ''}{tab === 'semaine' && t.backlog_week < monday ? ' · reportée' : ''}</span>
+                </span>
+              </button>
+              <button className="link mm-place" onClick={() => assignDay(t, date, all)}>{'→ ' + shortDay(date)}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <form className="mm-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <Icon name="plus" size={18} stroke={2} />
+        <input className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
+          placeholder={tab === 'semaine' ? 'Une activité pour cette semaine, sans jour…' : 'Une activité pour plus tard…'} aria-label={tab === 'semaine' ? 'Ajouter pour cette semaine' : 'Ajouter pour plus tard'} />
+        {text.trim() && <button className="btn sm primary">Ajouter</button>}
+      </form>
+      {shown.length > 0 && <p className="muted small" style={{ margin: 0 }}>« → {shortDay(date)} » la met dans le méli-mélo du jour affiché ; touche-la pour choisir un autre jour.</p>}
+    </section>
+  );
+}
+
 export default function Day({ query }) {
   const all = useStore((s) => s.day_tasks);
   const people = useStore((s) => s.day_people);
@@ -699,6 +801,7 @@ export default function Day({ query }) {
   const [date, setDate] = useState(query.jour || todayIso);
   const [sheet, setSheet] = useState(null);
   const tasks = useMemo(() => all.filter((t) => t.date === date), [all, date]);
+  const backlog = useMemo(() => all.filter((t) => !t.date), [all]);
   const placed = tasks.filter((t) => t.start != null);
   const unplaced = tasks.filter((t) => t.start == null).sort((a, b) => (a.position || 0) - (b.position || 0) || a.created_at.localeCompare(b.created_at));
   const d = new Date(date + 'T12:00:00');
@@ -793,6 +896,8 @@ export default function Day({ query }) {
 
       <Melimelo items={unplaced} date={date} onOpen={open} onPlace={(t) => setSheet({ type: 'place', id: t.id })} onPlan={() => setSheet({ type: 'plan' })} />
 
+      <Backlog items={backlog} monday={monday} date={date} all={all} onOpen={open} />
+
       <Timeline tasks={tasks} date={date} now={now} people={people} lists={lists} onOpen={open} />
 
       {!placed.length && (
@@ -806,7 +911,7 @@ export default function Day({ query }) {
       <button className="fab" aria-label="Nouvelle tâche" onClick={() => { haptic(); setSheet({ type: 'new' }); }}><Icon name="plus" size={26} stroke={2.4} /></button>
 
       {sheet?.type === 'view' && viewed && (
-        <TaskView t={viewed} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'edit', id: viewed.id })}
+        <TaskView t={viewed} viewDate={date} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'edit', id: viewed.id })}
           onParallel={() => setSheet({ type: 'new', initial: { start: viewed.start, duration: viewed.duration } })} onPlace={() => setSheet({ type: 'place', id: viewed.id })} />
       )}
       {sheet?.type === 'edit' && viewed && <TaskEditor task={viewed} date={date} tasks={tasks} onClose={() => setSheet({ type: 'view', id: viewed.id })} />}

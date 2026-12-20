@@ -114,6 +114,36 @@ export async function toRow(t: any, account: { id: string; user_id: string }) {
   };
 }
 
+/** Relie chaque ancienne opération à venir modifiée par la personne à l'opération qui la remplace :
+    même identifiant de banque, sinon même montant, même libellé (ou contrepartie) et date à moins de 6 jours. */
+export function matchPending(old: any[], rows: any[]): Map<string, any> {
+  const out = new Map<string, any>();
+  const norm = (s: string | null) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const similar = (r: any, o: any) => {
+    const [a, b] = [norm(r.raw_label), norm(o.raw_label)];
+    if (a && b && (a === b || a.includes(b) || b.includes(a))) return true;
+    const [c, d] = [norm(r.counterparty), norm(o.counterparty)];
+    return !!(c && d && c === d);
+  };
+  const touched = old.filter((o) => o.custom_label || o.custom_category || o.note);
+  for (const o of touched) {
+    let best = rows.find((r) => r.ext_id === o.ext_id && !out.has(r.ext_id));
+    if (!best) {
+      const day = Date.parse(o.booking_date);
+      const cands = rows.filter((r) => !out.has(r.ext_id)
+        && Math.abs(Number(r.amount) - Number(o.amount)) < 0.005
+        && Math.abs(Date.parse(r.booking_date) - day) <= 6 * 86400000
+        && similar(r, o));
+      // la plus proche en date, en préférant une opération comptabilisée
+      cands.sort((a, b) => (a.status === 'BOOK' ? 0 : 1) - (b.status === 'BOOK' ? 0 : 1)
+        || Math.abs(Date.parse(a.booking_date) - day) - Math.abs(Date.parse(b.booking_date) - day));
+      best = cands[0];
+    }
+    if (best) out.set(best.ext_id, o);
+  }
+  return out;
+}
+
 export async function syncAccount(admin: SupabaseClient, acc: any, psu: Record<string, string>) {
   const bal = pickBalance((await eb(`/accounts/${acc.uid}/balances`, { psu }))?.balances);
 
@@ -133,13 +163,51 @@ export async function syncAccount(admin: SupabaseClient, acc: any, psu: Record<s
     if (!key) break;
   }
 
-  // Les opérations « à venir » sont remplacées à chaque fois (elles deviennent comptabilisées sous un autre identifiant)
-  await admin.from('bank_transactions').delete().eq('account_id', acc.id).eq('status', 'PDNG');
   const unique = [...new Map(rows.map((r) => [r.ext_id, r])).values()];
-  for (let i = 0; i < unique.length; i += 500) {
+
+  // Les opérations « à venir » sont remplacées à chaque fois (elles deviennent comptabilisées sous un autre identifiant).
+  // Ce que la personne y a changé (libellé, catégorie, note) et leur identifiant (rattachement au plan du mois)
+  // passent à l'opération qui les remplace, pour que rien ne revienne en arrière après une synchronisation.
+  const { data: oldPending } = await admin.from('bank_transactions')
+    .select('id, ext_id, booking_date, amount, raw_label, counterparty, custom_label, custom_category, note')
+    .eq('account_id', acc.id).eq('status', 'PDNG');
+  const carry = matchPending(oldPending || [], unique);
+  const existing = new Set<string>();
+  const carriedExt = [...carry.keys()];
+  for (let i = 0; i < carriedExt.length; i += 200) {
+    const { data } = await admin.from('bank_transactions').select('ext_id')
+      .eq('account_id', acc.id).eq('status', 'BOOK').in('ext_id', carriedExt.slice(i, i + 200));
+    (data || []).forEach((r: any) => existing.add(r.ext_id));
+  }
+  await admin.from('bank_transactions').delete().eq('account_id', acc.id).eq('status', 'PDNG');
+
+  // 1. Opérations ordinaires (les champs modifiés par la personne ne sont pas envoyés : ils restent tels quels)
+  const plain = unique.filter((r) => !carry.has(r.ext_id) || existing.has(r.ext_id));
+  for (let i = 0; i < plain.length; i += 500) {
     const { error } = await admin.from('bank_transactions')
-      .upsert(unique.slice(i, i + 500), { onConflict: 'account_id,ext_id', ignoreDuplicates: false });
+      .upsert(plain.slice(i, i + 500), { onConflict: 'account_id,ext_id', ignoreDuplicates: false });
     if (error) throw new BankError(500, error.message);
+  }
+  // 2. Remplaçantes nouvelles : même identifiant que l'opération à venir, avec ses modifications
+  const fresh = unique.filter((r) => carry.has(r.ext_id) && !existing.has(r.ext_id)).map((r) => {
+    const o = carry.get(r.ext_id);
+    return { ...r, id: o.id, custom_label: o.custom_label, custom_category: o.custom_category, note: o.note };
+  });
+  if (fresh.length) {
+    const { error } = await admin.from('bank_transactions').upsert(fresh, { onConflict: 'account_id,ext_id', ignoreDuplicates: false });
+    if (error) throw new BankError(500, error.message);
+  }
+  // 3. Remplaçantes déjà connues : on reporte seulement ce qui n'y est pas déjà renseigné
+  for (const ext of carriedExt.filter((e) => existing.has(e))) {
+    const o = carry.get(ext);
+    const { data: cur } = await admin.from('bank_transactions').select('id, custom_label, custom_category, note')
+      .eq('account_id', acc.id).eq('ext_id', ext).maybeSingle();
+    if (!cur) continue;
+    const patch: Record<string, unknown> = {};
+    if (!cur.custom_label && o.custom_label) patch.custom_label = o.custom_label;
+    if (!cur.custom_category && o.custom_category) patch.custom_category = o.custom_category;
+    if (!cur.note && o.note) patch.note = o.note;
+    if (Object.keys(patch).length) await admin.from('bank_transactions').update(patch).eq('id', cur.id);
   }
   if (bal) await admin.from('bank_accounts').update({ balance: bal.amount, currency: bal.currency, balance_at: new Date().toISOString() }).eq('id', acc.id);
   return unique.length;

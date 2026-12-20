@@ -3,6 +3,7 @@ import Sheet from '../components/Sheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { useStore, insert, update, remove, removeWhere, getState, toast, shareList, unshareList } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
+import { usePersonalList, usePrefs, setPrefs } from '../lib/prefs.js';
 import { go, href } from '../lib/router.js';
 import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
 import { fileToCover } from '../lib/image.js';
@@ -384,13 +385,14 @@ function ShareSheet({ list, owner, members, onClose }) {
 }
 
 export default function ListDetail({ id }) {
-  const list = useStore((s) => s.lists.find((l) => l.id === id));
+  const list = usePersonalList(useStore((s) => s.lists.find((l) => l.id === id)));
   const all = useStore((s) => s.list_items);
   const [adding, setAdding] = useState(false); // false, true, ou la tâche parente d'une sous-tâche
   const [editing, setEditing] = useState(null);
   const [settings, setSettings] = useState(false);
   const [hideDone, setHideDone] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const prefsNow = usePrefs();
   const me = useStore((s) => s.session?.user?.id);
   const allMembers = useStore((s) => s.list_members);
   const members = useMemo(() => allMembers.filter((m) => m.list_id === id), [allMembers, id]);
@@ -438,6 +440,13 @@ export default function ListDetail({ id }) {
     if (!window.confirm(`Retirer les ${done} élément${done > 1 ? 's' : ''} coché${done > 1 ? 's' : ''} ?`)) return;
     const gone = new Set(top.filter((i) => i.done).map((i) => i.id));
     await removeWhere('list_items', (i) => i.list_id === id && (gone.has(i.id) || gone.has(i.parent_id) || (i.parent_id && i.done)));
+  }
+  // Couleur : sur une liste partagée, elle reste personnelle ; sinon elle est enregistrée sur la liste
+  function setListColor(c) {
+    const own = { ...(prefsNow.listColors || {}) };
+    if (faces.length) { own[id] = c; setPrefs({ listColors: own }); return; }
+    if (own[id]) { delete own[id]; setPrefs({ listColors: own }); }
+    update('lists', id, { color: c });
   }
   async function delList() {
     if (!window.confirm(`Supprimer la liste « ${list.name} » et son contenu ?`)) return;
@@ -488,7 +497,8 @@ export default function ListDetail({ id }) {
             <span className="field-label">Nom de la liste</span>
             <input className="input" defaultValue={list.name} onBlur={(e) => e.target.value.trim() && update('lists', id, { name: e.target.value.trim() })} />
           </label>
-          <Swatches value={list.color} onChange={(c) => update('lists', id, { color: c })} />
+          <Swatches value={list.color} onChange={(c) => setListColor(c)} />
+          {faces.length > 0 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Liste partagée : cette couleur n’est que pour toi, chacun choisit la sienne.</p>}
           {owner
             ? <button className="btn danger block" onClick={delList}><Icon name="trash" size={18} />Supprimer la liste</button>
             : <button className="btn block" onClick={() => setSharing(true)}><Icon name="logout" size={18} />Quitter la liste…</button>}

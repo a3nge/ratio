@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store.js';
+import { usePersonalList } from '../lib/prefs.js';
 import { go, href } from '../lib/router.js';
 import { kindOf, formatPrice, hasPrices, hasTasks, durationLabel, dueInfo, childrenOf, taskMinutes, linkInfo } from '../lib/lists.js';
 import { cap, longDay, parseYmd } from '../lib/dates.js';
@@ -26,7 +27,7 @@ function Row({ icon, label, children }) {
 export default function ItemView({ id }) {
   const all = useStore((s) => s.list_items);
   const item = all.find((i) => i.id === id);
-  const list = useStore((s) => (item ? s.lists.find((l) => l.id === item.list_id) : null));
+  const list = usePersonalList(useStore((s) => (item ? s.lists.find((l) => l.id === item.list_id) : null)));
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const items = useMemo(() => (item ? all.filter((i) => i.list_id === item.list_id).sort((a, b) => a.position - b.position) : []), [all, item]);

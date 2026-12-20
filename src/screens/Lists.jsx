@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, insert, update, toast } from '../lib/store.js';
+import { usePrefs, listColorOf } from '../lib/prefs.js';
 import { haptic } from '../lib/haptics.js';
 import { go, href } from '../lib/router.js';
 import { inkFor } from '../lib/colors.js';
@@ -7,7 +8,9 @@ import { KINDS, kindOf, summary } from '../lib/lists.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
 
 export default function Lists({ query }) {
-  const lists = useStore((s) => s.lists);
+  const rawLists = useStore((s) => s.lists);
+  const prefsC = usePrefs();
+  const lists = useMemo(() => rawLists.map((l) => (listColorOf(l, prefsC) === l.color ? l : { ...l, color: listColorOf(l, prefsC) })), [rawLists, prefsC]);
   const items = useStore((s) => s.list_items);
   const me = useStore((s) => s.session?.user?.id);
   const members = useStore((s) => s.list_members);
