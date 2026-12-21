@@ -146,7 +146,14 @@ if (data.error) {
   ctx.setTextAlignedLeft();
   const span = (family === "large" ? 8 : 4) * 60;
   const all = data.all || [];
+  // Fenêtre affichée : autour de maintenant ; s'il n'y a rien dedans (la nuit, par exemple),
+  // on avance jusqu'à la prochaine activité, sinon on montre le début de la journée
+  const hits = (f) => all.some((t) => t.e > f && t.s < f + span);
   let from = Math.max(0, Math.floor(data.now / 60) * 60 - 60);
+  if (!hits(from)) {
+    const next = all.filter((t) => t.e > data.now).sort((a, b) => a.s - b.s)[0] || all.slice().sort((a, b) => a.s - b.s)[0];
+    if (next) from = Math.max(0, Math.floor((next.s - 30) / 60) * 60);
+  }
   if (from + span > 24 * 60) from = 24 * 60 - span;
   const to = from + span;
   const y = (m) => top + ((m - from) / span) * (bottom - top);
@@ -182,10 +189,10 @@ if (data.error) {
     ctx.fillRect(new Rect(left, y(data.now) - 1, W - left - pad, 2));
     ctx.fillEllipse(new Rect(left - 4, y(data.now) - 4, 8, 8));
   }
-  if (!all.length) {
+  if (!all.length || !hits(from)) {
     ctx.setFont(Font.systemFont(13));
     ctx.setTextColor(col(C.muted));
-    ctx.drawTextInRect("Rien de prévu", new Rect(left + 8, (top + bottom) / 2 - 8, W, 18));
+    ctx.drawTextInRect(all.length ? "Plus rien aujourd’hui" : "Rien de prévu aujourd’hui", new Rect(left + 8, (top + bottom) / 2 - 8, W, 18));
   }
   w.backgroundImage = ctx.getImage();
 } else if (type === "semaine") {
