@@ -174,35 +174,39 @@ export default function Agenda({ query }) {
       {view === 'mois' ? (
         <div className="agenda-layout">
           <section className="month" aria-label={heading}>
-            <div className="weekdays" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+            <div className="weekdays" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span className="we">Sam</span><span className="we">Dim</span></div>
             <div className={'month-grid ' + dir} key={`${cursor.y}-${cursor.m}`}>
               {cells.map((d, i) => {
                 if (!d) {
                   // Jours du mois précédent ou suivant : estompés plutôt qu'une case noire vide
                   const lead = cells.findIndex(Boolean);
                   const od = new Date(cursor.y, cursor.m, 1 + i - lead);
-                  return <span key={i} className="cell out" aria-hidden="true"><span className="num">{od.getDate()}</span></span>;
+                  return <span key={i} className={'cell out' + (i % 7 >= 5 ? ' we' : '')} aria-hidden="true"><span className="num">{od.getDate()}</span></span>;
                 }
                 const { longs, timed } = eventsOnDay(events, d, lookup);
-                const { style, mixed, soft } = dayStyle(longs, lookup);
+                const { style, soft } = dayStyle(longs, lookup);
                 const key = ymd(d);
                 const labels = longs.filter((e) => spanOf(e)[0] === key || d.getDay() === 1 || d.getDate() === 1);
                 const isSel = sameDay(d, sel);
                 const desc = [...longs.map((e) => e.title), ...timed.map((e) => `${hhmm(new Date(e.starts_at))} ${e.title}`)].join(', ');
                 return (
-                  <button key={i} className={'cell' + (isSel ? ' sel' : '')} style={style || undefined}
+                  <button key={i} className={'cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (i % 7 >= 5 ? ' we' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style || undefined}
                     aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d, [...longs, ...timed])}>
                     {style && <Grain />}
                     <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
                     {labels.slice(0, 2).map((e) => (
-                      <span key={e.id} lang="fr" className={mixed ? 'tchip ' + soft : 'label'} style={mixed ? { fontWeight: 700 } : undefined}>{short(e.title)}</span>
+                      <span key={e.id} lang="fr" className="label">{short(e.title)}</span>
                     ))}
-                    {timed.slice(0, Math.max(1, 3 - Math.min(labels.length, 2))).map((e) => {
+                    {timed.slice(0, Math.max(1, 2 - Math.min(labels.length, 1))).map((e) => {
                       const c = lookup.color(e);
-                      const clash = longs.some((l) => lookup.color(l).toUpperCase() === c.toUpperCase());
-                      return <span key={e.id} lang="fr" className={'tchip' + (clash ? ' ' + soft : '')} style={clash ? undefined : { background: c, color: inkFor(c) }}>{short(e.title)}</span>;
+                      return (
+                        <span key={e.id} lang="fr" className={'zone' + (style ? ' ' + soft : '')} style={{ '--c': c }}>
+                          {!e.all_day && <b>{hhmm(new Date(e.starts_at))}</b>}
+                          <span>{e.title}</span>
+                        </span>
+                      );
                     })}
-                    {timed.length > Math.max(1, 3 - Math.min(labels.length, 2)) && <span className="more">+{timed.length - Math.max(1, 3 - Math.min(labels.length, 2))}</span>}
+                    {timed.length > Math.max(1, 2 - Math.min(labels.length, 1)) && <span className="more">+{timed.length - Math.max(1, 2 - Math.min(labels.length, 1))}</span>}
                   </button>
                 );
               })}
@@ -218,7 +222,7 @@ export default function Agenda({ query }) {
               const [a, b] = spanOf(e);
               const multi = a !== b;
               return (
-                <a key={e.id} className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>
+                <a key={e.id} className="event-row tinted" style={{ '--c': lookup.color(e) }} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>
                   <span className="time">{e.all_day || multi ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
                   <span className={e.all_day || multi ? 'bar' : 'dot'} style={{ background: lookup.color(e) }} />
                   <span className="grow">
@@ -276,7 +280,7 @@ export default function Agenda({ query }) {
             <div className="between"><b>{cap(longDay(dayPick.d))}</b>
               <a className="btn primary" style={{ height: 40 }} href={href('/evenement/nouveau?jour=' + ymd(dayPick.d))}><Icon name="plus" size={16} stroke={2.2} />Ajouter</a></div>
             {dayPick.list.map((e) => (
-              <a key={e.id} className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))} onClick={() => setDayPick(null)}>
+              <a key={e.id} className="event-row tinted" style={{ '--c': lookup.color(e) }} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))} onClick={() => setDayPick(null)}>
                 <span className="time">{isLong(e) || e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
                 <span className="dot" style={{ background: lookup.color(e) }} />
                 <span className="grow"><span className="title" style={{ display: 'block' }}>{e.title}</span><span className="meta">{transportSummary(e) || e.location || lookup.source(e)}</span></span>

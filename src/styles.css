@@ -1476,3 +1476,64 @@ a.tl-place:active { opacity: .6; }
 .trip-menu-day { display: flex; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--surface); }
 .trip-menu-date { width: 56px; font-size: 13px; font-weight: 700; color: var(--pink-text, var(--pink)); padding-top: 6px; }
 .trip-menu-slot { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+
+/* ---------- Agenda, vue mois : « calendrier imprimé » ----------
+   Une grille aux fines lignes dans un cadre arrondi ; périodes en couleur pleine (grain conservé),
+   événements ponctuels en zones teintées avec un liseré de leur couleur. */
+.month { margin: 0 calc(-1 * var(--pad) + 6px); }
+.month .weekdays { padding: 0; gap: 1px; margin-bottom: 6px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.month .weekdays .we { color: var(--faint); }
+.month-grid {
+  gap: 1px; background: var(--line); border: 1px solid var(--line); border-top: 1px solid var(--line);
+  border-radius: 18px; overflow: hidden; isolation: isolate;
+}
+.cell {
+  border-radius: 0; height: 86px; padding: 5px 3px 3px; gap: 3px;
+  background: color-mix(in srgb, var(--surface) 70%, var(--bg));
+}
+.cell.we { background: color-mix(in srgb, var(--surface) 40%, var(--bg)); }
+.cell.out { background: repeating-linear-gradient(135deg, var(--bg) 0 5px, color-mix(in srgb, var(--surface) 35%, var(--bg)) 5px 10px); color: var(--faint); opacity: 1; }
+.cell.out .num { opacity: .55; }
+.cell .num { align-self: flex-start; min-width: 0; height: auto; line-height: 1; padding: 1px 3px; margin: 0; border-radius: 6px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; }
+.cell:not(.long):not(.out) .num { color: color-mix(in srgb, var(--text) 82%, transparent); }
+.cell.long .num { opacity: .78; }
+.cell .num.today { background: var(--pink); color: var(--on-pink); opacity: 1; padding: 2px 5px; }
+.cell.is-today:not(.sel) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pink) 55%, transparent); }
+.cell.sel { box-shadow: inset 0 0 0 2px var(--pink); z-index: 1; }
+.cell .label {
+  margin: 0; padding: 0 3px; font-family: var(--display); font-size: 10px; font-weight: 800; line-height: 1.05;
+  letter-spacing: -0.01em; overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto;
+}
+.cell .zone {
+  position: relative; display: flex; flex-direction: column; flex-shrink: 0; min-width: 0;
+  padding: 2px 3px 3px 5px; border-radius: 3px 6px 6px 3px; line-height: 1.15;
+  background: color-mix(in srgb, var(--c) 22%, var(--surface)); border-left: 3px solid var(--c);
+}
+.cell .zone b { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--c) 68%, #fff); }
+.cell .zone span {
+  font-size: 10px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; letter-spacing: -0.02em;
+  -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent);
+}
+.cell .zone.soft-light { background: rgba(255, 255, 255, .55); border-left-color: rgba(26, 18, 20, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.cell .zone.soft-light b { color: rgba(26, 18, 20, .65); }
+.cell .zone.soft-light span { color: #1A1214; }
+.cell .zone.soft-dark { background: rgba(20, 18, 19, .32); border-left-color: rgba(255, 255, 255, .7); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.cell .zone.soft-dark b { color: rgba(255, 255, 255, .75); }
+.cell .zone.soft-dark span { color: #fff; }
+.cell .more { margin: 0; padding: 0 3px; font-size: 9.5px; font-weight: 700; opacity: .8; }
+.event-row.tinted { border-radius: 5px 16px 16px 5px; background: color-mix(in srgb, var(--c) 13%, var(--surface)); box-shadow: inset 4px 0 0 var(--c); }
+.event-row.tinted .time { color: color-mix(in srgb, var(--c) 70%, var(--text)); }
+.event-row.tinted > .dot, .event-row.tinted > .bar { display: none; }
+@media (min-width: 600px) {
+  .month { margin: 0; }
+  .month-grid { border-radius: 20px; }
+  .cell { height: 100px; padding: 6px 5px 4px; }
+}
+@media (min-width: 900px) {
+  .cell { height: 120px; }
+  .cell .num { font-size: 13px; }
+  .cell .label { font-size: 12px; }
+  .cell .zone b { font-size: 10px; }
+  .cell .zone span { font-size: 11.5px; }
+}
+.cell .num.today, .cell:not(.long):not(.out) .num.today { background: var(--pink); color: var(--on-pink); opacity: 1; }
