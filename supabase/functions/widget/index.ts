@@ -157,6 +157,10 @@ Deno.serve(async (req) => {
   const name = url.searchParams.get('nom') || '';
   if (!token) return json({ error: 'Lien incomplet' }, 400);
 
+  // Les widgets « semaine » et « frise » demandent le script à jour (v=2) : l'ancien ne sait pas les dessiner
+  if ((type === 'semaine' || type === 'frise' || type === 'agenda-horizontal' || type === 'journee-verticale') && !url.searchParams.get('v')) {
+    return json({ error: 'Ce widget demande la nouvelle version du script : dans Ratio, Réglages → Widgets → Copier le script, puis remplace le script « Ratio » dans Scriptable.' });
+  }
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, adminKey());
   const { data: profile } = await admin.from('profiles').select('id,timezone').eq('widget_token', token).maybeSingle();
   if (!profile) return json({ error: 'Jeton de widget invalide' }, 404);

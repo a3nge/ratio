@@ -38,7 +38,7 @@ function lum(hex) {
 
 async function load() {
   const days = type === "semaine" ? (family === "large" ? 7 : family === "small" ? 3 : 4) : 0;
-  const r = new Request(API + "&type=" + encodeURIComponent(type) + (days ? "&jours=" + days : "") + (nom ? "&nom=" + encodeURIComponent(nom) : ""));
+  const r = new Request(API + "&v=2&type=" + encodeURIComponent(type) + (days ? "&jours=" + days : "") + (nom ? "&nom=" + encodeURIComponent(nom) : ""));
   r.timeoutInterval = 15;
   return await r.loadJSON();
 }
@@ -297,10 +297,11 @@ if (data.error) {
   df.dateFormat = "EEE d";
   txt(head, df.string(now), 12, C.pink, true);
   w.addSpacer(8);
-  if (!data.items.length) txt(w, "Rien de prévu", 13, C.muted);
+  if (!Array.isArray(data.items)) { const t = txt(w, "Paramètre inconnu : « " + param + " ». Vérifie le paramètre du widget.", 12, C.muted); t.lineLimit = 4; }
+  else if (!data.items.length) txt(w, "Rien de prévu", 13, C.muted);
   let lastDay = null;
   let shown = 0;
-  for (const it of data.items) {
+  for (const it of data.items || []) {
     if (shown >= maxRows) break;
     if (it.dayLabel !== "Aujourd’hui" && it.day !== lastDay) {
       if (shown > 0) w.addSpacer(2);
