@@ -53,7 +53,7 @@ export function useDayTasks() {
     const out = [];
     for (const t of raw) {
       const foreign = !!(me && t.user_id && t.user_id !== me);
-      if (foreign && (!t.date || hidden.has(t.id))) continue;
+      if (foreign && (!t.date || hidden.has(t.id) || prefs.dayShowShared === false)) continue;
       out.push(foreign ? { ...t, ...(looks[t.id] || {}), foreign: true } : t);
     }
     return out;
@@ -63,6 +63,13 @@ export function useDayTasks() {
 function currentPrefs() {
   const st = getState();
   return { ...readLocalPrefs(), ...(st.profile?.prefs || {}) };
+}
+/** Masquer chez soi une activité qu'on nous partage */
+function hideShared(t) {
+  const p = currentPrefs();
+  haptic();
+  setPrefs({ dayHidden: [...new Set([...(p.dayHidden || []), t.id])] });
+  toast(`« ${t.title} » est masquée de ta Journée.`);
 }
 function setLook(id, look) {
   const prefs = currentPrefs();
@@ -115,6 +122,8 @@ function Pill({ t, tm, onClick, width }) {
 }
 
 function CheckButton({ t, small }) {
+  // Activité de quelqu'un d'autre : on ne la coche pas, on voit qui la fait
+  if (t.foreign) return <span className={'tl-check tl-owner' + (small ? ' sm' : '')} title="Partagée avec toi"><OwnerFace id={t.user_id} size={small ? 20 : 28} /></span>;
   return (
     <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')} style={{ '--c': readableOnDark(t.color, '#141213') }}
       aria-label={t.done ? `Décocher « ${t.title} »` : `Cocher « ${t.title} »`} aria-pressed={t.done}
@@ -133,7 +142,7 @@ function Meta({ t, people, lists }) {
   if (!subs.length && !t.place && t.price == null && !list && !who.length && !shared) return null;
   return (
     <span className="tl-meta-row">
-      {t.foreign && <span className="tl-chip tl-shared"><OwnerFace id={t.user_id} size={14} />partagée</span>}
+      {t.foreign && <span className="tl-chip tl-shared"><OwnerFace id={t.user_id} size={14} />pour info</span>}
       {!t.foreign && t.shared_with?.length > 0 && <span className="tl-chip tl-shared"><Faces people={t.shared_with.map((id) => ({ id }))} size={14} /></span>}
       {subs.length > 0 && <span className="tl-chip"><Icon name="M4 12l4 4 8-8" size={12} stroke={2.4} />{subs.filter((s) => s.done).length}/{subs.length}</span>}
       {who.length > 0 && <span className="tl-people">{who.map((p) => <Avatar key={p.id} person={p} size={18} />)}</span>}
@@ -219,7 +228,7 @@ function Branches({ c, date, now, today, people, lists, onOpen }) {
               const textW = Math.max(40, (k === n - 1 ? width - xs[k] - 30 : lane - 62));
               const others = (t.people || []).slice(1).map((id) => people.find((x) => x.id === id)).filter(Boolean);
               return (
-                <div key={t.id} className={'tl-branch-task' + (t.done ? ' done' : '') + (n >= 3 ? ' tight' : '')} style={{ left: xs[k] - 18, top: y, height: h, width: textW + 48 }} onClick={() => onOpen(t)}>
+                <div key={t.id} className={'tl-branch-task' + (t.done ? ' done' : '') + (t.foreign ? ' foreign' : '') + (n >= 3 ? ' tight' : '')} style={{ left: xs[k] - 18, top: y, height: h, width: textW + 48 }} onClick={() => onOpen(t)}>
                   <Pill t={t} tm={tm} width={36} onClick={(e) => { e.stopPropagation(); onOpen(t); }} />
                   <div className="tl-body" style={{ width: textW }}>
                     <span className={'tl-time tl-time-tokens' + (tm.state === 'current' && !t.done ? ' live' : '')}>
@@ -271,7 +280,7 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
       const tm = timing(t, date, now);
       const h = heightFor(t.duration);
       rows.push(
-        <div key={t.id} className={'tl-row' + (t.done ? ' done' : '') + (tm.state === 'past' && !t.done ? ' missed' : '')} style={{ minHeight: h }} onClick={() => onOpen(t)}>
+        <div key={t.id} className={'tl-row' + (t.done ? ' done' : '') + (t.foreign ? ' foreign' : '') + (tm.state === 'past' && !t.done ? ' missed' : '')} style={{ minHeight: h }} onClick={() => onOpen(t)}>
           <div className="tl-times">
             <span>{t.start}</span>
             {tm.state === 'current' && <b className="tl-now-label" style={{ top: `${tm.progress * 100}%` }}>{fromMin(n)}</b>}
@@ -322,7 +331,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
       <div className="stack" style={{ gap: 14 }}>
         <div className="between">
           <button className="link" onClick={onClose}>Fermer</button>
-          <button className="link" onClick={onEdit}>Modifier</button>
+          <button className="link" onClick={onEdit}>{t.foreign ? 'Couleur et icône' : 'Modifier'}</button>
         </div>
         <div className="task-head">
           <span className="task-big-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={30} fallback={t.title} /></span>
@@ -334,7 +343,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
           <CheckButton t={t} />
         </div>
         {tm.state === 'current' && <span className="task-progress" style={{ '--c': t.color }}><i style={{ width: `${tm.progress * 100}%` }} /></span>}
-        {!t.date ? (
+        {t.foreign ? null : !t.date ? (
           <div className="stack" style={{ gap: 8 }}>
             <span className="muted small">{t.backlog_week ? `À caser la semaine du ${shortDay(t.backlog_week)}` : 'À caser plus tard'} · sans jour</span>
             <div className="row" style={{ gap: 8 }}>
@@ -344,8 +353,8 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
             </div>
           </div>
         ) : !t.start && <button className="btn primary block" onClick={onPlace}>Placer dans la journée</button>}
-        {t.date && !t.start && backlogOk && <button className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={async () => { await unassignDay(t); onClose(); }}>Retirer le jour (remettre « à caser »)</button>}
-        {t.start && (
+        {!t.foreign && t.date && !t.start && backlogOk && <button className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={async () => { await unassignDay(t); onClose(); }}>Retirer le jour (remettre « à caser »)</button>}
+        {t.start && !t.foreign && (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn sm" onClick={() => shift(-15)}>− 15 min</button>
             <button className="btn sm" onClick={() => shift(15)}>+ 15 min</button>
@@ -358,7 +367,13 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
             {who.map((p) => <span key={p.id} className="person-chip"><Avatar person={p} size={20} />{p.name}</span>)}
           </div>
         )}
-        {t.foreign && <span className="person-chip shared-by"><OwnerFace id={t.user_id} size={20} />Partagée avec toi · tu peux la cocher et la déplacer</span>}
+        {t.foreign && (
+          <div className="shared-info">
+            <span className="person-chip shared-by"><OwnerFace id={t.user_id} size={20} />Pour info : c’est ce que fait cette personne</span>
+            <span className="muted small">Ce n’est pas dans ton agenda. Elle te le partage pour que tu le saches.</span>
+            <button className="btn block" onClick={() => { hideShared(t); onClose(); }}><Icon name="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c5 0 9 5 9 7a10 10 0 0 1-2.4 3.4M6.6 6.6C4.4 8 3 10.4 3 12c0 2 4 7 9 7a9.5 9.5 0 0 0 4.4-1.1" size={17} />Masquer de ma Journée</button>
+          </div>
+        )}
         {!t.foreign && t.shared_with?.length > 0 && (
           <span className="person-chip shared-by"><Faces people={t.shared_with.map((id) => ({ id }))} size={20} />Partagée</span>
         )}
@@ -538,6 +553,32 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
     setNewPerson(null);
   }
 
+  // Activité qu'on nous partage, pour info : seule son apparence change, et seulement chez soi
+  if (foreign) return (
+    <Sheet title="Couleur et icône" onClose={onClose}>
+      <div className="stack task-editor" style={{ gap: 14 }}>
+        <div className="between">
+          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>Chez toi</b>
+          <button type="button" className="link" style={{ minHeight: 44, fontWeight: 700 }} onClick={() => { haptic(); setLook(task.id, { color: f.color, texture: f.texture, icon: f.icon }); onClose(); }}>OK</button>
+        </div>
+        <div className="task-title-row">
+          <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
+            <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title} />
+          </button>
+          <b className="grow" style={{ fontSize: 20 }}>{f.title}</b>
+        </div>
+        <button type="button" className="form-row" onClick={() => setPicker('color')}>
+          <span>Couleur</span>
+          <span className="row" style={{ gap: 8 }}><PaintDot color={f.color} texture={f.texture} size={22} /><Icon name="right" size={16} /></span>
+        </button>
+        <p className="muted small" style={{ margin: 0 }}>Activité partagée avec toi pour info. Ta couleur et ton icône ne changent que chez toi.</p>
+        <button type="button" className="btn block" onClick={() => { hideShared(task); onClose(); }}>Masquer de ma Journée</button>
+      </div>
+      {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
+      {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
+    </Sheet>
+  );
   return (
     <Sheet title={isNew ? 'Nouvelle tâche' : 'Modifier la tâche'} onClose={onClose}>
       <form className="stack task-editor" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -613,7 +654,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
               {dayFriends.map((x) => <FriendChip key={x.id} share={x} on={(f.shared_with || []).includes(x.user_id)}
                 onClick={() => { haptic(); set({ shared_with: (f.shared_with || []).includes(x.user_id) ? f.shared_with.filter((id) => id !== x.user_id) : [...(f.shared_with || []), x.user_id] }); }} />)}
             </div>
-            <span className="muted small">Pour une activité faite ensemble, ou qui compte dans votre organisation. Les autres restent privées.</span>
+            <span className="muted small">Pour que l’autre sache ce que tu fais, sans que ce soit dans son agenda. Elle la voit « pour info » et peut la masquer. Les autres activités restent privées.</span>
           </section>
         )}
 
@@ -761,7 +802,7 @@ function Melimelo({ items, date, onOpen, onPlace, onPlan }) {
     <section className="melimelo">
       <div className="between">
         <h2 className="caps" style={{ whiteSpace: 'nowrap' }}>Méli-mélo{items.length ? ` · ${durLabel(total)}` : ''}</h2>
-        {items.length > 0 && <button className="btn sm mm-plan" onClick={onPlan}><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={15} />Donner des horaires</button>}
+        {items.length > 0 && <button className="btn sm mm-plan" onClick={onPlan}><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={15} />Horaires</button>}
       </div>
       {items.length > 0 && (
         <div className="mm-list" ref={listRef}>
@@ -776,7 +817,7 @@ function Melimelo({ items, date, onOpen, onPlace, onPlan }) {
                 <span className="grow ellipsis">{t.title}</span>
                 <span className="muted small">{durLabel(t.duration)}</span>
               </button>
-              <button className="link mm-place" onClick={() => onPlace(t)}>Placer</button>
+              <button className="link mm-place" onClick={() => onPlace(t)} aria-label={`Placer « ${t.title} » dans la journée`}><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={16} /><span className="txt">Placer</span></button>
             </div>
           ))}
         </div>
@@ -784,10 +825,10 @@ function Melimelo({ items, date, onOpen, onPlace, onPlan }) {
       <form className="mm-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <Icon name="plus" size={18} stroke={2} />
         <input className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
-          placeholder={items.length ? 'Ajouter une idée…' : 'Jette ici tes tâches en vrac, sans horaire…'} aria-label="Ajouter au méli-mélo" />
+          placeholder={items.length ? 'Ajouter…' : 'En vrac, sans horaire…'} aria-label="Ajouter au méli-mélo" />
         {text.trim() && <button className="btn sm primary">Ajouter</button>}
       </form>
-      {items.length > 1 && <p className="muted small" style={{ margin: 0 }}>Glisse ≡ pour choisir l’ordre, puis « Donner des horaires » les place à la suite.</p>}
+      {items.length > 1 && <p className="muted small mm-help" style={{ margin: 0 }}>Glisse ≡ pour l’ordre, puis « Horaires » les place à la suite.</p>}
     </section>
   );
 }
@@ -930,7 +971,7 @@ function Backlog({ items, monday, date, all, onOpen }) {
       <div className="between">
         <h2 className="caps">À caser</h2>
         <div className="segmented light backlog-tabs" role="tablist" aria-label="Quand">
-          <button role="tab" aria-selected={tab === 'semaine'} onClick={() => setTab('semaine')}>Cette semaine{week.length ? ` · ${week.length}` : ''}</button>
+          <button role="tab" aria-selected={tab === 'semaine'} onClick={() => setTab('semaine')}>Semaine{week.length ? ` · ${week.length}` : ''}</button>
           <button role="tab" aria-selected={tab === 'plus-tard'} onClick={() => setTab('plus-tard')}>Plus tard{later.length ? ` · ${later.length}` : ''}</button>
         </div>
       </div>
@@ -945,7 +986,7 @@ function Backlog({ items, monday, date, all, onOpen }) {
                   <span className="muted small" style={{ fontWeight: 400 }}>{durLabel(t.duration)}{tab === 'plus-tard' && t.backlog_week ? ` · semaine du ${shortDay(t.backlog_week)}` : ''}{tab === 'semaine' && t.backlog_week < monday ? ' · reportée' : ''}</span>
                 </span>
               </button>
-              <button className="link mm-place" onClick={() => assignDay(t, date, all)}>{'→ ' + shortDay(date)}</button>
+              <button className="link mm-place" onClick={() => assignDay(t, date, all)} aria-label={`Mettre « ${t.title} » au ${shortDay(date)}`}><Icon name="M5 12h14M13 6l6 6-6 6" size={16} /><span className="txt">{shortDay(date)}</span></button>
             </div>
           ))}
         </div>
@@ -953,10 +994,10 @@ function Backlog({ items, monday, date, all, onOpen }) {
       <form className="mm-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <Icon name="plus" size={18} stroke={2} />
         <input className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
-          placeholder={tab === 'semaine' ? 'Une activité pour cette semaine, sans jour…' : 'Une activité pour plus tard…'} aria-label={tab === 'semaine' ? 'Ajouter pour cette semaine' : 'Ajouter pour plus tard'} />
+          placeholder={tab === 'semaine' ? 'Pour cette semaine…' : 'Pour plus tard…'} aria-label={tab === 'semaine' ? 'Ajouter pour cette semaine' : 'Ajouter pour plus tard'} />
         {text.trim() && <button className="btn sm primary">Ajouter</button>}
       </form>
-      {shown.length > 0 && <p className="muted small" style={{ margin: 0 }}>« → {shortDay(date)} » la met dans le méli-mélo du jour affiché ; touche-la pour choisir un autre jour.</p>}
+      {shown.length > 0 && <p className="muted small mm-help" style={{ margin: 0 }}>« → {shortDay(date)} » la met dans le méli-mélo du jour affiché ; touche-la pour choisir un autre jour.</p>}
     </section>
   );
 }
@@ -1012,14 +1053,24 @@ function DayShare({ onClose }) {
   const collabOk = useStore((s) => s.collabAvailable);
   const mine = shares.filter((x) => x.kind === 'day' && x.owner_id === me);
   const incoming = shares.filter((x) => x.kind === 'day' && x.user_id === me);
+  const prefs = usePrefs();
+  const hiddenN = (prefs.dayHidden || []).length;
   return (
     <ShareSheet title="Partager ma Journée" what="ta Journée" owner available={linksOk && collabOk}
-      intro={`Ensuite, choisis activité par activité ce que tu lui partages (« Partager cette activité avec », dans l’activité). Chacun garde ses propres couleurs et icônes.${incoming.length ? ` ${incoming.map((x) => x.owner_email).filter(Boolean).join(', ')} te partage${incoming.length > 1 ? 'nt' : ''} déjà sa Journée.` : ''}`}
+      intro={`Ensuite, choisis activité par activité ce que tu lui partages (« Partager cette activité avec », dans l’activité) : elle la verra « pour info », sans que ce soit dans son agenda, et pourra la masquer. Chacun garde ses couleurs et icônes.${incoming.length ? ` ${incoming.map((x) => x.owner_email).filter(Boolean).join(', ')} te partage${incoming.length > 1 ? 'nt' : ''} déjà sa Journée.` : ''}`}
       setupHint="Pour partager ta Journée, lance la migration 028_journee_liens_partage.sql dans Supabase (étape P du README)."
       people={mine.map((x) => ({ id: x.user_id, email: x.email, key: x.id, share: x }))}
       onInvite={(email) => shareItem('day', {}, email)}
       onRemove={(m) => unshareItem(m.share.id)}
-      onClose={onClose} />
+      onClose={onClose}>
+    {incoming.length > 0 && (
+      <div className="day-share-in">
+        <span className="field-label">Ce qu’on te partage</span>
+        <Toggle checked={prefs.dayShowShared !== false} onChange={(v) => setPrefs({ dayShowShared: v })} label="Voir les activités qu’on me partage" />
+        {hiddenN > 0 && <button className="link" onClick={() => setPrefs({ dayHidden: [] })}>Réafficher les {hiddenN} activité{hiddenN > 1 ? 's' : ''} masquée{hiddenN > 1 ? 's' : ''}</button>}
+      </div>
+    )}
+    </ShareSheet>
   );
 }
 
@@ -1045,20 +1096,22 @@ export default function Day({ query }) {
   const [sheet, setSheet] = useState(null);
   const tasks = useMemo(() => all.filter((t) => t.date === date), [all, date]);
   const backlog = useMemo(() => all.filter((t) => !t.date), [all]);
+  const own = tasks.filter((t) => !t.foreign);
   const placed = tasks.filter((t) => t.start != null);
-  const unplaced = tasks.filter((t) => t.start == null).sort((a, b) => (a.position || 0) - (b.position || 0) || a.created_at.localeCompare(b.created_at));
+  const sharedLoose = tasks.filter((t) => t.foreign && t.start == null);
+  const unplaced = own.filter((t) => t.start == null).sort((a, b) => (a.position || 0) - (b.position || 0) || a.created_at.localeCompare(b.created_at));
   const d = new Date(date + 'T12:00:00');
   const monday = addDaysIso(date, -((d.getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDaysIso(monday, i));
-  const cost = tasks.reduce((s, t) => s + (t.price != null ? Number(t.price) : 0), 0);
-  const done = tasks.filter((t) => t.done).length;
+  const cost = own.reduce((s, t) => s + (t.price != null ? Number(t.price) : 0), 0);
+  const done = own.filter((t) => t.done).length;
   const open = (t) => setSheet({ type: 'view', id: t.id });
   const viewed = sheet?.id ? all.find((t) => t.id === sheet.id) : null;
   const changeDate = (iso) => { haptic(); setDate(iso); window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/journee' + (iso === todayIso ? '' : '?jour=' + iso)); };
 
   // Maintenant : tâche(s) en cours, sinon la prochaine
-  const live = date === todayIso ? placed.filter((t) => timing(t, date, now).state === 'current' && !t.done) : [];
-  const next = date === todayIso ? placed.filter((t) => timing(t, date, now).state === 'future').sort((a, b) => toMin(a.start) - toMin(b.start))[0] : null;
+  const live = date === todayIso ? placed.filter((t) => !t.foreign && timing(t, date, now).state === 'current' && !t.done) : [];
+  const next = date === todayIso ? placed.filter((t) => !t.foreign && timing(t, date, now).state === 'future').sort((a, b) => toMin(a.start) - toMin(b.start))[0] : null;
 
   if (!available) {
     return (
@@ -1131,18 +1184,35 @@ export default function Day({ query }) {
         </section>
       )}
 
-      {tasks.length > 0 && (
+      {own.length > 0 && (
         <div className="between small muted day-summary">
-          <span>{done}/{tasks.length} fait{done > 1 ? 'es' : 'e'}{placed.length ? ` · de ${placed.map((t) => t.start).sort()[0]} à ${fromMin(Math.max(...placed.map(endOf)))}` : ''}</span>
+          <span>{done}/{own.length} fait{done > 1 ? 'es' : 'e'}{placed.length ? ` · de ${placed.map((t) => t.start).sort()[0]} à ${fromMin(Math.max(...placed.map(endOf)))}` : ''}</span>
           {cost > 0 && <span>Coût prévu : <b style={{ color: 'var(--text)' }}>{euro(cost)}</b></span>}
         </div>
       )}
 
       <FromAgenda date={date} tasks={tasks} />
 
-      <Melimelo items={unplaced} date={date} onOpen={open} onPlace={(t) => setSheet({ type: 'place', id: t.id })} onPlan={() => setSheet({ type: 'plan' })} />
+      {sharedLoose.length > 0 && (
+        <section className="shared-loose" aria-label="Partagé avec toi, sans horaire">
+          <span className="caps">Pour info · sans horaire</span>
+          {sharedLoose.map((t) => (
+            <div key={t.id} className="shared-loose-row">
+              <button className="mm-main" onClick={() => open(t)}>
+                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={16} fallback={t.title} /></span>
+                <span className="grow ellipsis">{t.title}</span>
+                <OwnerFace id={t.user_id} size={20} />
+              </button>
+              <button className="icon-btn sm ghost" aria-label={`Masquer « ${t.title} »`} onClick={() => hideShared(t)}><Icon name="close" size={16} /></button>
+            </div>
+          ))}
+        </section>
+      )}
 
-      <Backlog items={backlog} monday={monday} date={date} all={all} onOpen={open} />
+      <div className="mm-pair">
+        <Melimelo items={unplaced} date={date} onOpen={open} onPlace={(t) => setSheet({ type: 'place', id: t.id })} onPlan={() => setSheet({ type: 'plan' })} />
+        <Backlog items={backlog} monday={monday} date={date} all={all} onOpen={open} />
+      </div>
 
       <Timeline tasks={tasks} date={date} now={now} people={people} lists={lists} onOpen={open} />
 
@@ -1161,7 +1231,7 @@ export default function Day({ query }) {
           onParallel={() => setSheet({ type: 'new', initial: { start: viewed.start, duration: viewed.duration } })} onPlace={() => setSheet({ type: 'place', id: viewed.id })} />
       )}
       {sheet?.type === 'edit' && viewed && <TaskEditor task={viewed} date={date} tasks={tasks} onClose={() => setSheet({ type: 'view', id: viewed.id })} />}
-      {sheet?.type === 'plan' && <PlanSheet items={unplaced} placed={placed} date={date} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'plan' && <PlanSheet items={unplaced} placed={placed.filter((t) => !t.foreign)} date={date} onClose={() => setSheet(null)} />}
       {sheet?.type === 'place' && viewed && <PlaceSheet t={viewed} placed={placed} date={date} onClose={() => setSheet(null)} />}
       {sheet?.type === 'share' && <DayShare onClose={() => setSheet(null)} />}
       {sheet?.type === 'pdf' && <PdfSheet date={date} tasks={tasks} onClose={() => setSheet(null)} />}

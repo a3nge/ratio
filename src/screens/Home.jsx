@@ -175,7 +175,10 @@ function ToolsSheet({ prefs, onClose }) {
 const BUILTIN = [
   { id: 'rebours', type: 'rebours', label: 'Compte à rebours', icon: 'timer' },
   { id: 'maintenant', type: 'maintenant', label: 'Journée en cours', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8' },
-  { id: 'aujourdhui', type: 'aujourdhui', label: 'Aujourd’hui', icon: 'calendar' },
+  { id: 'auj-agenda', type: 'auj-agenda', label: 'Aujourd’hui · Agenda', icon: 'calendar' },
+  { id: 'auj-listes', type: 'auj-listes', label: 'Aujourd’hui · À faire', icon: 'check' },
+  { id: 'auj-menus', type: 'auj-menus', label: 'Aujourd’hui · Repas', icon: 'menus' },
+  { id: 'auj-soins', type: 'auj-soins', label: 'Aujourd’hui · Soins', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z' },
   { id: 'budget', type: 'budget', label: 'Comptes', icon: WALLET },
   { id: 'outils', type: 'outils', label: 'Mes outils', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
 ];
@@ -183,13 +186,16 @@ const ADDABLE = [
   { type: 'liste', label: 'Liste épinglée', icon: 'check', desc: 'Les éléments à faire d’une liste, à cocher depuis l’accueil' },
   { type: 'note', label: 'Note', icon: 'M5 4h14v12l-4 4H5zM15 16v4M15 16h4', desc: 'Un petit mot, un rappel, une citation' },
   { type: 'prochains', label: 'Prochains jours', icon: 'M4 6h16M4 12h10M4 18h6', desc: 'Les événements des 7 prochains jours' },
-  { type: 'repas', label: 'Repas du jour', icon: 'menus', desc: 'Le midi et le dîner prévus aujourd’hui' },
 ];
 const metaOf = (w) => BUILTIN.find((b) => b.id === w.id) || ADDABLE.find((a) => a.type === w.type) || { label: w.type, icon: 'plus' };
 /** Widgets dans l'ordre choisi ; ceux d'origine qui manquent sont ajoutés (affichés) */
 export function homeWidgets(prefs) {
-  const saved = prefs.home?.widgets || [];
-  const out = saved.filter((w) => w.type && (BUILTIN.some((b) => b.id === w.id) || ADDABLE.some((a) => a.type === w.type)));
+  // L'ancien bloc « Aujourd'hui » devient quatre modules séparés, à sa place et dans le même état
+  const AUJ = ['auj-agenda', 'auj-listes', 'auj-menus', 'auj-soins'];
+  const saved = (prefs.home?.widgets || []).flatMap((w) => (w.id === 'aujourdhui' ? AUJ.map((id) => ({ id, type: id, on: w.on }))
+    : w.type === 'repas' ? (prefs.home.widgets.some((x) => x.id === 'aujourdhui' || x.id === 'auj-menus') ? [] : [{ id: 'auj-menus', type: 'auj-menus', on: w.on }]) : [w]));
+  const seen = new Set();
+  const out = saved.filter((w) => !seen.has(w.id) && seen.add(w.id)).filter((w) => w.type && (BUILTIN.some((b) => b.id === w.id) || ADDABLE.some((a) => a.type === w.type)));
   for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) out.push({ id: b.id, type: b.type, on: true });
   return out;
 }
@@ -398,7 +404,7 @@ export default function Home({ query = {} }) {
   const todayList = [...today.longs, ...today.timed].slice(0, 4);
   const todoIds = new Set(lists.filter((l) => l.kind === 'todo').map((l) => l.id));
   const todos = items.filter((i) => todoIds.has(i.list_id) && !i.done && !i.parent_id)
-    .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.position - b.position).slice(0, 3);
+    .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.position - b.position).slice(0, 5);
   const routines = useStore((s) => s.routines);
   const routineLogs = useStore((s) => s.routine_logs);
   // Routines prévues aujourd'hui et pas encore terminées
@@ -472,7 +478,7 @@ export default function Home({ query = {} }) {
 
       </>
     ),
-    aujourdhui: () => (
+    'auj-agenda': () => (
       <section className="stack" style={{ gap: 8 }}>
         <div className="between">
           <h2>Aujourd’hui</h2>
@@ -488,31 +494,36 @@ export default function Home({ query = {} }) {
             </a>
           );
         })}
+        {!todayList.length && <p className="empty">Rien dans l’agenda aujourd’hui.</p>}
+      </section>
+    ),
+    'auj-listes': () => (todos.length ? (
+      <section className="stack" style={{ gap: 8 }}>
+        <div className="between"><h2>À faire</h2><a className="link" href={href('/listes')}>Listes</a></div>
         {todos.map((i) => (
           <label key={i.id} className="event-row">
             <input type="checkbox" checked={i.done} onChange={() => update('list_items', i.id, { done: !i.done })} style={{ width: 22, height: 22, margin: 0, accentColor: '#FCCCDC' }} />
-            <span className="grow"><span className="title" style={{ display: 'block' }}>{i.text}</span><span className="meta">À faire · {lists.find((l) => l.id === i.list_id)?.name}</span></span>
+            <span className="grow"><span className="title" style={{ display: 'block' }}>{i.text}</span><span className="meta">{lists.find((l) => l.id === i.list_id)?.name}{i.due_date ? ' · pour le ' + new Date(i.due_date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''}</span></span>
           </label>
         ))}
-        {todayMeals.map((m) => (
-          <a key={m.id} className="event-row" href={href('/menus')}>
-            <span className="time" style={{ color: 'var(--pink-text, var(--pink))' }}>{m.slot === 'midi' ? 'Midi' : 'Dîner'}</span>
-            <span className="grow"><span className="title" style={{ display: 'block' }}>{m.title}</span><span className="meta">Menus{m.tags ? ' · ' + m.tags : ''}</span></span>
-          </a>
-        ))}
+      </section>
+    ) : null),
+    'auj-menus': () => <MealsWidget meals={todayMeals} />,
+    'auj-soins': () => (todayRoutines.length ? (
+      <section className="stack" style={{ gap: 8 }}>
+        <div className="between"><h2>Soins du jour</h2><a className="link" href={href('/routines')}>Routines</a></div>
         {todayRoutines.map(({ r, p }) => (
           <a key={r.id} className="event-row" href={href('/routine/' + r.id)}>
             <span className="time">{momentOf(r.moment).label}</span>
             <span className="dot" style={{ background: r.color }} />
             <span className="grow">
               <span className="title" style={{ display: 'block' }}>{r.name}</span>
-              <span className="meta">Routine · {p.done}/{p.total} étapes</span>
+              <span className="meta">{p.done}/{p.total} étapes</span>
             </span>
           </a>
         ))}
-        {!todayList.length && !todos.length && !todayMeals.length && !todayRoutines.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
       </section>
-    ),
+    ) : null),
     budget: () => <BankCard />,
     outils: () => (
       <section className="stack" style={{ gap: 12 }}>
@@ -543,7 +554,6 @@ export default function Home({ query = {} }) {
     liste: (w) => <PinnedList w={w} />,
     note: (w) => <NoteWidget w={w} />,
     prochains: () => <NextDays lookup={lookup} events={events} />,
-    repas: () => <MealsWidget meals={todayMeals} />,
   };
 
   return (

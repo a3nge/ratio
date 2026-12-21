@@ -68,7 +68,7 @@ function PersonRow({ id, email, note, onRemove }) {
  *  owner : je suis la personne qui partage ; ownerRef : { id, email } de celle qui partage
  *  people : [{ id, email, key }] invitées ; available : la base sait partager ; setupHint : étape à faire sinon
  */
-export function ShareSheet({ title = 'Partager', what, intro, owner, ownerRef, people, available, setupHint, onInvite, onRemove, onLeave, onClose }) {
+export function ShareSheet({ title = 'Partager', what, intro, owner, ownerRef, people, available, setupHint, onInvite, onRemove, onLeave, onClose, children }) {
   const me = useStore((s) => s.session?.user?.id);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -112,6 +112,7 @@ export function ShareSheet({ title = 'Partager', what, intro, owner, ownerRef, p
             {!owner && onLeave && <button className="btn danger block" style={{ marginTop: 10 }} onClick={() => { if (window.confirm('Quitter ce partage ? Tu n’y auras plus accès, sauf nouvelle invitation.')) onLeave(); }}><Icon name="logout" size={18} />Quitter</button>}
           </div>
         )}
+        {children}
       </div>
     </Sheet>
   );
