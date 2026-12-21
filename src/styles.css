@@ -1537,3 +1537,37 @@ a.tl-place:active { opacity: .6; }
   .cell .zone span { font-size: 11.5px; }
 }
 .cell .num.today, .cell:not(.long):not(.out) .num.today { background: var(--pink); color: var(--on-pink); opacity: 1; }
+
+/* ---------- Sélecteur d'heure sur téléphone : jamais de débordement à droite ----------
+   Libellé au-dessus, puis jour + heure : minutes sur une ligne, raccourcis « 00 / 30 / 5 min » dessous. */
+.timefield select { flex: none; width: auto; }
+@media (max-width: 599px) {
+  .form-row:has(.datetimefield) { flex-direction: column; align-items: stretch; gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+  .datetimefield { display: grid; grid-template-columns: minmax(0, 1fr) 54px 6px 54px; align-items: center; gap: 6px; }
+  .datetimefield .timefield select { width: 54px; min-width: 0; max-width: none; }
+  .datetimefield input[type=date] { width: 100%; min-width: 0; max-width: none; }
+  .datetimefield .timefield { display: contents; }
+  .datetimefield .timefield-quick { grid-column: 1 / -1; justify-self: end; }
+  .form-row:has(> .timefield:not(.compact)) { flex-wrap: wrap; row-gap: 6px; }
+  .form-row > .timefield:not(.compact) { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; margin-left: auto; }
+  .form-row > .timefield .timefield-quick { flex-basis: 100%; justify-content: flex-end; margin-left: 0; }
+  .timefield select { min-width: 48px; padding: 0 6px; }
+  .timefield-quick { margin-left: 0; }
+  .timefield-quick button { height: 28px; }
+}
+
+/* Journée : événements de l'agenda à ajouter, activités partagées */
+.from-agenda { display: flex; flex-direction: column; gap: 6px; }
+.from-agenda-row { display: flex; gap: 6px; overflow-x: auto; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 2px; scrollbar-width: none; }
+.from-agenda-row::-webkit-scrollbar { display: none; }
+.from-agenda-chip {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 40px; max-width: 240px; padding: 0 10px 0 12px;
+  border: none; border-radius: 5px 14px 14px 5px; background: color-mix(in srgb, var(--c) 16%, var(--surface)); box-shadow: inset 3px 0 0 var(--c);
+  color: var(--text); font-size: 14px;
+}
+.from-agenda-chip b { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--c) 70%, var(--text)); font-variant-numeric: tabular-nums; }
+.from-agenda-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.from-agenda-chip svg { flex-shrink: 0; opacity: .7; }
+.tl-chip.tl-shared { display: inline-flex; align-items: center; gap: 4px; }
+.person-chip.shared-by { align-self: flex-start; font-size: 13px; }
+.banner.soft { background: var(--surface-2); color: var(--muted); font-size: 13px; }

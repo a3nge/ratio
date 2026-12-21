@@ -1,4 +1,4 @@
-// Ratio — police des titres : 17 polices de styles variés, choisies pour rester lisibles et belles dans l'appli
+// Ratio — police des titres : des polices classiques, lisibles partout, et des polices extravagantes pour les titres
 export const FONTS = [
   { id: 'Bricolage Grotesque', style: 'Grotesque expressive (d’origine)', axes: 'opsz,wght@12..96,500;12..96,700' },
   { id: 'Fraunces', style: 'Serif douce' },
@@ -17,6 +17,25 @@ export const FONTS = [
   { id: 'Comfortaa', style: 'Arrondie' },
   { id: 'Nunito', style: 'Ronde et douce' },
   { id: 'Caveat', style: 'Manuscrite' },
+  // Extravagantes : pour les grands titres, à l'image des polices des stories Instagram
+  { id: 'League Gothic', style: 'Très serrée, au plus proche de « Squeeze » d’Instagram', weights: '400', extra: true },
+  { id: 'Fjalla One', style: 'Condensée grasse, façon « Squeeze »', weights: '400', extra: true },
+  { id: 'Big Shoulders Display', style: 'Haute et serrée', weights: '700;900', extra: true },
+  { id: 'Anton', style: 'Affiche condensée', weights: '400', extra: true },
+  { id: 'Bebas Neue', style: 'Capitales d’affiche', weights: '400', extra: true },
+  { id: 'Gravitas One', style: 'Affiche grasse, façon « Poster »', weights: '400', extra: true },
+  { id: 'Abril Fatface', style: 'Didone très contrastée', weights: '400', extra: true },
+  { id: 'Poiret One', style: 'Art déco, façon « Deco »', weights: '400', extra: true },
+  { id: 'Bagel Fat One', style: 'Bulle grasse, façon « Bubble »', weights: '400', extra: true },
+  { id: 'Shrikhand', style: 'Rétro italique', weights: '400', extra: true },
+  { id: 'Bungee', style: 'Enseigne urbaine', weights: '400', extra: true },
+  { id: 'Rubik Mono One', style: 'Blocs géométriques', weights: '400', extra: true },
+  { id: 'Righteous', style: 'Rétro arrondie', weights: '400', extra: true },
+  { id: 'Monoton', style: 'Néon à lignes', weights: '400', extra: true },
+  { id: 'Rubik Glitch', style: 'Glitch', weights: '400', extra: true },
+  { id: 'Pacifico', style: 'Script surf', weights: '400', extra: true },
+  { id: 'Lobster', style: 'Script gras', weights: '400', extra: true },
+  { id: 'Permanent Marker', style: 'Feutre', weights: '400', extra: true },
 ];
 const urlOf = (f) => `https://fonts.googleapis.com/css2?family=${f.id.replace(/ /g, '+')}:${f.axes || `wght@${f.weights || '500;700'}`}&display=swap`;
 const loaded = new Set(['Bricolage Grotesque']);

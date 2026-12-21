@@ -133,9 +133,11 @@ function Widgets() {
   const app = window.location.origin + window.location.pathname;
   const params = [
     { p: 'agenda', l: 'Agenda des 3 prochains jours' },
+    { p: 'semaine', l: 'Agenda horizontal : un jour par colonne (widget moyen ou grand)' },
     { p: 'rebours', l: 'Prochain compte à rebours' },
     { p: 'courses', l: 'Liste de courses' },
     { p: 'journee', l: 'Journée : tâche en cours et suivantes' },
+    { p: 'frise', l: 'Journée verticale : la frise des heures (widget grand ou petit)' },
     ...calendars.filter((c) => c.widget && c.name).map((c) => ({ p: `calendrier:${c.name}`, l: `Calendrier « ${c.name} »` })),
     ...lists.filter((l) => l.kind !== 'courses').slice(0, 4).map((l) => ({ p: `liste:${l.name}`, l: `Liste « ${l.name} »` })),
   ];
@@ -281,14 +283,20 @@ function FontPicker() {
   return (
     <section className="stack">
       <p className="muted small" style={{ margin: 0 }}>Pour les titres, les grands chiffres et les noms de listes. Le texte courant reste en Inter, très lisible.</p>
-      <div className="font-grid" role="radiogroup" aria-label="Police des titres">
-        {FONTS.map((f) => (
-          <button key={f.id} type="button" role="radio" aria-checked={cur === f.id} className="font-card" onClick={() => setPrefs({ font: f.id === 'Bricolage Grotesque' ? null : f.id })}>
-            <span className="font-sample" style={{ fontFamily: `'${f.id}', system-ui` }}>Ratio · Été 26</span>
-            <span className="small"><b>{f.id}</b><span className="muted"> · {f.style}</span></span>
-          </button>
-        ))}
-      </div>
+      {[['Classiques', FONTS.filter((f) => !f.extra)], ['Extravagantes', FONTS.filter((f) => f.extra)]].map(([label, group]) => (
+        <div key={label} className="stack" style={{ gap: 8 }}>
+          <h2 className="caps" style={{ margin: '6px 0 0' }}>{label}</h2>
+          {label === 'Extravagantes' && <p className="muted small" style={{ margin: 0 }}>Très marquées, comme les polices des stories Instagram : idéales pour de grands titres.</p>}
+          <div className="font-grid" role="radiogroup" aria-label={`Police des titres : ${label.toLowerCase()}`}>
+            {group.map((f) => (
+              <button key={f.id} type="button" role="radio" aria-checked={cur === f.id} className="font-card" onClick={() => setPrefs({ font: f.id === 'Bricolage Grotesque' ? null : f.id })}>
+                <span className="font-sample" style={{ fontFamily: `'${f.id}', system-ui` }}>Ratio · Été 26</span>
+                <span className="small"><b>{f.id}</b><span className="muted"> · {f.style}</span></span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

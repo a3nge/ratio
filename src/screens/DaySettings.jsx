@@ -227,7 +227,7 @@ export default function DaySettings() {
 
       <section className="stack" style={{ gap: 8 }}>
         <h2 className="caps">Widget</h2>
-        <p className="muted small" style={{ margin: 0 }}>Dans Scriptable, mets le paramètre <code style={{ color: 'var(--pink-text, var(--pink))' }}>journee</code> pour voir la tâche en cours et les suivantes (Réglages → Widgets).</p>
+        <p className="muted small" style={{ margin: 0 }}>Dans Scriptable, mets le paramètre <code style={{ color: 'var(--pink-text, var(--pink))' }}>journee</code> pour voir la tâche en cours et les suivantes, ou <code style={{ color: 'var(--pink-text, var(--pink))' }}>frise</code> pour la journée verticale, heure par heure (Réglages → Widgets).</p>
       </section>
 
       {sheet?.type === 'preset' && <PresetSheet preset={sheet.preset} kind={sheet.kind} parentId={sheet.parentId} categories={groups.cats} onSave={savePreset} onDelete={deletePreset} onClose={() => setSheet(null)} />}

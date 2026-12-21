@@ -3,7 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
 import { osmPlace } from '../lib/maps.js';
 import PlaceInput from '../components/PlaceInput.jsx';
-import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import { useStore, insert, update, remove, toast, shareItem, unshareItem, getState, readLocalPrefs } from '../lib/store.js';
+import { usePrefs, setPrefs } from '../lib/prefs.js';
+import { makeLookup, eventsOnDay, isLong, isTripEvent } from '../lib/events.js';
+import { ShareSheet, Face, Faces, usePerson, PEOPLE_ICON } from '../components/People.jsx';
 import { go, href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor, readableOnDark } from '../lib/colors.js';
@@ -35,6 +38,44 @@ async function unassignDay(t) {
   await update('day_tasks', t.id, { date: null, start: null, backlog_week: t.date ? mondayIso(t.date) : null });
 }
 const CHECK = 'M5 12l5 5L20 7';
+
+/**
+ * Les activités de la Journée, vues par soi : les siennes, et celles qu'on nous partage
+ * (avec notre propre couleur, texture et icône : la personnalisation n'est jamais synchronisée).
+ */
+export function useDayTasks() {
+  const raw = useStore((s) => s.day_tasks);
+  const me = useStore((s) => s.session?.user?.id);
+  const prefs = usePrefs();
+  return useMemo(() => {
+    const looks = prefs.dayLooks || {};
+    const hidden = new Set(prefs.dayHidden || []);
+    const out = [];
+    for (const t of raw) {
+      const foreign = !!(me && t.user_id && t.user_id !== me);
+      if (foreign && (!t.date || hidden.has(t.id))) continue;
+      out.push(foreign ? { ...t, ...(looks[t.id] || {}), foreign: true } : t);
+    }
+    return out;
+  }, [raw, me, prefs]);
+}
+/** Changer l'apparence d'une activité qu'on nous partage : seulement chez soi */
+function currentPrefs() {
+  const st = getState();
+  return { ...readLocalPrefs(), ...(st.profile?.prefs || {}) };
+}
+function setLook(id, look) {
+  const prefs = currentPrefs();
+  return setPrefs({ dayLooks: { ...(prefs.dayLooks || {}), [id]: { ...((prefs.dayLooks || {})[id] || {}), ...look } } });
+}
+const MEAL_SLOT = { midi: 'Déjeuner', diner: 'Dîner', semaine: 'Cette semaine' };
+/** Petit visage de la personne qui partage une activité */
+function OwnerFace({ id, size = 18 }) {
+  const shares = useStore((s) => s.shares);
+  const email = shares.find((x) => x.kind === 'day' && x.owner_id === id)?.owner_email;
+  const p = usePerson(id, email);
+  return <Face person={p} size={size} />;
+}
 
 /** Actions par défaut : celles de l'utilisateur, sinon celles livrées avec Ratio */
 /** Actions rangées : celles sans catégorie, puis chaque catégorie suivie de ses actions dérivées */
@@ -88,9 +129,12 @@ function Meta({ t, people, lists }) {
   const subs = t.subtasks || [];
   const list = lists.find((l) => l.id === t.list_id);
   const who = (t.people || []).map((id) => people.find((p) => p.id === id)).filter(Boolean);
-  if (!subs.length && !t.place && t.price == null && !list && !who.length) return null;
+  const shared = t.foreign || t.shared_with?.length > 0;
+  if (!subs.length && !t.place && t.price == null && !list && !who.length && !shared) return null;
   return (
     <span className="tl-meta-row">
+      {t.foreign && <span className="tl-chip tl-shared"><OwnerFace id={t.user_id} size={14} />partagée</span>}
+      {!t.foreign && t.shared_with?.length > 0 && <span className="tl-chip tl-shared"><Faces people={t.shared_with.map((id) => ({ id }))} size={14} /></span>}
       {subs.length > 0 && <span className="tl-chip"><Icon name="M4 12l4 4 8-8" size={12} stroke={2.4} />{subs.filter((s) => s.done).length}/{subs.length}</span>}
       {who.length > 0 && <span className="tl-people">{who.map((p) => <Avatar key={p.id} person={p} size={18} />)}</span>}
       {t.price != null && <span className="tl-chip">{euro(t.price)}</span>}
@@ -254,7 +298,9 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
 
 /* ---------- Fiche d'une tâche ---------- */
 function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
-  const allTasks = useStore((s) => s.day_tasks);
+  const allTasks = useDayTasks();
+  const meals = useStore((s) => s.meals);
+  const routines = useStore((s) => s.routines);
   const backlogOk = useStore((s) => s.dayBacklogAvailable);
   const people = useStore((s) => s.day_people);
   const lists = useStore((s) => s.lists);
@@ -265,6 +311,8 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
   const subs = [...(t.subtasks || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
   const list = lists.find((l) => l.id === t.list_id);
   const ev = events.find((e) => e.id === t.event_id);
+  const meal = meals.find((m) => m.id === t.meal_id);
+  const routine = routines.find((r) => r.id === t.routine_id);
   const who = (t.people || []).map((id) => people.find((p) => p.id === id)).filter(Boolean);
   const listItems = list ? items.filter((i) => i.list_id === list.id) : [];
   const setSub = (id, patch) => update('day_tasks', t.id, { subtasks: (t.subtasks || []).map((s) => (s.id === id ? { ...s, ...patch } : s)) });
@@ -305,10 +353,14 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
             <button className="btn sm" onClick={() => { haptic(); update('day_tasks', t.id, { start: null, position: 999 }); onClose(); }}>Retirer l’horaire</button>
           </div>
         )}
-        {who.length > 0 && (
+        {who.length > 0 && !t.foreign && (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             {who.map((p) => <span key={p.id} className="person-chip"><Avatar person={p} size={20} />{p.name}</span>)}
           </div>
+        )}
+        {t.foreign && <span className="person-chip shared-by"><OwnerFace id={t.user_id} size={20} />Partagée avec toi · tu peux la cocher et la déplacer</span>}
+        {!t.foreign && t.shared_with?.length > 0 && (
+          <span className="person-chip shared-by"><Faces people={t.shared_with.map((id) => ({ id }))} size={20} />Partagée</span>
         )}
         {subs.length > 0 && (
           <section className="stack" style={{ gap: 6 }}>
@@ -328,7 +380,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
             </div>
           </section>
         )}
-        {(t.place || t.price != null || list || ev) && (
+        {(t.place || t.price != null || list || ev || meal || routine) && (
           <div className="card-rows">
             {t.place && (
               <a className="item-row" href={osmPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noreferrer">
@@ -340,6 +392,20 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
               <a className="item-row" href={href('/liste/' + list.id)}>
                 <span className="dot" style={{ background: list.color, width: 10, height: 10 }} aria-hidden="true" />
                 <span className="grow">{list.name}<span className="muted small"> · {listItems.filter((i) => !i.done).length} à faire</span></span>
+                <Icon name="right" size={16} />
+              </a>
+            )}
+            {meal && (
+              <a className="item-row" href={href('/menus')}>
+                <Icon name="M7 3v8a2 2 0 0 0 2 2v8M7 3v5M11 3v5M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9" size={18} />
+                <span className="grow">{meal.title}<span className="muted small"> · {MEAL_SLOT[meal.slot] || 'Repas'} dans les Menus</span></span>
+                <Icon name="right" size={16} />
+              </a>
+            )}
+            {routine && (
+              <a className="item-row" href={href('/routine/' + routine.id)}>
+                <span className="dot" style={{ background: routine.color, width: 10, height: 10 }} aria-hidden="true" />
+                <span className="grow">{routine.name}<span className="muted small"> · {(routine.steps || []).length} étape{(routine.steps || []).length > 1 ? 's' : ''}</span></span>
                 <Icon name="right" size={16} />
               </a>
             )}
@@ -358,16 +424,35 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
   );
 }
 
+/** Une personne à qui j'ai partagé ma Journée, à cocher pour lui partager une activité */
+function FriendChip({ share, on, onClick }) {
+  const p = usePerson(share.user_id, share.email);
+  return <button type="button" aria-pressed={on} onClick={onClick}><Face person={p} size={18} />{p.name}</button>;
+}
+
 /* ---------- Création / modification ---------- */
 const f0 = (task, initial) => ({ ...task, ...initial });
 export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   const people = useStore((s) => s.day_people);
   const lists = useStore((s) => s.lists);
   const events = useStore((s) => s.events);
+  const categories = useStore((s) => s.categories);
+  const calendars = useStore((s) => s.calendars);
+  const trips = useStore((s) => s.trips);
+  const meals = useStore((s) => s.meals);
+  const routines = useStore((s) => s.routines);
+  const shares = useStore((s) => s.shares);
+  const me = useStore((s) => s.session?.user?.id);
+  const linksOk = useStore((s) => s.dayLinksAvailable);
+  const routinesOk = useStore((s) => s.routinesAvailable);
+  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
   const presets = usePresets();
   const isNew = !task;
+  const foreign = !!task?.foreign;
+  // Personnes à qui j'ai partagé ma Journée : on choisit, activité par activité, avec qui la partager
+  const dayFriends = shares.filter((x) => x.kind === 'day' && x.owner_id === me);
   const [f, setF] = useState(() => ({
-    title: '', duration: 30, color: '#F29CB8', texture: 'grain', icon: null, notes: '', price: '', place: '', subtasks: [], people: [], list_id: null, event_id: null,
+    title: '', duration: 30, color: '#F29CB8', texture: 'grain', icon: null, notes: '', price: '', place: '', subtasks: [], people: [], list_id: null, event_id: null, meal_id: null, routine_id: null, shared_with: [],
     date, start: suggestStart(tasks, date), ...task, ...initial,
     price: task?.price != null ? String(task.price).replace('.', ',') : initial.price ?? '',
   }));
@@ -379,7 +464,12 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   const [when, setWhen] = useState(() => (f0(task, initial).date === null ? (f0(task, initial).backlog_week ? 'semaine' : 'plus-tard') : 'jour'));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const setSub = (id, p) => set({ subtasks: f.subtasks.map((s) => (s.id === id ? { ...s, ...p } : s)) });
-  const dayEvents = events.filter((e) => (e.all_day ? e.start_date <= f.date && e.end_date >= f.date : ymdLocal(new Date(e.starts_at)) === f.date));
+  const dayEvents = useMemo(() => {
+    if (!f.date) return [];
+    const { longs, timed } = eventsOnDay(events, new Date(f.date + 'T12:00:00'), lookup);
+    return [...longs, ...timed];
+  }, [events, lookup, f.date]);
+  const dayMeals = meals.filter((m) => (m.slot === 'semaine' ? mondayIso(m.date) === mondayIso(f.date || date) : m.date === (f.date || date))).sort((a, b) => (a.slot === 'midi' ? 0 : 1) - (b.slot === 'midi' ? 0 : 1));
   const usableLists = lists.filter((l) => !l.archived);
 
   async function save() {
@@ -395,8 +485,14 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
       ...(placeOk ? { place_lat: f.place?.trim() ? f.place_lat ?? null : null, place_lon: f.place?.trim() ? f.place_lon ?? null : null } : {}), list_id: f.list_id || null, event_id: f.event_id || null,
       people: f.people, subtasks: f.subtasks.filter((s) => s.title.trim()).map((s) => ({ ...s, title: s.title.trim() })),
     };
+    if (linksOk) Object.assign(row, { meal_id: f.meal_id || null, routine_id: f.routine_id || null, shared_with: (f.shared_with || []).filter((id) => dayFriends.some((x) => x.user_id === id)) });
     haptic();
-    if (isNew) await insert('day_tasks', { ...row, done: false });
+    if (foreign) {
+      // Activité partagée avec moi : son apparence ne change que chez moi, le reste est commun
+      const { color, texture, icon, list_id, event_id, people, meal_id, routine_id, shared_with, ...common } = row;
+      setLook(task.id, { color, texture, icon });
+      await update('day_tasks', task.id, common);
+    } else if (isNew) await insert('day_tasks', { ...row, done: false });
     else await update('day_tasks', task.id, row);
     onClose();
   }
@@ -409,11 +505,28 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
     if (!e) { set({ event_id: null }); return; }
     const patch = { event_id: id };
     if (!f.title.trim()) patch.title = e.title;
-    if (!e.all_day) {
+    // Couleur de l'agenda par défaut ; la changer ici ne touche pas l'agenda
+    if (isNew) patch.color = lookup.color(e);
+    if (isLong(e)) patch.start = null;
+    if (!e.all_day && !isLong(e)) {
       const s = new Date(e.starts_at), en = new Date(e.ends_at);
       patch.start = fromMin(s.getHours() * 60 + s.getMinutes());
       patch.duration = Math.max(5, Math.round((en - s) / 60000));
     }
+    set(patch);
+  }
+  function pickMeal(id) {
+    const m = meals.find((x) => x.id === id);
+    const patch = { meal_id: id || null };
+    if (m && !f.title.trim()) patch.title = m.slot === 'semaine' ? m.title : `${MEAL_SLOT[m.slot]} · ${m.title}`;
+    if (m && isNew && m.prep_minutes && Number(f.duration) === 30) patch.duration = m.prep_minutes;
+    set(patch);
+  }
+  function pickRoutine(id) {
+    const r = routines.find((x) => x.id === id);
+    const patch = { routine_id: id || null };
+    if (r && !f.title.trim()) patch.title = r.name;
+    if (r && isNew) patch.color = r.color;
     set(patch);
   }
   async function addPerson() {
@@ -490,7 +603,21 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           </div>
         </div>
 
-        <section className="stack" style={{ gap: 6 }}>
+        {foreign && (
+          <p className="banner soft" style={{ margin: 0 }}>Partagée avec toi : l’heure, le nom et les sous-tâches sont communs. La couleur et l’icône que tu choisis ne changent que chez toi.</p>
+        )}
+        {!foreign && linksOk && dayFriends.length > 0 && (
+          <section className="stack" style={{ gap: 6 }}>
+            <span className="field-label">Partager cette activité avec</span>
+            <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+              {dayFriends.map((x) => <FriendChip key={x.id} share={x} on={(f.shared_with || []).includes(x.user_id)}
+                onClick={() => { haptic(); set({ shared_with: (f.shared_with || []).includes(x.user_id) ? f.shared_with.filter((id) => id !== x.user_id) : [...(f.shared_with || []), x.user_id] }); }} />)}
+            </div>
+            <span className="muted small">Pour une activité faite ensemble, ou qui compte dans votre organisation. Les autres restent privées.</span>
+          </section>
+        )}
+
+        {!foreign && <section className="stack" style={{ gap: 6 }}>
           <span className="field-label">Avec qui</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
             {people.map((p) => (
@@ -505,7 +632,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
                   onChange={(e) => setNewPerson(e.target.value)} onBlur={addPerson} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }} />}
           </div>
           {!people.length && <span className="muted small">Ajoute des personnes pour répartir les tâches faites à plusieurs.</span>}
-        </section>
+        </section>}
 
         <section className="stack" style={{ gap: 8 }}>
           <span className="field-label">Sous-tâches</span>
@@ -537,7 +664,26 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         <div className="field-pair">
           <label className="field price-field"><span className="field-label">Prix</span><span className="price-input"><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" /><span aria-hidden="true">€</span></span></label>
         </div>
-        <div className="card-rows">
+        {!foreign && <div className="card-rows">
+          {linksOk && (
+            <label className="form-row">
+              <span>Repas</span>
+              <select value={f.meal_id || ''} onChange={(e) => pickMeal(e.target.value)} aria-label="Repas des Menus lié">
+                <option value="">{dayMeals.length ? 'Aucun' : 'Aucun repas ce jour-là'}</option>
+                {dayMeals.map((m) => <option key={m.id} value={m.id}>{MEAL_SLOT[m.slot] || 'Repas'} · {m.title}</option>)}
+                {f.meal_id && !dayMeals.some((m) => m.id === f.meal_id) && <option value={f.meal_id}>{meals.find((m) => m.id === f.meal_id)?.title || 'Repas'}</option>}
+              </select>
+            </label>
+          )}
+          {linksOk && routinesOk && (
+            <label className="form-row">
+              <span>Soin</span>
+              <select value={f.routine_id || ''} onChange={(e) => pickRoutine(e.target.value)} aria-label="Soin lié">
+                <option value="">Aucun</option>
+                {routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </label>
+          )}
           <label className="form-row">
             <span>Liste</span>
             <select value={f.list_id || ''} onChange={(e) => set({ list_id: e.target.value || null })} aria-label="Liste liée">
@@ -553,13 +699,16 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
               {f.event_id && !dayEvents.some((e) => e.id === f.event_id) && <option value={f.event_id}>{events.find((e) => e.id === f.event_id)?.title || 'Événement'}</option>}
             </select>
           </label>
-        </div>
+        </div>}
         <textarea className="input" rows={3} value={f.notes || ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Notes" aria-label="Notes" />
 
         <button type="submit" className="btn primary block">{isNew ? 'Ajouter à la journée' : 'Enregistrer'}</button>
-        {!isNew && (
+        {foreign && (
+          <button type="button" className="btn block" onClick={() => { const p = currentPrefs(); setPrefs({ dayHidden: [...(p.dayHidden || []), task.id] }); toast(`« ${task.title} » n’apparaît plus dans ta Journée.`); onClose(); }}>Retirer de ma Journée</button>
+        )}
+        {!isNew && !foreign && (
           <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn grow" onClick={async () => { const { id, created_at, ...rest } = task; await insert('day_tasks', { ...rest, done: false, done_at: null }); toast('Tâche dupliquée.'); onClose(); }}>Dupliquer</button>
+            <button type="button" className="btn grow" onClick={async () => { const { id, created_at, foreign: _f, ...rest } = task; await insert('day_tasks', { ...rest, done: false, done_at: null }); toast('Tâche dupliquée.'); onClose(); }}>Dupliquer</button>
             <button type="button" className="btn grow danger" onClick={async () => { if (!window.confirm(`Supprimer « ${task.title} » ?`)) return; await remove('day_tasks', task.id); onClose(); }}>Supprimer</button>
           </div>
         )}
@@ -812,8 +961,81 @@ function Backlog({ items, monday, date, all, onOpen }) {
   );
 }
 
+/** Les événements de l'agenda ce jour-là, pas encore dans la Journée : un appui les ajoute comme activité */
+function FromAgenda({ date, tasks }) {
+  const events = useStore((s) => s.events);
+  const categories = useStore((s) => s.categories);
+  const calendars = useStore((s) => s.calendars);
+  const trips = useStore((s) => s.trips);
+  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
+  const list = useMemo(() => {
+    const { longs, timed } = eventsOnDay(events, new Date(date + 'T12:00:00'), lookup);
+    const linked = new Set(tasks.map((t) => t.event_id).filter(Boolean));
+    return [...timed, ...longs].filter((e) => !linked.has(e.id) && !isTripEvent(e));
+  }, [events, lookup, date, tasks]);
+  if (!list.length) return null;
+  async function add(e) {
+    haptic('success');
+    const long = isLong(e) || e.all_day;
+    const s = long ? null : new Date(e.starts_at);
+    const max = tasks.filter((t) => t.start == null).reduce((m, t) => Math.max(m, t.position || 0), -1);
+    await insert('day_tasks', {
+      date, title: e.title, color: lookup.color(e), texture: 'grain', icon: null, event_id: e.id,
+      start: s ? fromMin(s.getHours() * 60 + s.getMinutes()) : null,
+      duration: s ? Math.max(5, Math.round((new Date(e.ends_at) - s) / 60000)) : 60,
+      position: s ? 0 : max + 1, place: e.location || null, subtasks: [], people: [], done: false,
+    });
+    toast(`« ${e.title} » ajouté à la Journée${s ? '' : ', dans le méli-mélo'}.`);
+  }
+  return (
+    <section className="from-agenda" aria-label="Événements de l’agenda à ajouter">
+      <span className="caps">Dans ton agenda</span>
+      <div className="from-agenda-row">
+        {list.map((e) => (
+          <button key={e.id + (e.occurrence || '')} className="from-agenda-chip" style={{ '--c': lookup.color(e) }} onClick={() => add(e)}
+            aria-label={`Ajouter « ${e.title} » à la Journée`}>
+            <b>{isLong(e) || e.all_day ? 'Journée' : new Date(e.starts_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b>
+            <span>{e.title}</span>
+            <Icon name="plus" size={14} stroke={2.4} />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Partager sa Journée : les personnes invitées ne voient que les activités qu'on leur partage une à une */
+function DayShare({ onClose }) {
+  const shares = useStore((s) => s.shares);
+  const me = useStore((s) => s.session?.user?.id);
+  const linksOk = useStore((s) => s.dayLinksAvailable);
+  const collabOk = useStore((s) => s.collabAvailable);
+  const mine = shares.filter((x) => x.kind === 'day' && x.owner_id === me);
+  const incoming = shares.filter((x) => x.kind === 'day' && x.user_id === me);
+  return (
+    <ShareSheet title="Partager ma Journée" what="ta Journée" owner available={linksOk && collabOk}
+      intro={`Ensuite, choisis activité par activité ce que tu lui partages (« Partager cette activité avec », dans l’activité). Chacun garde ses propres couleurs et icônes.${incoming.length ? ` ${incoming.map((x) => x.owner_email).filter(Boolean).join(', ')} te partage${incoming.length > 1 ? 'nt' : ''} déjà sa Journée.` : ''}`}
+      setupHint="Pour partager ta Journée, lance la migration 028_journee_liens_partage.sql dans Supabase (étape P du README)."
+      people={mine.map((x) => ({ id: x.user_id, email: x.email, key: x.id, share: x }))}
+      onInvite={(email) => shareItem('day', {}, email)}
+      onRemove={(m) => unshareItem(m.share.id)}
+      onClose={onClose} />
+  );
+}
+
 export default function Day({ query }) {
-  const all = useStore((s) => s.day_tasks);
+  const all = useDayTasks();
+  const prefsNow = usePrefs();
+  const linksOk = useStore((s) => s.dayLinksAvailable);
+  // Une activité qu'on nous partage garde, chez nous, l'apparence qu'elle avait en arrivant
+  useEffect(() => {
+    const looks = prefsNow.dayLooks || {};
+    const fresh = all.filter((t) => t.foreign && !looks[t.id]);
+    if (!fresh.length) return;
+    const next = { ...looks };
+    for (const t of fresh) next[t.id] = { color: t.color, texture: t.texture, icon: t.icon };
+    setPrefs({ dayLooks: next });
+  }, [all]); // eslint-disable-line react-hooks/exhaustive-deps
   const people = useStore((s) => s.day_people);
   const lists = useStore((s) => s.lists);
   const available = useStore((s) => s.dayAvailable);
@@ -858,6 +1080,7 @@ export default function Day({ query }) {
         </label>
         <div className="row" style={{ gap: 8 }}>
           {date !== todayIso && <button className="btn sm" onClick={() => changeDate(todayIso)}>Auj.</button>}
+          {linksOk && <button className="icon-btn" aria-label="Partager ma Journée" onClick={() => setSheet({ type: 'share' })}><Icon name={PEOPLE_ICON} size={20} /></button>}
           <button className="icon-btn" aria-label="Exporter la journée en PDF" onClick={() => setSheet({ type: 'pdf' })} disabled={!tasks.length}>
             <Icon name="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5" size={20} />
           </button>
@@ -915,6 +1138,8 @@ export default function Day({ query }) {
         </div>
       )}
 
+      <FromAgenda date={date} tasks={tasks} />
+
       <Melimelo items={unplaced} date={date} onOpen={open} onPlace={(t) => setSheet({ type: 'place', id: t.id })} onPlan={() => setSheet({ type: 'plan' })} />
 
       <Backlog items={backlog} monday={monday} date={date} all={all} onOpen={open} />
@@ -938,6 +1163,7 @@ export default function Day({ query }) {
       {sheet?.type === 'edit' && viewed && <TaskEditor task={viewed} date={date} tasks={tasks} onClose={() => setSheet({ type: 'view', id: viewed.id })} />}
       {sheet?.type === 'plan' && <PlanSheet items={unplaced} placed={placed} date={date} onClose={() => setSheet(null)} />}
       {sheet?.type === 'place' && viewed && <PlaceSheet t={viewed} placed={placed} date={date} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'share' && <DayShare onClose={() => setSheet(null)} />}
       {sheet?.type === 'pdf' && <PdfSheet date={date} tasks={tasks} onClose={() => setSheet(null)} />}
       {sheet?.type === 'new' && <TaskEditor date={date} tasks={tasks} initial={sheet.initial} onClose={() => setSheet(null)} />}
     </main>

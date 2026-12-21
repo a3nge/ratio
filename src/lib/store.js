@@ -179,7 +179,7 @@ export async function loadCollaborators() {
   if (error) return;
   set({ collaborators: Object.fromEntries(data.map((p) => [p.id, p])) });
 }
-const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', 'packing', 'meals'];
+const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks'];
 /** Recharge ce qui peut être partagé (après un changement fait par une autre personne) */
 export async function refreshShared() {
   if (isDemo || !supabase || !state.ready) return;
@@ -204,7 +204,7 @@ function listenShared() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items' }, soon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'lists' }, soon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'list_members' }, soon);
-  for (const t of ['shares', 'trips', 'bookings', 'expenses', 'packing', 'meals']) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, soon);
+  for (const t of ['shares', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks']) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, soon);
   channel.subscribe();
   // Au retour dans l'appli, on rattrape ce qui a pu changer pendant l'absence
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(); });
@@ -269,7 +269,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true });
     remapNuancier();
     return;
   }
@@ -302,6 +302,8 @@ export async function loadAll() {
     patch.listIconsAvailable = !(await supabase.from('lists').select('icon').limit(1)).error;
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;
     patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;
+    // Activité reliée à un repas ou un soin, Journée partagée (028_journee_liens_partage.sql)
+    patch.dayLinksAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('meal_id,routine_id,shared_with').limit(1)).error;
     const members = await fetchMembers();
     patch.list_members = members || [];
     patch.sharingAvailable = members !== null;

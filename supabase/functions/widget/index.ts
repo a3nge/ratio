@@ -1,5 +1,5 @@
 // Ratio — données des widgets (lecture seule, protégé par un jeton secret propre aux widgets).
-// GET ?token=<jeton>&type=agenda|rebours|courses|liste|calendrier|journee[&nom=<nom de la liste ou du calendrier>]
+// GET ?token=<jeton>&type=agenda|semaine|rebours|courses|liste|calendrier|journee|frise[&nom=<nom de la liste ou du calendrier>]
 // Réglage Supabase : désactiver « Verify JWT » pour cette fonction.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -51,6 +51,63 @@ function dayLabel(day: string, today: string) {
   return `${JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`;
 }
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+
+// ---------- Répétitions (même règle que l'app) ----------
+const DAYMS = 86400000;
+const dnum = (iso: string) => Math.round(Date.parse(iso + 'T00:00:00Z') / DAYMS);
+const isoOf = (n: number) => new Date(n * DAYMS).toISOString().slice(0, 10);
+const wday = (iso: string) => new Date(dnum(iso) * DAYMS).getUTCDay();
+function matchesRule(r: any, s: string, c: string): boolean {
+  const n = Math.max(1, Number(r.interval) || 1);
+  const ds = dnum(s), dc = dnum(c);
+  if (dc < ds) return false;
+  switch (r.freq) {
+    case 'daily': return (dc - ds) % n === 0;
+    case 'weekly': {
+      const days = r.byday?.length ? r.byday : [wday(s)];
+      if (!days.includes(wday(c))) return false;
+      const mon = (d: number) => d - ((new Date(d * DAYMS).getUTCDay() + 6) % 7);
+      return ((mon(dc) - mon(ds)) / 7) % n === 0;
+    }
+    case 'monthly': {
+      if (c.slice(8) !== s.slice(8)) return false;
+      return ((+c.slice(0, 4) - +s.slice(0, 4)) * 12 + (+c.slice(5, 7) - +s.slice(5, 7))) % n === 0;
+    }
+    case 'yearly': return c.slice(5) === s.slice(5) && (+c.slice(0, 4) - +s.slice(0, 4)) % n === 0;
+    default: return false;
+  }
+}
+function rankOf(r: any, s: string, c: string) {
+  let k = 0;
+  for (let d = dnum(s), end = dnum(c); d <= end && k < 5000; d++) if (matchesRule(r, s, isoOf(d))) k++;
+  return k;
+}
+/** Jours (AAAA-MM-JJ inclus) couverts par l'événement, à l'heure locale */
+function spanOfTz(e: any, tz: string): [string, string] {
+  if (e.all_day) return [e.start_date, e.end_date || e.start_date];
+  const s = new Date(e.starts_at);
+  const end = new Date(Math.max(new Date(e.ends_at).getTime() - 1, s.getTime()));
+  return [localYmd(s, tz), localYmd(end, tz)];
+}
+/** L'événement (ou son occurrence décalée) qui couvre le jour key, sinon null */
+function occurrenceOn(e: any, key: string, tz: string): any {
+  const r = e.recurrence;
+  const [a, b] = spanOfTz(e, tz);
+  if (!r?.freq) return key >= a && key <= b ? e : null;
+  const len = dnum(b) - dnum(a);
+  for (let k = 0; k <= len; k++) {
+    const c = isoOf(dnum(key) - k);
+    if (c < a || (r.until && c > r.until) || (e.exdates || []).includes(c) || !matchesRule(r, a, c)) continue;
+    if (r.count && rankOf(r, a, c) > Number(r.count)) continue;
+    const shift = (dnum(c) - dnum(a)) * DAYMS;
+    if (!shift) return e;
+    return e.all_day
+      ? { ...e, start_date: c, end_date: isoOf(dnum(c) + len) }
+      : { ...e, starts_at: new Date(Date.parse(e.starts_at) + shift).toISOString(), ends_at: new Date(Date.parse(e.ends_at) + shift).toISOString() };
+  }
+  return null;
+}
 
 type Item = { day: string; left: string; text: string; color: string; sort: string };
 
@@ -112,7 +169,55 @@ Deno.serve(async (req) => {
       return json({ type, title: 'Agenda', items: items.slice(0, 12), path: '#/agenda' });
     }
 
-    if (type === 'journee' || type === 'journée') {
+
+    if (type === 'semaine' || type === 'agenda-horizontal') {
+      // Agenda en colonnes : un jour par colonne, périodes en couleur pleine, autres événements à leur heure
+      const nDays = Math.min(7, Math.max(3, Number(url.searchParams.get('jours')) || 7));
+      const now = new Date();
+      const today = localYmd(now, tz);
+      const last = addDaysYmd(today, nDays - 1);
+      const startIso = localToUtc(today, '00:00', tz).toISOString();
+      const endIso = localToUtc(addDaysYmd(last, 1), '00:00', tz).toISOString();
+      const [{ data: cats }, { data: cals }] = await Promise.all([
+        admin.from('categories').select('id,color').eq('user_id', uid),
+        admin.from('calendars').select('id,color,visible').eq('user_id', uid),
+      ]);
+      const catColor = new Map((cats ?? []).map((c: any) => [c.id, c.color]));
+      const calColor = new Map((cals ?? []).map((c: any) => [c.id, c.color]));
+      const hidden = new Set((cals ?? []).filter((c: any) => !c.visible).map((c: any) => c.id));
+      const cols = 'id,title,all_day,start_date,end_date,starts_at,ends_at,category_id,calendar_id';
+      const [a, b, c] = await Promise.all([
+        admin.from('events').select(cols).eq('user_id', uid).eq('all_day', false).lt('starts_at', endIso).gt('ends_at', startIso).limit(300),
+        admin.from('events').select(cols).eq('user_id', uid).eq('all_day', true).lte('start_date', last).gte('end_date', today).limit(300),
+        admin.from('events').select(cols + ',recurrence,exdates').eq('user_id', uid).not('recurrence', 'is', null).limit(300),
+      ]);
+      const byId = new Map<string, any>();
+      for (const e of [...(a.data ?? []), ...(b.data ?? [])] as any[]) byId.set(e.id, e);
+      for (const e of (c.data ?? []) as any[]) byId.set(e.id, e);   // version avec sa règle de répétition
+      const events = [...byId.values()].filter((e: any) => !e.calendar_id || !hidden.has(e.calendar_id));
+      const color = (e: any): string => (catColor.get(e.category_id) || calColor.get(e.calendar_id) || '#9C8B76') as string;
+      const days = [];
+      for (let i = 0; i < nDays; i++) {
+        const key = addDaysYmd(today, i);
+        const longs: any[] = [], timed: any[] = [];
+        for (const raw of events) {
+          const e = occurrenceOn(raw, key, tz);
+          if (!e) continue;
+          const [s0, s1] = spanOfTz(e, tz);
+          if (key < s0 || key > s1) continue;
+          const long = e.all_day || Date.parse(e.ends_at) - Date.parse(e.starts_at) >= DAYMS;
+          if (long) longs.push({ text: e.title, color: color(e), first: s0 === key });
+          else timed.push({ text: e.title, color: color(e), left: localHm(new Date(e.starts_at), tz), past: Date.parse(e.ends_at) < now.getTime() });
+        }
+        timed.sort((x, y) => x.left.localeCompare(y.left));
+        const d = new Date(key + 'T12:00:00Z');
+        days.push({ day: key, label: JOURS[d.getUTCDay()].replace('.', ''), num: d.getUTCDate(), today: key === today, longs, items: timed });
+      }
+      const t0 = new Date(today + 'T12:00:00Z');
+      return json({ type: 'semaine', title: MOIS[t0.getUTCMonth()], days, path: '#/agenda' });
+    }
+
+    if (type === 'journee' || type === 'journée' || type === 'frise' || type === 'journee-verticale') {
       // Journée : tâche en cours (avec son avancement) et suivantes, à l'heure locale
       const now = new Date();
       const today = localYmd(now, tz);
@@ -128,7 +233,9 @@ Deno.serve(async (req) => {
       }));
       const next = placed.filter((t: any) => !t.done && t.s > n).slice(0, 10).map((t: any) => ({ title: t.title, color: t.color, start: t.start, end: hm(t.e), inMin: t.s - n }));
       const done = (tasks ?? []).filter((t: any) => t.done).length;
-      return json({ type, title: 'Journée', current, next, done, total: (tasks ?? []).length, path: '#/journee' });
+      // Frise verticale : toutes les activités placées de la journée, avec l'heure actuelle
+      const all = placed.map((t: any) => ({ title: t.title, color: t.color, s: t.s, e: t.e, start: t.start, end: hm(t.e), done: !!t.done }));
+      return json({ type, title: 'Journée', current, next, all, now: n, done, total: (tasks ?? []).length, path: '#/journee' });
     }
 
     if (type === 'calendrier') {
