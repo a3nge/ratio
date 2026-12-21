@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import BankStats from '../components/BankStats.jsx';
 import { isDemo } from '../lib/supabase.js';
 import { href, go } from '../lib/router.js';
 import {
@@ -341,6 +342,7 @@ const SUBS = [
   { id: 'depenses', label: 'Dépenses' },
   { id: 'charges', label: 'Charges régulières' },
   { id: 'prevoir', label: 'Prévision' },
+  { id: 'stats', label: 'Statistiques' },
 ];
 const HORIZONS = [
   { id: 'mois', label: 'Fin du mois' },
@@ -790,6 +792,7 @@ export default function Bank({ query }) {
           )}
             </>
           )}
+          {sub === 'stats' && <BankStats txs={txs} accounts={visible} items={items} />}
           {sub === 'prevoir' && (
             <>
           <div className="chips" role="radiogroup" aria-label="Horizon de la prévision">

@@ -1,12 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, insert, update, toast } from '../lib/store.js';
-import { usePrefs, listColorOf } from '../lib/prefs.js';
+import { usePrefs, listColorOf, setPrefs } from '../lib/prefs.js';
+import Sheet from '../components/Sheet.jsx';
+import ColorField from '../components/ColorField.jsx';
 import { haptic } from '../lib/haptics.js';
 import { go, href } from '../lib/router.js';
 import { inkFor } from '../lib/colors.js';
 import { KINDS, kindOf, summary } from '../lib/lists.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
-import { DayIcon } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 
 export default function Lists({ query }) {
   const rawLists = useStore((s) => s.lists);
@@ -17,6 +19,8 @@ export default function Lists({ query }) {
   const members = useStore((s) => s.list_members);
   const [filter, setFilter] = useState(query.type || 'toutes');
   const [creating, setCreating] = useState(false);
+  const [folderEdit, setFolderEdit] = useState(false);
+  const [folderIcon, setFolderIcon] = useState(false);
   const [name, setName] = useState('');
   const [kind, setKind] = useState(query.type && query.type !== 'toutes' ? query.type : 'todo');
   const [color, setColor] = useState('#FCCCDC');
@@ -36,11 +40,16 @@ export default function Lists({ query }) {
 
   // Carte-dossier des listes de courses
   const courseLeft = items.filter((i) => courses.some((c) => c.id === i.list_id) && !i.parent_id && !i.done).length;
+  const folderPref = prefsC.coursesFolder || {};
+  const fColor = folderPref.color || null;
+  const fInk = fColor ? inkFor(fColor) : 'var(--text)';
   const folderCard = courses.length ? (
-    <button key="dossier-courses" type="button" className="list-card folder-card" onClick={() => { haptic(); setFilter('courses'); setKind('courses'); }} aria-label={`Dossier Courses : ${courses.length} liste${courses.length > 1 ? 's' : ''}`}>
-      <span className="folder-tab" aria-hidden="true" />
+    <button key="dossier-courses" type="button" className="list-card folder-card" onClick={() => { haptic(); setFilter('courses'); setKind('courses'); }} aria-label={`Dossier Courses : ${courses.length} liste${courses.length > 1 ? 's' : ''}`}
+      style={fColor ? { background: `linear-gradient(150deg, ${fColor}E6, ${fColor})`, color: fInk } : undefined}>
+      {fColor && <Grain blend={fInk === '#1A1214' ? 'multiply' : 'overlay'} />}
+      <span className="folder-tab" aria-hidden="true" style={fColor ? { background: fInk, opacity: 0.35 } : undefined} />
       <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        <Icon name="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={16} />Dossier
+        {folderPref.icon ? <DayIcon icon={folderPref.icon} color={fColor ? fInk : 'currentColor'} size={18} fallback="Courses" /> : <Icon name="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={16} />}Dossier
       </span>
       {courseLeft > 0 && <span className="count" aria-hidden="true">{courseLeft}</span>}
       <span style={{ position: 'relative' }}>
@@ -150,6 +159,7 @@ export default function Lists({ query }) {
         <div className="row folder-head">
           <button className="icon-btn" aria-label="Retour à toutes les listes" onClick={() => setFilter('toutes')}><Icon name="left" size={18} /></button>
           <span className="grow"><b style={{ fontSize: 20, fontFamily: 'var(--display)' }}>Courses</b><span className="muted small" style={{ display: 'block' }}>Dossier automatique : toutes tes listes de courses</span></span>
+          <button className="icon-btn" aria-label="Couleur et icône du dossier" onClick={() => setFolderEdit(true)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
         </div>
       ) : null}
       <div className="row" style={{ gap: 8, alignItems: 'center', display: inFolder ? 'none' : undefined }}>
@@ -196,6 +206,25 @@ export default function Lists({ query }) {
           );
         })}
       </div>
+      {folderEdit && (
+        <Sheet title="Dossier Courses" onClose={() => setFolderEdit(false)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="between">
+              <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={() => { setPrefs({ coursesFolder: null }); setFolderEdit(false); }}>D’origine</button>
+              <b>Dossier Courses</b>
+              <button className="link" style={{ minHeight: 44 }} onClick={() => setFolderEdit(false)}>OK</button>
+            </div>
+            <div className="field">
+              <span className="field-label">Icône</span>
+              <button type="button" className="icon-choice" onClick={() => setFolderIcon(true)} style={{ background: fColor || 'var(--surface-2)', color: fColor ? fInk : 'var(--text)' }} aria-label="Choisir l’icône du dossier">
+                {folderPref.icon ? <DayIcon icon={folderPref.icon} color={fColor ? fInk : 'currentColor'} size={26} fallback="Courses" /> : <Icon name="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={24} />}
+              </button>
+            </div>
+            <ColorField label="Couleur du dossier" value={fColor || '#3A3335'} onChange={(c) => setPrefs({ coursesFolder: { ...folderPref, color: c } })} />
+          </div>
+          {folderIcon && <IconPicker value={folderPref.icon} color={fColor || '#FCCCDC'} onPick={(icon) => setPrefs({ coursesFolder: { ...folderPref, icon } })} onClose={() => setFolderIcon(false)} />}
+        </Sheet>
+      )}
       {!shown.length && <p className="empty">Aucune liste ici. Crée-en une avec « Nouvelle liste ».</p>}
     </main>
   );

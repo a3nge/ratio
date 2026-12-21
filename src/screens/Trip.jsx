@@ -11,17 +11,78 @@ import LazyMap from '../components/LazyMap.jsx';
 import { useStore, insert, insertMany, update, remove, removeWhere, toast, getState, shareItem, unshareItem } from '../lib/store.js';
 import { ShareSheet, Faces, Face, PEOPLE_ICON } from '../components/People.jsx';
 import { useTripPeople, SplitFields, TravelersSheet, Balance } from '../components/TripSplit.jsx';
+import { sendToShopping } from './Menus.jsx';
 import { go, href } from '../lib/router.js';
-import { ymd, parseYmd, hhmm, cap, longDay, shortDay } from '../lib/dates.js';
+import { ymd, parseYmd, hhmm, cap, longDay, shortDay, JOURS_COURT } from '../lib/dates.js';
 import { inkFor, readableOnDark } from '../lib/colors.js';
 import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
 import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines, syncTripEvent } from '../lib/trips.js';
 import { Icon, Grain, BackButton, Toggle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 
-const TABS = ['Programme', 'Réservations', 'Budget', 'Valise'];
+const TABS = ['Programme', 'Réservations', 'Menus', 'Budget', 'Valise'];
 
 /* ---------- Programme ---------- */
+/* ---------- Menus du voyage : les mêmes repas que dans Menus, jour par jour pendant le voyage ---------- */
+function TripMenus({ trip }) {
+  const meals = useStore((s) => s.meals);
+  const me = useStore((s) => s.session?.user?.id);
+  const owner = trip.user_id || me;
+  const days = tripDays(trip);
+  const [adding, setAdding] = useState(null);   // « AAAA-MM-JJ|midi »
+  const [text, setText] = useState('');
+  // Les repas du voyage sont ceux de la personne qui l'a créé : toutes les personnes du voyage les voient et les modifient
+  const get = (key, slot) => meals.find((m) => m.date === key && m.slot === slot && (!me || !m.user_id || m.user_id === owner));
+  const tripMeals = days.flatMap((d) => ['midi', 'diner'].map((x) => get(ymd(d), x)).filter(Boolean));
+  async function add(e, key, slot) {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    await insert('meals', { date: key, slot, title: t, ...(owner && owner !== me ? { user_id: owner } : {}) });
+    setText(''); setAdding(null);
+  }
+  return (
+    <section className="stack" style={{ gap: 10 }}>
+      <div className="between">
+        <p className="muted small" style={{ margin: 0, maxWidth: 240 }}>Les repas du voyage, aussi dans Menus. Les personnes du voyage les voient et les modifient.</p>
+        {tripMeals.length > 0 && <button className="icon-btn primary" aria-label="Envoyer les ingrédients du voyage vers les courses" onClick={() => sendToShopping(tripMeals)}><Icon name="cart" size={20} /></button>}
+      </div>
+      {days.map((d) => {
+        const key = ymd(d);
+        return (
+          <div key={key} className="trip-menu-day">
+            <span className="trip-menu-date">{JOURS_COURT[d.getDay()]}. {d.getDate()}</span>
+            <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+              {['midi', 'diner'].map((slot) => {
+                const m = get(key, slot);
+                const k = key + '|' + slot;
+                return (
+                  <div key={slot} className="trip-menu-slot">
+                    <span className="muted small" style={{ width: 40 }}>{slot === 'midi' ? 'Midi' : 'Dîner'}</span>
+                    {m ? (
+                      <span className="grow row" style={{ gap: 6, minWidth: 0 }}>
+                        <span className="grow ellipsis">{m.title}</span>
+                        <button className="icon-btn sm ghost" aria-label={`Retirer ${m.title}`} onClick={() => remove('meals', m.id)}><Icon name="close" size={16} /></button>
+                      </span>
+                    ) : adding === k ? (
+                      <form className="grow row" style={{ gap: 6 }} onSubmit={(e) => add(e, key, slot)}>
+                        <input className="input" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Pique-nique, resto…" onBlur={() => !text.trim() && setAdding(null)} style={{ height: 36 }} />
+                        {text.trim() && <button className="btn sm primary">OK</button>}
+                      </form>
+                    ) : (
+                      <button className="link grow" style={{ textAlign: 'left', minHeight: 32, color: 'var(--muted)' }} onClick={() => { setAdding(k); setText(''); }}>+ Ajouter</button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 /** Ajouter une activité pour un jour, sans heure ni durée */
 function DayActivityAdd({ trip, day }) {
   const [open, setOpen] = useState(false);
@@ -712,8 +773,9 @@ export default function Trip({ id, query }) {
 
       {tab === 0 && <Programme trip={trip} onTab={setTab} />}
       {tab === 1 && <Bookings trip={trip} />}
-      {tab === 2 && <Budget trip={trip} onTab={setTab} />}
-      {tab === 3 && <Packing trip={trip} />}
+      {tab === 2 && <TripMenus trip={trip} />}
+      {tab === 3 && <Budget trip={trip} onTab={setTab} />}
+      {tab === 4 && <Packing trip={trip} />}
       {sharing && (
         <ShareSheet title="Partager le voyage" what={`« ${trip.name} »`} owner={owner} available={collabOk}
           intro="Elle verra le voyage dans ses Voyages et pourra modifier le programme, les réservations, le budget et la valise."

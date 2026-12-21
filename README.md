@@ -168,6 +168,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **N. Répétitions et icônes** : colle `supabase/migrations/026_recurrences_icones.sql` dans **SQL Editor → New query** puis **Run** (événements répétés, icônes des listes). Remplace aussi le code de la fonction **ical-export** par `supabase/functions/ical-export/index.ts` (Deploy) pour que les répétitions passent dans le calendrier de ton iPhone.
 
+**O. Menus d'un voyage partagé** : colle `supabase/migrations/027_menus_voyage.sql` dans **SQL Editor → New query** puis **Run** (à faire après l'étape L). Les personnes d'un voyage peuvent alors voir et modifier ses repas.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

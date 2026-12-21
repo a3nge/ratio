@@ -359,7 +359,12 @@ export default function Menus() {
   const wk = weekOf(anchor, saved, incoming);
   const owner = wk.owner || me;
   // Les repas de la semaine affichée : les miens, ou ceux de la personne qui la partage avec moi
-  const meals = useMemo(() => allMeals.filter((m) => !me || !m.user_id || m.user_id === owner), [allMeals, me, owner]);
+  // + les repas d'un voyage partagé avec moi, pendant ses dates (menus du voyage)
+  const trips = useStore((s) => s.trips);
+  const tripRanges = useMemo(() => trips.filter((t) => me && t.user_id && t.user_id !== me).map((t) => ({ owner: t.user_id, a: t.start_date, b: t.end_date })), [trips, me]);
+  const meals = useMemo(() => allMeals
+    .filter((m) => !me || !m.user_id || m.user_id === owner || (owner === me && tripRanges.some((r) => r.owner === m.user_id && m.date >= r.a && m.date <= r.b)))
+    .sort((x, y) => (x.user_id === owner ? 1 : 0) - (y.user_id === owner ? 1 : 0)), [allMeals, me, owner, tripRanges]);
   const ownerId = owner && owner !== me ? owner : null;
   const weekShares = shares.filter((x) => x.kind === 'menu_week' && (wk.share ? x.id === wk.share.id : x.owner_id === me && x.week_start === ymd(wk.start)));
   const people = wk.share ? [{ id: wk.share.owner_id, email: wk.share.owner_email }] : weekShares.map((x) => ({ id: x.user_id, email: x.email }));
