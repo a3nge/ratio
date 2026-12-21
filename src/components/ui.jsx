@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+import { usePrefs } from '../lib/prefs.js';
 import { inkFor } from '../lib/colors.js';
 import { href, back } from '../lib/router.js';
 import ColorField from './ColorField.jsx';
@@ -68,22 +70,41 @@ export function BackButton({ to = '/', onClick }) {
   );
 }
 
-const TABS = [
-  { to: '/', label: 'Accueil', icon: 'home', match: (p) => !p[0] },
-  { to: '/agenda', label: 'Agenda', icon: 'calendar', match: (p) => ['agenda', 'evenement', 'categories', 'calendriers'].includes(p[0]) },
-  { to: '/listes', label: 'Listes', icon: 'list', match: (p) => ['listes', 'liste', 'element'].includes(p[0]) },
-  { to: '/menus', label: 'Menus', icon: 'menus', match: (p) => p[0] === 'menus' },
-  { to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
+/** Tous les onglets possibles (la barre du bas en affiche 2 à 5, au choix) */
+export const TAB_CATALOG = [
+  { id: 'accueil', to: '/', label: 'Accueil', icon: 'home', match: (p) => !p[0] },
+  { id: 'agenda', to: '/agenda', label: 'Agenda', icon: 'calendar', match: (p) => ['agenda', 'evenement', 'categories', 'calendriers'].includes(p[0]) },
+  { id: 'listes', to: '/listes', label: 'Listes', icon: 'list', match: (p) => ['listes', 'liste', 'element'].includes(p[0]) },
+  { id: 'menus', to: '/menus', label: 'Menus', icon: 'menus', match: (p) => p[0] === 'menus' },
+  { id: 'voyages', to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
+  { id: 'comptes', to: '/comptes', label: 'Comptes', icon: 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01', match: (p) => ['comptes', 'compte', 'operation'].includes(p[0]) },
+  { id: 'journee', to: '/journee', label: 'Journée', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8', match: (p) => p[0] === 'journee' },
+  { id: 'routines', to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', match: (p) => ['routines', 'routine'].includes(p[0]) },
+  { id: 'reglages', to: '/reglages', label: 'Réglages', icon: 'gear', match: (p) => p[0] === 'reglages' },
 ];
+/** Onglets choisis : [{ id, icon? }] ; par défaut « Comptes » remplace « Menus » dès qu'une banque est reliée */
+export function chosenTabs(prefs, banked) {
+  const def = ['accueil', 'agenda', 'listes', banked ? 'comptes' : 'menus', 'voyages'].map((id) => ({ id }));
+  const saved = (prefs?.tabs || []).filter((t) => TAB_CATALOG.some((c) => c.id === t.id));
+  return (saved.length >= 2 ? saved : def).map((t) => ({ ...TAB_CATALOG.find((c) => c.id === t.id), icon: t.icon || TAB_CATALOG.find((c) => c.id === t.id).icon, customIcon: !!t.icon }));
+}
+/** Icône d'onglet : celle d'origine, ou une icône de la bibliothèque (« ph:… », « mdi:… ») */
+export function TabIcon({ icon, size = 24 }) {
+  if (icon && icon.includes(':')) return <LazyDayIcon icon={icon} size={size} />;
+  return <Icon name={icon} size={size} />;
+}
+const DayIconLazy = lazy(() => import('./DayParts.jsx').then((m) => ({ default: m.DayIcon })));
+function LazyDayIcon({ icon, size }) {
+  return <Suspense fallback={<span style={{ width: size, height: size, display: 'inline-block' }} />}><DayIconLazy icon={icon} size={size} color="currentColor" /></Suspense>;
+}
 
-const BANK_TAB = { to: '/comptes', label: 'Comptes', icon: 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01', match: (p) => ['comptes', 'compte', 'operation'].includes(p[0]) };
-
-/** Onglets : « Comptes » remplace « Menus » dès qu'une banque est reliée (les Menus restent sur l'accueil et, sur ordinateur, dans la barre) */
 export function TabBar({ parts, hideOnMobile, banked = false }) {
-  const tabs = banked ? TABS.map((t) => (t.to === '/menus' ? BANK_TAB : t)) : TABS;
-  const menus = TABS.find((t) => t.to === '/menus');
+  const prefs = usePrefs();
+  const tabs = chosenTabs(prefs, banked);
+  // Sur ordinateur, les autres sections restent accessibles sous la barre
+  const extras = TAB_CATALOG.filter((c) => !tabs.some((t) => t.id === c.id) && (c.id !== 'comptes' || banked));
   return (
-    <nav className={'tabbar' + (hideOnMobile ? ' hide-mobile' : '')} aria-label="Navigation principale">
+    <nav className={'tabbar' + (hideOnMobile ? ' hide-mobile' : '')} aria-label="Navigation principale" style={{ '--tabs': tabs.length }}>
       <a className="brand" href={href('/')} aria-label="Ratio, accueil">
         <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width="32" height="32" style={{ borderRadius: 9 }} />
         Ratio
@@ -91,22 +112,18 @@ export function TabBar({ parts, hideOnMobile, banked = false }) {
       {tabs.map((t) => {
         const on = t.match(parts);
         return (
-          <a key={t.to} href={href(t.to)} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
-            <Icon name={t.icon} size={24} />
+          <a key={t.id} href={href(t.to)} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
+            <TabIcon icon={t.icon} size={24} />
             {t.label}
           </a>
         );
       })}
-      {banked && (
-        <a className={'tab-extra' + (menus.match(parts) ? ' on' : '')} href={href('/menus')} aria-current={menus.match(parts) ? 'page' : undefined}>
-          <Icon name={menus.icon} size={22} />
-          Menus
+      {extras.map((t) => (
+        <a key={t.id} className={'tab-extra' + (t.match(parts) ? ' on' : '')} href={href(t.to)} aria-current={t.match(parts) ? 'page' : undefined}>
+          <TabIcon icon={t.icon} size={22} />
+          {t.label}
         </a>
-      )}
-      <a className={'tab-extra' + (parts[0] === 'reglages' ? ' on' : '')} href={href('/reglages')} aria-current={parts[0] === 'reglages' ? 'page' : undefined}>
-        <Icon name="gear" size={22} />
-        Réglages
-      </a>
+      ))}
     </nav>
   );
 }

@@ -3,6 +3,7 @@ import Sheet from '../components/Sheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { useStore, insert, update, remove, removeWhere, getState, toast, shareList, unshareList } from '../lib/store.js';
 import { ShareSheet, Faces } from '../components/People.jsx';
+import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 import { usePersonalList, usePrefs, setPrefs } from '../lib/prefs.js';
 import { go, href } from '../lib/router.js';
 import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
@@ -333,6 +334,8 @@ export default function ListDetail({ id }) {
   const [hideDone, setHideDone] = useState(false);
   const [sharing, setSharing] = useState(false);
   const prefsNow = usePrefs();
+  const iconsOk = useStore((s) => s.listIconsAvailable);
+  const [iconPick, setIconPick] = useState(false);
   const me = useStore((s) => s.session?.user?.id);
   const allMembers = useStore((s) => s.list_members);
   const members = useMemo(() => allMembers.filter((m) => m.list_id === id), [allMembers, id]);
@@ -422,7 +425,7 @@ export default function ListDetail({ id }) {
           <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}{faces.length ? ' · partagée' : ''}</span>
           <button type="button" className="shared-faces-btn" onClick={() => setSharing(true)} hidden={!faces.length} aria-label="Personnes sur la liste"><Faces people={facePeople} ring={ink} /></button>
         </span>
-        <h1>{list.name}</h1>
+        <h1 className="list-title">{list.icon && <span className="list-title-icon"><DayIcon icon={list.icon} color={ink} size={30} fallback={list.name} /></span>}{list.name}</h1>
         <div className="list-hero-foot">
           <span className="list-ring" style={{ '--p': pct, '--ink': ink }} aria-hidden="true"><b>{pct}%</b></span>
           <span className="grow">
@@ -438,6 +441,19 @@ export default function ListDetail({ id }) {
             <span className="field-label">Nom de la liste</span>
             <input className="input" defaultValue={list.name} onBlur={(e) => e.target.value.trim() && update('lists', id, { name: e.target.value.trim() })} />
           </label>
+          {iconsOk && (
+            <div className="field">
+              <span className="field-label">Icône</span>
+              <div className="row" style={{ gap: 10 }}>
+                <button type="button" className="icon-choice" onClick={() => setIconPick(true)} aria-label={list.icon ? 'Changer l’icône' : 'Choisir une icône'}
+                  style={{ background: list.color, color: inkFor(list.color) }}>
+                  {list.icon ? <DayIcon icon={list.icon} color={inkFor(list.color)} size={26} fallback={list.name} /> : <Icon name="plus" size={20} />}
+                </button>
+                {list.icon && <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={() => update('lists', id, { icon: null })}>Retirer l’icône</button>}
+              </div>
+            </div>
+          )}
+          {iconPick && <IconPicker value={list.icon} color={list.color} onPick={(icon) => update('lists', id, { icon })} onClose={() => setIconPick(false)} />}
           <Swatches value={list.color} onChange={(c) => setListColor(c)} />
           {faces.length > 0 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Liste partagée : cette couleur n’est que pour toi, chacun choisit la sienne.</p>}
           {owner

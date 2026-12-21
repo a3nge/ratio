@@ -76,12 +76,89 @@ export function filterKeys(e, cat) {
 }
 
 /** Événements d'un jour, séparés en longs (journée / plusieurs jours) et avec horaire */
+/* ---------- Récurrences ----------
+ * e.recurrence = { freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval: 1, byday: [0-6] (semaine), until: 'AAAA-MM-JJ', count }
+ * e.exdates = ['AAAA-MM-JJ', …] : occurrences supprimées une à une */
+const ONE_DAY = 86400000;
+const dnum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / ONE_DAY);
+const isoOf = (n) => new Date(n * ONE_DAY).toISOString().slice(0, 10);
+const wday = (iso) => new Date(dnum(iso) * ONE_DAY).getUTCDay();
+/** La date c (AAAA-MM-JJ) est-elle le début d'une occurrence de la série qui commence le jour s ? */
+function matchesRule(r, s, c) {
+  const n = Math.max(1, Number(r.interval) || 1);
+  const ds = dnum(s), dc = dnum(c);
+  if (dc < ds) return false;
+  switch (r.freq) {
+    case 'daily': return (dc - ds) % n === 0;
+    case 'weekly': {
+      const days = r.byday?.length ? r.byday : [wday(s)];
+      if (!days.includes(wday(c))) return false;
+      const mon = (d) => d - ((new Date(d * ONE_DAY).getUTCDay() + 6) % 7);
+      return ((mon(dc) - mon(ds)) / 7) % n === 0;
+    }
+    case 'monthly': {
+      if (c.slice(8) !== s.slice(8)) return false;
+      const months = (+c.slice(0, 4) - +s.slice(0, 4)) * 12 + (+c.slice(5, 7) - +s.slice(5, 7));
+      return months % n === 0;
+    }
+    case 'yearly': return c.slice(5) === s.slice(5) && (+c.slice(0, 4) - +s.slice(0, 4)) % n === 0;
+    default: return false;
+  }
+}
+/** Rang de l'occurrence c dans la série (pour « n fois ») ; on compte jour par jour, borné */
+function rankOf(r, s, c) {
+  let k = 0;
+  for (let d = dnum(s), end = dnum(c); d <= end && k < 5000; d++) if (matchesRule(r, s, isoOf(d))) k++;
+  return k;
+}
+/** Occurrence d'un événement répété qui couvre le jour key (ou null) : l'événement décalé à cette date */
+export function occurrenceOn(e, key) {
+  const r = e.recurrence;
+  const [a, b] = spanOf(e);
+  if (!r?.freq) return key >= a && key <= b ? e : null;
+  const len = dnum(b) - dnum(a);
+  for (let k = 0; k <= len; k++) {
+    const c = isoOf(dnum(key) - k);
+    if (c < a || (r.until && c > r.until) || (e.exdates || []).includes(c) || !matchesRule(r, a, c)) continue;
+    if (r.count && rankOf(r, a, c) > Number(r.count)) continue;
+    if (c === a) return e;
+    const shift = (dnum(c) - dnum(a)) * ONE_DAY;
+    const occ = e.all_day
+      ? { ...e, start_date: c, end_date: isoOf(dnum(c) + len) }
+      : { ...e, starts_at: shiftIso(e.starts_at, dnum(c) - dnum(a)), ends_at: shiftIso(e.ends_at, dnum(c) - dnum(a)) };
+    return { ...occ, occurrence: c, series_start: a, _shift: shift };
+  }
+  return null;
+}
+/** Décale une date-heure ISO de n jours en gardant l'heure locale (changement d'heure compris) */
+function shiftIso(iso, n) {
+  const d = new Date(iso);
+  d.setDate(d.getDate() + n);
+  return d.toISOString();
+}
+const RULE_LABELS = { daily: ['jour', 'jours'], weekly: ['semaine', 'semaines'], monthly: ['mois', 'mois'], yearly: ['an', 'ans'] };
+const JOURS_L = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+/** « Toutes les 2 semaines (lun., jeu.) jusqu'au 30/06 » */
+export function recurrenceLabel(r) {
+  if (!r?.freq) return '';
+  const n = Math.max(1, Number(r.interval) || 1);
+  const [one, many] = RULE_LABELS[r.freq];
+  let t = n === 1 ? (r.freq === 'daily' ? 'Chaque jour' : r.freq === 'yearly' ? 'Chaque année' : `Chaque ${one}`) : `Tous les ${n} ${many}`;
+  if (r.freq === 'weekly' && n > 1) t = `Toutes les ${n} semaines`;
+  if (r.freq === 'weekly' && r.byday?.length) t += ` (${[...r.byday].sort((x, y) => ((x + 6) % 7) - ((y + 6) % 7)).map((d) => JOURS_L[d]).join(' ')})`;
+  if (r.until) t += `, jusqu’au ${r.until.slice(8)}/${r.until.slice(5, 7)}/${r.until.slice(0, 4)}`;
+  else if (r.count) t += `, ${r.count} fois`;
+  return t;
+}
+
 export function eventsOnDay(events, day, lookup) {
   const key = ymd(day);
   const longs = [];
   const timed = [];
-  for (const e of events) {
-    if (!lookup.visible(e)) continue;
+  for (const raw of events) {
+    if (!lookup.visible(raw)) continue;
+    const e = raw.recurrence?.freq ? occurrenceOn(raw, key) : raw;
+    if (!e) continue;
     const [a, b] = spanOf(e);
     if (key < a || key > b) continue;
     if (isLong(e)) longs.push(e);

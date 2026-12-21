@@ -1,5 +1,6 @@
 /* Ratio — Journée : la frise des tâches du jour, avec l'heure qui avance. */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { TimeField, DateTimeField } from '../components/TimeField.jsx';
 import { osmPlace } from '../lib/maps.js';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
@@ -470,10 +471,10 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         ) : (<>
         <div className="card-rows">
           <label className="form-row"><span>Jour</span><input type="date" className="date-input" value={f.date || date} onChange={(e) => set({ date: e.target.value || f.date })} /></label>
-          <label className="form-row">
+          <div className="form-row">
             <span>Début</span>
-            {f.start ? <input type="time" className="time-input" value={f.start} onChange={(e) => set({ start: e.target.value || f.start })} aria-label="Heure de début" /> : <span className="muted">méli-mélo</span>}
-          </label>
+            {f.start ? <TimeField label="Heure de début" value={f.start} onChange={(v) => set({ start: v || f.start })} /> : <span className="muted">méli-mélo</span>}
+          </div>
           <div className="form-row"><span>Fin</span><span className="muted">{f.start ? fromMin(toMin(f.start) + Number(f.duration || 0)) : '—'}</span></div>
         </div>
         <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => set({ start: f.start ? null : suggestStart(tasks, f.date) })}>
@@ -512,7 +513,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
             <div key={s.id} className="sub-edit">
               <input type="checkbox" checked={!!s.done} onChange={() => setSub(s.id, { done: !s.done })} aria-label="Fait" />
               <input className="input grow" value={s.title} onChange={(e) => setSub(s.id, { title: e.target.value })} placeholder="Sous-tâche" aria-label="Sous-tâche" />
-              <input type="time" className="input sub-time" value={s.time || ''} onChange={(e) => setSub(s.id, { time: e.target.value || null })} aria-label="Heure de la sous-tâche" />
+              <TimeField compact allowEmpty label="Heure de la sous-tâche" value={s.time || ''} onChange={(v) => setSub(s.id, { time: v || null })} />
               {people.length > 0 && (
                 <select className="input sub-person" value={s.person || ''} onChange={(e) => setSub(s.id, { person: e.target.value || null })} aria-label="Qui s’en charge">
                   <option value="">—</option>
@@ -663,7 +664,7 @@ function PlanSheet({ items, placed, date, onClose }) {
           <span style={{ width: 60 }} />
         </div>
         <div className="card-rows">
-          <label className="form-row"><span>Commencer à</span><input type="time" className="time-input" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} aria-label="Heure de début" /></label>
+          <div className="form-row"><span>Commencer à</span><TimeField label="Heure de début" value={start} onChange={(v) => v && setStart(v)} /></div>
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <span className="field-label">Pause entre deux tâches</span>
@@ -705,7 +706,7 @@ function PlaceSheet({ t, placed, date, onClose }) {
           <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>Placer</button>
         </div>
         <div className="card-rows">
-          <label className="form-row"><span>Début</span><input type="time" className="time-input" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} aria-label="Heure de début" /></label>
+          <div className="form-row"><span>Début</span><TimeField label="Heure de début" value={start} onChange={(v) => v && setStart(v)} /></div>
           <div className="form-row"><span>Fin</span><span className="muted">{fromMin(toMin(start) + t.duration)} · {durLabel(t.duration)}</span></div>
         </div>
         <button type="submit" className="btn primary block">Placer à {start}</button>

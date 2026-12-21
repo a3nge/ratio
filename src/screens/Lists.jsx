@@ -6,6 +6,7 @@ import { go, href } from '../lib/router.js';
 import { inkFor } from '../lib/colors.js';
 import { KINDS, kindOf, summary } from '../lib/lists.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
+import { DayIcon } from '../components/DayParts.jsx';
 
 export default function Lists({ query }) {
   const rawLists = useStore((s) => s.lists);
@@ -26,8 +27,29 @@ export default function Lists({ query }) {
   const drag = useRef(null);
 
   const sorted = [...lists].sort((a, b) => a.position - b.position);
-  const filtered = sorted.filter((l) => filter === 'toutes' || l.kind === filter);
+  // Les listes de courses vont toutes seules dans un dossier « Courses » (plus d'onglet en haut)
+  const courses = sorted.filter((l) => l.kind === 'courses');
+  const inFolder = filter === 'courses';
+  const filtered = sorted.filter((l) => (inFolder ? l.kind === 'courses' : (filter === 'toutes' ? l.kind !== 'courses' : l.kind === filter)));
+  const folderAt = filter === 'toutes' && courses.length ? Math.max(0, sorted.filter((l) => l.kind !== 'courses' && l.position < courses[0].position).length) : -1;
   const shown = order ? order.map((id) => filtered.find((l) => l.id === id)).filter(Boolean) : filtered;
+
+  // Carte-dossier des listes de courses
+  const courseLeft = items.filter((i) => courses.some((c) => c.id === i.list_id) && !i.parent_id && !i.done).length;
+  const folderCard = courses.length ? (
+    <button key="dossier-courses" type="button" className="list-card folder-card" onClick={() => { haptic(); setFilter('courses'); setKind('courses'); }} aria-label={`Dossier Courses : ${courses.length} liste${courses.length > 1 ? 's' : ''}`}>
+      <span className="folder-tab" aria-hidden="true" />
+      <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <Icon name="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" size={16} />Dossier
+      </span>
+      {courseLeft > 0 && <span className="count" aria-hidden="true">{courseLeft}</span>}
+      <span style={{ position: 'relative' }}>
+        <span className="name" style={{ display: 'block' }}>Courses</span>
+        <span style={{ display: 'block', fontSize: 12, marginTop: 2 }}>{courses.length} liste{courses.length > 1 ? 's' : ''}</span>
+        <span className="folder-dots" aria-hidden="true">{courses.slice(0, 6).map((c) => <i key={c.id} style={{ background: c.color }} />)}</span>
+      </span>
+    </button>
+  ) : null;
 
   /* ---------- Réorganisation en grille : la carte suit le doigt, les autres se décalent ---------- */
   function place() {
@@ -55,7 +77,7 @@ export default function Lists({ query }) {
     if (!d) return;
     d.x = e.clientX; d.y = e.clientY;
     place();
-    const cards = [...grid.current.querySelectorAll(':scope > .list-card')];
+    const cards = [...grid.current.querySelectorAll(':scope > .list-card[data-id]')];
     const over = cards.find((c) => {
       if (c === d.el) return false;
       const r = c.getBoundingClientRect();
@@ -124,9 +146,15 @@ export default function Lists({ query }) {
         </form>
       )}
 
-      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+      {inFolder ? (
+        <div className="row folder-head">
+          <button className="icon-btn" aria-label="Retour à toutes les listes" onClick={() => setFilter('toutes')}><Icon name="left" size={18} /></button>
+          <span className="grow"><b style={{ fontSize: 20, fontFamily: 'var(--display)' }}>Courses</b><span className="muted small" style={{ display: 'block' }}>Dossier automatique : toutes tes listes de courses</span></span>
+        </div>
+      ) : null}
+      <div className="row" style={{ gap: 8, alignItems: 'center', display: inFolder ? 'none' : undefined }}>
       <div className="chips grow" role="group" aria-label="Filtrer les listes" style={{ minWidth: 0 }}>
-        {[{ id: 'toutes', plural: 'Toutes' }, ...KINDS].map((k) => (
+        {[{ id: 'toutes', plural: 'Toutes' }, ...KINDS.filter((k) => k.id !== 'courses')].map((k) => (
           <button key={k.id} aria-pressed={filter === k.id} onClick={() => setFilter(k.id)}>{k.plural}</button>
         ))}
       </div>
@@ -140,7 +168,8 @@ export default function Lists({ query }) {
       {arranging && <p className="banner" style={{ margin: 0 }}>Fais glisser les listes pour changer leur ordre, puis touche ✓.</p>}
 
       <div ref={grid} className={'list-grid' + (arranging ? ' arranging' : '')}>
-        {shown.map((l) => {
+        {shown.flatMap((l, idx) => [idx === folderAt ? folderCard : null, l]).concat(folderAt >= shown.length ? [folderCard] : []).filter(Boolean).map((l) => {
+          if (l === folderCard) return l;
           const all = items.filter((i) => i.list_id === l.id);
           const its = all.filter((i) => !i.parent_id);
           const ink = inkFor(l.color);
@@ -153,6 +182,7 @@ export default function Lists({ query }) {
               aria-roledescription={arranging ? 'carte déplaçable' : undefined} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink }}>
               <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
               <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                {l.icon && <DayIcon icon={l.icon} color={ink} size={18} fallback={l.name} />}
                 {kindOf(l.kind).label}
                 {shared && <><Icon name="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5" size={13} stroke={2.2} /><span className="sr-only">partagée</span></>}
               </span>

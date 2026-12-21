@@ -67,6 +67,20 @@ Deno.serve(async (req) => {
     } else {
       lines.push(`DTSTART:${utc(e.starts_at)}`, `DTEND:${utc(e.ends_at)}`);
     }
+    // Répétition : règle iCalendar (RRULE) et dates supprimées (EXDATE)
+    const r = e.recurrence;
+    if (r?.freq && ['daily', 'weekly', 'monthly', 'yearly'].includes(r.freq)) {
+      const parts = [`FREQ=${r.freq.toUpperCase()}`];
+      if (Number(r.interval) > 1) parts.push(`INTERVAL=${Number(r.interval)}`);
+      if (r.freq === 'weekly' && Array.isArray(r.byday) && r.byday.length) parts.push(`BYDAY=${r.byday.map((d: number) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',')}`);
+      if (r.until) parts.push(`UNTIL=${String(r.until).replaceAll('-', '')}${e.all_day ? '' : 'T235959Z'}`);
+      else if (Number(r.count) > 0) parts.push(`COUNT=${Number(r.count)}`);
+      lines.push(`RRULE:${parts.join(';')}`);
+      for (const x of Array.isArray(e.exdates) ? e.exdates : []) {
+        if (e.all_day) lines.push(`EXDATE;VALUE=DATE:${String(x).replaceAll('-', '')}`);
+        else { const t = new Date(e.starts_at); const d = new Date(`${x}T00:00:00Z`); d.setUTCHours(t.getUTCHours(), t.getUTCMinutes(), 0, 0); lines.push(`EXDATE:${utc(d.toISOString())}`); }
+      }
+    }
     lines.push(`SUMMARY:${esc(e.title)}`);
     if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
     const desc: string[] = [];

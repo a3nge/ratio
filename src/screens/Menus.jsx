@@ -429,32 +429,25 @@ export default function Menus() {
 
   return (
     <main className="screen" style={{ gap: 14 }}>
+      {/* En-tête simple : titre et trois actions ; dessous, la semaine (flèches) et son type */}
       <header className="between">
-        <div style={{ minWidth: 0 }}>
-          <div className="row" style={{ gap: 2, marginLeft: -12 }}>
-            <button className="icon-btn ghost" aria-label="Semaine précédente" onClick={() => shiftWeek(-1)}><Icon name="left" size={18} /></button>
-            <span className="eyebrow">{range}</span>
-            <button className="icon-btn ghost" aria-label="Semaine suivante" onClick={() => shiftWeek(1)}><Icon name="right" size={18} /></button>
-          </div>
-          <h1 style={{ fontSize: 34 }}>Menus</h1>
+        <h1 style={{ fontSize: 34 }}>Menus</h1>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="icon-btn" onClick={() => setSharing(true)} aria-label={people.length ? 'Semaine partagée : gérer' : 'Partager cette semaine de menus'}>
+            {people.length ? <Faces people={people} size={22} /> : <Icon name={PEOPLE_ICON} size={20} />}
+          </button>
+          <button className="icon-btn primary" onClick={() => sendToShopping(weekMeals)} aria-label="Envoyer les ingrédients de la semaine vers les courses"><Icon name="cart" size={20} /></button>
         </div>
-        <button className="btn primary" onClick={() => sendToShopping(weekMeals)} title="Ingrédients de tous les plats de la semaine"><Icon name="cart" size={18} />Vers les courses</button>
       </header>
 
-      <div className="week-mode-row">
-      <button className="week-mode" onClick={() => (wk.share ? setSharing(true) : setSheet({ type: 'week' }))} aria-label={`Semaine du ${longDay(wk.start)}, ${MODES[wk.mode].long.toLowerCase()} : régler`}>
-        <span className="week-mode-ico" aria-hidden="true"><Icon name={libres ? 'M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M17 4l3 3-3 3M17 14l3 3-3 3' : 'calendar'} size={18} /></span>
-        <span className="grow">
-          <b>{MODES[wk.mode].long}</b>
-          <span>{`Du ${longDay(wk.start)} au ${longDay(days[6])}`}{!wk.saved && !saved.length ? ' · touche pour régler' : ''}{prepTotal ? ` · ≈ ${durationLabel(prepTotal)} de cuisine` : ''}</span>
-        </span>
-        <Icon name="right" size={16} />
-      </button>
-      <button className="icon-btn week-share" onClick={() => setSharing(true)} aria-label={people.length ? 'Semaine partagée : gérer' : 'Partager cette semaine de menus'}>
-        {people.length ? <Faces people={people} size={24} /> : <Icon name={PEOPLE_ICON} size={20} />}
-      </button>
+      <div className="menu-week">
+        <button className="icon-btn ghost" aria-label="Semaine précédente" onClick={() => shiftWeek(-1)}><Icon name="left" size={18} /></button>
+        <button className="menu-week-mid" onClick={() => (wk.share ? setSharing(true) : setSheet({ type: 'week' }))} aria-label={`Semaine du ${longDay(wk.start)}, ${MODES[wk.mode].long.toLowerCase()} : régler`}>
+          <b>{range}</b>
+          <span>{MODES[wk.mode].long}{prepTotal ? ` · ≈ ${durationLabel(prepTotal)}` : ''}{wk.share ? ' · partagée avec toi' : ''}</span>
+        </button>
+        <button className="icon-btn ghost" aria-label="Semaine suivante" onClick={() => shiftWeek(1)}><Icon name="right" size={18} /></button>
       </div>
-      {wk.share && <p className="muted small" style={{ margin: '-6px 0 0' }}>Semaine partagée avec toi : tu peux ajouter, placer et modifier les plats. Ses réglages restent ceux de la personne qui la partage.</p>}
 
       {libres ? (
         <>
@@ -526,27 +519,8 @@ export default function Menus() {
 
           {poolSection}
 
-          {others.length > 0 && (
-            <section className="stack" style={{ gap: 6 }}>
-              <h2>Ensuite</h2>
-              {others.map((d) => {
-                const mi = get(d, 'midi'), di = get(d, 'diner');
-                return (
-                  <button key={ymd(d)} onClick={() => { setSel(d); setEditing(null); }} className="row"
-                    style={{ gap: 12, background: 'var(--surface)', border: 'none', borderRadius: 16, padding: '9px 14px', textAlign: 'left', width: '100%' }}>
-                    <span style={{ width: 54, fontSize: 12, fontWeight: 600, color: 'var(--pink-text, var(--pink))' }}>{JOURS_COURT[d.getDay()]}. {d.getDate()} {MOIS_COURT[d.getMonth()]}</span>
-                    <span className="grow" style={{ fontSize: 13, lineHeight: 1.35 }}>
-                      <span className="ellipsis" style={{ display: 'block' }}><span className="muted">Midi</span> {mi?.title || '—'}</span>
-                      <span className="ellipsis" style={{ display: 'block' }}><span className="muted">Dîner</span> {di?.title || '—'}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </section>
-          )}
         </>
       )}
-      <a className="link" href={href('/listes?type=courses')} style={{ alignSelf: 'flex-start' }}>Voir mes listes de courses</a>
       {sheet?.type === 'place' && (
         <PlaceMeal meal={sheet.meal} days={days} get={get} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'pool-edit', meal: sheet.meal })} />
       )}

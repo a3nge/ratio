@@ -166,6 +166,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **M. Frais partagés, valises et activités de voyage** : colle `supabase/migrations/025_voyages_partage_budget.sql` dans **SQL Editor → New query** puis **Run**. Active : « payé par / pour qui » et « qui doit quoi » dans le budget d'un voyage, une valise par personne, l'affichage ou non d'une activité dans l'agenda, et les coordonnées OpenStreetMap du lieu d'une tâche de la Journée.
 
+**N. Répétitions et icônes** : colle `supabase/migrations/026_recurrences_icones.sql` dans **SQL Editor → New query** puis **Run** (événements répétés, icônes des listes). Remplace aussi le code de la fonction **ical-export** par `supabase/functions/ical-export/index.ts` (Deploy) pour que les répétitions passent dans le calendrier de ton iPhone.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

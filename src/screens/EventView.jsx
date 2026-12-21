@@ -3,7 +3,7 @@ import { useStore, update } from '../lib/store.js';
 import { osmPlace } from '../lib/maps.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, hhmm, parseYmd, sameDay } from '../lib/dates.js';
-import { makeLookup, spanOf, isTripEvent, TRANSPORTS, legsOf, legsByDirection, minutesLabel, getTripAgendaColor } from '../lib/events.js';
+import { makeLookup, spanOf, isTripEvent, TRANSPORTS, legsOf, legsByDirection, minutesLabel, getTripAgendaColor, occurrenceOn, recurrenceLabel } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { BackButton, Icon, Grain, Swatches } from '../components/ui.jsx';
 import { lazy, Suspense } from 'react';
@@ -88,8 +88,10 @@ function Row({ icon, label, children }) {
 }
 
 /** Consultation d'un événement (lecture seule), avec accès à la modification */
-export default function EventView({ id }) {
-  const ev = useStore((s) => s.events.find((e) => e.id === id));
+export default function EventView({ id, query = {} }) {
+  const raw = useStore((s) => s.events.find((e) => e.id === id));
+  // Occurrence d'un événement répété : affichée à sa date
+  const ev = raw && raw.recurrence?.freq && query.date ? (occurrenceOn(raw, query.date) || raw) : raw;
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
   const trips = useStore((s) => s.trips);
@@ -132,7 +134,7 @@ export default function EventView({ id }) {
     <main className="screen no-tabs" style={{ gap: 16 }}>
       <header className="between">
         <BackButton to="/agenda" />
-        {editable && <a className="btn primary" href={href(`/evenement/${ev.id}/modifier`)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Modifier</a>}
+        {editable && <a className="btn primary" href={href(`/evenement/${ev.id}/modifier${query.date ? '?date=' + query.date : ''}`)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Modifier</a>}
         {tripEvent && trip && <a className="btn primary" href={href('/voyage/' + trip.id)}><Icon name="plane" size={18} />Ouvrir le voyage</a>}
       </header>
 
@@ -143,6 +145,7 @@ export default function EventView({ id }) {
         </span>
         <h1 style={{ fontSize: 32, marginTop: 6, overflowWrap: 'anywhere' }}>{ev.title}</h1>
         <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 500 }}>{when}</p>
+        {raw.recurrence?.freq && <p style={{ margin: '4px 0 0', fontSize: 13, opacity: 0.8, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" size={14} />{recurrenceLabel(raw.recurrence)}</p>}
       </section>
 
       {tripEvent && <p className="banner">Ce voyage s’affiche automatiquement dans l’agenda. Ses dates se modifient depuis le voyage.</p>}

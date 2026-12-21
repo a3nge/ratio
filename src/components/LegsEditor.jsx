@@ -1,5 +1,6 @@
 import { TRANSPORTS, distanceKm, estimateDuration, minutesLabel } from '../lib/events.js';
 import { toLocalInput } from '../lib/dates.js';
+import { TimeField, DateTimeField } from './TimeField.jsx';
 import { haptic } from '../lib/haptics.js';
 import { Icon } from './ui.jsx';
 import PlaceInput from './PlaceInput.jsx';
@@ -68,14 +69,14 @@ function LegCard({ leg, index, total, onChange, onRemove, onMove }) {
         )}
         <label className="place-search">
           <span className="place-tag">Départ</span>
-          <input type="datetime-local" value={leg.depart} aria-label={`Heure de départ de l’étape ${index + 1}`}
-            onChange={(e) => set({ depart: e.target.value, arrive: leg.arrive && e.target.value > leg.arrive ? '' : leg.arrive })} />
+          <DateTimeField label={`Départ de l’étape ${index + 1}`} value={leg.depart}
+            onChange={(v) => set({ depart: v, arrive: leg.arrive && v > leg.arrive ? '' : leg.arrive })} />
         </label>
         <PlaceInput label="De" value={leg.from} onPick={(p) => set({ from: p })} onClear={() => set({ from: null })} />
         <label className="place-search" style={{ borderTop: '1px solid var(--line-soft)' }}>
           <span className="place-tag">Arrivée</span>
-          <input type="datetime-local" value={leg.arrive} min={leg.depart || undefined} aria-label={`Heure d’arrivée de l’étape ${index + 1}`}
-            onChange={(e) => set({ arrive: e.target.value })} />
+          <DateTimeField label={`Arrivée de l’étape ${index + 1}`} value={leg.arrive || (leg.depart ? leg.depart : '')} min={leg.depart || undefined}
+            onChange={(v) => set({ arrive: v })} />
         </label>
         <PlaceInput label="À" value={leg.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
       </div>

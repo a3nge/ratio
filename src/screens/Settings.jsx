@@ -8,6 +8,10 @@ import { href } from '../lib/router.js';
 import { BackButton, Icon, Toggle } from '../components/ui.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
+import { FONTS, loadAllFonts } from '../lib/fonts.js';
+import { TAB_CATALOG, chosenTabs, TabIcon } from '../components/ui.jsx';
+import { IconPicker } from '../components/DayParts.jsx';
+import { useDragSort } from '../lib/dragSort.js';
 
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -82,7 +86,7 @@ function Notifications() {
 
   return (
     <section className="stack">
-      <h2 className="caps">Notifications</h2>
+      
       {isDemo ? (
         <p className="banner">Disponible une fois Supabase configuré.</p>
       ) : isIos && !standalone ? (
@@ -123,7 +127,7 @@ function Widgets() {
   const calendars = useStore((s) => s.calendars);
   const lists = useStore((s) => s.lists);
   if (isDemo) return (
-    <section className="stack"><h2 className="caps">Widgets</h2><p className="banner">Disponible une fois Supabase configuré.</p></section>
+    <section className="stack"><p className="banner">Disponible une fois Supabase configuré.</p></section>
   );
   const api = `${SUPABASE_URL}/functions/v1/widget?token=${profile?.widget_token}`;
   const app = window.location.origin + window.location.pathname;
@@ -145,7 +149,7 @@ function Widgets() {
 
   return (
     <section className="stack">
-      <h2 className="caps">Widgets</h2>
+      
       <ol className="card stack" style={{ margin: 0, paddingLeft: 32, gap: 10, lineHeight: 1.45 }}>
         <li>Installe l’app gratuite <b>Scriptable</b> depuis l’App Store.</li>
         <li>
@@ -200,14 +204,14 @@ function Profile() {
   if (!ok && !isDemo) {
     return (
       <section className="stack">
-        <h2 className="caps">Profil</h2>
+        
         <p className="banner" style={{ margin: 0 }}>Pour personnaliser ton profil (nom, pronoms, couleur, photo), lance la migration <b>024_collaboration.sql</b> dans Supabase (étape L du README).</p>
       </section>
     );
   }
   return (
     <section className="stack">
-      <h2 className="caps">Profil</h2>
+      
       <div className="card stack" style={{ gap: 14 }}>
         <p className="muted small" style={{ margin: 0 }}>Ce que voient les personnes avec qui tu partages une liste, un voyage ou une semaine de menus.</p>
         <div className="profile-head">
@@ -244,7 +248,7 @@ function Appearance() {
   const accent = prefs.accent || '#FCCCDC';
   return (
     <section className="stack">
-      <h2 className="caps">Apparence</h2>
+      
       <div className="card stack" style={{ gap: 12 }}>
         <div className="accent-preview" aria-hidden="true">
           <span className="btn primary sm">Bouton</span>
@@ -269,36 +273,163 @@ function Appearance() {
   );
 }
 
-export default function Settings() {
+/** Police des titres : aperçu de chaque police dans sa propre écriture */
+function FontPicker() {
+  const prefs = usePrefs();
+  const cur = prefs.font || 'Bricolage Grotesque';
+  useEffect(() => { loadAllFonts(); }, []);
+  return (
+    <section className="stack">
+      <p className="muted small" style={{ margin: 0 }}>Pour les titres, les grands chiffres et les noms de listes. Le texte courant reste en Inter, très lisible.</p>
+      <div className="font-grid" role="radiogroup" aria-label="Police des titres">
+        {FONTS.map((f) => (
+          <button key={f.id} type="button" role="radio" aria-checked={cur === f.id} className="font-card" onClick={() => setPrefs({ font: f.id === 'Bricolage Grotesque' ? null : f.id })}>
+            <span className="font-sample" style={{ fontFamily: `'${f.id}', system-ui` }}>Ratio · Été 26</span>
+            <span className="small"><b>{f.id}</b><span className="muted"> · {f.style}</span></span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Barre d'onglets : 2 à 5 onglets, dans l'ordre voulu, avec leur icône */
+function TabsSettings() {
+  const prefs = usePrefs();
+  const banked = useStore((s) => s.bank_accounts?.length > 0);
+  const tabs = chosenTabs(prefs, banked);
+  const listRef = useRef(null);
+  const [iconFor, setIconFor] = useState(null);
+  const save = (next) => setPrefs({ tabs: next.map((t) => ({ id: t.id, ...(t.customIcon ? { icon: t.icon } : {}) })) });
+  const dnd = useDragSort((ids) => save(ids.map((id) => tabs.find((t) => t.id === id))));
+  const others = TAB_CATALOG.filter((c) => !tabs.some((t) => t.id === c.id));
+  const editing = tabs.find((t) => t.id === iconFor);
+  return (
+    <section className="stack">
+      <p className="muted small" style={{ margin: 0 }}>De 2 à 5 onglets en bas de l’écran. Glisse ≡ pour l’ordre, touche une icône pour la changer.</p>
+      <div className="tabs-preview" aria-hidden="true">
+        {tabs.map((t) => <span key={t.id}><TabIcon icon={t.icon} size={22} />{t.label}</span>)}
+      </div>
+      <div className="card-rows" ref={listRef}>
+        {tabs.map((t) => (
+          <div key={t.id} data-id={t.id} className="drag-row item-row">
+            <button className="tab-icon-btn" onClick={() => setIconFor(t.id)} aria-label={`Changer l’icône de ${t.label}`}><TabIcon icon={t.icon} size={22} /></button>
+            <span className="grow">{t.label}{t.customIcon ? <span className="muted small"> · icône perso</span> : null}</span>
+            <button className="icon-btn sm ghost" disabled={tabs.length <= 2} aria-label={`Retirer ${t.label} de la barre`} onClick={() => save(tabs.filter((x) => x.id !== t.id))}><Icon name="M5 12h14" size={18} stroke={2.4} /></button>
+            <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${t.label}`}
+              onPointerDown={(e) => dnd.onPointerDown(e, t.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
+              <Icon name="M5 9h14M5 15h14" size={18} />
+            </span>
+          </div>
+        ))}
+      </div>
+      {others.length > 0 && (
+        <>
+          <span className="field-label">À ajouter{tabs.length >= 5 ? ' (retire d’abord un onglet : 5 au plus)' : ''}</span>
+          <div className="card-rows">
+            {others.map((c) => (
+              <div key={c.id} className="item-row">
+                <span className="tab-icon-btn" style={{ opacity: 0.6 }}><TabIcon icon={c.icon} size={22} /></span>
+                <span className="grow">{c.label}</span>
+                <button className="icon-btn sm" disabled={tabs.length >= 5} aria-label={`Ajouter ${c.label} à la barre`} onClick={() => save([...tabs, { ...c, customIcon: false }])}><Icon name="plus" size={18} stroke={2.4} /></button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {prefs.tabs && <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => setPrefs({ tabs: null })}>Rétablir la barre d’origine</button>}
+      {editing && (
+        <IconPicker value={editing.customIcon ? editing.icon : null} color="#FCCCDC"
+          onPick={(icon) => save(tabs.map((t) => (t.id === editing.id ? { ...t, icon, customIcon: true } : t)))}
+          onClose={() => setIconFor(null)} />
+      )}
+      {editing?.customIcon && <button className="link" onClick={() => { save(tabs.map((t) => (t.id === editing.id ? { ...t, customIcon: false } : t))); setIconFor(null); }}>Icône d’origine pour « {editing.label} »</button>}
+    </section>
+  );
+}
+
+/* ---------- Réglages : une page d'accueil rangée par thèmes, puis une page par thème ---------- */
+const GROUPS = [
+  { title: 'Toi', items: [
+    { id: 'profil', label: 'Profil', desc: 'Nom, pronoms, couleur, photo', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0' },
+    { id: 'compte', label: 'Compte', desc: 'Adresse, déconnexion', icon: 'logout' },
+  ] },
+  { title: 'Personnalisation', items: [
+    { id: 'apparence', label: 'Apparence', desc: 'Couleur d’accent, texte sur l’accent', icon: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
+    { id: 'police', label: 'Police des titres', desc: '17 styles au choix', icon: 'M4 20l6-16h1l6 16M7 14h8' },
+    { id: 'onglets', label: 'Barre d’onglets', desc: 'Onglets, ordre, icônes', icon: 'M3 17h18M6 20h.01M12 20h.01M18 20h.01M5 4h14v10H5z' },
+    { id: 'accueil', label: 'Écran d’accueil', desc: 'Widgets, tuiles, compte à rebours', icon: 'home', to: '/?modifier=1' },
+  ] },
+  { title: 'Modules', items: [
+    { id: 'agenda', label: 'Agenda', desc: 'Catégories, calendriers abonnés', icon: 'calendar' },
+    { id: 'journee', label: 'Journée', desc: 'Actions par défaut, catégories, personnes', icon: 'M4 6h16M4 12h10M4 18h6', to: '/journee/reglages' },
+  ] },
+  { title: 'Connexions', items: [
+    { id: 'notifications', label: 'Notifications', desc: 'Rappels sur ce téléphone', icon: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0' },
+    { id: 'widgets', label: 'Widgets iPhone', desc: 'Scriptable, écran d’accueil du téléphone', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  ] },
+];
+const TITLES = Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.id, i.label])));
+
+export default function Settings({ sub = '' }) {
   const [email, setEmail] = useState('');
   useEffect(() => { if (supabase) supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email || '')); }, []);
+  if (sub && TITLES[sub]) {
+    return (
+      <main className="screen no-tabs" style={{ gap: 22 }}>
+        <header className="row" style={{ gap: 8 }}>
+          <BackButton to="/reglages" />
+          <h1 style={{ fontSize: 28 }}>{TITLES[sub]}</h1>
+        </header>
+        {sub === 'profil' && <Profile />}
+        {sub === 'apparence' && <Appearance />}
+        {sub === 'police' && <FontPicker />}
+        {sub === 'onglets' && <TabsSettings />}
+        {sub === 'notifications' && <Notifications />}
+        {sub === 'widgets' && <Widgets />}
+        {sub === 'agenda' && (
+          <section className="stack">
+            <a className="card row" href={href('/categories')}><Icon name="M4 6h16M4 12h16M4 18h10" size={18} /><span className="grow">Catégories et sous-catégories</span><Icon name="right" size={16} /></a>
+            <a className="card row" href={href('/calendriers')}><Icon name="calendar" size={18} /><span className="grow">Calendriers abonnés et lien de ton agenda</span><Icon name="right" size={16} /></a>
+          </section>
+        )}
+        {sub === 'compte' && (
+          <section className="stack">
+            {isDemo ? (
+              <button className="btn block" onClick={() => { if (window.confirm('Remettre les données de démonstration à zéro ?')) resetDemo(); }}>
+                <Icon name="sync" size={18} />Réinitialiser la démo
+              </button>
+            ) : (
+              <div className="card row">
+                <span className="grow ellipsis">{email}</span>
+                <button className="btn" onClick={() => { if (window.confirm('Se déconnecter de Ratio ?')) signOut(); }}><Icon name="logout" size={18} />Se déconnecter</button>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+    );
+  }
   return (
-    <main className="screen no-tabs" style={{ gap: 22 }}>
+    <main className="screen no-tabs" style={{ gap: 20 }}>
       <header className="row" style={{ gap: 8 }}>
         <BackButton to="/" />
         <h1 style={{ fontSize: 30 }}>Réglages</h1>
       </header>
-      <Profile />
-      <Appearance />
-      <Notifications />
-      <section className="stack">
-        <h2 className="caps">Journée</h2>
-        <a className="card row" href={href('/journee/reglages')}><Icon name="M4 6h16M4 12h10M4 18h6" size={18} /><span className="grow">Actions par défaut et personnes</span><Icon name="right" size={16} /></a>
-      </section>
-      <Widgets />
-      <section className="stack">
-        <h2 className="caps">Compte</h2>
-        {isDemo ? (
-          <button className="btn block" onClick={() => { if (window.confirm('Remettre les données de démonstration à zéro ?')) resetDemo(); }}>
-            <Icon name="sync" size={18} />Réinitialiser la démo
-          </button>
-        ) : (
-          <div className="card row">
-            <span className="grow ellipsis">{email}</span>
-            <button className="btn" onClick={() => { if (window.confirm('Se déconnecter de Ratio ?')) signOut(); }}><Icon name="logout" size={18} />Se déconnecter</button>
+      {GROUPS.map((g) => (
+        <section key={g.title} className="stack" style={{ gap: 8 }}>
+          <h2 className="caps">{g.title}</h2>
+          <div className="card-rows settings-rows">
+            {g.items.map((i) => (
+              <a key={i.id} className="item-row" href={href(i.to || '/reglages/' + i.id)}>
+                <span className="settings-ico"><Icon name={i.icon} size={18} /></span>
+                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.desc}</span></span>
+                <Icon name="right" size={16} />
+              </a>
+            ))}
           </div>
-        )}
-      </section>
+        </section>
+      ))}
     </main>
   );
 }

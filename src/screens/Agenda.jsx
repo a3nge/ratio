@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { haptic } from '../lib/haptics.js';
 import { useStore, update } from '../lib/store.js';
-import { href } from '../lib/router.js';
+import { href, go } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
-import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf, getTripAgendaColor } from '../lib/events.js';
+import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf, getTripAgendaColor, isLong } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
 
@@ -123,6 +123,13 @@ export default function Agenda({ query }) {
 
   const cells = useMemo(() => monthCells(cursor.y, cursor.m), [cursor]);
   const selInfo = eventsOnDay(events, sel, lookup);
+  const [dayPick, setDayPick] = useState(null);   // { d, list } : plusieurs événements ce jour-là
+  // Toucher une case : l'événement du jour s'ouvre ; s'il y en a plusieurs, on choisit ; sinon le jour est sélectionné
+  function openDay(d, list) {
+    setSel(d);
+    if (list.length === 1) go('/evenement/' + list[0].id + (list[0].occurrence ? '?date=' + list[0].occurrence : ''));
+    else if (list.length > 1) setDayPick({ d, list });
+  }
   const selList = [...selInfo.longs, ...selInfo.timed];
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const w6 = weekDays[6];
@@ -184,7 +191,7 @@ export default function Agenda({ query }) {
                 const desc = [...longs.map((e) => e.title), ...timed.map((e) => `${hhmm(new Date(e.starts_at))} ${e.title}`)].join(', ');
                 return (
                   <button key={i} className={'cell' + (isSel ? ' sel' : '')} style={style || undefined}
-                    aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => setSel(d)}>
+                    aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d, [...longs, ...timed])}>
                     {style && <Grain />}
                     <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
                     {labels.slice(0, 2).map((e) => (
@@ -211,7 +218,7 @@ export default function Agenda({ query }) {
               const [a, b] = spanOf(e);
               const multi = a !== b;
               return (
-                <a key={e.id} className="event-row" href={href('/evenement/' + e.id)}>
+                <a key={e.id} className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>
                   <span className="time">{e.all_day || multi ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
                   <span className={e.all_day || multi ? 'bar' : 'dot'} style={{ background: lookup.color(e) }} />
                   <span className="grow">
@@ -246,10 +253,10 @@ export default function Agenda({ query }) {
                     const range = a === b ? ' · journée'
                       : A.getMonth() === Bd.getMonth() ? ` · ${A.getDate()}–${Bd.getDate()} ${MOIS_COURT[Bd.getMonth()]}`
                       : ` · ${A.getDate()} ${MOIS_COURT[A.getMonth()]} – ${Bd.getDate()} ${MOIS_COURT[Bd.getMonth()]}`;
-                    return <a key={e.id} className={mixed ? 'timed ' + soft : 'long'} style={mixed ? { fontWeight: 700 } : undefined} href={href('/evenement/' + e.id)}>{e.title}{range}</a>;
+                    return <a key={e.id} className={mixed ? 'timed ' + soft : 'long'} style={mixed ? { fontWeight: 700 } : undefined} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>{e.title}{range}</a>;
                   })}
                   {timed.map((e) => (
-                    <a key={e.id} className={'timed' + (style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? ' ' + soft : '')} href={href('/evenement/' + e.id)}
+                    <a key={e.id} className={'timed' + (style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? ' ' + soft : '')} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}
                       style={style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? undefined : { background: lookup.color(e), color: inkFor(lookup.color(e)) }}>
                       {hhmm(new Date(e.starts_at))}  {e.title}
                     </a>
@@ -262,6 +269,21 @@ export default function Agenda({ query }) {
             );
           })}
         </section>
+      )}
+      {dayPick && (
+        <Sheet title={cap(longDay(dayPick.d))} onClose={() => setDayPick(null)}>
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="between"><b>{cap(longDay(dayPick.d))}</b>
+              <a className="btn primary" style={{ height: 40 }} href={href('/evenement/nouveau?jour=' + ymd(dayPick.d))}><Icon name="plus" size={16} stroke={2.2} />Ajouter</a></div>
+            {dayPick.list.map((e) => (
+              <a key={e.id} className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))} onClick={() => setDayPick(null)}>
+                <span className="time">{isLong(e) || e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
+                <span className="dot" style={{ background: lookup.color(e) }} />
+                <span className="grow"><span className="title" style={{ display: 'block' }}>{e.title}</span><span className="meta">{transportSummary(e) || e.location || lookup.source(e)}</span></span>
+              </a>
+            ))}
+          </div>
+        </Sheet>
       )}
     </main>
   );

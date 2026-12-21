@@ -4,7 +4,7 @@ import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
-import { Icon, Grain } from '../components/ui.jsx';
+import { Icon, Grain, Toggle } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
 import { leftToLive, money } from '../lib/bank.js';
@@ -83,6 +83,9 @@ function homeTools(prefs) {
   return { shown: all.filter((t) => !hidden.has(t.id)), hidden: all.filter((t) => hidden.has(t.id)), home };
 }
 
+/** Forme d'une tuile : celle choisie pour elle, sinon celle de toutes les tuiles */
+const shapeOf = (t, home) => home.shapes?.[t.id] || home.shape || 'carre';
+
 function Tile({ t, size = 54 }) {
   return (
     <span className="tile" style={{ background: t.bg, color: t.ink, width: size, height: size, borderRadius: size * 0.31 }}>
@@ -97,7 +100,7 @@ function ToolsSheet({ prefs, onClose }) {
   const { shown, hidden, home } = homeTools(prefs);
   const [colorOf, setColorOf] = useState(null);
   const listRef = useRef(null);
-  const save = (patch) => setPrefs({ home: { order: shown.map((t) => t.id), hidden: hidden.map((t) => t.id), colors: home.colors || {}, ...patch } });
+  const save = (patch) => setPrefs({ home: { ...home, order: shown.map((t) => t.id), hidden: hidden.map((t) => t.id), colors: home.colors || {}, ...patch } });
   const dnd = useDragSort((ids) => save({ order: ids }));
   const editing = colorOf ? [...shown, ...hidden].find((t) => t.id === colorOf) : null;
   return (
@@ -108,7 +111,7 @@ function ToolsSheet({ prefs, onClose }) {
           <b>Mes outils</b>
           <button className="link" onClick={onClose}>OK</button>
         </div>
-        <p className="muted small" style={{ margin: 0 }}>Glisse ≡ pour l’ordre, touche une tuile pour sa couleur, − pour la retirer de l’accueil.</p>
+        <p className="muted small" style={{ margin: 0 }}>Glisse ≡ pour l’ordre, touche une tuile pour sa couleur et sa forme, − pour la retirer de l’accueil.</p>
         <div className="card-rows" ref={listRef}>
           {shown.map((t) => (
             <div key={t.id} data-id={t.id} className="drag-row item-row tool-row">
@@ -151,6 +154,14 @@ function ToolsSheet({ prefs, onClose }) {
               <button className="link" style={{ minHeight: 44 }} onClick={() => setColorOf(null)}>OK</button>
             </div>
             <div className="row" style={{ justifyContent: 'center' }}><Tile t={editing} size={72} /></div>
+            <div className="field">
+              <span className="field-label">Forme</span>
+              <div className="segmented light" role="radiogroup" aria-label="Forme de la tuile">
+                {[['carre', 'Carrée'], ['large', 'Rectangle']].map(([id, l]) => (
+                  <button key={id} type="button" role="radio" aria-checked={shapeOf(editing, home) === id} onClick={() => save({ shapes: { ...(home.shapes || {}), [editing.id]: id } })}>{l}</button>
+                ))}
+              </div>
+            </div>
             <ColorField label="Couleur de la tuile" value={editing.custom || '#FCCCDC'} onChange={(c) => save({ colors: { ...(home.colors || {}), [editing.id]: c } })} />
           </div>
         </Sheet>
@@ -160,7 +171,213 @@ function ToolsSheet({ prefs, onClose }) {
 }
 
 
-export default function Home() {
+/* ---------- Widgets de l'accueil ---------- */
+const BUILTIN = [
+  { id: 'rebours', type: 'rebours', label: 'Compte à rebours', icon: 'timer' },
+  { id: 'maintenant', type: 'maintenant', label: 'Journée en cours', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8' },
+  { id: 'aujourdhui', type: 'aujourdhui', label: 'Aujourd’hui', icon: 'calendar' },
+  { id: 'budget', type: 'budget', label: 'Comptes', icon: WALLET },
+  { id: 'outils', type: 'outils', label: 'Mes outils', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+];
+const ADDABLE = [
+  { type: 'liste', label: 'Liste épinglée', icon: 'check', desc: 'Les éléments à faire d’une liste, à cocher depuis l’accueil' },
+  { type: 'note', label: 'Note', icon: 'M5 4h14v12l-4 4H5zM15 16v4M15 16h4', desc: 'Un petit mot, un rappel, une citation' },
+  { type: 'prochains', label: 'Prochains jours', icon: 'M4 6h16M4 12h10M4 18h6', desc: 'Les événements des 7 prochains jours' },
+  { type: 'repas', label: 'Repas du jour', icon: 'menus', desc: 'Le midi et le dîner prévus aujourd’hui' },
+];
+const metaOf = (w) => BUILTIN.find((b) => b.id === w.id) || ADDABLE.find((a) => a.type === w.type) || { label: w.type, icon: 'plus' };
+/** Widgets dans l'ordre choisi ; ceux d'origine qui manquent sont ajoutés (affichés) */
+export function homeWidgets(prefs) {
+  const saved = prefs.home?.widgets || [];
+  const out = saved.filter((w) => w.type && (BUILTIN.some((b) => b.id === w.id) || ADDABLE.some((a) => a.type === w.type)));
+  for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) out.push({ id: b.id, type: b.type, on: true });
+  return out;
+}
+const saveWidgets = (prefs, widgets) => setPrefs({ home: { ...(prefs.home || {}), widgets } });
+
+function PinnedList({ w }) {
+  const list = useStore((s) => s.lists.find((l) => l.id === w.listId));
+  const items = useStore((s) => s.list_items);
+  if (!list) return <p className="empty">La liste épinglée n’existe plus. Modifie l’accueil pour en choisir une autre.</p>;
+  const left = items.filter((i) => i.list_id === list.id && !i.parent_id && !i.done).sort((a, b) => a.position - b.position);
+  return (
+    <section className="stack widget-list" style={{ gap: 6, '--c': list.color }}>
+      <div className="between">
+        <h2 className="row" style={{ gap: 8 }}><span className="dot" style={{ background: list.color, width: 10, height: 10 }} />{list.name}</h2>
+        <a className="link" href={href('/liste/' + list.id)}>Ouvrir</a>
+      </div>
+      {left.slice(0, w.count || 5).map((i) => (
+        <label key={i.id} className="event-row">
+          <input type="checkbox" checked={false} onChange={() => update('list_items', i.id, { done: true })} style={{ width: 22, height: 22, margin: 0, accentColor: list.color }} />
+          <span className="grow title">{i.text}</span>
+        </label>
+      ))}
+      {left.length > (w.count || 5) && <a className="muted small" href={href('/liste/' + list.id)}>et {left.length - (w.count || 5)} de plus…</a>}
+      {!left.length && <p className="empty">Tout est fait ici.</p>}
+    </section>
+  );
+}
+
+function NoteWidget({ w }) {
+  const c = w.color || '#FAD490';
+  return (
+    <section className="note-widget" style={{ background: `linear-gradient(150deg, ${mixHex(c, '#FFFFFF', 0.25)}, ${c})`, color: inkFor(c) }}>
+      <Grain blend="multiply" />
+      <p style={{ position: 'relative', margin: 0, whiteSpace: 'pre-wrap' }}>{w.text || 'Note vide : modifie l’accueil pour l’écrire.'}</p>
+    </section>
+  );
+}
+
+function NextDays({ lookup, events }) {
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(d.getDate() + i + 1); return d; });
+  const rows = days.map((d) => ({ d, list: (() => { const x = eventsOnDay(events, d, lookup); return [...x.longs, ...x.timed]; })() })).filter((r) => r.list.length);
+  return (
+    <section className="stack" style={{ gap: 6 }}>
+      <div className="between"><h2>Prochains jours</h2><a className="link" href={href('/agenda')}>Agenda</a></div>
+      {rows.slice(0, 5).map(({ d, list }) => (
+        <a key={ymd(d)} className="event-row" href={href(list.length === 1 ? '/evenement/' + list[0].id + (list[0].occurrence ? '?date=' + list[0].occurrence : '') : '/agenda?jour=' + ymd(d))}>
+          <span className="time">{shortDay(d)}</span>
+          <span className="dot" style={{ background: lookup.color(list[0]) }} />
+          <span className="grow ellipsis">{list.map((e) => e.title).join(' · ')}</span>
+        </a>
+      ))}
+      {!rows.length && <p className="empty">Rien de prévu dans les 7 prochains jours.</p>}
+    </section>
+  );
+}
+
+function MealsWidget({ meals }) {
+  return (
+    <section className="stack" style={{ gap: 6 }}>
+      <div className="between"><h2>Repas du jour</h2><a className="link" href={href('/menus')}>Menus</a></div>
+      {['midi', 'diner'].map((slot) => {
+        const m = meals.find((x) => x.slot === slot);
+        return (
+          <a key={slot} className="event-row" href={href('/menus')}>
+            <span className="time" style={{ color: 'var(--pink-text, var(--pink))' }}>{slot === 'midi' ? 'Midi' : 'Dîner'}</span>
+            <span className="grow title">{m?.title || <span className="muted">Rien de prévu</span>}</span>
+          </a>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Modifier l'accueil : widgets (ordre, affichés, ajout), forme des tuiles, salutation */
+function HomeEditor({ prefs, onTiles, onClose }) {
+  const widgets = homeWidgets(prefs);
+  const lists = useStore((s) => s.lists);
+  const home = prefs.home || {};
+  const listRef = useRef(null);
+  const [edit, setEdit] = useState(null);   // widget en cours de réglage (liste / note)
+  const [adding, setAdding] = useState(false);
+  const dnd = useDragSort((ids) => saveWidgets(prefs, ids.map((id) => widgets.find((w) => w.id === id))));
+  const put = (w, patch) => saveWidgets(prefs, widgets.map((x) => (x.id === w.id ? { ...x, ...patch } : x)));
+  function add(type) {
+    haptic('success');
+    const w = { id: 'w-' + Math.random().toString(36).slice(2, 9), type, on: true, ...(type === 'liste' ? { listId: lists[0]?.id || null, count: 5 } : {}), ...(type === 'note' ? { text: '', color: '#FAD490' } : {}) };
+    saveWidgets(prefs, [w, ...widgets]);
+    setAdding(false);
+    if (type === 'liste' || type === 'note') setEdit(w.id);
+  }
+  const editing = widgets.find((w) => w.id === edit);
+  return (
+    <Sheet title="Modifier l’accueil" onClose={onClose}>
+      <div className="stack" style={{ gap: 16 }}>
+        <div className="between"><span style={{ width: 60 }} /><b>Accueil</b><button className="link" onClick={onClose}>OK</button></div>
+
+        <section className="stack" style={{ gap: 8 }}>
+          <div className="between"><h3 className="caps" style={{ margin: 0 }}>Widgets</h3><button className="link" onClick={() => setAdding((v) => !v)}>{adding ? 'Fermer' : '+ Ajouter'}</button></div>
+          {adding && (
+            <div className="card-rows">
+              {ADDABLE.map((a) => (
+                <button key={a.type} className="item-row" onClick={() => add(a.type)}>
+                  <span className="widget-ico"><Icon name={a.icon} size={18} /></span>
+                  <span className="grow"><b style={{ display: 'block' }}>{a.label}</b><span className="muted small">{a.desc}</span></span>
+                  <Icon name="plus" size={18} />
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="muted small" style={{ margin: 0 }}>Glisse ≡ pour l’ordre ; décoche pour masquer (le compte à rebours aussi).</p>
+          <div className="card-rows" ref={listRef}>
+            {widgets.map((w) => {
+              const m = metaOf(w);
+              const custom = !BUILTIN.some((b) => b.id === w.id);
+              const sub = w.type === 'liste' ? lists.find((l) => l.id === w.listId)?.name || 'aucune liste' : w.type === 'note' ? (w.text || 'vide').split('\n')[0] : null;
+              return (
+                <div key={w.id} data-id={w.id} className={'drag-row item-row' + (w.on === false ? ' off' : '')}>
+                  <span className="widget-ico"><Icon name={m.icon} size={18} /></span>
+                  <button className="grow widget-name" onClick={() => (w.type === 'outils' ? onTiles() : (w.type === 'liste' || w.type === 'note') && setEdit(w.id))}>
+                    <b style={{ display: 'block' }}>{m.label}</b>{sub && <span className="muted small ellipsis" style={{ display: 'block' }}>{sub}</span>}
+                    {w.type === 'outils' && <span className="muted small">Tuiles : ordre, couleurs, forme…</span>}
+                  </button>
+                  {custom
+                    ? <button className="icon-btn sm ghost" aria-label={`Supprimer le widget ${m.label}`} onClick={() => window.confirm(`Supprimer le widget « ${m.label} » ?`) && saveWidgets(prefs, widgets.filter((x) => x.id !== w.id))}><Icon name="trash" size={16} /></button>
+                    : null}
+                  <label className="mini-switch" aria-label={`${w.on === false ? 'Afficher' : 'Masquer'} ${m.label}`}>
+                    <input type="checkbox" switch="" checked={w.on !== false} onChange={(e) => put(w, { on: e.target.checked })} />
+                    <span className={'toggle' + (w.on !== false ? ' on' : '')} aria-hidden="true" />
+                  </label>
+                  <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${m.label}`}
+                    onPointerDown={(e) => dnd.onPointerDown(e, w.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
+                    <Icon name="M5 9h14M5 15h14" size={18} />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="stack" style={{ gap: 8 }}>
+          <h3 className="caps" style={{ margin: 0 }}>Affichage</h3>
+          <Toggle label="Salutation et date en haut" checked={home.greeting !== false} onChange={(v) => setPrefs({ home: { ...home, greeting: v } })} />
+          <div className="field">
+            <span className="field-label">Forme des tuiles</span>
+            <div className="segmented light" role="radiogroup" aria-label="Forme des tuiles">
+              {[['carre', 'Carrées'], ['large', 'Rectangles']].map(([id, l]) => (
+                <button key={id} type="button" role="radio" aria-checked={(home.shape || 'carre') === id} onClick={() => setPrefs({ home: { ...home, shape: id, shapes: {} } })}>{l}</button>
+              ))}
+            </div>
+            <span className="muted small">Pour une seule tuile, touche-la dans « Mes outils » → Modifier.</span>
+          </div>
+        </section>
+        <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => { if (window.confirm('Remettre l’accueil d’origine (widgets, tuiles, couleurs) ?')) setPrefs({ home: {} }); }}>Rétablir l’accueil d’origine</button>
+      </div>
+      {editing && (
+        <Sheet title={metaOf(editing).label} onClose={() => setEdit(null)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="between"><span style={{ width: 60 }} /><b>{metaOf(editing).label}</b><button className="link" onClick={() => setEdit(null)}>OK</button></div>
+            {editing.type === 'liste' && (
+              <>
+                <div className="field">
+                  <span className="field-label">Liste</span>
+                  <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+                    {lists.map((l) => <button key={l.id} type="button" aria-pressed={editing.listId === l.id} onClick={() => put(editing, { listId: l.id })}><span className="dot" style={{ background: l.color, width: 10, height: 10, marginRight: 6 }} />{l.name}</button>)}
+                  </div>
+                </div>
+                <div className="field">
+                  <span className="field-label">Éléments affichés</span>
+                  <div className="segmented light">{[3, 5, 8].map((n) => <button key={n} type="button" role="radio" aria-checked={(editing.count || 5) === n} onClick={() => put(editing, { count: n })}>{n}</button>)}</div>
+                </div>
+              </>
+            )}
+            {editing.type === 'note' && (
+              <>
+                <label className="field"><span className="field-label">Texte</span>
+                  <textarea className="input" rows={4} defaultValue={editing.text} onBlur={(e) => put(editing, { text: e.target.value })} placeholder="Bois de l’eau. Appelle mamie dimanche…" style={{ height: 'auto', padding: 12 }} /></label>
+                <ColorField label="Couleur" value={editing.color || '#FAD490'} onChange={(c) => put(editing, { color: c })} />
+              </>
+            )}
+          </div>
+        </Sheet>
+      )}
+    </Sheet>
+  );
+}
+
+export default function Home({ query = {} }) {
   const events = useStore((s) => s.events);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
@@ -199,22 +416,12 @@ export default function Home() {
     countText = n > 1 ? { big: n, unit: 'jours' } : n === 1 ? { big: 1, unit: 'jour' } : { big: '0', unit: n === 0 ? 'c’est aujourd’hui' : 'en cours' };
   }
 
-  return (
-    <main className="screen">
-      <header className="between" style={{ alignItems: 'flex-end' }}>
-        <div>
-          <p className="eyebrow">{cap(longDay(now))}</p>
-          <h1 style={{ fontSize: 34 }}>{greeting(now)}</h1>
-        </div>
-        <a className="icon-btn" href={href('/reglages')} aria-label="Réglages : notifications, widgets, compte">
-          <Icon name="gear" size={20} />
-        </a>
-      </header>
-
-      {isDemo && <p className="banner">Mode démo : les données restent dans ce navigateur. Configure Supabase pour les synchroniser.</p>}
-
-      <div className="home-grid">
-      <div className="stack" style={{ gap: 18 }}>
+  const widgets = homeWidgets(prefs);
+  const home = prefs.home || {};
+  const [editing, setEditing] = useState(query.modifier === '1');
+  const render = {
+    rebours: () => (
+      <>
       {next ? (
         <a className="hero" href={href('/evenement/' + next.id)}>
           <Grain />
@@ -235,6 +442,10 @@ export default function Home() {
         </a>
       )}
 
+      </>
+    ),
+    maintenant: () => (
+      <>
       {(() => {
         // Journée : tâche en cours (avec son avancement), sinon la prochaine
         const nowD = new Date();
@@ -259,6 +470,9 @@ export default function Home() {
         );
       })()}
 
+      </>
+    ),
+    aujourdhui: () => (
       <section className="stack" style={{ gap: 8 }}>
         <div className="between">
           <h2>Aujourd’hui</h2>
@@ -267,7 +481,7 @@ export default function Home() {
         {todayList.map((e) => {
           const [a, b] = spanOf(e);
           return (
-            <a key={e.id} className="event-row" href={href('/evenement/' + e.id)}>
+            <a key={e.id} className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>
               <span className="time">{e.all_day || a !== b ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
               <span className="dot" style={{ background: lookup.color(e) }} />
               <span className="grow"><span className="title ellipsis" style={{ display: 'block' }}>{e.title}</span><span className="meta">{lookup.source(e)}</span></span>
@@ -298,29 +512,63 @@ export default function Home() {
         ))}
         {!todayList.length && !todos.length && !todayMeals.length && !todayRoutines.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
       </section>
-      <BankCard />
-
-      </div>
+    ),
+    budget: () => <BankCard />,
+    outils: () => (
       <section className="stack" style={{ gap: 12 }}>
         <div className="between">
           <h2>Mes outils</h2>
           <button className="link" onClick={() => setToolsOpen(true)}>Modifier</button>
         </div>
         <div className="tools">
-          {tools.shown.map((t) => (
+          {tools.shown.map((t) => (shapeOf(t, home) === 'large' ? (
+            <a key={t.id} className="tool tool-wide" href={href(t.to)} style={{ background: t.bg, color: t.ink }}>
+              <Grain blend={t.blend || 'multiply'} />
+              <span className="tool-wide-ico"><Icon name={t.icon} size={22} /></span>
+              <span className="tool-wide-label">{t.label}</span>
+            </a>
+          ) : (
             <a key={t.id} className="tool" href={href(t.to)}>
               <Tile t={t} />
               {t.label}
             </a>
-          ))}
+          )))}
           <button className="tool tool-add" onClick={() => setToolsOpen(true)} aria-label="Ajouter ou ranger les modules">
             <span className="tile"><Icon name="plus" size={22} stroke={2.2} /></span>
             {tools.hidden.length ? 'Ajouter' : 'Ranger'}
           </button>
         </div>
       </section>
-      {toolsOpen && <ToolsSheet prefs={prefs} onClose={() => setToolsOpen(false)} />}
+    ),
+    liste: (w) => <PinnedList w={w} />,
+    note: (w) => <NoteWidget w={w} />,
+    prochains: () => <NextDays lookup={lookup} events={events} />,
+    repas: () => <MealsWidget meals={todayMeals} />,
+  };
+
+  return (
+    <main className="screen">
+      <header className="between" style={{ alignItems: 'flex-end' }}>
+        <div>
+          {home.greeting !== false && <><p className="eyebrow">{cap(longDay(now))}</p>
+          <h1 style={{ fontSize: 34 }}>{greeting(now)}</h1></>}
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Modifier l’accueil : widgets, tuiles"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
+          <a className="icon-btn" href={href('/reglages')} aria-label="Réglages"><Icon name="gear" size={20} /></a>
+        </div>
+      </header>
+
+      {isDemo && <p className="banner">Mode démo : les données restent dans ce navigateur. Configure Supabase pour les synchroniser.</p>}
+
+      <div className="home-widgets">
+        {widgets.filter((w) => w.on !== false).map((w) => {
+          const el = render[w.type]?.(w);
+          return el ? <div key={w.id} className={'home-widget w-' + w.type}>{el}</div> : null;
+        })}
       </div>
+      {toolsOpen && <ToolsSheet prefs={prefs} onClose={() => setToolsOpen(false)} />}
+      {editing && <HomeEditor prefs={prefs} onTiles={() => { setEditing(false); setToolsOpen(true); }} onClose={() => setEditing(false)} />}
     </main>
   );
 }

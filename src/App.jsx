@@ -5,6 +5,7 @@ import { usePrefs } from './lib/prefs.js';
 import { inkFor, readableOnDark } from './lib/colors.js';
 import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
+import { applyFont } from './lib/fonts.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
@@ -63,7 +64,7 @@ export default function App() {
       case 'evenement':
         content = parts[1] === 'nouveau' || parts[2] === 'modifier'
           ? <EventEditor key={parts.join('/') + JSON.stringify(query)} id={parts[1]} query={query} />
-          : <EventView key={parts[1]} id={parts[1]} />;
+          : <EventView key={parts[1] + (query.date || '')} id={parts[1]} query={query} />;
         tabs = false;
         break;
       case 'categories': content = <Categories />; tabs = false; break;
@@ -71,7 +72,7 @@ export default function App() {
       case 'listes': content = <Lists key={query.type || ''} query={query} />; break;
       case 'liste': content = <ListDetail id={parts[1]} />; break;
       case 'element': content = <ItemView key={parts[1]} id={parts[1]} />; tabs = false; break;
-      case 'reglages': content = <Settings />; tabs = false; break;
+      case 'reglages': content = <Settings key={parts[1] || ''} sub={parts[1] || ''} />; tabs = false; break;
       case 'menus': content = <Menus />; break;
       case 'comptes': content = <Suspense fallback={<Loading />}><Bank query={query} /></Suspense>; break;
       case 'compte': content = <Suspense fallback={<Loading />}><BankAccount key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
@@ -87,7 +88,7 @@ export default function App() {
         break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;
-      default: content = <Home />;
+      default: content = <Home key={query.modifier || ''} query={query} />;
     }
   }
 
@@ -95,7 +96,8 @@ export default function App() {
   // Retour de la banque après l'autorisation (?code=…&state=…)
   useEffect(() => { if (inApp) completeFromUrl(); }, [inApp]);
   // Couleur d'accent choisie dans les réglages (rose Ratio par défaut)
-  const { accent, accentInk, tripAgendaColor } = usePrefs();
+  const { accent, accentInk, tripAgendaColor, font } = usePrefs();
+  useEffect(() => { applyFont(font); }, [font]);
   setTripAgendaColor(tripAgendaColor);
   useEffect(() => {
     const root = document.documentElement.style;

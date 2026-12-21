@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
+import { TimeField, DateTimeField } from '../components/TimeField.jsx';
 import { osmRoute } from '../lib/maps.js';
 import { GroupPicker } from '../components/ListParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
@@ -79,7 +80,7 @@ function Programme({ trip, onTab }) {
             {[...list.map((e) => ({ e, at: e.all_day ? '' : e.starts_at })), ...rides.filter((r) => r.day === key).map((r) => ({ r, at: r.at }))]
               .sort((x, y) => String(x.at).localeCompare(String(y.at))).map(({ e, r }) => (e ? (
               <div key={e.id} className={'prog-row' + (e.show_in_agenda === false ? ' off-agenda' : '')}>
-                <a className="event-row" href={href('/evenement/' + e.id)}>
+                <a className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>
                   <span className="time">{e.all_day ? 'Dans la journée' : hhmm(new Date(e.starts_at))}</span>
                   <span className="dot" style={{ background: lookup.color(e) }} />
                   <span className="grow">
@@ -211,8 +212,8 @@ function BookingForm({ trip, booking, onDone }) {
           <div className="row" style={{ gap: 8 }}>
             <label className="field grow"><span className="field-label">{lodging ? 'Arrivée le' : 'Date'}</span>
               <input className="input" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
-            <label className="field" style={{ width: 120 }}><span className="field-label">{lodging ? 'Check-in' : 'Heure'}</span>
-              <input className="input" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></label>
+            <div className="field"><span className="field-label">{lodging ? 'Check-in' : 'Heure'}</span>
+              <TimeField compact allowEmpty label={lodging ? 'Check-in' : 'Heure'} value={f.time} onChange={(v) => set({ time: v })} /></div>
           </div>
           <div className="card-rows" style={{ background: 'var(--surface-2)' }}>
             <PlaceInput label="Adresse" value={f.place} allowFreeText placeholder={lodging ? 'Adresse du logement' : 'Adresse, lieu…'}

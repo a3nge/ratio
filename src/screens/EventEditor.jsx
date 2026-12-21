@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import { TimeField, DateTimeField } from '../components/TimeField.jsx';
 import { go, back, href } from '../lib/router.js';
 import { ymd, toLocalInput } from '../lib/dates.js';
 import { isTripEvent, legsOf } from '../lib/events.js';
@@ -37,6 +38,7 @@ function initialForm(ev, query, categories) {
       place: ev.location ? { label: ev.location, name: ev.location.split(',')[0], lat: ev.location_lat ?? null, lon: ev.location_lon ?? null } : null,
       notes: ev.notes || '',
       legs: legsOf(ev).map(legToForm),
+      recurrence: ev.recurrence || null,
     };
   }
   const day = query.jour || ymd(new Date());
@@ -45,7 +47,68 @@ function initialForm(ev, query, categories) {
     start: `${day}T09:00`, end: `${day}T10:00`, startDate: day, endDate: day,
     reminder: '', countdown: query.rebours === '1', place: null, notes: '', legs: [],
     trip_id: query.voyage || '',
+    recurrence: null,
   };
+}
+
+/** Répéter : jamais, chaque jour / semaine / mois / an, avec intervalle, jours de la semaine et fin */
+const WEEK = [[1, 'L'], [2, 'M'], [3, 'M'], [4, 'J'], [5, 'V'], [6, 'S'], [0, 'D']];
+function RepeatField({ value, start, onChange }) {
+  const r = value || {};
+  const preset = !r.freq ? '' : r.interval > 1 && r.freq === 'weekly' && r.interval === 2 && !r.custom ? 'weekly2' : r.custom ? 'custom' : r.freq;
+  const choose = (v) => {
+    if (!v) onChange(null);
+    else if (v === 'weekly2') onChange({ freq: 'weekly', interval: 2 });
+    else if (v === 'custom') onChange({ freq: r.freq || 'weekly', interval: r.interval || 1, byday: r.byday || [new Date(start + 'T12:00').getDay()], custom: true });
+    else onChange({ freq: v, interval: 1 });
+  };
+  const end = r.until ? 'date' : r.count ? 'count' : 'never';
+  return (
+    <>
+      <label className="form-row"><span>Répéter</span>
+        <select value={preset} onChange={(e) => choose(e.target.value)}>
+          <option value="">Jamais</option>
+          <option value="daily">Chaque jour</option>
+          <option value="weekly">Chaque semaine</option>
+          <option value="weekly2">Toutes les 2 semaines</option>
+          <option value="monthly">Chaque mois</option>
+          <option value="yearly">Chaque année</option>
+          <option value="custom">Personnaliser…</option>
+        </select>
+      </label>
+      {r.freq && r.custom && (
+        <div className="repeat-custom">
+          <div className="row" style={{ gap: 8 }}>
+            <span>Tous les</span>
+            <input className="input" type="number" min="1" max="99" value={r.interval || 1} onChange={(e) => onChange({ ...r, interval: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 64 }} aria-label="Intervalle" />
+            <select value={r.freq} onChange={(e) => onChange({ ...r, freq: e.target.value })} aria-label="Unité">
+              <option value="daily">jours</option><option value="weekly">semaines</option><option value="monthly">mois</option><option value="yearly">ans</option>
+            </select>
+          </div>
+          {r.freq === 'weekly' && (
+            <div className="weekday-pick" role="group" aria-label="Jours de la semaine">
+              {WEEK.map(([d, l]) => {
+                const on = (r.byday || []).includes(d);
+                return <button key={d} type="button" aria-pressed={on} aria-label={['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][d]}
+                  onClick={() => { const next = on ? r.byday.filter((x) => x !== d) : [...(r.byday || []), d]; if (next.length) onChange({ ...r, byday: next }); }}>{l}</button>;
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {r.freq && (
+        <div className="form-row"><span>Fin</span>
+          <span className="row" style={{ gap: 6 }}>
+            <select value={end} onChange={(e) => onChange({ ...r, until: e.target.value === 'date' ? (r.until || start) : null, count: e.target.value === 'count' ? (r.count || 10) : null })} aria-label="Fin de la répétition">
+              <option value="never">Jamais</option><option value="date">Le…</option><option value="count">Après…</option>
+            </select>
+            {end === 'date' && <input type="date" value={r.until} min={start} onChange={(e) => e.target.value && onChange({ ...r, until: e.target.value })} aria-label="Dernière date" />}
+            {end === 'count' && <><input className="input" type="number" min="1" max="999" value={r.count} onChange={(e) => onChange({ ...r, count: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 64 }} aria-label="Nombre de fois" /><span className="muted">fois</span></>}
+          </span>
+        </div>
+      )}
+    </>
+  );
 }
 
 export default function EventEditor({ id, query }) {
@@ -57,6 +120,7 @@ export default function EventEditor({ id, query }) {
   const [f, setF] = useState(() => initialForm(ev, query, categories));
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const tripEvent = isTripEvent(ev || {});
+  const recOk = useStore((s) => s.recurrenceAvailable);
   const readOnly = !!ev?.calendar_id || tripEvent;
   const cal = ev?.calendar_id ? calendars.find((c) => c.id === ev.calendar_id) : null;
 
@@ -91,6 +155,11 @@ export default function EventEditor({ id, query }) {
       location: f.place?.label || null,
       notes: f.notes.trim() || null,
     };
+    // Répétition (026_recurrences_icones.sql) : envoyée seulement si utile
+    if (f.recurrence || ev?.recurrence) {
+      if (!recOk) { toast('Pour répéter un événement, lance la migration 026_recurrences_icones.sql dans Supabase.'); return; }
+      row.recurrence = f.recurrence?.freq ? f.recurrence : null;
+    }
     if (f.all_day) {
       if (f.endDate < f.startDate) { toast('La fin doit être après le début.'); return; }
       Object.assign(row, { start_date: f.startDate, end_date: f.endDate, starts_at: null, ends_at: null });
@@ -130,8 +199,14 @@ export default function EventEditor({ id, query }) {
   }
 
   async function del() {
-    if (!window.confirm(`Supprimer « ${ev.title} » ?`)) return;
+    if (!window.confirm(ev.recurrence?.freq ? `Supprimer toute la série « ${ev.title} » ?` : `Supprimer « ${ev.title} » ?`)) return;
     await remove('events', ev.id);
+    go('/agenda');
+  }
+  // Une seule occurrence d'une série : elle rejoint les dates exclues
+  async function delOne() {
+    if (!window.confirm(`Supprimer « ${ev.title} » du ${query.date.split('-').reverse().join('/')} seulement ?`)) return;
+    await update('events', ev.id, { exdates: [...(ev.exdates || []), query.date] });
     go('/agenda');
   }
 
@@ -213,12 +288,13 @@ export default function EventEditor({ id, query }) {
             </>
           ) : (
             <>
-              <label className="form-row"><span>Début</span>
-                <input type="datetime-local" value={f.start} onChange={(e) => changeStart(e.target.value)} /></label>
-              <label className="form-row"><span>Fin</span>
-                <input type="datetime-local" value={f.end} min={f.start} onChange={(e) => set({ end: e.target.value })} /></label>
+              <div className="form-row"><span>Début</span>
+                <DateTimeField label="Début" value={f.start} onChange={changeStart} /></div>
+              <div className="form-row"><span>Fin</span>
+                <DateTimeField label="Fin" value={f.end} min={f.start} onChange={(v) => set({ end: v })} /></div>
             </>
           )}
+          <RepeatField value={f.recurrence} start={f.all_day ? f.startDate : f.start.slice(0, 10)} onChange={(r) => set({ recurrence: r })} />
           <label className="form-row"><span>Rappel</span>
             <select value={f.reminder} onChange={(e) => set({ reminder: e.target.value })}>
               {REMINDERS.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
@@ -244,8 +320,11 @@ export default function EventEditor({ id, query }) {
         </div>
       </fieldset>
 
+      {ev && !readOnly && ev.recurrence?.freq && query.date && query.date !== (ev.all_day ? ev.start_date : ymd(new Date(ev.starts_at))) && (
+        <button type="button" className="btn danger block" onClick={delOne}><Icon name="trash" size={18} />Supprimer cette date seulement</button>
+      )}
       {ev && !readOnly && (
-        <button type="button" className="btn danger block" onClick={del}><Icon name="trash" size={18} />Supprimer l’événement</button>
+        <button type="button" className="btn danger block" onClick={del}><Icon name="trash" size={18} />{ev.recurrence?.freq ? 'Supprimer toute la série' : 'Supprimer l’événement'}</button>
       )}
     </form>
   );
