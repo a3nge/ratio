@@ -1157,6 +1157,8 @@ export default function Day({ query }) {
         <button className="icon-btn ghost sm" aria-label="Semaine suivante" onClick={() => changeDate(addDaysIso(date, 7))}><Icon name="M9 6l6 6-6 6" size={16} /></button>
       </div>
 
+      <div className="day-body">
+      <div className="day-side">
       {(live.length > 0 || next) && (
         <section className="now-card" style={{ '--c': (live[0] || next).color }}>
           {live.length > 0 ? live.map((t) => {
@@ -1213,7 +1215,9 @@ export default function Day({ query }) {
         <Melimelo items={unplaced} date={date} onOpen={open} onPlace={(t) => setSheet({ type: 'place', id: t.id })} onPlan={() => setSheet({ type: 'plan' })} />
         <Backlog items={backlog} monday={monday} date={date} all={all} onOpen={open} />
       </div>
+      </div>
 
+      <div className="day-main">
       <Timeline tasks={tasks} date={date} now={now} people={people} lists={lists} onOpen={open} />
 
       {!placed.length && (
@@ -1223,6 +1227,8 @@ export default function Day({ query }) {
           <span className="muted small">Ajoute une tâche avec +, ou place celles du méli-mélo.</span>
         </button>
       )}
+      </div>
+      </div>
 
       <button className="fab" aria-label="Nouvelle tâche" onClick={() => { haptic(); setSheet({ type: 'new' }); }}><Icon name="plus" size={26} stroke={2.4} /></button>
 

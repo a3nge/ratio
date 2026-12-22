@@ -52,7 +52,7 @@ function Connect({ renew = null, onCancel, onDone }) {
   const shown = (banks || []).filter((b) => !q.trim() || norm(b.name).includes(norm(q.trim())));
 
   return (
-    <div className="stack" style={{ gap: 14 }}>
+    <div className="stack bank-connect" style={{ gap: 14 }}>
       <section className="pop bank-hero" style={{ background: 'radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, #FCCCDC 45%, #C76B86 100%)', color: '#1A1214' }}>
         <Grain blend="multiply" />
         <span className="caps" style={{ color: '#1A1214', opacity: 0.75 }}>Comptes bancaires</span>

@@ -119,8 +119,9 @@ export function TabBar({ parts, hideOnMobile, banked = false }) {
           </a>
         );
       })}
-      {extras.map((t) => (
-        <a key={t.id} className={'tab-extra' + (t.match(parts) ? ' on' : '')} href={href(t.to)} aria-current={t.match(parts) ? 'page' : undefined}>
+      {extras.some((t) => t.id !== 'reglages') && <span className="tab-group" aria-hidden="true">Plus</span>}
+      {[...extras.filter((t) => t.id !== 'reglages'), ...extras.filter((t) => t.id === 'reglages')].map((t) => (
+        <a key={t.id} className={'tab-extra' + (t.id === 'reglages' ? ' tab-bottom' : '') + (t.match(parts) ? ' on' : '')} href={href(t.to)} aria-current={t.match(parts) ? 'page' : undefined}>
           <TabIcon icon={t.icon} size={22} />
           {t.label}
         </a>

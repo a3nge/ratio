@@ -257,7 +257,8 @@ function Today({ H, onCheck, onOpen }) {
   const loadLine = H.members.filter((m) => load.get(m.id)).map((m) => `${m.id === H.mine?.id ? 'Toi' : m.name} ${dur(load.get(m.id))}`).join(' · ');
   const d = parseYmd(today);
   return (
-    <>
+    <div className="mn-today">
+      <div className="mn-today-top">
       <SwapNote H={H} />
       {late.length > 0 && (
         <section className="mn-late" style={{ '--c': H.C.late }}>
@@ -266,6 +267,8 @@ function Today({ H, onCheck, onOpen }) {
             meta={`Depuis ${lateDays(t, today)} jour${lateDays(t, today) > 1 ? 's' : ''} · ${dur(t.duration)}`} />)}
         </section>
       )}
+      </div>
+      <div className="mn-today-main">
       <div className="between" style={{ alignItems: 'baseline' }}>
         <span className="caps">Aujourd’hui · {JOURS_COURT[d.getDay()].toLowerCase()}. {d.getDate()}</span>
         {loadLine && <span className="muted small">{loadLine}</span>}
@@ -276,6 +279,8 @@ function Today({ H, onCheck, onOpen }) {
           meta={`Fait${x.member_id && x.member_id !== H.mine?.id ? ' par ' + (H.memberOf(x.member_id)?.name || '…') : ''} à ${new Date(x.done_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}`} />)}
         {!day.length && !doneToday.length && <p className="empty">Rien de prévu aujourd’hui.</p>}
       </section>
+      </div>
+      <div className="mn-today-bottom">
       {possible.length > 0 && (
         <>
           <span className="caps">Possible dès aujourd’hui</span>
@@ -285,7 +290,8 @@ function Today({ H, onCheck, onOpen }) {
         </>
       )}
       {!H.tasks.length && <p className="empty">Aucune tâche pour l’instant. Touche + pour en créer, ou ouvre une pièce.</p>}
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -573,7 +579,7 @@ export function MenageRoom({ id }) {
         </div>
         <span className="mn-bar" style={{ background: 'rgba(26,18,20,.18)' }}><i style={{ width: `${Math.round(f * 100)}%`, background: ink }} /></span>
       </div>
-      <div className="stack" style={{ gap: 8 }}>
+      <div className="mn-room-tasks">
         {tasks.map((t) => {
           const st = stateOf(t, today);
           const [a, b] = windowOf(t);

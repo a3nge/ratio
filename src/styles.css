@@ -1699,3 +1699,46 @@ a.tl-place:active { opacity: .6; }
 .mn-props { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .mn-props span { height: 20px; padding: 0 7px; border-radius: 10px; background: var(--surface-2); font-size: 11px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; }
 .mn-products-link { display: flex; align-items: center; padding: 12px 14px; border-radius: 20px; background: var(--surface); color: var(--text); text-decoration: none; }
+
+/* ---------- Ordinateur ---------- */
+.tab-group { display: none; }
+.mn-today, .mn-today-top, .mn-today-main, .mn-today-bottom, .day-body, .day-side, .day-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.day-body, .day-side, .day-main { gap: 14px; }
+.mn-room-tasks { display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 900px) {
+  /* Barre latérale : les sections principales, puis « Plus », et les réglages en bas */
+  .tabbar .tab-group { display: block; margin: 18px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .tabbar .tab-extra { margin-top: 0; }
+  .tabbar .tab-extra.tab-bottom { margin-top: auto; }
+  .tabbar a { transition: background .15s, color .15s; }
+  .tabbar a:not(.on):not(.brand):hover { background: color-mix(in srgb, var(--surface) 60%, transparent); color: var(--text); }
+  /* Journée : la frise à gauche, le méli-mélo et le reste à droite */
+  .day-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 28px; align-items: start; }
+  .day-side { grid-column: 2; grid-row: 1; position: sticky; top: 24px; }
+  .day-main { grid-column: 1; grid-row: 1; }
+  .day-side .mm-pair { grid-template-columns: minmax(0, 1fr); }
+  /* Ménage : aujourd'hui en deux colonnes, pièces en grille plus dense */
+  .mn-today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); grid-template-areas: "main top" "main bottom"; gap: 14px 28px; align-items: start; }
+  .mn-today-top { grid-area: top; }
+  .mn-today-main { grid-area: main; }
+  .mn-today-bottom { grid-area: bottom; }
+  .mn-rooms { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .mn-room-tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+  .mn-room-tasks .btn.dashed { grid-column: 1 / -1; }
+  .mn-room-head { margin: 0; border-radius: 28px; padding: 20px 24px 22px; }
+  .menage .week-stack, .menage .card-rows { max-width: 100%; }
+  /* Listes de lecture : une largeur confortable plutôt que toute la page */
+  .bank-connect, .settings-list { max-width: 760px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .event-row, .item-row, .mn-task-card, .mn-room, .mn-products-link, .list-card, .trip-card, .tool, .zone-w, .from-agenda-chip, .card-rows .form-row, .mm-main, .tl-pill {
+    transition: transform .18s var(--ios), filter .18s, background-color .15s;
+  }
+  .mn-room:hover, .list-card:hover, .trip-card:hover { transform: translateY(-2px); filter: brightness(1.04); }
+  .event-row:hover, .item-row:hover, .mn-task-card:hover, .mn-products-link:hover { background-color: color-mix(in srgb, var(--surface) 80%, var(--text) 6%); }
+  a.card-rows .form-row:hover, button.form-row:hover { background-color: color-mix(in srgb, var(--surface) 80%, var(--text) 5%); }
+  .zone-w:hover, .from-agenda-chip:hover { filter: brightness(1.12); }
+  .tool:hover { transform: translateY(-2px); }
+  .mn-ring:hover { border-color: var(--pink); }
+  button, a, [role="tab"], label:has(input) { cursor: pointer; }
+}
