@@ -34,6 +34,10 @@ const RoutineView = lazy(() => import('./screens/RoutineView.jsx'));
 const RoutineEditor = lazy(() => import('./screens/RoutineEditor.jsx'));
 const Day = lazy(() => import('./screens/Day.jsx'));
 const DaySettings = lazy(() => import('./screens/DaySettings.jsx'));
+const Menage = lazy(() => import('./screens/Menage.jsx'));
+const MenageRoom = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageRoom })));
+const MenageHouse = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageHouse })));
+const MenageColors = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageColors })));
 const Loading = () => <LoadScreen route={window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]} />;
 
 export default function App() {
@@ -85,6 +89,10 @@ export default function App() {
       case 'journee':
         content = <Suspense fallback={<Loading />}>{parts[1] === 'reglages' ? <DaySettings /> : <Day key={query.jour || ''} query={query} />}</Suspense>;
         tabs = parts[1] !== 'reglages';
+        break;
+      case 'menage':
+        content = <Suspense fallback={<Loading />}>{parts[1] === 'piece' ? <MenageRoom key={parts[2]} id={parts[2]} /> : parts[1] === 'foyer' ? <MenageHouse /> : parts[1] === 'couleurs' ? <MenageColors /> : <Menage key={query.vue || ''} query={query} />}</Suspense>;
+        tabs = !parts[1];
         break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;

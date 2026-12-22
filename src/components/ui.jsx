@@ -79,6 +79,7 @@ export const TAB_CATALOG = [
   { id: 'voyages', to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
   { id: 'comptes', to: '/comptes', label: 'Comptes', icon: 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01', match: (p) => ['comptes', 'compte', 'operation'].includes(p[0]) },
   { id: 'journee', to: '/journee', label: 'Journée', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8', match: (p) => p[0] === 'journee' },
+  { id: 'menage', to: '/menage', label: 'Ménage', icon: 'M5 21l4-9M9 12l6 2-3 7H5M14 4l-3 8 6 2 3-8z', match: (p) => p[0] === 'menage' },
   { id: 'routines', to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', match: (p) => ['routines', 'routine'].includes(p[0]) },
   { id: 'reglages', to: '/reglages', label: 'Réglages', icon: 'gear', match: (p) => p[0] === 'reglages' },
 ];

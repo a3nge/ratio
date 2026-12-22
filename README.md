@@ -172,6 +172,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **P. Journée reliée et partagée, nouveaux widgets** : colle `supabase/migrations/028_journee_liens_partage.sql` dans **SQL Editor → New query** puis **Run** (après l'étape L) : activité reliée à un repas ou à un soin, Journée partagée activité par activité. Remplace ensuite le code de la fonction **widget** par la nouvelle version de `supabase/functions/widget/index.ts` (Edge Functions → widget → Code → Deploy) et recopie le script Scriptable depuis Réglages → Widgets, pour les paramètres `semaine` (agenda horizontal) et `frise` (Journée verticale).
 
+**Q. Ménage** : colle `supabase/migrations/029_menage.sql` dans **SQL Editor → New query** puis **Run**. L'outil Ménage (foyer, pièces, tâches récurrentes, échanges) fonctionne ensuite, avec les invitations par e-mail.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

@@ -162,5 +162,42 @@ export function demoData() {
     task({ date: d(1), start: '08:00', duration: 15, title: 'Se réveiller', color: '#F5C451', texture: 'degrade', icon: 'ph:sun-horizon-fill' }),
     task({ date: d(1), start: '10:00', duration: 60, title: 'Sport', color: '#5DB37E', texture: 'degrade', icon: 'ph:barbell-fill' }),
   ];
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
+  // Ménage : un foyer à trois (toi, Leeam, et Maman sans compte)
+  const H = id('h1');
+  const households = [{ id: H, owner_id: 'demo', name: 'Appart Belleville', settings: { auto: true, tolerance: 5 }, created_at: now }];
+  const M1 = id('hm1'), M2 = id('hm2'), M3 = id('hm3');
+  const house_members = [
+    { id: M1, household_id: H, user_id: 'demo', name: 'Toi', email: null, color: '#FCCCDC', prefs: [], position: 0, created_at: now },
+    { id: M2, household_id: H, user_id: null, name: 'Leeam', email: null, color: '#A6C888', prefs: [], position: 1, created_at: now },
+    { id: M3, household_id: H, user_id: null, name: 'Maman', email: null, color: '#E4DDD3', prefs: [], position: 2, created_at: now },
+  ];
+  const room = (k, name, icon, color, position) => ({ id: id('hr' + k), household_id: H, name, icon, color, position, created_at: now });
+  const house_rooms = [
+    room(1, 'Cuisine', 'ph:cooking-pot-fill', '#F5CF8B', 0), room(2, 'Salon', 'ph:couch-fill', '#F4A28C', 1),
+    room(3, 'Salle de bain', 'ph:bathtub-fill', '#8BC2EC', 2), room(4, 'Chambre', 'ph:bed-fill', '#D2B6F1', 3),
+    room(5, 'Entrée', 'ph:door-open-fill', '#F5B6D2', 4), room(6, 'Balcon', 'ph:plant-fill', '#A3C784', 5),
+  ];
+  const ht = (k, o) => ({ id: id('ht' + k), household_id: H, room_id: null, icon: null, color: '#8BC2EC', duration: 15, due: d(0), before_days: 0, after_days: 0, every: 1, unit: 'semaines', from_done: true, mode: 'membre', assignee: M1, rotation: [], turn: 0, next_assignee: null, position: 0, created_at: now, ...o });
+  const house_tasks = [
+    ht(1, { title: 'Laver le frigo', room_id: id('hr1'), icon: 'ph:snowflake-fill', color: '#F4A28C', duration: 25, due: d(-4), after_days: 1, every: 1, unit: 'mois' }),
+    ht(2, { title: 'Nettoyer la douche', room_id: id('hr3'), icon: 'ph:shower-fill', color: '#8BC2EC', due: d(0), before_days: 2, after_days: 2, mode: 'tour', rotation: [M2, M1] }),
+    ht(3, { title: 'Sortir les poubelles', room_id: id('hr1'), icon: 'ph:trash-fill', color: '#A3C784', duration: 5, due: d(0), every: 3, unit: 'jours', assignee: M2 }),
+    ht(4, { title: 'Arroser les plantes', room_id: id('hr6'), icon: 'ph:plant-fill', color: '#F5CF8B', duration: 5, due: d(0), after_days: 1, every: 4, unit: 'jours' }),
+    ht(5, { title: 'Vaisselle', room_id: id('hr1'), icon: 'ph:fork-knife-fill', color: '#F0B921', duration: 15, due: d(1), every: 2, unit: 'jours', assignee: M2 }),
+    ht(6, { title: 'Lessive', room_id: id('hr4'), icon: 'ph:t-shirt-fill', color: '#F1E6D4', duration: 20, due: d(2), before_days: 1, after_days: 1 }),
+    ht(7, { title: 'Passer l’aspirateur', room_id: id('hr2'), icon: 'ph:broom-fill', color: '#E16EA4', duration: 20, due: d(3), before_days: 1, after_days: 2, mode: 'libre' }),
+    ht(8, { title: 'Vitres', room_id: id('hr2'), icon: 'ph:sparkle-fill', color: '#89A6C2', duration: 30, due: d(4), before_days: 3, after_days: 3, every: 1, unit: 'mois', assignee: M2 }),
+    ht(9, { title: 'Changer les serviettes', room_id: id('hr3'), icon: 'ph:drop-fill', color: '#D2B899', duration: 10, due: d(4), before_days: 1, after_days: 1 }),
+    ht(10, { title: 'Changer les draps', room_id: id('hr4'), icon: 'ph:bed-fill', color: '#D2B6F1', duration: 30, due: d(14), before_days: 2, after_days: 2, every: 2, assignee: M1 }),
+    ht(11, { title: 'Serpillière de l’entrée', room_id: id('hr5'), icon: 'ph:broom-fill', color: '#F5B6D2', duration: 15, due: d(5), before_days: 1, after_days: 2, assignee: M3 }),
+  ];
+  const house_done = [
+    { id: id('hd1'), household_id: H, task_id: id('ht10'), member_id: M1, assigned: M1, due: d(0), minutes: 30, done_at: at(0, 10), created_at: now },
+    { id: id('hd2'), household_id: H, task_id: id('ht2'), member_id: M1, assigned: M1, due: d(-7), minutes: 15, done_at: at(-7, 18), created_at: now },
+  ];
+  const house_swaps = [
+    { id: id('hs1'), household_id: H, helper: M2, debtor: M1, minutes: 20, items: [{ task_id: id('ht5'), title: 'Vaisselle', due: d(1), minutes: 15 }], remaining: 5, done_id: null, created_at: at(-1, 20) },
+  ];
+  house_tasks.find((t) => t.id === id('ht5')).next_assignee = M1;
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
 }

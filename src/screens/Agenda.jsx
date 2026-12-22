@@ -259,12 +259,20 @@ export default function Agenda({ query }) {
                       : ` · ${A.getDate()} ${MOIS_COURT[A.getMonth()]} – ${Bd.getDate()} ${MOIS_COURT[Bd.getMonth()]}`;
                     return <a key={e.id} className={mixed ? 'timed ' + soft : 'long'} style={mixed ? { fontWeight: 700 } : undefined} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>{e.title}{range}</a>;
                   })}
-                  {timed.map((e) => (
-                    <a key={e.id} className={'timed' + (style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? ' ' + soft : '')} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}
-                      style={style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase()) ? undefined : { background: lookup.color(e), color: inkFor(lookup.color(e)) }}>
-                      {hhmm(new Date(e.starts_at))}  {e.title}
-                    </a>
-                  ))}
+                  {timed.length > 0 && (
+                    <span className="items wrap">
+                      {timed.map((e) => {
+                        // Même case que la vue Mois : teinte et liseré de la couleur, l'heure au-dessus, le nom dessous
+                        const onLong = style && longs.some((l) => lookup.color(l).toUpperCase() === lookup.color(e).toUpperCase());
+                        return (
+                          <a key={e.id} className={'zone-w' + (style ? ' ' + soft : '')} style={{ '--c': lookup.color(e) }}
+                            href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))} data-on-long={onLong || undefined}>
+                            <b>{hhmm(new Date(e.starts_at))}</b><span>{e.title}</span>
+                          </a>
+                        );
+                      })}
+                    </span>
+                  )}
                   {!longs.length && !timed.length && (
                     <a className="none" href={href('/evenement/nouveau?jour=' + ymd(d))}>Rien de prévu · ajouter</a>
                   )}
