@@ -286,7 +286,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true });
     remapNuancier();
     return;
   }
@@ -316,6 +316,7 @@ export async function loadAll() {
     patch.mealExtrasAvailable = !(await supabase.from('meals').select('servings,category').limit(1)).error;
     patch.dayCategoriesAvailable = patch.dayAvailable && !(await supabase.from('day_presets').select('kind,parent_id').limit(1)).error;
     patch.recurrenceAvailable = !(await supabase.from('events').select('recurrence').limit(1)).error;
+    patch.icalHiddenAvailable = !(await supabase.from('events').select('ical_hidden').limit(1)).error;
     patch.listIconsAvailable = !(await supabase.from('lists').select('icon').limit(1)).error;
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;
     patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;

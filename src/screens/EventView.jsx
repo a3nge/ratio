@@ -178,7 +178,7 @@ export default function EventView({ id, query = {} }) {
         </section>
       )}
 
-      {(ev.location || ev.reminder_minutes != null || ev.countdown || (trip && !tripEvent) || ev.notes) && (
+      {(ev.location || ev.reminder_minutes != null || ev.countdown || ev.ical_hidden || (trip && !tripEvent) || ev.notes) && (
         <section className="view-card" style={{ paddingTop: 4, paddingBottom: 4 }}>
           {ev.location && (
             <Row icon="pin" label="Lieu">
@@ -189,6 +189,7 @@ export default function EventView({ id, query = {} }) {
           )}
           {ev.reminder_minutes != null && <Row icon="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a2 2 0 0 0 3.4 0" label="Rappel">{REMINDERS[ev.reminder_minutes] || `${ev.reminder_minutes} min avant`}</Row>}
           {ev.countdown && !tripEvent && <Row icon="timer" label="Compte à rebours">Affiché sur l’accueil</Row>}
+          {ev.ical_hidden && <Row icon="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.4M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1" label="Lien iCal partagé">{ev.ical_hidden === 'occupe' ? 'Affiché comme « Occupé »' : 'Masqué'}</Row>}
           {trip && !tripEvent && <Row icon="plane" label="Voyage"><a className="link" href={href('/voyage/' + trip.id)} style={{ fontSize: 15 }}>{trip.name}</a></Row>}
           {ev.notes && <Row icon="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5" label="Notes"><span style={{ whiteSpace: 'pre-wrap' }}>{ev.notes}</span></Row>}
         </section>

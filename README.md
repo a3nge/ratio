@@ -180,9 +180,9 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **T. Bénéficiaires** : colle `supabase/migrations/032_beneficiaires.sql` dans **SQL Editor → New query** puis **Run**. Tes RIB sont ensuite enregistrés dans Comptes → Bénéficiaires.
 
-**U. Tes RIB et tes cartes** : colle `supabase/migrations/033_mes_rib_cartes.sql` dans **SQL Editor → New query** puis **Run** (après l'étape T).
+**U. RIB, cartes et événements masqués** : colle `supabase/migrations/033_mes_rib_cartes.sql` dans **SQL Editor → New query** puis **Run** (après l'étape T). Peut être relancée sans risque.
 
-**V. iCal partagé** : remplace le code de la fonction **ical-export** par la nouvelle version de `supabase/functions/ical-export/index.ts`, puis **Deploy**, pour que le réglage « Ce que voient les personnes qui ont le lien » s'applique.
+**V. iCal partagé** : remplace le code de la fonction **ical-export** par la nouvelle version de `supabase/functions/ical-export/index.ts`, puis **Deploy** : les événements marqués « Masquer du lien iCal partagé » disparaissent du lien (ou n'y apparaissent que comme « Occupé »).
 
 ## 5. Mettre le site en ligne sur GitHub Pages
 

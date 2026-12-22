@@ -248,8 +248,28 @@ function PayeeSheet({ payee, mine, onClose }) {
   );
 }
 
-/* ---------- Mes cartes bancaires : seulement les 4 derniers chiffres et l'expiration ---------- */
+/* ---------- Mes cartes bancaires : numéro et cryptogramme masqués, copiables d'un geste ---------- */
 const NETWORKS = [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['cb', 'CB'], ['amex', 'American Express']];
+const digits = (v) => String(v || '').replace(/\D/g, '');
+const groupCard = (n) => digits(n).replace(/(\d{4})(?=\d)/g, '$1 ');
+function luhn(n) {
+  const d = digits(n);
+  if (d.length < 12) return false;
+  let sum = 0;
+  for (let i = 0; i < d.length; i++) {
+    let x = Number(d[d.length - 1 - i]);
+    if (i % 2) { x *= 2; if (x > 9) x -= 9; }
+    sum += x;
+  }
+  return sum % 10 === 0;
+}
+function guessNetwork(n) {
+  const d = digits(n);
+  if (/^3[47]/.test(d)) return 'amex';
+  if (/^(5[1-5]|2[2-7])/.test(d)) return 'mastercard';
+  if (/^4/.test(d)) return 'visa';
+  return null;
+}
 function expiryState(exp) {
   if (!/^\d{2}\/\d{2}$/.test(exp || '')) return null;
   const [m, y] = exp.split('/').map(Number);
@@ -262,22 +282,44 @@ function expiryState(exp) {
 
 function Cards({ ok, accounts, sheet, setSheet }) {
   const cards = useStore((s) => s.bank_cards).slice().sort((a, b) => a.position - b.position);
+  const [shown, setShown] = useState(null);   // carte dont le numéro est affiché en clair
   if (!ok) return <p className="banner">Pour enregistrer tes cartes, lance la migration <b>033_mes_rib_cartes.sql</b> dans Supabase (étape U du README).</p>;
   return (
     <>
-      <p className="muted small" style={{ margin: 0 }}>Pour savoir quelle carte est laquelle et quand elle expire. Par sécurité, Ratio ne garde que les 4 derniers chiffres : jamais le numéro complet ni le cryptogramme.</p>
+      <p className="muted small" style={{ margin: 0 }}>Touche le numéro ou le cryptogramme pour le copier. Ils restent masqués à l’écran : l’œil les affiche un instant.</p>
       <div className="bc-list">
         {cards.map((c) => {
           const acc = accounts.find((a) => a.id === c.account_id);
           const ex = expiryState(c.expiry);
+          const open = shown === c.id;
+          const last4 = c.number ? digits(c.number).slice(-4) : c.last4;
           return (
-            <button key={c.id} className="bc-card" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 55%, #000))`, color: inkFor(c.color) }} onClick={() => setSheet({ card: c })} aria-label={`Modifier la carte ${c.label}`}>
-              <span className="between" style={{ width: '100%' }}><b>{c.label}</b><span className="bc-net">{NETWORKS.find(([id]) => id === c.network)?.[1] || ''}</span></span>
+            <article key={c.id} className="bc-card" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 55%, #000))`, color: inkFor(c.color) }}>
+              <span className="between" style={{ width: '100%' }}>
+                <b>{c.label}</b>
+                <span className="row" style={{ gap: 4 }}>
+                  <span className="bc-net">{NETWORKS.find(([id]) => id === c.network)?.[1] || ''}</span>
+                  {(c.number || c.cvv) && (
+                    <button className="bc-icon" aria-label={open ? 'Masquer le numéro' : 'Afficher le numéro'} aria-pressed={open}
+                      onClick={() => { setShown(open ? null : c.id); if (!open) setTimeout(() => setShown((x) => (x === c.id ? null : x)), 20000); }}>
+                      <Icon name={open ? 'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.4M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1' : 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'} size={18} />
+                    </button>
+                  )}
+                  <button className="bc-icon" aria-label={`Modifier la carte ${c.label}`} onClick={() => setSheet({ card: c })}><Icon name="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" size={18} /></button>
+                </span>
+              </span>
               <span className="bc-chip" aria-hidden="true" />
-              <span className="bc-num py-mono">•••• •••• •••• {c.last4 || '····'}</span>
+              {c.number
+                ? <button className="bc-num py-mono" onClick={() => copy(digits(c.number), 'Numéro de carte')} aria-label={`Copier le numéro de la carte ${c.label}`}>
+                    {open ? groupCard(c.number) : `•••• •••• •••• ${last4}`}<Icon name={COPY} size={15} />
+                  </button>
+                : <span className="bc-num py-mono">•••• •••• •••• {last4 || '····'}</span>}
               <span className="between" style={{ width: '100%', alignItems: 'flex-end' }}>
                 <span className="bc-small">{c.holder || ''}{c.bank ? <><br />{c.bank}</> : null}</span>
-                <span className="bc-small" style={{ textAlign: 'right' }}>{c.expiry ? <>Exp. <b>{c.expiry}</b></> : null}</span>
+                <span className="row" style={{ gap: 6 }}>
+                  {c.expiry && <button className="bc-pill" onClick={() => copy(c.expiry, 'Date d’expiration')} aria-label={`Copier l’expiration ${c.expiry}`}>Exp. <b>{c.expiry}</b></button>}
+                  {c.cvv && <button className="bc-pill py-mono" onClick={() => copy(c.cvv, 'Cryptogramme')} aria-label={`Copier le cryptogramme de la carte ${c.label}`}>CVV <b>{open ? c.cvv : '•••'}</b></button>}
+                </span>
               </span>
               {(acc || ex) && (
                 <span className="bc-foot">
@@ -285,7 +327,7 @@ function Cards({ ok, accounts, sheet, setSheet }) {
                   {ex && <span className={'bc-badge ' + ex.tone}>{ex.text}</span>}
                 </span>
               )}
-            </button>
+            </article>
           );
         })}
       </div>
@@ -293,7 +335,7 @@ function Cards({ ok, accounts, sheet, setSheet }) {
         <button className="empty list-empty" onClick={() => setSheet({ card: {} })}>
           <Icon name="plus" size={22} />
           <b>Aucune carte pour l’instant</b>
-          <span className="muted small">Ajoute tes cartes : nom, réseau, 4 derniers chiffres, expiration.</span>
+          <span className="muted small">Ajoute tes cartes : nom, numéro, expiration, cryptogramme.</span>
         </button>
       )}
       {sheet?.card && <CardSheet card={sheet.card.id ? sheet.card : null} accounts={accounts} count={cards.length} onClose={() => setSheet(null)} />}
@@ -303,20 +345,31 @@ function Cards({ ok, accounts, sheet, setSheet }) {
 
 function CardSheet({ card, accounts, count, onClose }) {
   const isNew = !card;
-  const [f, setF] = useState(() => card ? { ...card } : { label: '', bank: '', network: 'visa', last4: '', expiry: '', holder: '', color: '#702F3B', account_id: accounts[0]?.id || null });
+  const [f, setF] = useState(() => card
+    ? { ...card, number: groupCard(card.number), cvv: card.cvv || '' }
+    : { label: '', bank: '', network: 'visa', number: '', cvv: '', expiry: '', holder: '', color: '#702F3B', account_id: accounts[0]?.id || null });
+  const [peek, setPeek] = useState(isNew);
   const set = (p) => setF((x) => ({ ...x, ...p }));
+  function onNumber(v) {
+    const d = digits(v).slice(0, 19);
+    const net = guessNetwork(d);
+    set({ number: groupCard(d), ...(net ? { network: net } : {}) });
+  }
   function onExpiry(v) {
     let d = v.replace(/\D/g, '').slice(0, 4);
     if (d.length >= 3) d = d.slice(0, 2) + '/' + d.slice(2);
     set({ expiry: d });
   }
+  const num = digits(f.number);
+  const numBad = num.length >= 12 && !luhn(num);
   function save(e) {
     e?.preventDefault();
     if (!f.label.trim()) { toast('Donne un nom à la carte.'); return; }
-    if (f.last4 && !/^\d{4}$/.test(f.last4)) { toast('Indique les 4 derniers chiffres.'); return; }
+    if (num && (num.length < 12 || num.length > 19)) { toast('Le numéro de carte doit compter de 12 à 19 chiffres.'); return; }
+    if (f.cvv && !/^\d{3,4}$/.test(f.cvv)) { toast('Le cryptogramme compte 3 ou 4 chiffres.'); return; }
     if (f.expiry && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(f.expiry)) { toast('Expiration au format MM/AA.'); return; }
     haptic('success');
-    const row = { label: f.label.trim(), bank: f.bank?.trim() || null, network: f.network || null, last4: f.last4 || null, expiry: f.expiry || null, holder: f.holder?.trim() || null, color: f.color, account_id: f.account_id || null };
+    const row = { label: f.label.trim(), bank: f.bank?.trim() || null, network: f.network || null, number: num || null, last4: num ? num.slice(-4) : (card?.last4 || null), cvv: f.cvv || null, expiry: f.expiry || null, holder: f.holder?.trim() || null, color: f.color, account_id: f.account_id || null };
     if (isNew) insert('bank_cards', { ...row, position: count });
     else update('bank_cards', card.id, row);
     onClose();
@@ -328,7 +381,7 @@ function CardSheet({ card, accounts, count, onClose }) {
   }
   return (
     <Sheet title={isNew ? 'Nouvelle carte' : 'Modifier la carte'} onClose={onClose}>
-      <form className="stack" style={{ gap: 12 }} onSubmit={save}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={save} autoComplete="off">
         <div className="between">
           <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
           <b>{isNew ? 'Nouvelle carte' : 'Modifier'}</b>
@@ -336,15 +389,19 @@ function CardSheet({ card, accounts, count, onClose }) {
         </div>
         <label className="field"><span className="field-label">Nom de la carte</span>
           <input className="input" value={f.label} onChange={(e) => set({ label: e.target.value })} placeholder="Carte perso, carte du compte joint…" autoFocus={isNew} /></label>
+        <label className="field"><span className="field-label between">Numéro de carte
+          <button type="button" className="link small" onClick={() => setPeek((x) => !x)}>{peek ? 'Masquer' : 'Afficher'}</button></span>
+          <input className={'input py-mono' + (peek ? '' : ' masked-input')} value={f.number} onChange={(e) => onNumber(e.target.value)} placeholder="1234 5678 9012 3456" inputMode="numeric" autoComplete="off" name="ratio-card-number" /></label>
+        {numBad && <p className="muted small" style={{ margin: '-6px 0 0', color: '#F5CF8B' }}>Ce numéro semble incorrect : vérifie-le chiffre par chiffre.</p>}
+        <div className="row" style={{ gap: 10 }}>
+          <label className="field grow"><span className="field-label">Expiration</span>
+            <input className="input py-mono" value={f.expiry || ''} onChange={(e) => onExpiry(e.target.value)} placeholder="MM/AA" inputMode="numeric" autoComplete="off" /></label>
+          <label className="field grow"><span className="field-label">Cryptogramme</span>
+            <input className={'input py-mono' + (peek ? '' : ' masked-input')} value={f.cvv || ''} onChange={(e) => set({ cvv: digits(e.target.value).slice(0, 4) })} placeholder="123" inputMode="numeric" autoComplete="off" name="ratio-card-cvv" /></label>
+        </div>
         <span className="field-label">Réseau</span>
         <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
           {NETWORKS.map(([id, label]) => <button key={id} type="button" aria-pressed={f.network === id} onClick={() => set({ network: id })}>{label}</button>)}
-        </div>
-        <div className="row" style={{ gap: 10 }}>
-          <label className="field grow"><span className="field-label">4 derniers chiffres</span>
-            <input className="input py-mono" value={f.last4 || ''} onChange={(e) => set({ last4: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder="1234" inputMode="numeric" autoComplete="off" /></label>
-          <label className="field grow"><span className="field-label">Expiration</span>
-            <input className="input py-mono" value={f.expiry || ''} onChange={(e) => onExpiry(e.target.value)} placeholder="MM/AA" inputMode="numeric" autoComplete="off" /></label>
         </div>
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow"><span className="field-label">Titulaire</span><input className="input" value={f.holder || ''} onChange={(e) => set({ holder: e.target.value })} placeholder="Nom sur la carte" /></label>
@@ -359,7 +416,7 @@ function CardSheet({ card, accounts, count, onClose }) {
           </label>
         )}
         <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
-        <p className="muted small" style={{ margin: 0 }}>Ne saisis jamais ici le numéro complet ni le cryptogramme : Ratio ne les demande pas et ne les garde pas.</p>
+        <p className="muted small" style={{ margin: 0 }}>Visibles par toi seul, derrière ta connexion à deux facteurs. Ils ne sont jamais envoyés ailleurs.</p>
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la carte</button>}
       </form>
     </Sheet>

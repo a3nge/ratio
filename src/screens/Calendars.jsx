@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { useStore, insert, update, remove, toast, callFunction, loadAll, setPrefs } from '../lib/store.js';
-import { usePrefs } from '../lib/prefs.js';
+import { useStore, insert, update, remove, toast, callFunction, loadAll } from '../lib/store.js';
 import { isDemo, SUPABASE_URL } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { BackButton, Swatches, Icon } from '../components/ui.jsx';
@@ -39,8 +38,7 @@ export default function Calendars() {
   const editing = calendars.find((c) => c.id === colorOf);
 
   const own = events.filter((e) => !e.calendar_id).length;
-  const prefs = usePrefs();
-  const share = prefs.icalShare || 'tout';
+  const hiddenCount = events.filter((e) => !e.calendar_id && e.ical_hidden).length;
   const feed = profile?.ical_token && SUPABASE_URL
     ? `${SUPABASE_URL}/functions/v1/ical-export?token=${profile.ical_token}`
     : null;
@@ -93,20 +91,11 @@ export default function Calendars() {
           </div>
           <button className="link" style={{ minHeight: 44, padding: '0 8px', fontWeight: 600 }} onClick={copyFeed}>Copier le lien</button>
         </div>
-        <div className="card stack" style={{ gap: 8 }}>
-          <span className="field-label">Ce que voient les personnes qui ont le lien</span>
-          <div className="segmented light" role="radiogroup" aria-label="Ce que montre le lien iCal">
-            {[['tout', 'Tout'], ['occupe', 'Occupé seulement'], ['rien', 'Rien']].map(([id, label]) => (
-              <button key={id} role="radio" aria-checked={share === id} onClick={() => setPrefs({ icalShare: id })}>{label}</button>
-            ))}
-          </div>
-          <span className="muted small">
-            {share === 'tout' ? 'Titres, lieux, notes et trajets de tes événements.'
-              : share === 'occupe' ? 'Seulement les créneaux, nommés « Occupé » : ni titre, ni lieu, ni notes. Pratique si tu as partagé le lien.'
-                : 'Le calendrier partagé apparaît vide. Tes événements restent dans Ratio.'}
-            {' '}Vaut pour tous ceux qui ont le lien, toi compris : les calendriers abonnés se mettent à jour en général dans l’heure.
-          </span>
-        </div>
+        <p className="muted small" style={{ margin: 0 }}>
+          {hiddenCount
+            ? `${hiddenCount} événement${hiddenCount > 1 ? 's' : ''} masqué${hiddenCount > 1 ? 's' : ''} du lien partagé. `
+            : ''}Pour cacher un événement aux personnes qui ont ton lien, ouvre-le et active « Masquer du lien iCal partagé » : il peut disparaître du lien, ou n’y apparaître que comme « Occupé ».
+        </p>
       </section>
 
       <section className="stack" style={{ gap: 8 }}>

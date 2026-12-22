@@ -47,12 +47,9 @@ Deno.serve(async (req) => {
   if (!token) return new Response('Lien incomplet', { status: 400 });
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, adminKey());
-  const { data: profile } = await admin.from('profiles').select('id,prefs').eq('ical_token', token).maybeSingle();
+  const { data: profile } = await admin.from('profiles').select('id').eq('ical_token', token).maybeSingle();
   if (!profile) return new Response('Calendrier introuvable', { status: 404 });
 
-  // Ce que montre le lien partagé : tout, « Occupé » seulement, ou rien (réglage Calendriers)
-  const share = (profile as any).prefs?.icalShare || 'tout';
-  const masked = share === 'occupe';
   const [{ data: events }, { data: cats }] = await Promise.all([
     admin.from('events').select('*').eq('user_id', profile.id).is('calendar_id', null),
     admin.from('categories').select('id,name').eq('user_id', profile.id),
@@ -63,7 +60,9 @@ Deno.serve(async (req) => {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ratio//Agenda//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:Ratio', 'X-WR-TIMEZONE:Europe/Paris', 'REFRESH-INTERVAL;VALUE=DURATION:PT30M', 'X-PUBLISHED-TTL:PT30M',
   ];
-  for (const e of share === 'rien' ? [] : events ?? []) {
+  // Événements masqués du lien partagé (033) : « masque » est retiré, « occupe » ne montre que le créneau
+  for (const e of (events ?? []).filter((x: any) => x.ical_hidden !== 'masque')) {
+    const masked = e.ical_hidden === 'occupe';
     lines.push('BEGIN:VEVENT', `UID:${e.id}@ratio`, `DTSTAMP:${utc(e.updated_at || e.created_at)}`);
     if (e.all_day) {
       lines.push(`DTSTART;VALUE=DATE:${dateOnly(e.start_date)}`, `DTEND;VALUE=DATE:${dateOnly(nextDay(e.end_date))}`);

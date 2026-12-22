@@ -39,6 +39,7 @@ function initialForm(ev, query, categories) {
       notes: ev.notes || '',
       legs: legsOf(ev).map(legToForm),
       recurrence: ev.recurrence || null,
+      ical_hidden: ev.ical_hidden || null,
     };
   }
   const day = query.jour || ymd(new Date());
@@ -121,6 +122,7 @@ export default function EventEditor({ id, query }) {
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const tripEvent = isTripEvent(ev || {});
   const recOk = useStore((s) => s.recurrenceAvailable);
+  const hideOk = useStore((s) => s.icalHiddenAvailable);
   const readOnly = !!ev?.calendar_id || tripEvent;
   const cal = ev?.calendar_id ? calendars.find((c) => c.id === ev.calendar_id) : null;
 
@@ -155,6 +157,11 @@ export default function EventEditor({ id, query }) {
       location: f.place?.label || null,
       notes: f.notes.trim() || null,
     };
+    // Masqué du lien iCal partagé (033_mes_rib_cartes.sql) : envoyé seulement si utile
+    if (f.ical_hidden || ev?.ical_hidden) {
+      if (!hideOk) { toast('Pour masquer un événement du lien partagé, lance la migration 033_mes_rib_cartes.sql dans Supabase.'); return; }
+      row.ical_hidden = f.ical_hidden || null;
+    }
     // Répétition (026_recurrences_icones.sql) : envoyée seulement si utile
     if (f.recurrence || ev?.recurrence) {
       if (!recOk) { toast('Pour répéter un événement, lance la migration 026_recurrences_icones.sql dans Supabase.'); return; }
@@ -301,6 +308,19 @@ export default function EventEditor({ id, query }) {
             </select>
           </label>
           <Toggle label="Compte à rebours sur l’accueil" checked={f.countdown} onChange={(v) => set({ countdown: v })} />
+          <Toggle label="Masquer du lien iCal partagé" checked={!!f.ical_hidden} onChange={(v) => set({ ical_hidden: v ? 'masque' : null })} />
+          {f.ical_hidden && (
+            <div className="stack" style={{ gap: 6, padding: '4px 0 12px' }}>
+              <div className="segmented light" role="radiogroup" aria-label="Dans le lien partagé">
+                {[['masque', 'Absent'], ['occupe', 'Juste « Occupé »']].map(([id, l]) => (
+                  <button key={id} type="button" role="radio" aria-checked={f.ical_hidden === id} onClick={() => set({ ical_hidden: id })}>{l}</button>
+                ))}
+              </div>
+              <span className="muted small">{f.ical_hidden === 'masque'
+                ? 'Les personnes qui ont ton lien ne voient pas cet événement. Il reste dans ton agenda Ratio.'
+                : 'Elles voient le créneau, nommé « Occupé », sans titre, lieu ni notes.'}</span>
+            </div>
+          )}
         </div>
 
         <LegsEditor legs={f.legs} onChange={(legs) => set({ legs })} />

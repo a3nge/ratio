@@ -1779,3 +1779,8 @@ a.tl-place:active { opacity: .6; }
 .bc-badge { padding: 3px 8px; border-radius: 9px; font-weight: 700; background: rgba(0,0,0,.35); color: #fff; }
 .bc-badge.warn { background: #F5CF8B; color: #1A1214; }
 .bc-badge.ko { background: #F4A28C; color: #1A1214; }
+.bc-icon { display: grid; place-items: center; width: 34px; height: 34px; border: none; border-radius: 50%; background: rgba(0,0,0,.18); color: inherit; }
+.bc-num { display: inline-flex; align-items: center; gap: 8px; border: none; background: none; color: inherit; padding: 2px 0; text-align: left; }
+.bc-num svg { opacity: .7; }
+.bc-pill { border: none; border-radius: 10px; padding: 6px 9px; background: rgba(0,0,0,.22); color: inherit; font-size: 12px; }
+.masked-input { -webkit-text-security: disc; }
