@@ -239,7 +239,8 @@ Deno.serve(async (req) => {
       const done = (tasks ?? []).filter((t: any) => t.done).length;
       // Frise verticale : toutes les activités placées de la journée, avec l'heure actuelle
       const all = placed.map((t: any) => ({ title: t.title, color: t.color, s: t.s, e: t.e, start: t.start, end: hm(t.e), done: !!t.done }));
-      return json({ type, title: 'Journée', current, next, all, now: n, done, total: (tasks ?? []).length, path: '#/journee' });
+      const loose = (tasks ?? []).filter((t: any) => !t.start).length;
+      return json({ type, title: 'Journée', current, next, all, now: n, date: today, loose, done, total: (tasks ?? []).length, path: '#/journee' });
     }
 
     if (type === 'calendrier') {

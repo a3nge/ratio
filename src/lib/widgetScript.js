@@ -124,6 +124,12 @@ if (data.error) {
     if (family !== "small") { row.addSpacer(); txt(row, "dans " + dur(it.inMin), 10, C.muted); }
     w.addSpacer(4);
   }
+} else if ((type === "frise" || type === "journee-verticale") && !Array.isArray(data.all)) {
+  w.backgroundColor = col(C.bg);
+  txt(w, "Ratio", 12, C.pink, true);
+  w.addSpacer(6);
+  const t = txt(w, "La fonction « widget » de Supabase n’est pas à jour : redéploie-la avec le nouveau code (étape P du README).", 13, C.text);
+  t.lineLimit = 6;
 } else if (type === "frise" || type === "journee-verticale") {
   // Journée verticale : la frise des heures, chaque activité à sa place, la ligne rose de maintenant
   w.setPadding(0, 0, 0, 0);
@@ -192,7 +198,10 @@ if (data.error) {
   if (!all.length || !hits(from)) {
     ctx.setFont(Font.systemFont(13));
     ctx.setTextColor(col(C.muted));
-    ctx.drawTextInRect(all.length ? "Plus rien aujourd’hui" : "Rien de prévu aujourd’hui", new Rect(left + 8, (top + bottom) / 2 - 8, W, 18));
+    const jour = data.date ? new Date(data.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "aujourd’hui";
+    const lines = all.length ? ["Plus rien aujourd’hui"] : ["Aucune activité avec un horaire", "le " + jour];
+    if (!all.length && data.loose) lines.push(data.loose + " dans le méli-mélo, sans horaire");
+    ctx.drawTextInRect(lines.join("\\n"), new Rect(left + 8, (top + bottom) / 2 - 22, W - left - pad - 8, 60));
   }
   w.backgroundImage = ctx.getImage();
 } else if (type === "semaine") {
