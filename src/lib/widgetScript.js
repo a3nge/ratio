@@ -9,11 +9,25 @@ const API = ${JSON.stringify(api)};
 const APP = ${JSON.stringify(app)};
 
 const C = { bg: "#141213", card: "#1F1B1C", text: "#F3EEE8", muted: "#A89F98", pink: "#FCCCDC", wine: "#702F3B", linen: "#E4DDD3", green: "#8DB051", ink: "#1A1214" };
-const param = (args.widgetParameter || "agenda").trim();
+// Lancé depuis l'app Scriptable (▶) : on choisit quel widget prévisualiser, et à quelle taille
+let preview = null;
+if (!config.runsInWidget && !args.widgetParameter) {
+  const a = new Alert();
+  a.title = "Aperçu du widget Ratio";
+  const kinds = ["frise", "semaine", "journee", "agenda", "rebours", "courses"];
+  kinds.forEach((k) => a.addAction(k));
+  const k = Math.max(0, await a.presentSheet());
+  const b = new Alert();
+  b.title = "Taille";
+  ["small", "medium", "large"].forEach((f) => b.addAction({ small: "Petit carré", medium: "Rectangle", large: "Grand carré" }[f]));
+  const f = await b.presentSheet();
+  preview = { param: kinds[k], family: ["small", "medium", "large"][Math.max(0, f)] };
+}
+const param = ((preview && preview.param) || args.widgetParameter || "agenda").trim();
 const cut = param.indexOf(":");
 const type = (cut < 0 ? param : param.slice(0, cut)).trim().toLowerCase();
 const nom = cut < 0 ? "" : param.slice(cut + 1).trim();
-const family = config.widgetFamily || "medium";
+const family = (preview && preview.family) || config.widgetFamily || "medium";
 const maxRows = family === "large" ? 10 : family === "small" ? 3 : 4;
 
 const col = (h) => new Color(h);
