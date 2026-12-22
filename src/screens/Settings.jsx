@@ -138,6 +138,8 @@ function Widgets() {
     { p: 'courses', l: 'Liste de courses' },
     { p: 'journee', l: 'Journée : tâche en cours et suivantes' },
     { p: 'frise', l: 'Journée verticale : la frise des heures (widget grand ou petit)' },
+    { p: 'frise:haut', l: 'Colonne verticale, moitié haute : un petit widget, avec « frise:bas » juste en dessous' },
+    { p: 'frise:bas', l: 'Colonne verticale, moitié basse : la suite de « frise:haut »' },
     ...calendars.filter((c) => c.widget && c.name).map((c) => ({ p: `calendrier:${c.name}`, l: `Calendrier « ${c.name} »` })),
     ...lists.filter((l) => l.kind !== 'courses').slice(0, 4).map((l) => ({ p: `liste:${l.name}`, l: `Liste « ${l.name} »` })),
   ];

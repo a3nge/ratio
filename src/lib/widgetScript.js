@@ -3,6 +3,7 @@ export function buildWidgetScript(api, app) {
   return `// Ratio — widget pour Scriptable
 // Paramètre du widget (appui long sur le widget > Modifier le widget > Parameter) :
 //   agenda  ·  semaine (agenda en colonnes, widget moyen ou grand)  ·  journee  ·  frise (journée verticale, widget grand ou petit)
+//   frise:haut + frise:bas (deux petits widgets l'un sous l'autre : une colonne verticale de 8 h)
 //   rebours  ·  courses  ·  liste:Nom  ·  calendrier:Nom
 // Ce script contient ton lien secret de widget : ne le partage pas.
 const API = ${JSON.stringify(api)};
@@ -14,7 +15,7 @@ let preview = null;
 if (!config.runsInWidget && !args.widgetParameter) {
   const a = new Alert();
   a.title = "Aperçu du widget Ratio";
-  const kinds = ["frise", "semaine", "journee", "agenda", "rebours", "courses"];
+  const kinds = ["frise", "frise:haut", "frise:bas", "semaine", "journee", "agenda", "rebours", "courses"];
   kinds.forEach((k) => a.addAction(k));
   const k = Math.max(0, await a.presentSheet());
   const b = new Alert();
@@ -153,14 +154,13 @@ if (data.error) {
   w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
   const Wc = (family === "small" ? 158 : 338) - 24;
   const Hc = (family === "large" ? 354 : 158) - 22 - 24;
+  // « frise:haut » et « frise:bas » : deux petits widgets l'un sous l'autre forment une colonne verticale
+  // de 8 heures (iOS ne propose pas de widget plus haut que large sur iPhone)
+  const part = ["haut", "bas"].includes(nom.toLowerCase()) ? nom.toLowerCase() : null;
   const head = w.addStack();
   head.centerAlignContent();
-  txt(head, "Journée", 13, C.text, true);
-  head.addSpacer();
-  txt(head, data.done + "/" + data.total, 12, C.pink, true);
-  w.addSpacer(6);
   const all = (data.all || []).slice().sort((a, b) => a.s - b.s);
-  const span = (family === "large" ? 8 : 4) * 60;
+  const span = (part || family === "large" ? 8 : 4) * 60;
   const hits = (f) => all.some((t) => t.e > f && t.s < f + span);
   let from = Math.max(0, Math.floor(data.now / 60) * 60 - 60);
   if (!hits(from)) {
@@ -168,15 +168,27 @@ if (data.error) {
     if (next) from = Math.max(0, Math.floor((next.s - 30) / 60) * 60);
   }
   if (from + span > 24 * 60) from = 24 * 60 - span;
-  const to = from + span;
-  const px = Hc / span;
+  let to = from + span;
+  if (part) { if (part === "bas") from += span / 2; to = from + span / 2; }
+  const hh = (m) => String(Math.floor(m / 60) % 24).padStart(2, "0") + "h";
+  if (part === "bas") {
+    txt(head, hh(from) + " – " + hh(to), 12, C.muted, true);
+    head.addSpacer();
+    txt(head, "suite", 11, C.muted);
+  } else {
+    txt(head, "Journée", 13, C.text, true);
+    head.addSpacer();
+    txt(head, data.done + "/" + data.total, 12, C.pink, true);
+  }
+  w.addSpacer(6);
+  const px = Hc / (to - from);
   const labW = family === "small" ? 24 : 30;
   const inWin = all.filter((t) => t.e > from && t.s < to).map((t) => ({ ...t, a: Math.max(t.s, from), b: Math.min(t.e, to) }));
   if (!inWin.length) {
     // Rien à montrer : un message clair plutôt qu'une frise vide
     const jour = data.date ? new Date(data.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "aujourd’hui";
     w.addSpacer();
-    const m = txt(w, all.length ? "Plus rien aujourd’hui" : "Aucune activité avec un horaire le " + jour, 14, C.muted, true);
+    const m = txt(w, part && all.length ? "Rien sur ces heures-là" : all.length ? "Plus rien aujourd’hui" : "Aucune activité avec un horaire le " + jour, 14, C.muted, true);
     m.lineLimit = 3;
     if (!all.length && data.loose) { w.addSpacer(4); txt(w, data.loose + " dans le méli-mélo, sans horaire", 12, C.muted); }
     w.addSpacer();
