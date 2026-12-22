@@ -201,9 +201,9 @@ export function demoData() {
   house_tasks.find((t) => t.id === id('ht5')).next_assignee = M1;
   const hp = (k, o) => ({ id: id('hp' + k), household_id: H, brand: null, props: [], icon: null, color: '#8BC2EC', created_at: now, ...o });
   const house_products = [
-    hp(1, { brand: 'Briochin', name: 'Savon noir', props: ['Écologique', 'Bien rincer'], icon: 'ph:drop-fill', color: '#402F24' }),
-    hp(2, { brand: 'La Croix', name: 'Javel', props: ['Toxique', 'Porter des gants', 'Ne pas mélanger avec un autre produit'], icon: 'ph:warning-fill', color: '#89A6C2' }),
-    hp(3, { brand: 'Harpic', name: 'Anticalcaire', props: ['Irritant', 'Aérer la pièce'], icon: 'ph:sparkle-fill', color: '#A3C784' }),
+    hp(1, { brand: 'Briochin', name: 'Savon noir', scent: 'Huile de lin', props: ['Écologique', 'Bien rincer'], icon: 'ph:drop-fill', color: '#402F24' }),
+    hp(2, { brand: 'La Croix', name: 'Javel', scent: 'Chlore', props: ['Toxique', 'Porter des gants', 'Ne pas mélanger avec un autre produit'], icon: 'ph:warning-fill', color: '#89A6C2' }),
+    hp(3, { brand: 'Harpic', name: 'Anticalcaire', scent: 'Citron', props: ['Irritant', 'Aérer la pièce'], icon: 'ph:sparkle-fill', color: '#A3C784' }),
   ];
   house_tasks.forEach((t) => { t.products = []; });
   house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];

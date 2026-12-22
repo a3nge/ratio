@@ -9,7 +9,7 @@ import { paint } from '../lib/day.js';
 import { ymd, parseYmd, addDays, mondayOf, JOURS_COURT, MOIS_COURT, cap, longDay } from '../lib/dates.js';
 import {
   UNITS, todayIso, daysBetween, shiftIso, windowOf, stateOf, lateDays, assigneeOf, nextTurnOf, nextDue,
-  occurrencesBetween, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel, WHOLE_HOUSE, PRODUCT_PROPS,
+  occurrencesBetween, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel, WHOLE_HOUSE, PRODUCT_PROPS, SCENTS,
 } from '../lib/menage.js';
 import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
@@ -43,6 +43,7 @@ function useHouse() {
   const allSwaps = useStore((s) => s.house_swaps);
   const allProducts = useStore((s) => s.house_products);
   const productsOk = useStore((s) => s.productsAvailable);
+  const scentOk = useStore((s) => s.scentAvailable);
   return useMemo(() => {
     const house = households.find((h) => h.id === prefs.menageHouse) || households[0] || null;
     const hid = house?.id;
@@ -55,8 +56,8 @@ function useHouse() {
     const mine = members.find((m) => m.user_id === me) || null;
     const C = myColors(prefs);
     const memberOf = (id) => members.find((m) => m.id === id) || null;
-    return { house, households, members, rooms, tasks, done, swaps, products, productsOk, mine, me, C, memberOf, prefs };
-  }, [prefs, me, households, allMembers, allRooms, allTasks, allDone, allSwaps, allProducts, productsOk]);
+    return { house, households, members, rooms, tasks, done, swaps, products, productsOk, scentOk, mine, me, C, memberOf, prefs };
+  }, [prefs, me, households, allMembers, allRooms, allTasks, allDone, allSwaps, allProducts, productsOk, scentOk]);
 }
 
 /* ---------- Petits éléments ---------- */
@@ -776,7 +777,7 @@ function ProductChips({ H, ids }) {
   return (
     <span className="mn-prod-chips">
       {list.map((p) => (
-        <span key={p.id} className="mn-prod-chip"><span className="mn-dot" style={{ background: paint(H.C.product(p), 'grain') }}><DayIcon icon={p.icon} color={inkFor(H.C.product(p))} size={11} fallback={p.name} /></span>{p.name}</span>
+        <span key={p.id} className="mn-prod-chip" title={p.scent ? `Odeur : ${p.scent}` : undefined}><span className="mn-dot" style={{ background: paint(H.C.product(p), 'grain') }}><DayIcon icon={p.icon} color={inkFor(H.C.product(p))} size={11} fallback={p.name} /></span>{p.name}</span>
       ))}
     </span>
   );
@@ -784,7 +785,7 @@ function ProductChips({ H, ids }) {
 
 function ProductSheet({ H, product, onClose, onCreated }) {
   const isNew = !product;
-  const [f, setF] = useState(() => product ? { ...product, color: H.C.product(product), props: product.props || [] } : { brand: '', name: '', props: [], icon: null, color: '#8BC2EC' });
+  const [f, setF] = useState(() => product ? { ...product, color: H.C.product(product), props: product.props || [] } : { brand: '', name: '', scent: '', props: [], icon: null, color: '#8BC2EC' });
   const [tasks, setTasks] = useState(() => new Set(product ? H.tasks.filter((t) => (t.products || []).includes(product.id)).map((t) => t.id) : []));
   const [prop, setProp] = useState('');
   const [picker, setPicker] = useState(false);
@@ -795,6 +796,7 @@ function ProductSheet({ H, product, onClose, onCreated }) {
     if (!f.name.trim()) { toast('Donne un nom au produit.'); return; }
     haptic('success');
     const row = { brand: f.brand?.trim() || null, name: f.name.trim(), props: f.props, icon: f.icon };
+    if (H.scentOk) row.scent = f.scent?.trim() || null;
     let id = product?.id;
     if (isNew) { const p = await insert('house_products', { ...row, color: f.color, household_id: H.house.id }); id = p.id; onCreated?.(p); }
     else {
@@ -832,6 +834,15 @@ function ProductSheet({ H, product, onClose, onCreated }) {
           </div>
         </div>
         <label className="field"><span className="field-label">Nom</span><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Savon noir, Javel…" autoFocus={isNew} style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 18 }} /></label>
+        {H.scentOk && (
+          <div className="stack" style={{ gap: 8 }}>
+            <label className="field"><span className="field-label">Odeur</span>
+              <input className="input" value={f.scent || ''} onChange={(e) => set({ scent: e.target.value })} placeholder="Citron, lavande, sans parfum…" /></label>
+            <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+              {SCENTS.map((x) => <button key={x} type="button" aria-pressed={(f.scent || '').toLowerCase() === x.toLowerCase()} onClick={() => set({ scent: (f.scent || '').toLowerCase() === x.toLowerCase() ? '' : x })}>{x}</button>)}
+            </div>
+          </div>
+        )}
         <span className="field-label">Propriétés importantes</span>
         <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
           {[...new Set([...PRODUCT_PROPS, ...f.props])].map((x) => {
@@ -882,6 +893,7 @@ export function MenageProducts() {
             <span className="mn-pill sm" style={{ background: paint(c, 'grain') }}><DayIcon icon={p.icon} color={inkFor(c)} size={18} fallback={p.name} /></span>
             <span className="grow" style={{ minWidth: 0 }}>
               <b className="mn-title">{p.name}{p.brand && <span className="muted" style={{ fontWeight: 500 }}> · {p.brand}</span>}</b>
+              {p.scent && <span className="mn-ln"><Icon name="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" size={14} stroke={2} />Odeur : {p.scent}</span>}
               {(p.props || []).length > 0 && <span className="mn-props">{p.props.map((x) => <span key={x}>{x}</span>)}</span>}
               <span className="mn-ln">{used.length ? 'Pour : ' + used.map((t) => t.title).join(', ') : 'Relié à aucune tâche'}</span>
             </span>

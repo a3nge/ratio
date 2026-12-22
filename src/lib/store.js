@@ -285,7 +285,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true });
     remapNuancier();
     return;
   }
@@ -319,6 +319,8 @@ export async function loadAll() {
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;
     patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;
     // Activité reliée à un repas ou un soin, Journée partagée (028_journee_liens_partage.sql)
+    // Odeur des produits d'entretien (031_produits_odeur.sql)
+    patch.scentAvailable = !(await supabase.from('house_products').select('scent').limit(1)).error;
     patch.dayLinksAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('meal_id,routine_id,shared_with').limit(1)).error;
     const members = await fetchMembers();
     patch.list_members = members || [];

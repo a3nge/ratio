@@ -176,6 +176,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **R. Produits d'entretien** : colle `supabase/migrations/030_menage_produits.sql` dans **SQL Editor → New query** puis **Run** (après l'étape Q).
 
+**S. Odeur des produits** : colle `supabase/migrations/031_produits_odeur.sql` dans **SQL Editor → New query** puis **Run** (après l'étape R).
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

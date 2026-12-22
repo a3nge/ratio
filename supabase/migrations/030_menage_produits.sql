@@ -6,7 +6,8 @@ create table if not exists public.house_products (
   household_id uuid not null references public.households on delete cascade,
   brand text,
   name text not null,
-  props jsonb not null default '[]',      -- propriétés importantes : ["Porter des gants", "Ne pas mélanger avec la javel"]
+  props jsonb not null default '[]',
+  scent text,                             -- odeur : citron, lavande, sans parfum…      -- propriétés importantes : ["Porter des gants", "Ne pas mélanger avec la javel"]
   icon text,
   color text not null default '#8BC2EC',
   created_at timestamptz not null default now()

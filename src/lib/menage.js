@@ -5,6 +5,7 @@ export const DEFAULT_SWAP_COLOR = '#A6C888';
 export const DEFAULT_LATE_COLOR = '#F4A28C';
 /** « Toute la maison » : les tâches sans pièce */
 export const WHOLE_HOUSE = { id: 'maison', name: 'Toute la maison', icon: 'ph:house-fill', color: '#E4DDD3' };
+export const SCENTS = ['Sans parfum', 'Citron', 'Lavande', 'Eucalyptus', 'Pin', 'Menthe', 'Fleurs blanches', 'Savon de Marseille', 'Agrumes', 'Vinaigre'];
 export const PRODUCT_PROPS = ['Toxique', 'Irritant', 'Inflammable', 'Porter des gants', 'Aérer la pièce', 'Ne pas mélanger avec un autre produit', 'Bien rincer', 'Écologique', 'Surfaces délicates', 'Hors de portée des enfants'];
 export const UNITS = [
   { id: 'jours', one: 'jour', many: 'jours' },
