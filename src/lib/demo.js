@@ -208,5 +208,8 @@ export function demoData() {
   house_tasks.forEach((t) => { t.products = []; });
   house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];
   house_tasks.find((t) => t.id === id('ht11')).products = [id('hp1')];
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
+    { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
+    { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
+  ], profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
 }

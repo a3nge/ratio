@@ -1,0 +1,233 @@
+// Ratio — Bénéficiaires : les RIB à portée de main, pour les virements quand la banque ne garde pas les bénéficiaires.
+import { useMemo, useState } from 'react';
+import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import { haptic } from '../lib/haptics.js';
+import { inkFor } from '../lib/colors.js';
+import { Icon, BackButton } from '../components/ui.jsx';
+import Sheet from '../components/Sheet.jsx';
+import ColorField from '../components/ColorField.jsx';
+import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { paint } from '../lib/day.js';
+
+const COPY = 'M9 9h10v12H9zM5 15V3h10';
+const SHARE = 'M12 3v12M7 8l5-5 5 5M5 13v7h14v-7';
+const EYE = 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z';
+const EYE_OFF = 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.6M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 4.4-1.1';
+const STAR = 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1-4.4-4.3 6.1-.9z';
+
+/** Banques françaises les plus courantes, d'après le code banque de l'IBAN */
+const FR_BANKS = {
+  30004: 'BNP Paribas', 30003: 'Société Générale', 30002: 'LCL', 20041: 'La Banque Postale', 30066: 'CIC',
+  10278: 'Crédit Mutuel', 30056: 'HSBC', 40618: 'BoursoBank', 16958: 'Qonto', 28233: 'Revolut', 10107: 'BRED', 30076: 'Crédit du Nord',
+};
+export const cleanIban = (s) => (s || '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+export const formatIban = (s) => cleanIban(s).replace(/(.{4})/g, '$1 ').trim();
+/** Contrôle de l'IBAN (clé ISO 13616, modulo 97) */
+export function ibanValid(s) {
+  const v = cleanIban(s);
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v)) return false;
+  const moved = v.slice(4) + v.slice(0, 4);
+  let rest = 0;
+  for (const ch of moved) {
+    const n = /[A-Z]/.test(ch) ? String(ch.charCodeAt(0) - 55) : ch;
+    for (const d of n) rest = (rest * 10 + Number(d)) % 97;
+  }
+  return rest === 1;
+}
+const guessBank = (iban) => { const v = cleanIban(iban); return v.startsWith('FR') && v.length >= 9 ? FR_BANKS[v.slice(4, 9)] || null : null; };
+const euros = (n) => Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+
+async function copy(text, what, payee) {
+  try {
+    await navigator.clipboard.writeText(text);
+    haptic('success');
+    toast(`${what} copié.`);
+    if (payee) update('payees', payee.id, { used_at: new Date().toISOString() });
+  } catch { toast('Copie impossible : touche longuement le texte pour le sélectionner.'); }
+}
+const ribText = (p) => [p.name, `IBAN : ${formatIban(p.iban)}`, p.bic && `BIC : ${p.bic}`, p.bank && `Banque : ${p.bank}`, p.reference && `Référence : ${p.reference}`].filter(Boolean).join('\n');
+async function share(p) {
+  if (navigator.share) {
+    try { await navigator.share({ title: `RIB de ${p.name}`, text: ribText(p) }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  copy(ribText(p), 'RIB', p);
+}
+
+function Avatar({ p, size = 44 }) {
+  return (
+    <span className="py-avatar" style={{ width: size, height: size, background: paint(p.color, 'grain') }}>
+      <DayIcon icon={p.icon} color={inkFor(p.color)} size={size * 0.48} fallback={p.name} />
+    </span>
+  );
+}
+
+export default function Payees() {
+  const payees = useStore((s) => s.payees);
+  const ok = useStore((s) => s.payeesAvailable);
+  const [q, setQ] = useState('');
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('ratio-rib-masques') === '1'; } catch { return false; } });
+  const [sheet, setSheet] = useState(null);
+  const toggleHidden = () => { const v = !hidden; setHidden(v); try { localStorage.setItem('ratio-rib-masques', v ? '1' : '0'); } catch { /* rien */ } };
+  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const list = useMemo(() => payees
+    .filter((p) => !q.trim() || [p.name, p.label, p.bank, p.reference].some((x) => norm(x).includes(norm(q.trim()))))
+    .sort((a, b) => (b.favorite - a.favorite) || (b.used_at || '').localeCompare(a.used_at || '') || a.name.localeCompare(b.name)), [payees, q]);
+
+  return (
+    <main className="screen payees" style={{ gap: 14 }}>
+      <header className="between">
+        <div className="row" style={{ gap: 8 }}><BackButton to="/comptes" /><h1 style={{ fontSize: 30 }}>Bénéficiaires</h1></div>
+        <div className="row" style={{ gap: 8 }}>
+          {payees.length > 0 && <button className="icon-btn" aria-label={hidden ? 'Afficher les IBAN' : 'Masquer les IBAN'} aria-pressed={hidden} onClick={toggleHidden}><Icon name={hidden ? EYE_OFF : EYE} size={20} /></button>}
+          {ok && <button className="icon-btn primary" aria-label="Nouveau bénéficiaire" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.2} /></button>}
+        </div>
+      </header>
+      {!ok && <p className="banner">Pour enregistrer des bénéficiaires, lance la migration <b>032_beneficiaires.sql</b> dans Supabase (étape T du README).</p>}
+      {ok && <p className="muted small" style={{ margin: 0 }}>Les RIB des personnes et organismes à qui tu fais des virements, prêts à copier quand ta banque ne garde pas les bénéficiaires. Ils ne sont visibles que par toi.</p>}
+      {payees.length > 4 && <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un nom, une banque, un usage…" aria-label="Chercher un bénéficiaire" />}
+
+      <div className="py-list">
+        {list.map((p) => (
+          <article key={p.id} className="py-card">
+            <div className="py-head">
+              <Avatar p={p} />
+              <button className="py-name" onClick={() => setSheet({ payee: p })} aria-label={`Modifier ${p.name}`}>
+                <b>{p.name}{p.favorite && <Icon name={STAR} size={14} stroke={2} />}</b>
+                <span className="muted small">{[p.label, p.bank].filter(Boolean).join(' · ') || 'Bénéficiaire'}</span>
+              </button>
+              {p.amount != null && p.amount !== '' && <span className="py-amount">{euros(p.amount)}</span>}
+            </div>
+            <button className={'py-iban' + (hidden ? ' masked' : '')} onClick={() => copy(cleanIban(p.iban), 'IBAN', p)} aria-label={`Copier l’IBAN de ${p.name}`}>
+              <span className="py-label">IBAN</span>
+              <span className="py-code">{hidden ? `${cleanIban(p.iban).slice(0, 4)} •••• •••• •••• ${cleanIban(p.iban).slice(-4)}` : formatIban(p.iban)}</span>
+              <Icon name={COPY} size={18} />
+            </button>
+            <div className="py-row">
+              {p.bic && (
+                <button className="py-chip" onClick={() => copy(p.bic, 'BIC', p)} aria-label={`Copier le BIC de ${p.name}`}>
+                  <span className="py-label">BIC</span><span className="py-mono">{p.bic}</span><Icon name={COPY} size={14} />
+                </button>
+              )}
+              {p.reference && (
+                <button className="py-chip" onClick={() => copy(p.reference, 'Référence', p)} aria-label={`Copier la référence ${p.reference}`}>
+                  <span className="py-label">Réf.</span><span>{p.reference}</span><Icon name={COPY} size={14} />
+                </button>
+              )}
+              <span className="grow" />
+              <button className="icon-btn sm ghost" aria-label={`Afficher l’IBAN de ${p.name} en grand`} onClick={() => setSheet({ big: p })}><Icon name="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" size={18} /></button>
+              <button className="icon-btn sm ghost" aria-label={`Partager le RIB de ${p.name}`} onClick={() => share(p)}><Icon name={SHARE} size={18} /></button>
+            </div>
+          </article>
+        ))}
+      </div>
+      {ok && !payees.length && (
+        <button className="empty list-empty" onClick={() => setSheet({})}>
+          <Icon name="plus" size={22} />
+          <b>Aucun bénéficiaire pour l’instant</b>
+          <span className="muted small">Ajoute un RIB : nom, IBAN, BIC. Tu pourras ensuite le copier en un geste.</span>
+        </button>
+      )}
+      {ok && payees.length > 0 && !list.length && <p className="empty">Personne ne correspond.</p>}
+
+      {sheet && !sheet.big && <PayeeSheet payee={sheet.payee} onClose={() => setSheet(null)} />}
+      {sheet?.big && <BigIban p={sheet.big} onClose={() => setSheet(null)} />}
+    </main>
+  );
+}
+
+/** L'IBAN en grand, par blocs de 4, pour le recopier sur un autre appareil */
+function BigIban({ p, onClose }) {
+  const groups = formatIban(p.iban).split(' ');
+  return (
+    <Sheet title={`RIB de ${p.name}`} onClose={onClose}>
+      <div className="stack" style={{ gap: 16 }}>
+        <div className="between"><span style={{ width: 60 }} /><b>{p.name}</b><button className="link" onClick={onClose}>OK</button></div>
+        <div className="py-big" aria-label={`IBAN ${formatIban(p.iban)}`}>
+          {groups.map((g, i) => <span key={i}><small>{i + 1}</small>{g}</span>)}
+        </div>
+        {p.bic && <div className="between"><span className="muted">BIC</span><b className="py-mono" style={{ fontSize: 22 }}>{p.bic}</b></div>}
+        {p.bank && <div className="between"><span className="muted">Banque</span><b>{p.bank}</b></div>}
+        {p.reference && <div className="between"><span className="muted">Référence</span><b>{p.reference}</b></div>}
+        <button className="btn primary block" onClick={() => copy(cleanIban(p.iban), 'IBAN', p)}><Icon name={COPY} size={18} />Copier l’IBAN</button>
+      </div>
+    </Sheet>
+  );
+}
+
+function PayeeSheet({ payee, onClose }) {
+  const isNew = !payee;
+  const [f, setF] = useState(() => payee ? { ...payee, iban: formatIban(payee.iban), amount: payee.amount ?? '' }
+    : { name: '', iban: '', bic: '', bank: '', label: '', reference: '', amount: '', color: '#E4DDD3', icon: null, favorite: false });
+  const [picker, setPicker] = useState(false);
+  const set = (p) => setF((x) => ({ ...x, ...p }));
+  const iban = cleanIban(f.iban);
+  const valid = ibanValid(iban);
+  const guess = guessBank(iban);
+  function onIban(v) {
+    const patch = { iban: formatIban(v) };
+    const g = guessBank(v);
+    if (g && (!f.bank || Object.values(FR_BANKS).includes(f.bank))) patch.bank = g;
+    set(patch);
+  }
+  function save(e) {
+    e?.preventDefault();
+    if (!f.name.trim()) { toast('Indique le nom du titulaire.'); return; }
+    if (!iban) { toast('Indique l’IBAN.'); return; }
+    if (!valid && !window.confirm('Cet IBAN ne passe pas le contrôle de validité : une erreur de frappe ? Enregistrer quand même ?')) return;
+    haptic('success');
+    const row = {
+      name: f.name.trim(), iban, bic: cleanIban(f.bic) || null, bank: f.bank?.trim() || null, label: f.label?.trim() || null,
+      reference: f.reference?.trim() || null, amount: f.amount === '' || f.amount == null ? null : Number(String(f.amount).replace(',', '.')) || null,
+      color: f.color, icon: f.icon, favorite: !!f.favorite,
+    };
+    if (isNew) insert('payees', row);
+    else update('payees', payee.id, row);
+    onClose();
+  }
+  function del() {
+    if (!window.confirm(`Supprimer le RIB de ${payee.name} ?`)) return;
+    remove('payees', payee.id);
+    onClose();
+  }
+  return (
+    <Sheet title={isNew ? 'Nouveau bénéficiaire' : 'Modifier le bénéficiaire'} onClose={onClose}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={save}>
+        <div className="between">
+          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>{isNew ? 'Nouveau bénéficiaire' : 'Modifier'}</b>
+          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        </div>
+        <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
+          <button type="button" className="py-avatar" style={{ width: 56, height: 56, border: 'none', background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
+            <DayIcon icon={f.icon} color={inkFor(f.color)} size={26} fallback={f.name || 'B'} />
+          </button>
+          <label className="field grow"><span className="field-label">Titulaire du compte</span>
+            <input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nom, entreprise, organisme…" autoFocus={isNew} autoComplete="off" /></label>
+        </div>
+        <label className="field"><span className="field-label">IBAN</span>
+          <input className="input py-mono" value={f.iban} onChange={(e) => onIban(e.target.value)} placeholder="FR76 3000 6000 0112 3456 7890 189" inputMode="text" autoCapitalize="characters" autoComplete="off" spellCheck={false} style={{ fontSize: 17, letterSpacing: '.02em' }} />
+          {iban.length > 4 && <span className={'small ' + (valid ? 'py-ok' : 'py-ko')}>{valid ? '✓ IBAN valide' : 'IBAN incomplet ou erroné : vérifie chaque chiffre'}{guess && valid ? ` · ${guess}` : ''}</span>}
+        </label>
+        <div className="row" style={{ gap: 10 }}>
+          <label className="field grow"><span className="field-label">BIC</span>
+            <input className="input py-mono" value={f.bic || ''} onChange={(e) => set({ bic: e.target.value.toUpperCase() })} placeholder="AGRIFRPP" autoCapitalize="characters" autoComplete="off" spellCheck={false} /></label>
+          <label className="field grow"><span className="field-label">Banque</span>
+            <input className="input" value={f.bank || ''} onChange={(e) => set({ bank: e.target.value })} placeholder="Nom de la banque" /></label>
+        </div>
+        <label className="field"><span className="field-label">À quoi il sert</span>
+          <input className="input" value={f.label || ''} onChange={(e) => set({ label: e.target.value })} placeholder="Loyer, remboursement, nounou…" /></label>
+        <div className="row" style={{ gap: 10 }}>
+          <label className="field grow"><span className="field-label">Référence à indiquer</span>
+            <input className="input" value={f.reference || ''} onChange={(e) => set({ reference: e.target.value })} placeholder="Libellé du virement" /></label>
+          <label className="field" style={{ width: 120 }}><span className="field-label">Montant habituel</span>
+            <input className="input" value={f.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="0,00 €" inputMode="decimal" /></label>
+        </div>
+        <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
+        <label className="form-row card"><span>Favori, en tête de liste</span>
+          <input type="checkbox" checked={!!f.favorite} onChange={(e) => set({ favorite: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--pink)' }} /></label>
+        {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer le bénéficiaire</button>}
+      </form>
+      {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
+    </Sheet>
+  );
+}

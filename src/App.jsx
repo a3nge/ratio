@@ -35,6 +35,7 @@ const RoutineEditor = lazy(() => import('./screens/RoutineEditor.jsx'));
 const Day = lazy(() => import('./screens/Day.jsx'));
 const DaySettings = lazy(() => import('./screens/DaySettings.jsx'));
 const Menage = lazy(() => import('./screens/Menage.jsx'));
+const Payees = lazy(() => import('./screens/Payees.jsx'));
 const MenageRoom = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageRoom })));
 const MenageHouse = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageHouse })));
 const MenageColors = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageColors })));
@@ -80,6 +81,7 @@ export default function App() {
       case 'reglages': content = <Settings key={parts[1] || ''} sub={parts[1] || ''} />; tabs = false; break;
       case 'menus': content = <Menus />; break;
       case 'comptes': content = <Suspense fallback={<Loading />}><Bank query={query} /></Suspense>; break;
+      case 'beneficiaires': content = <Suspense fallback={<Loading />}><Payees /></Suspense>; tabs = false; break;
       case 'compte': content = <Suspense fallback={<Loading />}><BankAccount key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
       case 'operation': content = <Suspense fallback={<Loading />}><Transaction key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
       case 'routines': content = <Suspense fallback={<Loading />}><Routines key={query.onglet || ''} query={query} /></Suspense>; break;

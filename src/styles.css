@@ -1743,3 +1743,28 @@ a.tl-place:active { opacity: .6; }
   .mn-ring:hover { border-color: var(--pink); }
   button, a, [role="tab"], label:has(input) { cursor: pointer; }
 }
+
+/* ---------- Bénéficiaires ---------- */
+.py-list { display: grid; gap: 10px; }
+@media (min-width: 900px) { .py-list { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); } }
+.py-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: var(--surface); }
+.py-head { display: flex; align-items: center; gap: 12px; }
+.py-avatar { flex-shrink: 0; display: grid; place-items: center; border-radius: 16px; }
+.py-name { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: none; background: none; color: var(--text); padding: 0; text-align: left; font: inherit; }
+.py-name b { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; }
+.py-name b svg { color: var(--pink); }
+.py-amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+.py-mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.py-iban { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: none; border-radius: 16px; background: var(--surface-2); color: var(--text); text-align: left; }
+.py-iban .py-code { flex: 1; min-width: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 15.5px; font-weight: 600; letter-spacing: .03em; word-spacing: .15em; overflow-wrap: anywhere; }
+.py-iban svg { flex-shrink: 0; color: var(--muted); }
+.py-label { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.py-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.py-chip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px; border: none; border-radius: 17px; background: var(--surface-2); color: var(--text); font-size: 13.5px; font-weight: 600; max-width: 100%; }
+.py-chip span:not(.py-label) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.py-chip svg { color: var(--muted); flex-shrink: 0; }
+.py-big { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.py-big span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; background: var(--surface-2); font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 24px; font-weight: 700; letter-spacing: .06em; }
+.py-big small { font-family: Inter, system-ui, sans-serif; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.py-ok { color: #A3C784; }
+.py-ko { color: #F4A28C; }
