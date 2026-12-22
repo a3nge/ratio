@@ -131,79 +131,115 @@ if (data.error) {
   const t = txt(w, "La fonction « widget » de Supabase n’est pas à jour : redéploie-la avec le nouveau code (étape P du README).", 13, C.text);
   t.lineLimit = 6;
 } else if (type === "frise" || type === "journee-verticale") {
-  // Journée verticale : la frise des heures, chaque activité à sa place, la ligne rose de maintenant
-  w.setPadding(0, 0, 0, 0);
+  // Journée verticale : la frise des heures, chaque activité à sa place, un trait rose pour maintenant.
+  // Construite avec du texte et des blocs (pas une image de fond) : elle reste visible quand l'écran
+  // d'accueil est en mode teinté ou transparent, où iOS retire les fonds des widgets.
+  w.backgroundColor = col(C.bg);
+  w.setPadding(12, 12, 10, 12);
   w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
-  const W = family === "small" ? 158 : 338, H = family === "large" ? 354 : 158;
-  const ctx = new DrawContext();
-  ctx.size = new Size(W, H);
-  ctx.opaque = true;
-  ctx.respectScreenScale = true;
-  ctx.setFillColor(col(C.bg));
-  ctx.fillRect(new Rect(0, 0, W, H));
-  const pad = 12, top = 34, bottom = H - 10, left = family === "small" ? 30 : 36;
-  ctx.setFont(Font.semiboldSystemFont(13));
-  ctx.setTextColor(col(C.text));
-  ctx.drawTextInRect("Journée", new Rect(pad, 10, 120, 18));
-  ctx.setFont(Font.semiboldSystemFont(12));
-  ctx.setTextColor(col(C.pink));
-  ctx.setTextAlignedRight();
-  ctx.drawTextInRect(data.done + "/" + data.total, new Rect(W - pad - 60, 11, 60, 16));
-  ctx.setTextAlignedLeft();
+  const Wc = (family === "small" ? 158 : 338) - 24;
+  const Hc = (family === "large" ? 354 : 158) - 22 - 24;
+  const head = w.addStack();
+  head.centerAlignContent();
+  txt(head, "Journée", 13, C.text, true);
+  head.addSpacer();
+  txt(head, data.done + "/" + data.total, 12, C.pink, true);
+  w.addSpacer(6);
+  const all = (data.all || []).slice().sort((a, b) => a.s - b.s);
   const span = (family === "large" ? 8 : 4) * 60;
-  const all = data.all || [];
-  // Fenêtre affichée : autour de maintenant ; s'il n'y a rien dedans (la nuit, par exemple),
-  // on avance jusqu'à la prochaine activité, sinon on montre le début de la journée
   const hits = (f) => all.some((t) => t.e > f && t.s < f + span);
   let from = Math.max(0, Math.floor(data.now / 60) * 60 - 60);
   if (!hits(from)) {
-    const next = all.filter((t) => t.e > data.now).sort((a, b) => a.s - b.s)[0] || all.slice().sort((a, b) => a.s - b.s)[0];
+    const next = all.find((t) => t.e > data.now) || all[0];
     if (next) from = Math.max(0, Math.floor((next.s - 30) / 60) * 60);
   }
   if (from + span > 24 * 60) from = 24 * 60 - span;
   const to = from + span;
-  const y = (m) => top + ((m - from) / span) * (bottom - top);
-  ctx.setFont(Font.mediumSystemFont(9));
-  for (let h = from; h <= to; h += 60) {
-    ctx.setFillColor(col("#2A2526"));
-    ctx.fillRect(new Rect(left, y(h), W - left - pad, 0.6));
-    ctx.setTextColor(col(C.muted));
-    if (h < to) ctx.drawTextInRect(String(Math.floor(h / 60) % 24).padStart(2, "0") + "h", new Rect(pad - 2, y(h) - 5, left - pad, 12));
+  const px = Hc / span;
+  const labW = family === "small" ? 24 : 30;
+  const inWin = all.filter((t) => t.e > from && t.s < to).map((t) => ({ ...t, a: Math.max(t.s, from), b: Math.min(t.e, to) }));
+  if (!inWin.length) {
+    // Rien à montrer : un message clair plutôt qu'une frise vide
+    const jour = data.date ? new Date(data.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "aujourd’hui";
+    w.addSpacer();
+    const m = txt(w, all.length ? "Plus rien aujourd’hui" : "Aucune activité avec un horaire le " + jour, 14, C.muted, true);
+    m.lineLimit = 3;
+    if (!all.length && data.loose) { w.addSpacer(4); txt(w, data.loose + " dans le méli-mélo, sans horaire", 12, C.muted); }
+    w.addSpacer();
+  } else {
+  const body = w.addStack();
+  body.size = new Size(Wc, Hc);
+  // Colonne des heures
+  const hours = body.addStack();
+  hours.layoutVertically();
+  hours.size = new Size(labW, Hc);
+  for (let h = from; h < to; h += 60) {
+    const cell = hours.addStack();
+    cell.size = new Size(labW, 60 * px);
+    cell.layoutVertically();
+    const cur = data.now >= h && data.now < h + 60;
+    txt(cell, String(Math.floor(h / 60) % 24).padStart(2, "0") + "h", 9, cur ? C.pink : C.muted, true);
+    cell.addSpacer();
   }
-  for (const t of all) {
-    if (t.e <= from || t.s >= to) continue;
-    const y0 = y(Math.max(t.s, from)) + 1, y1 = y(Math.min(t.e, to)) - 1;
-    const hgt = Math.max(6, y1 - y0);
-    const p = new Path();
-    p.addRoundedRect(new Rect(left + 4, y0, W - left - pad - 4, hgt), 6, 6);
-    ctx.addPath(p);
-    ctx.setFillColor(new Color(t.color, t.done ? 0.35 : 1));
-    ctx.fillPath();
+  // Colonne des activités : regroupées quand elles se chevauchent (côte à côte)
+  const lane = body.addStack();
+  lane.layoutVertically();
+  lane.size = new Size(Wc - labW, Hc);
+  const groups = [];
+  for (const t of inWin) {
+    const g = groups[groups.length - 1];
+    if (g && t.a < g.b) { g.items.push(t); g.b = Math.max(g.b, t.b); } else groups.push({ a: t.a, b: t.b, items: [t] });
+  }
+  const nowLine = (stack, width) => { const l = stack.addStack(); l.size = new Size(width, 2); l.cornerRadius = 1; l.backgroundColor = col(C.pink); };
+  const gap = (m0, m1) => {
+    // Espace vide entre deux activités, avec le trait de maintenant s'il tombe dedans
+    if (m1 <= m0) return;
+    if (data.now > m0 && data.now < m1) {
+      lane.addSpacer(Math.max(0, (data.now - m0) * px - 1));
+      nowLine(lane, Wc - labW);
+      lane.addSpacer(Math.max(0, (m1 - data.now) * px - 1));
+    } else lane.addSpacer((m1 - m0) * px);
+  };
+  const block = (stack, t, width) => {
+    const hgt = Math.max(4, (t.b - t.a) * px - 2);
+    const box = stack.addStack();
+    box.size = new Size(width, hgt);
+    box.cornerRadius = Math.min(7, hgt / 2);
+    box.backgroundColor = new Color(t.color, t.done ? 0.35 : 1);
+    box.layoutVertically();
+    box.setPadding(hgt >= 22 ? 4 : 1, 7, 1, 4);
     const ink = t.done ? C.text : lum(t.color) > 0.22 ? C.ink : "#FFFFFF";
+    const live = !t.done && data.now >= t.s && data.now < t.e;
     if (hgt >= 13) {
-      ctx.setTextColor(col(ink));
-      ctx.setFont(Font.semiboldSystemFont(hgt >= 26 ? 12 : 10));
-      ctx.drawTextInRect(t.title, new Rect(left + 10, y0 + (hgt >= 26 ? 4 : 1), W - left - pad - 16, Math.min(hgt - 2, 16)));
-      if (hgt >= 30) {
-        ctx.setFont(Font.mediumSystemFont(9));
-        ctx.drawTextInRect(t.start + " – " + t.end, new Rect(left + 10, y0 + 18, W - left - pad - 16, 12));
+      const tt = txt(box, (live ? "● " : "") + t.title, hgt >= 24 ? 12 : 10, ink, true);
+      tt.lineLimit = hgt >= 40 ? 2 : 1;
+      if (hgt >= 30) txt(box, t.start + " – " + t.end, 9, ink);
+    }
+    box.addSpacer();
+    stack.addSpacer(2);
+  };
+  let cursor = from;
+  for (const g of groups) {
+    gap(cursor, g.a);
+    if (g.items.length === 1) block(lane, g.items[0], Wc - labW);
+    else {
+      const row = lane.addStack();
+      row.size = new Size(Wc - labW, (g.b - g.a) * px);
+      row.spacing = 3;
+      const cw = (Wc - labW - 3 * (g.items.length - 1)) / g.items.length;
+      for (const t of g.items) {
+        const c = row.addStack();
+        c.layoutVertically();
+        c.size = new Size(cw, (g.b - g.a) * px);
+        if (t.a > g.a) c.addSpacer((t.a - g.a) * px);
+        block(c, t, cw);
+        c.addSpacer();
       }
     }
+    cursor = g.b;
   }
-  if (data.now >= from && data.now <= to) {
-    ctx.setFillColor(col(C.pink));
-    ctx.fillRect(new Rect(left, y(data.now) - 1, W - left - pad, 2));
-    ctx.fillEllipse(new Rect(left - 4, y(data.now) - 4, 8, 8));
+  gap(cursor, to);
   }
-  if (!all.length || !hits(from)) {
-    ctx.setFont(Font.systemFont(13));
-    ctx.setTextColor(col(C.muted));
-    const jour = data.date ? new Date(data.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "aujourd’hui";
-    const lines = all.length ? ["Plus rien aujourd’hui"] : ["Aucune activité avec un horaire", "le " + jour];
-    if (!all.length && data.loose) lines.push(data.loose + " dans le méli-mélo, sans horaire");
-    ctx.drawTextInRect(lines.join("\\n"), new Rect(left + 8, (top + bottom) / 2 - 22, W - left - pad - 8, 60));
-  }
-  w.backgroundImage = ctx.getImage();
 } else if (type === "semaine") {
   // Agenda horizontal : une colonne par jour, comme les cases de l'agenda de Ratio
   w.backgroundColor = col(C.bg);
