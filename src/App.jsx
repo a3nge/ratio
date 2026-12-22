@@ -38,6 +38,7 @@ const Menage = lazy(() => import('./screens/Menage.jsx'));
 const MenageRoom = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageRoom })));
 const MenageHouse = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageHouse })));
 const MenageColors = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageColors })));
+const MenageProducts = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageProducts })));
 const Loading = () => <LoadScreen route={window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]} />;
 
 export default function App() {
@@ -91,7 +92,7 @@ export default function App() {
         tabs = parts[1] !== 'reglages';
         break;
       case 'menage':
-        content = <Suspense fallback={<Loading />}>{parts[1] === 'piece' ? <MenageRoom key={parts[2]} id={parts[2]} /> : parts[1] === 'foyer' ? <MenageHouse /> : parts[1] === 'couleurs' ? <MenageColors /> : <Menage key={query.vue || ''} query={query} />}</Suspense>;
+        content = <Suspense fallback={<Loading />}>{parts[1] === 'piece' ? <MenageRoom key={parts[2]} id={parts[2]} /> : parts[1] === 'foyer' ? <MenageHouse /> : parts[1] === 'couleurs' ? <MenageColors /> : parts[1] === 'produits' ? <MenageProducts /> : <Menage key={query.vue || ''} query={query} />}</Suspense>;
         tabs = !parts[1];
         break;
       case 'voyages': content = <Trips />; break;

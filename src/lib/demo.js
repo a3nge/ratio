@@ -185,7 +185,7 @@ export function demoData() {
     ht(4, { title: 'Arroser les plantes', room_id: id('hr6'), icon: 'ph:plant-fill', color: '#F5CF8B', duration: 5, due: d(0), after_days: 1, every: 4, unit: 'jours' }),
     ht(5, { title: 'Vaisselle', room_id: id('hr1'), icon: 'ph:fork-knife-fill', color: '#F0B921', duration: 15, due: d(1), every: 2, unit: 'jours', assignee: M2 }),
     ht(6, { title: 'Lessive', room_id: id('hr4'), icon: 'ph:t-shirt-fill', color: '#F1E6D4', duration: 20, due: d(2), before_days: 1, after_days: 1 }),
-    ht(7, { title: 'Passer l’aspirateur', room_id: id('hr2'), icon: 'ph:broom-fill', color: '#E16EA4', duration: 20, due: d(3), before_days: 1, after_days: 2, mode: 'libre' }),
+    ht(7, { title: 'Passer l’aspirateur', room_id: null, icon: 'ph:broom-fill', color: '#E16EA4', duration: 20, due: d(3), before_days: 1, after_days: 2, mode: 'libre' }),
     ht(8, { title: 'Vitres', room_id: id('hr2'), icon: 'ph:sparkle-fill', color: '#89A6C2', duration: 30, due: d(4), before_days: 3, after_days: 3, every: 1, unit: 'mois', assignee: M2 }),
     ht(9, { title: 'Changer les serviettes', room_id: id('hr3'), icon: 'ph:drop-fill', color: '#D2B899', duration: 10, due: d(4), before_days: 1, after_days: 1 }),
     ht(10, { title: 'Changer les draps', room_id: id('hr4'), icon: 'ph:bed-fill', color: '#D2B6F1', duration: 30, due: d(14), before_days: 2, after_days: 2, every: 2, assignee: M1 }),
@@ -199,5 +199,14 @@ export function demoData() {
     { id: id('hs1'), household_id: H, helper: M2, debtor: M1, minutes: 20, items: [{ task_id: id('ht5'), title: 'Vaisselle', due: d(1), minutes: 15 }], remaining: 5, done_id: null, created_at: at(-1, 20) },
   ];
   house_tasks.find((t) => t.id === id('ht5')).next_assignee = M1;
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
+  const hp = (k, o) => ({ id: id('hp' + k), household_id: H, brand: null, props: [], icon: null, color: '#8BC2EC', created_at: now, ...o });
+  const house_products = [
+    hp(1, { brand: 'Briochin', name: 'Savon noir', props: ['Écologique', 'Bien rincer'], icon: 'ph:drop-fill', color: '#402F24' }),
+    hp(2, { brand: 'La Croix', name: 'Javel', props: ['Toxique', 'Porter des gants', 'Ne pas mélanger avec un autre produit'], icon: 'ph:warning-fill', color: '#89A6C2' }),
+    hp(3, { brand: 'Harpic', name: 'Anticalcaire', props: ['Irritant', 'Aérer la pièce'], icon: 'ph:sparkle-fill', color: '#A3C784' }),
+  ];
+  house_tasks.forEach((t) => { t.products = []; });
+  house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];
+  house_tasks.find((t) => t.id === id('ht11')).products = [id('hp1')];
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
 }

@@ -9,7 +9,7 @@ import { paint } from '../lib/day.js';
 import { ymd, parseYmd, addDays, mondayOf, JOURS_COURT, MOIS_COURT, cap, longDay } from '../lib/dates.js';
 import {
   UNITS, todayIso, daysBetween, shiftIso, windowOf, stateOf, lateDays, assigneeOf, nextTurnOf, nextDue,
-  occurrencesBetween, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel,
+  occurrencesBetween, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel, WHOLE_HOUSE, PRODUCT_PROPS,
 } from '../lib/menage.js';
 import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
@@ -41,6 +41,8 @@ function useHouse() {
   const allTasks = useStore((s) => s.house_tasks);
   const allDone = useStore((s) => s.house_done);
   const allSwaps = useStore((s) => s.house_swaps);
+  const allProducts = useStore((s) => s.house_products);
+  const productsOk = useStore((s) => s.productsAvailable);
   return useMemo(() => {
     const house = households.find((h) => h.id === prefs.menageHouse) || households[0] || null;
     const hid = house?.id;
@@ -49,11 +51,12 @@ function useHouse() {
     const tasks = allTasks.filter((t) => t.household_id === hid);
     const done = allDone.filter((x) => x.household_id === hid);
     const swaps = allSwaps.filter((x) => x.household_id === hid);
+    const products = (allProducts || []).filter((x) => x.household_id === hid).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     const mine = members.find((m) => m.user_id === me) || null;
     const C = myColors(prefs);
     const memberOf = (id) => members.find((m) => m.id === id) || null;
-    return { house, households, members, rooms, tasks, done, swaps, mine, me, C, memberOf, prefs };
-  }, [prefs, me, households, allMembers, allRooms, allTasks, allDone, allSwaps]);
+    return { house, households, members, rooms, tasks, done, swaps, products, productsOk, mine, me, C, memberOf, prefs };
+  }, [prefs, me, households, allMembers, allRooms, allTasks, allDone, allSwaps, allProducts, productsOk]);
 }
 
 /* ---------- Petits éléments ---------- */
@@ -469,9 +472,36 @@ function Rooms({ H, onAdd }) {
             </a>
           );
         })}
+        {(() => {
+          // Toute la maison : les tâches sans pièce
+          const r = WHOLE_HOUSE;
+          const c = H.C.room(r);
+          const ink = inkFor(c);
+          const list = H.tasks.filter((t) => !t.room_id);
+          const f = list.length ? list.reduce((s, t) => s + roomFreshness('__', [{ ...t, room_id: '__' }], H.done, today), 0) / list.length : 1;
+          const late = list.some((t) => stateOf(t, today) === 'retard');
+          return (
+            <a className="mn-room" href={href('/menage/piece/maison')} style={{ background: paint(c, 'grain'), color: ink }}>
+              {late && <span className="mn-flag" style={{ color: H.C.late }}>En retard</span>}
+              <DayIcon icon={r.icon} color={ink} size={28} fallback={r.name} />
+              <span className="stack" style={{ gap: 8 }}>
+                <b>{r.name}</b>
+                <span className="mn-bar" style={{ background: ink === '#FFFFFF' ? 'rgba(255,255,255,.25)' : 'rgba(26,18,20,.18)' }}><i style={{ width: `${Math.round(f * 100)}%`, background: ink }} /></span>
+              </span>
+            </a>
+          );
+        })()}
       </div>
       <p className="muted small" style={{ margin: 0 }}>La barre se vide au fil des jours et se remplit quand les tâches de la pièce sont faites.</p>
       <button className="btn dashed block" onClick={onAdd}>+ Ajouter une pièce</button>
+      <a className="mn-products-link" href={href('/menage/produits')}>
+        <span className="row">
+          {H.products.slice(0, 4).map((p) => <span key={p.id} className="mn-pill sm" style={{ background: paint(H.C.product(p), 'grain'), marginRight: -8, boxShadow: '0 0 0 2px var(--surface)' }}><DayIcon icon={p.icon} color={inkFor(H.C.product(p))} size={16} fallback={p.name} /></span>)}
+          {!H.products.length && <span className="mn-pill sm" style={{ background: 'var(--surface-2)' }}><Icon name="M9 3h6v4l2 3v11H7V10l2-3z" size={18} /></span>}
+        </span>
+        <span className="grow" style={{ marginLeft: 14 }}><b>Produits d’entretien</b><span className="muted small" style={{ display: 'block' }}>{H.products.length ? `${H.products.length} produit${H.products.length > 1 ? 's' : ''}` : 'Ajoute tes produits et relie-les aux tâches'}</span></span>
+        <Icon name="right" size={18} />
+      </a>
     </>
   );
 }
@@ -519,13 +549,14 @@ function RoomSheet({ H, room, onClose }) {
 export function MenageRoom({ id }) {
   const H = useHouse();
   const [sheet, setSheet] = useState(null);
-  const r = H.rooms.find((x) => x.id === id);
+  const whole = id === 'maison';
+  const r = whole ? WHOLE_HOUSE : H.rooms.find((x) => x.id === id);
   if (!r) return <main className="screen"><BackButton to="/menage?vue=pieces" /><p className="empty">Pièce introuvable.</p></main>;
   const today = todayIso();
   const c = H.C.room(r);
   const ink = inkFor(c);
-  const f = roomFreshness(r.id, H.tasks, H.done, today);
-  const tasks = H.tasks.filter((t) => t.room_id === r.id).sort((a, b) => {
+  const f = whole ? roomFreshness('__', H.tasks.filter((t) => !t.room_id).map((t) => ({ ...t, room_id: '__' })), H.done, today) : roomFreshness(r.id, H.tasks, H.done, today);
+  const tasks = H.tasks.filter((t) => (whole ? !t.room_id : t.room_id === r.id)).sort((a, b) => {
     const la = stateOf(a, today) === 'retard' ? 0 : 1, lb = stateOf(b, today) === 'retard' ? 0 : 1;
     return la - lb || ((a.due || '9') < (b.due || '9') ? -1 : 1);
   });
@@ -534,7 +565,7 @@ export function MenageRoom({ id }) {
       <div className="mn-room-head" style={{ background: paint(c, 'grain'), color: ink }}>
         <div className="between">
           <button className="link" style={{ color: ink, fontWeight: 600, padding: '10px 0' }} onClick={() => back('/menage?vue=pieces')}>‹ Pièces</button>
-          <button className="icon-btn" style={{ background: 'rgba(26,18,20,.12)', color: ink }} aria-label="Modifier la pièce" onClick={() => setSheet({ type: 'room' })}><Icon name="M4 20h4L19 9l-4-4L4 16z" size={18} /></button>
+          <button className="icon-btn" style={{ background: 'rgba(26,18,20,.12)', color: ink }} aria-label={whole ? 'Couleur de Toute la maison' : 'Modifier la pièce'} onClick={() => setSheet({ type: whole ? 'wholeColor' : 'room' })}><Icon name="M4 20h4L19 9l-4-4L4 16z" size={18} /></button>
         </div>
         <div className="between" style={{ alignItems: 'flex-end' }}>
           <div><h1 style={{ fontSize: 30, color: ink }}>{r.name}</h1><span style={{ fontSize: 13.5, fontWeight: 600 }}>Propre à {Math.round(f * 100)} % · {tasks.length} tâche{tasks.length > 1 ? 's' : ''}</span></div>
@@ -557,16 +588,26 @@ export function MenageRoom({ id }) {
               <span className="grow" style={{ minWidth: 0 }}>
                 <b className="mn-title">{t.title}</b>
                 <span className="mn-ln" style={st === 'retard' ? { color: readableOnDark(H.C.late, '#1F1B1C'), fontWeight: 600 } : undefined}><Icon name="calendar" size={14} stroke={2.2} />{when}</span>
+                {(t.products || []).length > 0 && <ProductChips H={H} ids={t.products} />}
                 <span className="mn-ln"><Icon name={CHECK} size={14} stroke={2.2} />{last ? `Dernière fois : ${dayLong(ymd(new Date(last.done_at)), today).toLowerCase()}${last.member_id ? ', par ' + (last.member_id === H.mine?.id ? 'toi' : H.memberOf(last.member_id)?.name || '…') : ', à plusieurs'}` : 'Jamais faite pour l’instant'}</span>
               </span>
               <Bubble member={who} color={H.C.member(who)} />
             </button>
           );
         })}
-        <button className="btn dashed block" onClick={() => setSheet({ type: 'task', roomId: r.id })}>+ Ajouter une tâche dans cette pièce</button>
+        <button className="btn dashed block" onClick={() => setSheet({ type: 'task', roomId: whole ? null : r.id })}>+ Ajouter une tâche {whole ? 'pour toute la maison' : 'dans cette pièce'}</button>
       </div>
-      {sheet?.type === 'task' && <TaskSheet H={H} task={sheet.task} roomId={sheet.roomId || r.id} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'task' && <TaskSheet H={H} task={sheet.task} roomId={whole ? null : sheet.roomId || r.id} noRoom={whole} onClose={() => setSheet(null)} />}
       {sheet?.type === 'room' && <RoomSheet H={H} room={r} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'wholeColor' && (
+        <Sheet title="Toute la maison" onClose={() => setSheet(null)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="between"><span style={{ width: 60 }} /><b>Toute la maison</b><button className="link" onClick={() => setSheet(null)}>OK</button></div>
+            <p className="muted small" style={{ margin: 0 }}>Les tâches sans pièce se retrouvent ici. Cette couleur ne change que chez toi.</p>
+            <ColorField label="Couleur" value={H.C.room(WHOLE_HOUSE)} onChange={(c) => setColorPref('room', 'maison', c)} />
+          </div>
+        </Sheet>
+      )}
     </main>
   );
 }
@@ -582,13 +623,14 @@ function Stepper({ value, onChange, min = 0, max = 60, label, format }) {
   );
 }
 
-function TaskSheet({ H, task, roomId, onClose }) {
+function TaskSheet({ H, task, roomId, noRoom, onClose }) {
   const isNew = !task;
   const [f, setF] = useState(() => task ? { ...task, color: H.C.task(task) } : {
     title: '', icon: null, color: '#8BC2EC', duration: 15, due: todayIso(), before_days: 0, after_days: 1, every: 1, unit: 'semaines', from_done: true,
-    mode: 'membre', assignee: H.mine?.id || null, rotation: H.members.map((m) => m.id), room_id: roomId || H.rooms[0]?.id || null,
+    mode: 'membre', assignee: H.mine?.id || null, rotation: H.members.map((m) => m.id), room_id: noRoom ? null : roomId || H.rooms[0]?.id || null, products: [],
   });
   const [picker, setPicker] = useState(false);
+  const [prodNew, setProdNew] = useState(false);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const once = !f.every;
   const [a, b] = windowOf(f);
@@ -604,6 +646,7 @@ function TaskSheet({ H, task, roomId, onClose }) {
       from_done: !!f.from_done, mode: f.mode, assignee: f.mode === 'membre' ? f.assignee : null,
       rotation: f.mode === 'tour' ? (f.rotation?.length ? f.rotation : H.members.map((m) => m.id)) : [], room_id: f.room_id || null,
     };
+    if (H.productsOk) row.products = (f.products || []).filter((id) => H.products.some((p) => p.id === id));
     if (isNew) insert('house_tasks', { ...row, color: f.color, household_id: H.house.id, turn: 0, next_assignee: null, position: H.tasks.length });
     else {
       update('house_tasks', task.id, row);
@@ -689,17 +732,160 @@ function TaskSheet({ H, task, roomId, onClose }) {
           <div className="form-row"><span>Durée</span><Stepper label="durée" value={DURATIONS.indexOf(Number(f.duration)) >= 0 ? DURATIONS.indexOf(Number(f.duration)) : 2} max={DURATIONS.length - 1} onChange={(i) => set({ duration: DURATIONS[i] })} format={(i) => dur(DURATIONS[i])} /></div>
           <label className="form-row"><span>Pièce</span>
             <select value={f.room_id || ''} onChange={(e) => set({ room_id: e.target.value || null })} aria-label="Pièce">
-              <option value="">Aucune</option>
+              <option value="">Toute la maison</option>
               {H.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </label>
         </div>
+        {H.productsOk && (
+          <>
+            <span className="field-label">Produits</span>
+            <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+              {H.products.map((p) => {
+                const on = (f.products || []).includes(p.id);
+                return (
+                  <button key={p.id} type="button" aria-pressed={on} onClick={() => set({ products: on ? f.products.filter((x) => x !== p.id) : [...(f.products || []), p.id] })}>
+                    <span className="mn-dot" style={{ background: paint(H.C.product(p), 'grain') }}><DayIcon icon={p.icon} color={inkFor(H.C.product(p))} size={12} fallback={p.name} /></span>{p.name}
+                  </button>
+                );
+              })}
+              <button type="button" onClick={() => setProdNew(true)}><Icon name="plus" size={14} stroke={2.4} />Nouveau produit</button>
+            </div>
+          </>
+        )}
         <ColorField label={isNew ? 'Couleur' : 'Couleur (chez toi)'} value={f.color} onChange={(c) => set({ color: c })} />
         {!isNew && <span className="muted small">{everyLabel(f)}{f.due ? ` · prochaine fois ${dayLong(f.due).toLowerCase()}` : ''}</span>}
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la tâche</button>}
       </form>
       {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
+      {prodNew && <ProductSheet H={H} onClose={() => setProdNew(false)} onCreated={(p) => set({ products: [...(f.products || []), p.id] })} />}
     </Sheet>
+  );
+}
+
+/* ---------- Produits d'entretien ---------- */
+function ProductChips({ H, ids }) {
+  const list = ids.map((id) => H.products.find((p) => p.id === id)).filter(Boolean);
+  if (!list.length) return null;
+  return (
+    <span className="mn-prod-chips">
+      {list.map((p) => (
+        <span key={p.id} className="mn-prod-chip"><span className="mn-dot" style={{ background: paint(H.C.product(p), 'grain') }}><DayIcon icon={p.icon} color={inkFor(H.C.product(p))} size={11} fallback={p.name} /></span>{p.name}</span>
+      ))}
+    </span>
+  );
+}
+
+function ProductSheet({ H, product, onClose, onCreated }) {
+  const isNew = !product;
+  const [f, setF] = useState(() => product ? { ...product, color: H.C.product(product), props: product.props || [] } : { brand: '', name: '', props: [], icon: null, color: '#8BC2EC' });
+  const [tasks, setTasks] = useState(() => new Set(product ? H.tasks.filter((t) => (t.products || []).includes(product.id)).map((t) => t.id) : []));
+  const [prop, setProp] = useState('');
+  const [picker, setPicker] = useState(false);
+  const set = (p) => setF((x) => ({ ...x, ...p }));
+  const addProp = (v) => { const x = v.trim(); if (x && !f.props.includes(x)) set({ props: [...f.props, x] }); setProp(''); };
+  async function save(e) {
+    e?.preventDefault();
+    if (!f.name.trim()) { toast('Donne un nom au produit.'); return; }
+    haptic('success');
+    const row = { brand: f.brand?.trim() || null, name: f.name.trim(), props: f.props, icon: f.icon };
+    let id = product?.id;
+    if (isNew) { const p = await insert('house_products', { ...row, color: f.color, household_id: H.house.id }); id = p.id; onCreated?.(p); }
+    else {
+      update('house_products', id, row);
+      if (f.color !== H.C.product(product)) setColorPref('product', id, f.color);
+    }
+    // Tâches reliées
+    for (const t of H.tasks) {
+      const has = (t.products || []).includes(id);
+      if (tasks.has(t.id) && !has) update('house_tasks', t.id, { products: [...(t.products || []), id] });
+      if (!tasks.has(t.id) && has) update('house_tasks', t.id, { products: t.products.filter((x) => x !== id) });
+    }
+    onClose();
+  }
+  function del() {
+    if (!window.confirm(`Supprimer « ${product.name} » ?`)) return;
+    for (const t of H.tasks) if ((t.products || []).includes(product.id)) update('house_tasks', t.id, { products: t.products.filter((x) => x !== product.id) });
+    remove('house_products', product.id);
+    onClose();
+  }
+  return (
+    <Sheet title={isNew ? 'Nouveau produit' : 'Modifier le produit'} onClose={onClose}>
+      <form className="stack mn-editor" style={{ gap: 12 }} onSubmit={save}>
+        <div className="between">
+          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>{isNew ? 'Nouveau produit' : 'Modifier le produit'}</b>
+          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        </div>
+        <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
+          <button type="button" className="mn-pill big" style={{ background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
+            <DayIcon icon={f.icon} color={inkFor(f.color)} size={28} fallback={f.name || 'P'} />
+          </button>
+          <div className="stack grow" style={{ gap: 8 }}>
+            <label className="field"><span className="field-label">Marque</span><input className="input" value={f.brand || ''} onChange={(e) => set({ brand: e.target.value })} placeholder="Briochin, La Croix…" /></label>
+          </div>
+        </div>
+        <label className="field"><span className="field-label">Nom</span><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Savon noir, Javel…" autoFocus={isNew} style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 18 }} /></label>
+        <span className="field-label">Propriétés importantes</span>
+        <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+          {[...new Set([...PRODUCT_PROPS, ...f.props])].map((x) => {
+            const on = f.props.includes(x);
+            return <button key={x} type="button" aria-pressed={on} onClick={() => set({ props: on ? f.props.filter((y) => y !== x) : [...f.props, x] })}>{x}</button>;
+          })}
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <input className="input grow" value={prop} onChange={(e) => setProp(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addProp(prop); } }} placeholder="Autre propriété (dosage, surface…)" aria-label="Autre propriété" />
+          <button type="button" className="btn sm" onClick={() => addProp(prop)}>Ajouter</button>
+        </div>
+        <ColorField label={isNew ? 'Couleur' : 'Couleur (chez toi)'} value={f.color} onChange={(c) => set({ color: c })} />
+        {H.tasks.length > 0 && (
+          <>
+            <span className="field-label">Pour les tâches</span>
+            <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+              {H.tasks.slice().sort((a, b) => a.title.localeCompare(b.title)).map((t) => {
+                const on = tasks.has(t.id);
+                return <button key={t.id} type="button" aria-pressed={on} onClick={() => { const n = new Set(tasks); if (on) n.delete(t.id); else n.add(t.id); setTasks(n); }}>{t.title}</button>;
+              })}
+            </div>
+          </>
+        )}
+        {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer le produit</button>}
+      </form>
+      {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
+    </Sheet>
+  );
+}
+
+/** La liste des produits d'entretien du foyer */
+export function MenageProducts() {
+  const H = useHouse();
+  const [sheet, setSheet] = useState(null);
+  if (!H.house) return <Setup />;
+  return (
+    <main className="screen menage" style={{ gap: 12 }}>
+      <header className="between">
+        <div className="row" style={{ gap: 8 }}><BackButton to="/menage?vue=pieces" /><h1 style={{ fontSize: 26 }}>Produits d’entretien</h1></div>
+        {H.productsOk && <button className="icon-btn primary" aria-label="Nouveau produit" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.2} /></button>}
+      </header>
+      {!H.productsOk && <p className="banner">Pour ajouter des produits, lance la migration <b>030_menage_produits.sql</b> dans Supabase (étape R du README).</p>}
+      {H.products.map((p) => {
+        const c = H.C.product(p);
+        const used = H.tasks.filter((t) => (t.products || []).includes(p.id));
+        return (
+          <button key={p.id} className="mn-task-card" onClick={() => setSheet({ product: p })}>
+            <span className="mn-pill sm" style={{ background: paint(c, 'grain') }}><DayIcon icon={p.icon} color={inkFor(c)} size={18} fallback={p.name} /></span>
+            <span className="grow" style={{ minWidth: 0 }}>
+              <b className="mn-title">{p.name}{p.brand && <span className="muted" style={{ fontWeight: 500 }}> · {p.brand}</span>}</b>
+              {(p.props || []).length > 0 && <span className="mn-props">{p.props.map((x) => <span key={x}>{x}</span>)}</span>}
+              <span className="mn-ln">{used.length ? 'Pour : ' + used.map((t) => t.title).join(', ') : 'Relié à aucune tâche'}</span>
+            </span>
+            <Icon name="right" size={16} />
+          </button>
+        );
+      })}
+      {H.productsOk && !H.products.length && <p className="empty">Aucun produit pour l’instant. Touche + pour en ajouter.</p>}
+      {sheet && <ProductSheet H={H} product={sheet.product} onClose={() => setSheet(null)} />}
+    </main>
   );
 }
 
@@ -735,7 +921,9 @@ export function MenageColors() {
       <span className="caps">Personnes</span>
       <div className="card-rows">{H.members.map((m) => <Row key={m.id} kind="member" id={m.id} label={m.id === H.mine?.id ? 'Toi' : m.name} color={H.C.member(m)} round />)}</div>
       <span className="caps">Pièces</span>
-      <div className="card-rows">{H.rooms.map((r) => <Row key={r.id} kind="room" id={r.id} label={r.name} color={H.C.room(r)} />)}</div>
+      <div className="card-rows">{[...H.rooms, WHOLE_HOUSE].map((r) => <Row key={r.id} kind="room" id={r.id} label={r.name} color={H.C.room(r)} />)}</div>
+      {H.products.length > 0 && <><span className="caps">Produits</span>
+      <div className="card-rows">{H.products.map((p) => <Row key={p.id} kind="product" id={p.id} label={p.name} color={H.C.product(p)} />)}</div></>}
       <span className="caps">Tâches</span>
       <div className="card-rows">{H.tasks.slice().sort((a, b) => a.title.localeCompare(b.title)).map((t) => <Row key={t.id} kind="task" id={t.id} label={t.title} color={H.C.task(t)} />)}</div>
       <button className="btn block" onClick={() => { if (window.confirm('Revenir aux couleurs d’origine ?')) setPrefs({ menage: {} }); }}>Revenir aux couleurs d’origine</button>

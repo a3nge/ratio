@@ -332,12 +332,14 @@ input[type="checkbox"]:not([role="switch"]):checked { animation: check-pop .35s 
 ::view-transition-old(root), ::view-transition-new(root) {
   animation-duration: .5s; animation-timing-function: var(--ios); animation-fill-mode: both; mix-blend-mode: normal;
 }
-html[data-nav="forward"]::view-transition-old(root) { animation-name: vt-push-out; }
-html[data-nav="forward"]::view-transition-new(root) { animation-name: vt-push-in; box-shadow: -14px 0 36px rgba(0, 0, 0, .5); }
-html[data-nav="back"]::view-transition-old(root) { animation-name: vt-pop-out; z-index: 2; box-shadow: -14px 0 36px rgba(0, 0, 0, .5); }
-html[data-nav="back"]::view-transition-new(root) { animation-name: vt-pop-in; }
+/* Pas d'effet de pile : l'ancienne page s'efface pendant que la nouvelle glisse un peu et apparaît */
+html[data-nav="forward"]::view-transition-old(root), html[data-nav="back"]::view-transition-old(root) { animation: vt-fade-out .18s ease both; }
+html[data-nav="forward"]::view-transition-new(root) { animation: vt-desk-in .38s var(--ios) both; }
+html[data-nav="back"]::view-transition-new(root) { animation: vt-desk-back .38s var(--ios) both; }
 html[data-nav="tab"]::view-transition-old(root) { animation: vt-fade-out .16s ease both; }
-html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .32s var(--ios) both; }
+html[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .3s var(--ios) both; }
+html[data-nav="soft"]::view-transition-old(root) { animation: vt-fade-out .12s ease both; }
+html[data-nav="soft"]::view-transition-new(root) { animation: vt-fade-in .22s ease both; }
 @keyframes vt-push-in { from { transform: translateX(100%); } }
 @keyframes vt-push-out { to { transform: translateX(-28%); filter: brightness(.6); } }
 @keyframes vt-pop-in { from { transform: translateX(-28%); filter: brightness(.6); } }
@@ -1690,3 +1692,10 @@ a.tl-place:active { opacity: .6; }
 .week-row .items.wrap { align-self: stretch; justify-content: flex-start; }
 .card-rows button.form-row { width: 100%; border: none; background: none; color: inherit; font: inherit; text-align: left; }
 .mn-pref .muted.small { white-space: nowrap; }
+.mn-dot { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; flex-shrink: 0; }
+.mn-prod-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.mn-prod-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 3px; border-radius: 11px; background: var(--surface-2); font-size: 11.5px; font-weight: 600; color: var(--text); }
+.mn-prod-chip .mn-dot { width: 16px; height: 16px; border-radius: 8px; }
+.mn-props { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.mn-props span { height: 20px; padding: 0 7px; border-radius: 10px; background: var(--surface-2); font-size: 11px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; }
+.mn-products-link { display: flex; align-items: center; padding: 12px 14px; border-radius: 20px; background: var(--surface); color: var(--text); text-decoration: none; }

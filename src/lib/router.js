@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { haptic } from './haptics.js';
 
-const ROOTS = ['', 'agenda', 'listes', 'menus', 'voyages', 'comptes'];
+// Sections principales (onglets possibles) : on y va sans empiler de page
+const ROOTS = ['', 'agenda', 'listes', 'menus', 'voyages', 'comptes', 'journee', 'routines', 'menage', 'reglages'];
 
 function parse(hash) {
   const raw = (hash || '').replace(/^#\/?/, '');
@@ -54,7 +55,9 @@ function commit(next, kind, restoreScroll) {
 }
 
 function kindFor(from, to) {
-  if (isRoot(to.parts)) return isRoot(from.parts) && from.path === to.path ? 'none' : 'tab';
+  // Même page, autre vue (onglet interne, semaine, filtre) : simple fondu
+  if (from.path === to.path) return 'soft';
+  if (isRoot(to.parts)) return 'tab';
   return 'forward';
 }
 
@@ -110,7 +113,8 @@ export function go(path, { replace = false } = {}) {
   if (next.path === route.path && JSON.stringify(next.query) === JSON.stringify(route.query)) return;
   const kind = kindFor(route, next);
   if (kind === 'tab') haptic();
-  if (replace) {
+  // Changer de section ou de vue ne s'ajoute pas à l'historique : rien ne s'empile derrière
+  if (replace || kind === 'tab' || kind === 'soft') {
     window.history.replaceState({ idx: index }, '', '#' + target);
   } else {
     index += 1;

@@ -6,7 +6,7 @@ import { haptic } from './haptics.js';
 export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_rules', 'bank_budgets', 'bank_recurring', 'bank_plans', 'bank_month_plans'];
 export const ROUTINE_TABLES = ['routine_products', 'routines', 'routine_logs'];
 export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
-export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'house_tasks', 'house_done', 'house_swaps'];
+export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'house_tasks', 'house_done', 'house_swaps', 'house_products'];
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES]);
@@ -33,7 +33,7 @@ let state = {
   bookings: [],
   expenses: [],
   packing: [],
-  households: [], house_members: [], house_rooms: [], house_tasks: [], house_done: [], house_swaps: [],
+  households: [], house_members: [], house_rooms: [], house_tasks: [], house_done: [], house_swaps: [], house_products: [],
 };
 const listeners = new Set();
 
@@ -285,7 +285,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true });
     remapNuancier();
     return;
   }
@@ -296,7 +296,7 @@ export async function loadAll() {
     set({ loadProgress: { done: 0, total, start: Date.now() } });
     const tick = (x) => { done += 1; if (done % 3 === 0 || done === TABLES.length) set({ loadProgress: { done, total, start: state.loadProgress.start } }); return x; };
     const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t)).then(tick)));
-    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null };
+    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
     // Calendriers partagés : un événement déjà présent (le sien renvoyé par un autre, ou importé deux fois) n'apparaît qu'une fois
     const { kept, hidden } = dedupeEvents(patch.events);
