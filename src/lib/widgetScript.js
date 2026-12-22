@@ -204,32 +204,62 @@ if (data.error) {
     const g = groups[groups.length - 1];
     if (g && t.a < g.b) { g.items.push(t); g.b = Math.max(g.b, t.b); } else groups.push({ a: t.a, b: t.b, items: [t] });
   }
-  const nowLine = (stack, width) => { const l = stack.addStack(); l.size = new Size(width, 2); l.cornerRadius = 1; l.backgroundColor = col(C.pink); };
+  // Le rail vertical de la Journée : une ligne fine, et pour chaque activité une pastille haute
+  // comme sa durée, avec son nom et ses horaires à droite (comme dans l'app)
+  const PW = family === "small" ? 10 : 14;
+  const rail = (stack, h, color) => {
+    if (h <= 0) return;
+    const r = stack.addStack();
+    r.size = new Size(0, h);
+    r.addSpacer((PW - 2) / 2);
+    const l = r.addStack();
+    l.size = new Size(2, h);
+    l.backgroundColor = col(color || "#3A3335");
+    r.addSpacer();
+  };
+  const nowMark = (stack) => {
+    const r = stack.addStack();
+    r.centerAlignContent();
+    r.size = new Size(0, 8);
+    const dot = r.addStack();
+    dot.size = new Size(PW, 8);
+    dot.cornerRadius = 4;
+    dot.backgroundColor = col(C.pink);
+    r.addSpacer(4);
+    const l = r.addStack();
+    l.size = new Size(0, 2);
+    l.backgroundColor = col(C.pink);
+    r.addSpacer();
+  };
   const gap = (m0, m1) => {
-    // Espace vide entre deux activités, avec le trait de maintenant s'il tombe dedans
+    // Entre deux activités : le rail, et le repère rose de maintenant s'il tombe dedans
     if (m1 <= m0) return;
     if (data.now > m0 && data.now < m1) {
-      lane.addSpacer(Math.max(0, (data.now - m0) * px - 1));
-      nowLine(lane, Wc - labW);
-      lane.addSpacer(Math.max(0, (m1 - data.now) * px - 1));
-    } else lane.addSpacer((m1 - m0) * px);
+      rail(lane, Math.max(0, (data.now - m0) * px - 4));
+      nowMark(lane);
+      rail(lane, Math.max(0, (m1 - data.now) * px - 4));
+    } else rail(lane, (m1 - m0) * px);
   };
   const block = (stack, t, width) => {
-    const hgt = Math.max(4, (t.b - t.a) * px - 2);
-    const box = stack.addStack();
-    box.size = new Size(width, hgt);
-    box.cornerRadius = Math.min(7, hgt / 2);
-    box.backgroundColor = new Color(t.color, t.done ? 0.35 : 1);
-    box.layoutVertically();
-    box.setPadding(hgt >= 22 ? 4 : 1, 7, 1, 4);
-    const ink = t.done ? C.text : lum(t.color) > 0.22 ? C.ink : "#FFFFFF";
+    const hgt = Math.max(6, (t.b - t.a) * px - 2);
+    const row = stack.addStack();
+    row.size = new Size(width, hgt);
+    row.spacing = 7;
+    const p = row.addStack();
+    p.size = new Size(PW, hgt);
+    p.cornerRadius = PW / 2;
+    p.backgroundColor = new Color(t.color, t.done ? 0.35 : 1);
     const live = !t.done && data.now >= t.s && data.now < t.e;
-    if (hgt >= 13) {
-      const tt = txt(box, (live ? "● " : "") + t.title, hgt >= 24 ? 12 : 10, ink, true);
-      tt.lineLimit = hgt >= 40 ? 2 : 1;
-      if (hgt >= 30) txt(box, t.start + " – " + t.end, 9, ink);
-    }
-    box.addSpacer();
+    if (live) { p.borderWidth = 2; p.borderColor = col(C.pink); }
+    const tx = row.addStack();
+    tx.layoutVertically();
+    if (hgt >= 30) tx.addSpacer(1);
+    const big = hgt >= 26;
+    const tt = txt(tx, t.title, big ? 12 : 10, t.done ? C.muted : C.text, true);
+    tt.lineLimit = hgt >= 44 ? 2 : 1;
+    if (hgt >= 26) txt(tx, (live ? "En cours · " : "") + t.start + " – " + t.end, 9, live ? C.pink : C.muted);
+    tx.addSpacer();
+    row.addSpacer();
     stack.addSpacer(2);
   };
   let cursor = from;
