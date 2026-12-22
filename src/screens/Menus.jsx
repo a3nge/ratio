@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { haptic } from '../lib/haptics.js';
-import { useStore, insert, insertMany, update, remove, toast, getState, shareItem, unshareItem, updateWeekShares } from '../lib/store.js';
+import { useStore, insert, insertMany, update, remove, toast, getState, shareItem, unshareItem, updateWeekShares, readLocalPrefs } from '../lib/store.js';
 import { ShareSheet, Faces, PEOPLE_ICON } from '../components/People.jsx';
 import { href } from '../lib/router.js';
 import { JOURS_COURT, MOIS_COURT, ymd, parseYmd, addDays, startOfDay, sameDay, cap, longDay } from '../lib/dates.js';
@@ -11,7 +11,7 @@ import { durationLabel } from '../lib/lists.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import ColorField from '../components/ColorField.jsx';
 import { inkFor } from '../lib/colors.js';
-import { guessAisle } from '../lib/aisles.js';
+import { guessAisle, aisleContext } from '../lib/aisles.js';
 
 // Couleurs des repas : tirées de la couleur d'accent (midi en version douce, dîner en pleine couleur)
 const SLOTS = [
@@ -340,7 +340,8 @@ export async function sendToShopping(weekMeals) {
   const fresh = wanted.filter((t) => !existing.has(t.toLowerCase()));
   if (!fresh.length) { toast(`Tout est déjà dans « ${list.name} ».`); return; }
   const last = Math.max(0, ...getState().list_items.filter((i) => i.list_id === list.id).map((i) => i.position));
-  await insertMany('list_items', fresh.map((text, k) => ({ list_id: list.id, text, section: guessAisle(text) || 'Pour les menus', detail: null, done: false, position: last + 1 + k })));
+  const ctx = aisleContext(getState(), { ...readLocalPrefs(), ...(getState().profile?.prefs || {}) }, list.id);
+  await insertMany('list_items', fresh.map((text, k) => ({ list_id: list.id, text, section: guessAisle(text, ctx) || 'Pour les menus', detail: null, done: false, position: last + 1 + k })));
   toast(`${fresh.length} ingrédient${fresh.length > 1 ? 's' : ''} ajouté${fresh.length > 1 ? 's' : ''} à « ${list.name} ».`);
 }
 

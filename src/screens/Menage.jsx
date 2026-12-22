@@ -1,5 +1,5 @@
 // Ratio — Ménage : le foyer, ses pièces, ses tâches récurrentes, qui les fait, et les échanges pour garder l'équilibre.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useStore, insert, update, remove, removeWhere, toast, houseInvite, setPrefs, getState, readLocalPrefs } from '../lib/store.js';
 import { usePrefs } from '../lib/prefs.js';
 import { go, href, back } from '../lib/router.js';
@@ -15,6 +15,7 @@ import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { useDragSort } from '../lib/dragSort.js';
 
 const CHECK = 'M5 12l5 5L20 7';
 const SWAP = 'M4 9h13l-3-3M20 15H7l3 3';
@@ -460,8 +461,16 @@ function Week({ H, onOpen }) {
 /* ---------- Pièces ---------- */
 function Rooms({ H, onAdd }) {
   const today = todayIso();
+  const [sorting, setSorting] = useState(false);
   return (
     <>
+      {H.rooms.length > 1 && (
+        <div className="between" style={{ marginBottom: -4 }}>
+          <span className="caps">{H.rooms.length + 1} pièces</span>
+          <button className="link" onClick={() => setSorting(true)}><Icon name="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3" size={16} /> Réorganiser</button>
+        </div>
+      )}
+      {sorting && <RoomsOrder H={H} onClose={() => setSorting(false)} />}
       <div className="mn-rooms">
         {H.rooms.map((r) => {
           const c = H.C.room(r);
@@ -510,6 +519,36 @@ function Rooms({ H, onAdd }) {
         <Icon name="right" size={18} />
       </a>
     </>
+  );
+}
+
+/** Ranger les pièces : on fait glisser ≡ ; l'ordre est le même pour tout le foyer */
+function RoomsOrder({ H, onClose }) {
+  const listRef = useRef(null);
+  const dnd = useDragSort((ids) => ids.forEach((id, i) => update('house_rooms', id, { position: i })));
+  return (
+    <Sheet title="Réorganiser les pièces" onClose={onClose}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="between"><span style={{ width: 60 }} /><b>Réorganiser les pièces</b><button className="link" style={{ fontWeight: 700 }} onClick={onClose}>OK</button></div>
+        <p className="muted small" style={{ margin: 0 }}>Fais glisser ≡ pour changer l’ordre. Il est le même pour tout le foyer.</p>
+        <div className="stack" style={{ gap: 6 }} ref={listRef}>
+          {H.rooms.map((r) => {
+            const c = H.C.room(r);
+            return (
+              <div key={r.id} data-id={r.id} className="drag-row item-row">
+                <span className="mn-pill sm" style={{ background: paint(c, 'grain') }}><DayIcon icon={r.icon} color={inkFor(c)} size={18} fallback={r.name} /></span>
+                <span className="grow"><b>{r.name}</b></span>
+                <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${r.name}`}
+                  onPointerDown={(e) => dnd.onPointerDown(e, r.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
+                  <Icon name="M5 9h14M5 15h14" size={18} />
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <span className="muted small">Toute la maison reste en dernier.</span>
+      </div>
+    </Sheet>
   );
 }
 

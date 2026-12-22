@@ -532,7 +532,7 @@ export default function Bank({ query }) {
         </header>
         <a className="item-row card" href={href('/beneficiaires')} style={{ textDecoration: 'none', color: 'inherit' }}>
           <Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={20} />
-          <span className="grow"><b>Bénéficiaires</b><span className="muted small" style={{ display: 'block' }}>Tes RIB à copier, sans relier de banque</span></span>
+          <span className="grow"><b>RIB et cartes</b><span className="muted small" style={{ display: 'block' }}>Bénéficiaires, tes RIB et tes cartes, sans relier de banque</span></span>
           <Icon name="right" size={16} />
         </a>
         <Connect renew={renew} onCancel={active.length ? () => { setAdding(false); setRenew(null); } : null} onDone={() => { setAdding(false); setRenew(null); }} />
@@ -570,7 +570,7 @@ export default function Bank({ query }) {
           <button className={'icon-btn' + (busy && phaseOf(syncElapsed) !== 'none' ? ' spinning' : '')} aria-label="Actualiser les comptes" onClick={() => refresh()} disabled={busy}>
             <Icon name="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" size={20} />
           </button>
-          <a className="icon-btn" href={href('/beneficiaires')} aria-label="Bénéficiaires et RIB"><Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={20} /></a>
+          <a className="icon-btn" href={href('/beneficiaires')} aria-label="RIB et cartes"><Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={20} /></a>
           <button className={'icon-btn' + (expiring.length ? ' badge-dot' : '')} aria-label="Banques reliées" onClick={() => setSheet({ type: 'banks' })}>
             <Icon name="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" size={20} />
           </button>

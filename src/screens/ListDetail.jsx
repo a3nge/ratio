@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
-import { useStore, insert, update, remove, removeWhere, getState, toast, shareList, unshareList } from '../lib/store.js';
+import { useStore, insert, update, remove, removeWhere, getState, toast, shareList, unshareList, readLocalPrefs } from '../lib/store.js';
 import { ShareSheet, Faces } from '../components/People.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 import { usePersonalList, usePrefs, setPrefs } from '../lib/prefs.js';
 import { go, href } from '../lib/router.js';
 import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
 import { fileToCover } from '../lib/image.js';
-import { guessAisle } from '../lib/aisles.js';
+import { guessAisle, aisleContext, aisleKey } from '../lib/aisles.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
 import { BackButton, Icon, Swatches, Grain, Toggle } from '../components/ui.jsx';
@@ -110,6 +110,19 @@ function toRow(list, f, item) {
   return row;
 }
 
+/** Retient le rayon choisi pour un article : la prochaine fois, il ira directement là */
+function rememberAisle(text, section) {
+  const key = aisleKey(text);
+  if (!key) return;
+  const st = getState();
+  const mem = { ...((st.profile?.prefs || readLocalPrefs()).aisleMemory || {}) };
+  delete mem[key];
+  mem[key] = section;
+  const keys = Object.keys(mem);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 600))) delete mem[k];
+  setPrefs({ aisleMemory: mem });
+}
+
 /** Ajout d'éléments : la feuille reste ouverte pour en ajouter plusieurs d'affilée */
 export function AddSheet({ list, items, groups, parent = null, onClose }) {
   const [f, setF] = useState(EMPTY);
@@ -123,7 +136,8 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
   function setText(p) {
     set(p);
     if (list.kind === 'courses' && !manual && p.text != null) {
-      const g = guessAisle(p.text);
+      const st = getState();
+      const g = guessAisle(p.text, aisleContext(st, { ...readLocalPrefs(), ...(st.profile?.prefs || {}) }, list.id));
       if (g) setSection(g);
     }
   }
@@ -138,6 +152,7 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
       if (parent.done) await update('list_items', parent.id, { done: false });
     }
     await insert('list_items', row);
+    if (list.kind === 'courses' && manual && row.section) rememberAisle(row.text, row.section);
     haptic();
     setAdded((n) => n + 1);
     setF({ ...EMPTY, due: f.due }); // la date limite reste pour la tâche suivante
@@ -179,6 +194,7 @@ export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDele
       if (section !== (item.section || '')) kids.forEach((k) => update('list_items', k.id, { section: section || null }));
     }
     await update('list_items', item.id, row);
+    if (list.kind === 'courses' && !parent && section && section !== (item.section || '')) rememberAisle(row.text, section);
     haptic();
     onClose();
   }

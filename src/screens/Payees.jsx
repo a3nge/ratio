@@ -1,6 +1,7 @@
 // Ratio — Bénéficiaires : les RIB à portée de main, pour les virements quand la banque ne garde pas les bénéficiaires.
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import { go } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, BackButton } from '../components/ui.jsx';
@@ -61,9 +62,15 @@ function Avatar({ p, size = 44 }) {
   );
 }
 
-export default function Payees() {
-  const payees = useStore((s) => s.payees);
+const TABS = [['beneficiaires', 'Bénéficiaires'], ['mes-rib', 'Mes RIB'], ['cartes', 'Mes cartes']];
+
+export default function Payees({ query = {} }) {
+  const all = useStore((s) => s.payees);
   const ok = useStore((s) => s.payeesAvailable);
+  const cardsOk = useStore((s) => s.cardsAvailable);
+  const tab = TABS.some(([id]) => id === query.vue) ? query.vue : 'beneficiaires';
+  const mine = tab === 'mes-rib';
+  const payees = useMemo(() => all.filter((p) => !!p.mine === mine), [all, mine]);
   const [q, setQ] = useState('');
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('ratio-rib-masques') === '1'; } catch { return false; } });
   const [sheet, setSheet] = useState(null);
@@ -76,14 +83,22 @@ export default function Payees() {
   return (
     <main className="screen payees" style={{ gap: 14 }}>
       <header className="between">
-        <div className="row" style={{ gap: 8 }}><BackButton to="/comptes" /><h1 style={{ fontSize: 30 }}>Bénéficiaires</h1></div>
+        <div className="row" style={{ gap: 8 }}><BackButton to="/comptes" /><h1 style={{ fontSize: 30 }}>RIB et cartes</h1></div>
         <div className="row" style={{ gap: 8 }}>
-          {payees.length > 0 && <button className="icon-btn" aria-label={hidden ? 'Afficher les IBAN' : 'Masquer les IBAN'} aria-pressed={hidden} onClick={toggleHidden}><Icon name={hidden ? EYE_OFF : EYE} size={20} /></button>}
-          {ok && <button className="icon-btn primary" aria-label="Nouveau bénéficiaire" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.2} /></button>}
+          {tab !== 'cartes' && payees.length > 0 && <button className="icon-btn" aria-label={hidden ? 'Afficher les IBAN' : 'Masquer les IBAN'} aria-pressed={hidden} onClick={toggleHidden}><Icon name={hidden ? EYE_OFF : EYE} size={20} /></button>}
+          {ok && tab !== 'cartes' && <button className="icon-btn primary" aria-label={mine ? 'Nouveau RIB à moi' : 'Nouveau bénéficiaire'} onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.2} /></button>}
+          {cardsOk && tab === 'cartes' && <button className="icon-btn primary" aria-label="Nouvelle carte" onClick={() => setSheet({ card: {} })}><Icon name="plus" size={20} stroke={2.2} /></button>}
         </div>
       </header>
+      {ok && (
+        <div className="segmented light" role="tablist" aria-label="RIB et cartes">
+          {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => go('/beneficiaires' + (id === 'beneficiaires' ? '' : '?vue=' + id), { replace: true })}>{label}</button>)}
+        </div>
+      )}
+      {tab === 'cartes' ? <Cards ok={cardsOk} accounts={all.filter((p) => p.mine)} sheet={sheet} setSheet={setSheet} /> : <>
       {!ok && <p className="banner">Pour enregistrer des bénéficiaires, lance la migration <b>032_beneficiaires.sql</b> dans Supabase (étape T du README).</p>}
-      {ok && <p className="muted small" style={{ margin: 0 }}>Les RIB des personnes et organismes à qui tu fais des virements, prêts à copier quand ta banque ne garde pas les bénéficiaires. Ils ne sont visibles que par toi.</p>}
+      {ok && mine && !cardsOk && <p className="banner">Pour enregistrer tes propres RIB, lance la migration <b>033_mes_rib_cartes.sql</b> dans Supabase (étape U du README).</p>}
+      {ok && <p className="muted small" style={{ margin: 0 }}>{mine ? 'Tes propres RIB, prêts à copier ou à envoyer quand quelqu’un doit te faire un virement.' : 'Les RIB des personnes et organismes à qui tu fais des virements, prêts à copier quand ta banque ne garde pas les bénéficiaires.'} Visibles par toi seul.</p>}
       {payees.length > 4 && <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un nom, une banque, un usage…" aria-label="Chercher un bénéficiaire" />}
 
       <div className="py-list">
@@ -120,16 +135,17 @@ export default function Payees() {
           </article>
         ))}
       </div>
-      {ok && !payees.length && (
+      {ok && !payees.length && !(mine && !cardsOk) && (
         <button className="empty list-empty" onClick={() => setSheet({})}>
           <Icon name="plus" size={22} />
-          <b>Aucun bénéficiaire pour l’instant</b>
+          <b>{mine ? 'Aucun RIB à toi pour l’instant' : 'Aucun bénéficiaire pour l’instant'}</b>
           <span className="muted small">Ajoute un RIB : nom, IBAN, BIC. Tu pourras ensuite le copier en un geste.</span>
         </button>
       )}
       {ok && payees.length > 0 && !list.length && <p className="empty">Personne ne correspond.</p>}
+      </>}
 
-      {sheet && !sheet.big && <PayeeSheet payee={sheet.payee} onClose={() => setSheet(null)} />}
+      {sheet && !sheet.big && !sheet.card && <PayeeSheet payee={sheet.payee} mine={mine} onClose={() => setSheet(null)} />}
       {sheet?.big && <BigIban p={sheet.big} onClose={() => setSheet(null)} />}
     </main>
   );
@@ -154,7 +170,7 @@ function BigIban({ p, onClose }) {
   );
 }
 
-function PayeeSheet({ payee, onClose }) {
+function PayeeSheet({ payee, mine, onClose }) {
   const isNew = !payee;
   const [f, setF] = useState(() => payee ? { ...payee, iban: formatIban(payee.iban), amount: payee.amount ?? '' }
     : { name: '', iban: '', bic: '', bank: '', label: '', reference: '', amount: '', color: '#E4DDD3', icon: null, favorite: false });
@@ -180,7 +196,7 @@ function PayeeSheet({ payee, onClose }) {
       reference: f.reference?.trim() || null, amount: f.amount === '' || f.amount == null ? null : Number(String(f.amount).replace(',', '.')) || null,
       color: f.color, icon: f.icon, favorite: !!f.favorite,
     };
-    if (isNew) insert('payees', row);
+    if (isNew) insert('payees', mine ? { ...row, mine: true } : row);
     else update('payees', payee.id, row);
     onClose();
   }
@@ -190,7 +206,7 @@ function PayeeSheet({ payee, onClose }) {
     onClose();
   }
   return (
-    <Sheet title={isNew ? 'Nouveau bénéficiaire' : 'Modifier le bénéficiaire'} onClose={onClose}>
+    <Sheet title={isNew ? (mine ? 'Nouveau RIB à moi' : 'Nouveau bénéficiaire') : 'Modifier'} onClose={onClose}>
       <form className="stack" style={{ gap: 12 }} onSubmit={save}>
         <div className="between">
           <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
@@ -201,7 +217,7 @@ function PayeeSheet({ payee, onClose }) {
           <button type="button" className="py-avatar" style={{ width: 56, height: 56, border: 'none', background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={26} fallback={f.name || 'B'} />
           </button>
-          <label className="field grow"><span className="field-label">Titulaire du compte</span>
+          <label className="field grow"><span className="field-label">{mine ? 'Titulaire (toi)' : 'Titulaire du compte'}</span>
             <input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nom, entreprise, organisme…" autoFocus={isNew} autoComplete="off" /></label>
         </div>
         <label className="field"><span className="field-label">IBAN</span>
@@ -215,7 +231,7 @@ function PayeeSheet({ payee, onClose }) {
             <input className="input" value={f.bank || ''} onChange={(e) => set({ bank: e.target.value })} placeholder="Nom de la banque" /></label>
         </div>
         <label className="field"><span className="field-label">À quoi il sert</span>
-          <input className="input" value={f.label || ''} onChange={(e) => set({ label: e.target.value })} placeholder="Loyer, remboursement, nounou…" /></label>
+          <input className="input" value={f.label || ''} onChange={(e) => set({ label: e.target.value })} placeholder={mine ? 'Compte courant, livret, compte joint…' : 'Loyer, remboursement, nounou…'} /></label>
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow"><span className="field-label">Référence à indiquer</span>
             <input className="input" value={f.reference || ''} onChange={(e) => set({ reference: e.target.value })} placeholder="Libellé du virement" /></label>
@@ -228,6 +244,124 @@ function PayeeSheet({ payee, onClose }) {
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer le bénéficiaire</button>}
       </form>
       {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
+    </Sheet>
+  );
+}
+
+/* ---------- Mes cartes bancaires : seulement les 4 derniers chiffres et l'expiration ---------- */
+const NETWORKS = [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['cb', 'CB'], ['amex', 'American Express']];
+function expiryState(exp) {
+  if (!/^\d{2}\/\d{2}$/.test(exp || '')) return null;
+  const [m, y] = exp.split('/').map(Number);
+  const end = new Date(2000 + y, m, 0, 23, 59);           // dernier jour du mois
+  const days = Math.round((end - new Date()) / 86400000);
+  if (days < 0) return { tone: 'ko', text: 'Expirée' };
+  if (days <= 60) return { tone: 'warn', text: `Expire dans ${days} jour${days > 1 ? 's' : ''}` };
+  return null;
+}
+
+function Cards({ ok, accounts, sheet, setSheet }) {
+  const cards = useStore((s) => s.bank_cards).slice().sort((a, b) => a.position - b.position);
+  if (!ok) return <p className="banner">Pour enregistrer tes cartes, lance la migration <b>033_mes_rib_cartes.sql</b> dans Supabase (étape U du README).</p>;
+  return (
+    <>
+      <p className="muted small" style={{ margin: 0 }}>Pour savoir quelle carte est laquelle et quand elle expire. Par sécurité, Ratio ne garde que les 4 derniers chiffres : jamais le numéro complet ni le cryptogramme.</p>
+      <div className="bc-list">
+        {cards.map((c) => {
+          const acc = accounts.find((a) => a.id === c.account_id);
+          const ex = expiryState(c.expiry);
+          return (
+            <button key={c.id} className="bc-card" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 55%, #000))`, color: inkFor(c.color) }} onClick={() => setSheet({ card: c })} aria-label={`Modifier la carte ${c.label}`}>
+              <span className="between" style={{ width: '100%' }}><b>{c.label}</b><span className="bc-net">{NETWORKS.find(([id]) => id === c.network)?.[1] || ''}</span></span>
+              <span className="bc-chip" aria-hidden="true" />
+              <span className="bc-num py-mono">•••• •••• •••• {c.last4 || '····'}</span>
+              <span className="between" style={{ width: '100%', alignItems: 'flex-end' }}>
+                <span className="bc-small">{c.holder || ''}{c.bank ? <><br />{c.bank}</> : null}</span>
+                <span className="bc-small" style={{ textAlign: 'right' }}>{c.expiry ? <>Exp. <b>{c.expiry}</b></> : null}</span>
+              </span>
+              {(acc || ex) && (
+                <span className="bc-foot">
+                  {acc && <span>Compte : {acc.label || acc.bank || acc.name}</span>}
+                  {ex && <span className={'bc-badge ' + ex.tone}>{ex.text}</span>}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {!cards.length && (
+        <button className="empty list-empty" onClick={() => setSheet({ card: {} })}>
+          <Icon name="plus" size={22} />
+          <b>Aucune carte pour l’instant</b>
+          <span className="muted small">Ajoute tes cartes : nom, réseau, 4 derniers chiffres, expiration.</span>
+        </button>
+      )}
+      {sheet?.card && <CardSheet card={sheet.card.id ? sheet.card : null} accounts={accounts} count={cards.length} onClose={() => setSheet(null)} />}
+    </>
+  );
+}
+
+function CardSheet({ card, accounts, count, onClose }) {
+  const isNew = !card;
+  const [f, setF] = useState(() => card ? { ...card } : { label: '', bank: '', network: 'visa', last4: '', expiry: '', holder: '', color: '#702F3B', account_id: accounts[0]?.id || null });
+  const set = (p) => setF((x) => ({ ...x, ...p }));
+  function onExpiry(v) {
+    let d = v.replace(/\D/g, '').slice(0, 4);
+    if (d.length >= 3) d = d.slice(0, 2) + '/' + d.slice(2);
+    set({ expiry: d });
+  }
+  function save(e) {
+    e?.preventDefault();
+    if (!f.label.trim()) { toast('Donne un nom à la carte.'); return; }
+    if (f.last4 && !/^\d{4}$/.test(f.last4)) { toast('Indique les 4 derniers chiffres.'); return; }
+    if (f.expiry && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(f.expiry)) { toast('Expiration au format MM/AA.'); return; }
+    haptic('success');
+    const row = { label: f.label.trim(), bank: f.bank?.trim() || null, network: f.network || null, last4: f.last4 || null, expiry: f.expiry || null, holder: f.holder?.trim() || null, color: f.color, account_id: f.account_id || null };
+    if (isNew) insert('bank_cards', { ...row, position: count });
+    else update('bank_cards', card.id, row);
+    onClose();
+  }
+  function del() {
+    if (!window.confirm(`Supprimer la carte « ${card.label} » ?`)) return;
+    remove('bank_cards', card.id);
+    onClose();
+  }
+  return (
+    <Sheet title={isNew ? 'Nouvelle carte' : 'Modifier la carte'} onClose={onClose}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={save}>
+        <div className="between">
+          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <b>{isNew ? 'Nouvelle carte' : 'Modifier'}</b>
+          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        </div>
+        <label className="field"><span className="field-label">Nom de la carte</span>
+          <input className="input" value={f.label} onChange={(e) => set({ label: e.target.value })} placeholder="Carte perso, carte du compte joint…" autoFocus={isNew} /></label>
+        <span className="field-label">Réseau</span>
+        <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+          {NETWORKS.map(([id, label]) => <button key={id} type="button" aria-pressed={f.network === id} onClick={() => set({ network: id })}>{label}</button>)}
+        </div>
+        <div className="row" style={{ gap: 10 }}>
+          <label className="field grow"><span className="field-label">4 derniers chiffres</span>
+            <input className="input py-mono" value={f.last4 || ''} onChange={(e) => set({ last4: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder="1234" inputMode="numeric" autoComplete="off" /></label>
+          <label className="field grow"><span className="field-label">Expiration</span>
+            <input className="input py-mono" value={f.expiry || ''} onChange={(e) => onExpiry(e.target.value)} placeholder="MM/AA" inputMode="numeric" autoComplete="off" /></label>
+        </div>
+        <div className="row" style={{ gap: 10 }}>
+          <label className="field grow"><span className="field-label">Titulaire</span><input className="input" value={f.holder || ''} onChange={(e) => set({ holder: e.target.value })} placeholder="Nom sur la carte" /></label>
+          <label className="field grow"><span className="field-label">Banque</span><input className="input" value={f.bank || ''} onChange={(e) => set({ bank: e.target.value })} placeholder="Nom de la banque" /></label>
+        </div>
+        {accounts.length > 0 && (
+          <label className="form-row card"><span>Compte relié</span>
+            <select value={f.account_id || ''} onChange={(e) => set({ account_id: e.target.value || null })} aria-label="Compte relié">
+              <option value="">Aucun</option>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.label || a.bank || a.name}</option>)}
+            </select>
+          </label>
+        )}
+        <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
+        <p className="muted small" style={{ margin: 0 }}>Ne saisis jamais ici le numéro complet ni le cryptogramme : Ratio ne les demande pas et ne les garde pas.</p>
+        {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la carte</button>}
+      </form>
     </Sheet>
   );
 }

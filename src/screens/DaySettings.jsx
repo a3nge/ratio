@@ -28,7 +28,7 @@ function PresetSheet({ preset, kind = 'action', categories = [], parentId = null
   const set = (p) => setF((x) => ({ ...x, ...p }));
   return (
     <Sheet title="Action par défaut" onClose={onClose}>
-      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!f.title.trim()) { toast('Donne un nom.'); return; } onSave({ title: f.title.trim(), duration: Math.max(5, Number(f.duration) || 30), color: f.color, texture: f.texture, icon: f.icon, ...(catsOk ? { kind: isCat ? 'categorie' : 'action', parent_id: isCat ? null : f.parent_id } : {}) }); }}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!f.title.trim()) { toast('Donne un nom.'); return; } onSave({ title: f.title.trim(), duration: Math.min(1440, Math.max(1, Math.round(Number(f.duration)) || 30)), color: f.color, texture: f.texture, icon: f.icon, ...(catsOk ? { kind: isCat ? 'categorie' : 'action', parent_id: isCat ? null : f.parent_id } : {}) }); }}>
         <div className="between">
           <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
           <b>{isCat ? (preset ? 'Modifier la catégorie' : 'Nouvelle catégorie') : preset ? 'Modifier l’action' : 'Nouvelle action'}</b>
@@ -62,7 +62,7 @@ function PresetSheet({ preset, kind = 'action', categories = [], parentId = null
           <span className="field-label">{isCat ? 'Durée par défaut' : 'Durée'}</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
             {DURATIONS.map((d) => <button type="button" key={d} aria-pressed={Number(f.duration) === d} onClick={() => set({ duration: d })}>{durLabel(d)}</button>)}
-            <label className="dur-custom"><input type="number" inputMode="numeric" min="5" step="5" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
+            <label className="dur-custom"><input type="number" inputMode="numeric" min="1" max="1440" step="1" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
           </div>
         </div>
         {preset && <button type="button" className="btn block danger" onClick={onDelete}>{isCat ? 'Supprimer la catégorie' : 'Supprimer l’action'}</button>}

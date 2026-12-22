@@ -1768,3 +1768,14 @@ a.tl-place:active { opacity: .6; }
 .py-big small { font-family: Inter, system-ui, sans-serif; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
 .py-ok { color: #A3C784; }
 .py-ko { color: #F4A28C; }
+.bc-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.bc-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-height: 190px; padding: 18px; border: none; border-radius: 22px; text-align: left; font: inherit; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 26px rgba(0,0,0,.3); overflow: hidden; }
+.bc-card b { font-size: 16px; }
+.bc-net { font-weight: 800; font-style: italic; letter-spacing: .02em; opacity: .9; }
+.bc-chip { width: 38px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, #E9D9A6, #B89B55); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.bc-num { font-size: 19px; letter-spacing: .08em; }
+.bc-small { font-size: 12px; opacity: .85; line-height: 1.35; }
+.bc-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; opacity: .95; }
+.bc-badge { padding: 3px 8px; border-radius: 9px; font-weight: 700; background: rgba(0,0,0,.35); color: #fff; }
+.bc-badge.warn { background: #F5CF8B; color: #1A1214; }
+.bc-badge.ko { background: #F4A28C; color: #1A1214; }

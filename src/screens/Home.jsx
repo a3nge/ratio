@@ -62,7 +62,7 @@ const TOOLS = [
   { id: 'routines', to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', bg: 'linear-gradient(140deg,#E4DDD3,#C76B86)', ink: '#1A1214' },
   { id: 'journee', to: '/journee', label: 'Journée', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8', bg: 'linear-gradient(140deg,#F5C451,#F08A75)', ink: '#1A1214' },
   { id: 'beneficiaires', to: '/beneficiaires', label: 'RIB', icon: 'M4 7h16v11H4zM4 11h16M8 15h3', bg: 'linear-gradient(140deg,#E4DDD3,#A3C784)', ink: '#1A1214', extra: true },
-  { id: 'menage', to: '/menage', label: 'Ménage', icon: 'M5 21l4-9M9 12l6 2-3 7H5M14 4l-3 8 6 2 3-8z', bg: 'linear-gradient(140deg,#8BC2EC,#D2B6F1)', ink: '#1A1214' },
+  { id: 'menage', to: '/menage', label: 'Ménage', icon: 'M20 3l-7.2 7.2M9.5 9.2l5.3 5.3M9.5 9.2c-2.6-.4-5 1.2-6.5 4.3l7.5 7.5c3.1-1.5 4.7-3.9 4.3-6.5M5.8 16.2l2.4 2.4M7.9 13.9l2.2 2.2', bg: 'linear-gradient(140deg,#8BC2EC,#D2B6F1)', ink: '#1A1214' },
   { id: 'rebours', to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#FCCCDC', blend: 'overlay' },
   // Modules à ajouter si on le souhaite
   { id: 'listes', to: '/listes', label: 'Listes', icon: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', bg: 'linear-gradient(140deg,#C9BBA8,#9C8B76)', ink: '#1A1214', extra: true },

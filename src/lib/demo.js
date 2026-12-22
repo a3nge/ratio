@@ -211,5 +211,8 @@ export function demoData() {
   return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
     { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
     { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
+    { id: id('py3'), user_id: 'demo', name: 'Moi', iban: 'FR7630004000031234567890143', bic: 'BNPAFRPP', bank: 'BNP Paribas', label: 'Compte courant', reference: null, amount: null, color: '#FCCCDC', icon: null, favorite: true, used_at: null, mine: true, created_at: now },
+  ], bank_cards: [
+    { id: id('bc1'), user_id: 'demo', label: 'Carte perso', bank: 'BNP Paribas', network: 'visa', last4: '4821', expiry: '03/27', holder: 'Moi', color: '#702F3B', account_id: id('py3'), position: 0, created_at: now },
   ], profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
 }

@@ -47,9 +47,12 @@ Deno.serve(async (req) => {
   if (!token) return new Response('Lien incomplet', { status: 400 });
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, adminKey());
-  const { data: profile } = await admin.from('profiles').select('id').eq('ical_token', token).maybeSingle();
+  const { data: profile } = await admin.from('profiles').select('id,prefs').eq('ical_token', token).maybeSingle();
   if (!profile) return new Response('Calendrier introuvable', { status: 404 });
 
+  // Ce que montre le lien partagé : tout, « Occupé » seulement, ou rien (réglage Calendriers)
+  const share = (profile as any).prefs?.icalShare || 'tout';
+  const masked = share === 'occupe';
   const [{ data: events }, { data: cats }] = await Promise.all([
     admin.from('events').select('*').eq('user_id', profile.id).is('calendar_id', null),
     admin.from('categories').select('id,name').eq('user_id', profile.id),
@@ -60,7 +63,7 @@ Deno.serve(async (req) => {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ratio//Agenda//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:Ratio', 'X-WR-TIMEZONE:Europe/Paris', 'REFRESH-INTERVAL;VALUE=DURATION:PT30M', 'X-PUBLISHED-TTL:PT30M',
   ];
-  for (const e of events ?? []) {
+  for (const e of share === 'rien' ? [] : events ?? []) {
     lines.push('BEGIN:VEVENT', `UID:${e.id}@ratio`, `DTSTAMP:${utc(e.updated_at || e.created_at)}`);
     if (e.all_day) {
       lines.push(`DTSTART;VALUE=DATE:${dateOnly(e.start_date)}`, `DTEND;VALUE=DATE:${dateOnly(nextDay(e.end_date))}`);
@@ -80,6 +83,11 @@ Deno.serve(async (req) => {
         if (e.all_day) lines.push(`EXDATE;VALUE=DATE:${String(x).replaceAll('-', '')}`);
         else { const t = new Date(e.starts_at); const d = new Date(`${x}T00:00:00Z`); d.setUTCHours(t.getUTCHours(), t.getUTCMinutes(), 0, 0); lines.push(`EXDATE:${utc(d.toISOString())}`); }
       }
+    }
+    if (masked) {
+      // Seulement le créneau : ni titre, ni lieu, ni notes, ni catégorie, ni rappel
+      lines.push('SUMMARY:Occupé', 'CLASS:PRIVATE', 'TRANSP:OPAQUE', 'END:VEVENT');
+      continue;
     }
     lines.push(`SUMMARY:${esc(e.title)}`);
     if (e.location) lines.push(`LOCATION:${esc(e.location)}`);

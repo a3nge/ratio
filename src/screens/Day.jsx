@@ -495,7 +495,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
     const dated = when === 'jour';
     const row = {
       date: dated ? (f.date || date) : null, start: dated ? f.start || null : null,
-      ...(backlogOk ? { backlog_week: when === 'semaine' ? mondayIso(f.backlog_week || f.date || date) : null } : {}), duration: Math.max(5, Number(f.duration) || 30), title, color: f.color, texture: f.texture, icon: f.icon,
+      ...(backlogOk ? { backlog_week: when === 'semaine' ? mondayIso(f.backlog_week || f.date || date) : null } : {}), duration: Math.min(1440, Math.max(1, Math.round(Number(f.duration)) || 30)), title, color: f.color, texture: f.texture, icon: f.icon,
       notes: f.notes?.trim() || null, price, place: f.place?.trim() || null,
       ...(placeOk ? { place_lat: f.place?.trim() ? f.place_lat ?? null : null, place_lon: f.place?.trim() ? f.place_lon ?? null : null } : {}), list_id: f.list_id || null, event_id: f.event_id || null,
       people: f.people, subtasks: f.subtasks.filter((s) => s.title.trim()).map((s) => ({ ...s, title: s.title.trim() })),
@@ -526,7 +526,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
     if (!e.all_day && !isLong(e)) {
       const s = new Date(e.starts_at), en = new Date(e.ends_at);
       patch.start = fromMin(s.getHours() * 60 + s.getMinutes());
-      patch.duration = Math.max(5, Math.round((en - s) / 60000));
+      patch.duration = Math.max(1, Math.round((en - s) / 60000));
     }
     set(patch);
   }
@@ -629,7 +629,13 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
             <span>Début</span>
             {f.start ? <TimeField label="Heure de début" value={f.start} onChange={(v) => set({ start: v || f.start })} /> : <span className="muted">méli-mélo</span>}
           </div>
-          <div className="form-row"><span>Fin</span><span className="muted">{f.start ? fromMin(toMin(f.start) + Number(f.duration || 0)) : '—'}</span></div>
+          <div className="form-row">
+            <span>Fin</span>
+            {f.start ? (
+              <TimeField label="Heure de fin" value={fromMin((toMin(f.start) + (Number(f.duration) || 0)) % 1440)}
+                onChange={(v) => { if (!v) return; let d = toMin(v) - toMin(f.start); if (d <= 0) d += 1440; set({ duration: d }); }} />
+            ) : <span className="muted">—</span>}
+          </div>
         </div>
         <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => set({ start: f.start ? null : suggestStart(tasks, f.date) })}>
           {f.start ? 'Sans horaire (dans le méli-mélo)' : 'Donner une heure'}
@@ -640,7 +646,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           <span className="field-label">Durée</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
             {DURATIONS.map((d) => <button type="button" key={d} aria-pressed={Number(f.duration) === d} onClick={() => set({ duration: d })}>{durLabel(d)}</button>)}
-            <label className="dur-custom"><input type="number" inputMode="numeric" min="5" step="5" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
+            <label className="dur-custom"><input type="number" inputMode="numeric" min="1" max="1440" step="1" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
           </div>
         </div>
 
@@ -1023,7 +1029,7 @@ function FromAgenda({ date, tasks }) {
     await insert('day_tasks', {
       date, title: e.title, color: lookup.color(e), texture: 'grain', icon: null, event_id: e.id,
       start: s ? fromMin(s.getHours() * 60 + s.getMinutes()) : null,
-      duration: s ? Math.max(5, Math.round((new Date(e.ends_at) - s) / 60000)) : 60,
+      duration: s ? Math.max(1, Math.round((new Date(e.ends_at) - s) / 60000)) : 60,
       position: s ? 0 : max + 1, place: e.location || null, subtasks: [], people: [], done: false,
     });
     toast(`« ${e.title} » ajouté à la Journée${s ? '' : ', dans le méli-mélo'}.`);
