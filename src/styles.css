@@ -1418,7 +1418,8 @@ a.tl-place:active { opacity: .6; }
 .icon-choice { width: 52px; height: 52px; border-radius: 16px; border: none; display: grid; place-items: center; }
 /* Accueil personnalisable : widgets et tuiles rectangulaires */
 .home-widgets { display: flex; flex-direction: column; gap: 18px; }
-@media (min-width: 900px) { .home-widgets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; } }
+@media (min-width: 900px) { .home-widgets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: 4px; column-gap: 24px; row-gap: 0; align-items: start; } }
+@media (min-width: 1500px) { .home-widgets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tool-wide { grid-column: span 2; position: relative; overflow: hidden; flex-direction: row; justify-content: flex-start; gap: 10px; height: 54px; padding: 0 14px; border-radius: 17px; font-size: 14px; font-weight: 600; }
 .tool-wide-ico, .tool-wide-label { position: relative; display: flex; }
 .note-widget { position: relative; overflow: hidden; padding: 16px 18px; border-radius: 22px; font-size: 16px; font-weight: 600; line-height: 1.4; }

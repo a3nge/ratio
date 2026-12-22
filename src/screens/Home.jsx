@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, update, getState } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
@@ -384,7 +384,35 @@ function HomeEditor({ prefs, onTiles, onClose }) {
   );
 }
 
+/** Rangement en briques : chaque module occupe autant de rangées de 4 px que sa hauteur */
+function useMasonry(ref) {
+  useEffect(() => {
+    const grid = ref.current;
+    if (!grid || !window.ResizeObserver) return undefined;
+    const mq = window.matchMedia('(min-width: 900px)');
+    const layout = () => {
+      const on = mq.matches;
+      for (const el of grid.children) {
+        if (!on) { el.style.gridRowEnd = ''; continue; }
+        const inner = el.firstElementChild || el;
+        const h = inner.getBoundingClientRect().height;
+        el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + 24) / 4))}`;
+      }
+    };
+    const ro = new ResizeObserver(layout);
+    const watch = () => { ro.disconnect(); for (const el of grid.children) ro.observe(el.firstElementChild || el); layout(); };
+    const mo = new MutationObserver(watch);
+    mo.observe(grid, { childList: true });
+    mq.addEventListener?.('change', layout);
+    watch();
+    return () => { ro.disconnect(); mo.disconnect(); mq.removeEventListener?.('change', layout); };
+  }, [ref]);
+}
+
 export default function Home({ query = {} }) {
+  // Sur ordinateur : les modules se rangent comme des briques, sans trou sous les plus courts
+  const gridRef = useRef(null);
+  useMasonry(gridRef);
   const events = useStore((s) => s.events);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
@@ -572,7 +600,7 @@ export default function Home({ query = {} }) {
 
       {isDemo && <p className="banner">Mode démo : les données restent dans ce navigateur. Configure Supabase pour les synchroniser.</p>}
 
-      <div className="home-widgets">
+      <div className="home-widgets" ref={gridRef}>
         {widgets.filter((w) => w.on !== false).map((w) => {
           const el = render[w.type]?.(w);
           return el ? <div key={w.id} className={'home-widget w-' + w.type}>{el}</div> : null;
