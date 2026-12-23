@@ -4,7 +4,7 @@ import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
-import { Icon, Grain, Toggle } from '../components/ui.jsx';
+import { Icon, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
 import { leftToLive, money } from '../lib/bank.js';
@@ -123,10 +123,7 @@ function ToolsSheet({ prefs, onClose }) {
               <button className="icon-btn sm ghost" aria-label={`Retirer ${t.label} de l’accueil`} onClick={() => { haptic(); save({ hidden: [...hidden.map((x) => x.id), t.id], order: shown.filter((x) => x.id !== t.id).map((x) => x.id) }); }}>
                 <Icon name="M5 12h14" size={18} stroke={2.4} />
               </button>
-              <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${t.label}`}
-                onPointerDown={(e) => dnd.onPointerDown(e, t.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                <Icon name="M5 9h14M5 15h14" size={18} />
-              </span>
+              <DragHandle dnd={dnd} id={t.id} box={() => listRef.current} label={`${t.label}`} />
             </div>
           ))}
         </div>
@@ -329,10 +326,7 @@ function HomeEditor({ prefs, onTiles, onClose }) {
                     <input type="checkbox" switch="" checked={w.on !== false} onChange={(e) => put(w, { on: e.target.checked })} />
                     <span className={'toggle' + (w.on !== false ? ' on' : '')} aria-hidden="true" />
                   </label>
-                  <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${m.label}`}
-                    onPointerDown={(e) => dnd.onPointerDown(e, w.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                    <Icon name="M5 9h14M5 15h14" size={18} />
-                  </span>
+                  <DragHandle dnd={dnd} id={w.id} box={() => listRef.current} label={`${m.label}`} />
                 </div>
               );
             })}

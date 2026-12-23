@@ -11,10 +11,11 @@ import {
   UNITS, todayIso, daysBetween, shiftIso, windowOf, stateOf, lateDays, assigneeOf, nextTurnOf, nextDue,
   occurrencesBetween, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel, WHOLE_HOUSE, PRODUCT_PROPS, SCENTS,
 } from '../lib/menage.js';
-import { Icon, BackButton } from '../components/ui.jsx';
+import { Icon, BackButton, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { useUserPhoto } from '../components/People.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 
 const CHECK = 'M5 12l5 5L20 7';
@@ -62,9 +63,17 @@ function useHouse() {
 }
 
 /* ---------- Petits éléments ---------- */
+function MemberFace({ member, color, size }) {
+  const photo = useUserPhoto(member.user_id);
+  return (
+    <span className={'mn-bubble' + (photo ? ' has-photo' : '')} title={member.name} style={{ width: size, height: size, fontSize: size * 0.44, background: photo ? undefined : paint(color, 'grain'), color: inkFor(color) }}>
+      {photo ? <img src={photo} alt="" /> : member.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
 function Bubble({ member, color, size = 26 }) {
   if (!member) return <span className="mn-bubble" style={{ width: size, height: size, background: '#2E2829', color: '#F3EEE8' }} title="Le premier libre">?</span>;
-  return <span className="mn-bubble" title={member.name} style={{ width: size, height: size, fontSize: size * 0.44, background: color, color: inkFor(color) }}>{member.name.trim().charAt(0).toUpperCase()}</span>;
+  return <MemberFace member={member} color={color} size={size} />;
 }
 function TaskPill({ t, color, faded, small }) {
   return (
@@ -531,17 +540,14 @@ function RoomsOrder({ H, onClose }) {
       <div className="stack" style={{ gap: 12 }}>
         <div className="between"><span style={{ width: 60 }} /><b>Réorganiser les pièces</b><button className="link" style={{ fontWeight: 700 }} onClick={onClose}>OK</button></div>
         <p className="muted small" style={{ margin: 0 }}>Fais glisser ≡ pour changer l’ordre. Il est le même pour tout le foyer.</p>
-        <div className="stack" style={{ gap: 6 }} ref={listRef}>
+        <div className="card-rows" ref={listRef}>
           {H.rooms.map((r) => {
             const c = H.C.room(r);
             return (
               <div key={r.id} data-id={r.id} className="drag-row item-row">
                 <span className="mn-pill sm" style={{ background: paint(c, 'grain') }}><DayIcon icon={r.icon} color={inkFor(c)} size={18} fallback={r.name} /></span>
-                <span className="grow"><b>{r.name}</b></span>
-                <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${r.name}`}
-                  onPointerDown={(e) => dnd.onPointerDown(e, r.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                  <Icon name="M5 9h14M5 15h14" size={18} />
-                </span>
+                <span className="grow">{r.name}</span>
+                <DragHandle dnd={dnd} id={r.id} box={() => listRef.current} label={`${r.name}`} />
               </div>
             );
           })}
@@ -1002,6 +1008,8 @@ export function MenageHouse() {
   const [email, setEmail] = useState('');
   const [guest, setGuest] = useState('');
   const [busy, setBusy] = useState(false);
+  const prefsRef = useRef(null);
+  const prefsDnd = useDragSort((ids) => { if (H.mine) update('house_members', H.mine.id, { prefs: ids }); });
   if (!H.house) return <Setup />;
   const settings = H.house.settings || {};
   const prefsOrder = (() => {
@@ -1079,16 +1087,15 @@ export function MenageHouse() {
       {H.mine && H.tasks.length > 0 && (
         <>
           <div className="between"><span className="caps">Tes préférences</span><span className="muted small">De la préférée à la moins aimée</span></div>
-          <div className="card-rows">
+          <div className="card-rows" ref={prefsRef}>
             {prefsOrder.map((id, i) => {
               const t = H.tasks.find((x) => x.id === id);
               return (
-                <div key={id} className="form-row mn-pref">
+                <div key={id} data-id={id} className="drag-row form-row mn-pref">
                   <span className="row" style={{ gap: 10, minWidth: 0 }}><b className="muted small" style={{ width: 18, textAlign: 'right' }}>{i + 1}</b><TaskPill t={t} color={H.C.task(t)} small /><span className="ellipsis">{t.title}</span></span>
                   <span className="row" style={{ gap: 4 }}>
                     <span className="muted small">{dur(t.duration)}</span>
-                    <button className="icon-btn sm ghost" aria-label={`Monter ${t.title}`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="M6 15l6-6 6 6" size={16} /></button>
-                    <button className="icon-btn sm ghost" aria-label={`Descendre ${t.title}`} disabled={i === prefsOrder.length - 1} onClick={() => move(i, 1)}><Icon name="M6 9l6 6 6-6" size={16} /></button>
+                    <DragHandle dnd={prefsDnd} id={id} box={() => prefsRef.current} label={t.title} />
                   </span>
                 </div>
               );

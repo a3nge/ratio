@@ -230,7 +230,7 @@ export function ColorPicker({ color, texture, icon, onChange, onClose }) {
         </div>
         <div className="chips" role="radiogroup" aria-label="Texture" style={{ marginRight: 0 }}>
           {TEXTURES.map((t) => (
-            <button key={t.id} role="radio" aria-checked={texture === t.id} aria-pressed={texture === t.id} onClick={() => { haptic(); onChange({ texture: t.id }); }}>
+            <button key={t.id} role="radio" aria-checked={texture === t.id || (t.id === 'grain' && (!texture || texture === 'uni'))} aria-pressed={texture === t.id || (t.id === 'grain' && (!texture || texture === 'uni'))} onClick={() => { haptic(); onChange({ texture: t.id }); }}>
               <PaintDot color={color} texture={t.id} size={16} />{t.label}
             </button>
           ))}

@@ -5,7 +5,7 @@ import { fileToAvatar } from '../lib/image.js';
 import { supabase, isDemo, SUPABASE_URL } from '../lib/supabase.js';
 import { buildWidgetScript } from '../lib/widgetScript.js';
 import { href } from '../lib/router.js';
-import { BackButton, Icon, Toggle } from '../components/ui.jsx';
+import { BackButton, Icon, Toggle, DragHandle } from '../components/ui.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { FONTS, loadAllFonts } from '../lib/fonts.js';
@@ -326,10 +326,7 @@ function TabsSettings() {
             <button className="tab-icon-btn" onClick={() => setIconFor(t.id)} aria-label={`Changer l’icône de ${t.label}`}><TabIcon icon={t.icon} size={22} /></button>
             <span className="grow">{t.label}{t.customIcon ? <span className="muted small"> · icône perso</span> : null}</span>
             <button className="icon-btn sm ghost" disabled={tabs.length <= 2} aria-label={`Retirer ${t.label} de la barre`} onClick={() => save(tabs.filter((x) => x.id !== t.id))}><Icon name="M5 12h14" size={18} stroke={2.4} /></button>
-            <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${t.label}`}
-              onPointerDown={(e) => dnd.onPointerDown(e, t.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-              <Icon name="M5 9h14M5 15h14" size={18} />
-            </span>
+            <DragHandle dnd={dnd} id={t.id} box={() => listRef.current} label={`${t.label}`} />
           </div>
         ))}
       </div>

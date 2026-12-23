@@ -54,11 +54,22 @@ export function GrainDefs() {
 }
 
 /** Texture grainée à poser dans un bloc en position relative */
-export function Grain({ blend = 'multiply', opacity = 0.5 }) {
+/** Grain d'une zone colorée : le même partout (var(--grain)) */
+export function Grain() {
+  return <span aria-hidden="true" className="grain" />;
+}
+
+/** Poignée de réorganisation (≡), la même partout : toujours en fin de ligne */
+export const DRAG_ICON = 'M5 9h14M5 15h14';
+export function DragHandle({ dnd, id, box, label, handlers }) {
+  const h = handlers || {
+    onPointerDown: (e) => dnd.onPointerDown(e, id, typeof box === 'function' ? box() : box),
+    onPointerMove: dnd.onPointerMove, onPointerUp: dnd.onPointerUp, onPointerCancel: dnd.onPointerUp,
+  };
   return (
-    <svg aria-hidden="true" className="grain" style={{ mixBlendMode: blend, opacity }}>
-      <rect width="100%" height="100%" filter="url(#grain)" />
-    </svg>
+    <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${label}`} onClick={(e) => e.stopPropagation()} {...h}>
+      <Icon name={DRAG_ICON} size={18} />
+    </span>
   );
 }
 

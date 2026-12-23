@@ -4,7 +4,7 @@ import { go, back } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { ROUTINE_KINDS, MOMENTS, DAYS, kindOf, newStepId, SIMPLE_STEPS, SIMPLE_ICON } from '../lib/routines.js';
-import { BackButton, Icon, Swatches, Toggle } from '../components/ui.jsx';
+import { BackButton, Icon, Swatches, Toggle, DragHandle } from '../components/ui.jsx';
 import { ProductSheet, ProductThumb } from './Routines.jsx';
 
 function DayPicker({ value, onChange, label }) {
@@ -115,12 +115,7 @@ export default function RoutineEditor({ id }) {
                       ? <span className="simple-ico" aria-hidden="true"><Icon name={SIMPLE_ICON} size={16} /></span>
                       : <ProductThumb product={product} kind={f.kind} size={36} />}
                     <b className="grow ellipsis">{s.title || product?.name || (s.simple ? 'Étape simple' : 'Nouvelle étape')}</b>
-                    <button type="button" className="icon-btn sm" aria-label="Monter" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="M6 15l6-6 6 6" size={16} /></button>
-                    <button type="button" className="icon-btn sm" aria-label="Descendre" disabled={i === f.steps.length - 1} onClick={() => move(i, 1)}><Icon name="M6 9l6 6 6-6" size={16} /></button>
-                    <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer l’étape ${i + 1}`}
-                      onPointerDown={(e) => dnd.onPointerDown(e, s.id, list.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                      <Icon name="M5 9h14M5 15h14" size={18} />
-                    </span>
+                    <DragHandle dnd={dnd} id={s.id} box={() => list.current} label={`l’étape ${i + 1}`} />
                   </div>
                   {s.simple ? (
                     <>

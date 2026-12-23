@@ -2,7 +2,9 @@ import { TRANSPORTS, distanceKm, estimateDuration, minutesLabel } from '../lib/e
 import { toLocalInput } from '../lib/dates.js';
 import { TimeField, DateTimeField } from './TimeField.jsx';
 import { haptic } from '../lib/haptics.js';
-import { Icon } from './ui.jsx';
+import { useRef } from 'react';
+import { Icon, DragHandle } from './ui.jsx';
+import { useDragSort } from '../lib/dragSort.js';
 import PlaceInput from './PlaceInput.jsx';
 
 const DIRS = [
@@ -41,7 +43,7 @@ function ModePicker({ value, onPick, label }) {
   );
 }
 
-function LegCard({ leg, index, total, onChange, onRemove, onMove }) {
+function LegCard({ leg, index, total, onChange, onRemove, dnd, box }) {
   const set = (patch) => onChange({ ...leg, ...patch });
   const km = leg.from?.lat != null && leg.to?.lat != null ? distanceKm(leg.from, leg.to) : null;
   const dirName = leg.direction === 'retour' ? 'retour' : 'aller';
@@ -50,13 +52,8 @@ function LegCard({ leg, index, total, onChange, onRemove, onMove }) {
       <div className="leg-card-head">
         <span className="leg-num">{index + 1}</span>
         <b className="grow">Étape {index + 1}</b>
-        {total > 1 && (
-          <>
-            <button type="button" className="icon-btn sm" aria-label="Monter l’étape" disabled={index === 0} onClick={() => onMove(-1)}><Icon name="M6 15l6-6 6 6" size={16} /></button>
-            <button type="button" className="icon-btn sm" aria-label="Descendre l’étape" disabled={index === total - 1} onClick={() => onMove(1)}><Icon name="M6 9l6 6 6-6" size={16} /></button>
-          </>
-        )}
         <button type="button" className="icon-btn sm" aria-label={`Retirer l’étape ${index + 1}`} onClick={onRemove}><Icon name="trash" size={16} /></button>
+        {total > 1 && <DragHandle dnd={dnd} id={leg.id} box={box} label={`l’étape ${index + 1}`} />}
       </div>
       <ModePicker value={leg.mode} label={`Moyen de transport de l’étape ${index + 1}`} onPick={(mode) => set({ mode })} />
       <div style={{ padding: '0 14px' }}>
@@ -120,6 +117,11 @@ export default function LegsEditor({ legs, onChange }) {
     setDir('retour', [...aller].reverse().map((l) => ({ id: newId(), direction: 'retour', mode: l.mode, line: l.line, depart: '', arrive: '', from: l.to, to: l.from })));
   }
 
+  const boxes = useRef({});
+  const dnd = useDragSort((ids) => {
+    const d = legs.find((l) => l.id === ids[0])?.direction;
+    if (d) setDir(d, ids.map((id) => legs.find((l) => l.id === id)).filter(Boolean));
+  });
   return (
     <section className="stack" style={{ gap: 14 }}>
       <h2 className="caps">Transport</h2>
@@ -137,8 +139,9 @@ export default function LegsEditor({ legs, onChange }) {
                 </span>
               )}
             </div>
+            <div className="stack" style={{ gap: 8 }} ref={(el) => { boxes.current[d.id] = el; }}>
             {list.map((l, i) => (
-              <div key={l.id} className="stack" style={{ gap: 8 }}>
+              <div key={l.id} data-id={l.id} className="drag-row plain stack" style={{ gap: 8 }}>
                 {i > 0 && (() => {
                   const gap = gapMinutes(list[i - 1], l);
                   return (
@@ -150,13 +153,10 @@ export default function LegsEditor({ legs, onChange }) {
                 <LegCard leg={l} index={i} total={list.length}
                   onChange={(nl) => setDir(d.id, list.map((x) => (x.id === l.id ? nl : x)))}
                   onRemove={() => setDir(d.id, list.filter((x) => x.id !== l.id))}
-                  onMove={(dir) => {
-                    const j = i + dir, next = [...list];
-                    [next[i], next[j]] = [next[j], next[i]];
-                    setDir(d.id, next);
-                  }} />
+                  dnd={dnd} box={() => boxes.current[d.id]} />
               </div>
             ))}
+            </div>
             <div className="add-leg">
               <span className="small muted">{list.length ? 'Ajouter une étape :' : d.id === 'aller' ? 'Comment y vas-tu ?' : 'Comment rentres-tu ?'}</span>
               <ModePicker value={null} label={`Ajouter une étape au ${d.label.toLowerCase()}`} onPick={(mode) => add(d.id, mode)} />

@@ -10,6 +10,7 @@ import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { useUserPhoto } from '../components/People.jsx';
 
 const eur = (n) => money(n, 'EUR');
 const pct = (n) => `${Math.round(n)} %`;
@@ -47,7 +48,15 @@ function useGroup(id) {
 
 function Face({ m, size = 30, mine }) {
   if (!m) return null;
-  return <span className="mn-bubble" title={m.name} style={{ width: size, height: size, fontSize: size * 0.44, background: m.color, color: inkFor(m.color), flex: 'none' }}>{(mine ? 'T' : m.name.trim().charAt(0)).toUpperCase()}</span>;
+  return <FaceInner m={m} size={size} mine={mine} />;
+}
+function FaceInner({ m, size, mine }) {
+  const photo = useUserPhoto(m.user_id);
+  return (
+    <span className={'mn-bubble' + (photo ? ' has-photo' : '')} title={m.name} style={{ width: size, height: size, fontSize: size * 0.44, background: photo ? undefined : paint(m.color, 'grain'), color: inkFor(m.color), flex: 'none' }}>
+      {photo ? <img src={photo} alt="" /> : (mine ? 'T' : m.name.trim().charAt(0)).toUpperCase()}
+    </span>
+  );
 }
 
 /* ---------- Accueil de l'outil : liste des groupes ---------- */

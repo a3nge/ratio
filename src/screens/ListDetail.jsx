@@ -11,7 +11,7 @@ import { fileToCover } from '../lib/image.js';
 import { guessAisle, aisleContext, aisleKey } from '../lib/aisles.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
-import { BackButton, Icon, Swatches, Grain, Toggle } from '../components/ui.jsx';
+import { BackButton, Icon, Swatches, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { GroupPicker, PriceField, DurationField, DueField } from '../components/ListParts.jsx';
 
 const priceOf = (i) => ({ min: i.price_min ?? null, max: i.price_max ?? null, approx: !!i.price_approx });
@@ -276,9 +276,7 @@ function Row({ i, list, items, onEdit, dragProps, sub = false, step = null, next
         <span className="txt">{i.text}</span>
         {(meta.length > 0 || next) && <span className="item-metas">{next && <span className="meta-chip next-chip">Étape suivante</span>}{meta}</span>}
       </button>
-      <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${i.text}`} {...dragProps}>
-        <Icon name="M5 9h14M5 15h14" size={18} />
-      </span>
+      <DragHandle label={i.text} handlers={dragProps} />
     </div>
   );
 }

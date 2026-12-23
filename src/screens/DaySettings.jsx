@@ -5,7 +5,7 @@ import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { paint, durLabel, DEFAULT_PRESETS, DURATIONS, DAY_COLORS, dayColorName } from '../lib/day.js';
-import { BackButton, Icon } from '../components/ui.jsx';
+import { BackButton, Icon, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar } from '../components/DayParts.jsx';
@@ -156,10 +156,7 @@ export default function DaySettings() {
               <span className="preset-pill" style={{ background: paint(p.color, p.texture) }}><DayIcon icon={p.icon} color={inkFor(p.color)} size={20} fallback={p.title} /></span>
               <span className="grow ellipsis">{p.title}</span>
               <span className="muted small">{durLabel(p.duration)}</span>
-              <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${p.title}`} onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => dnd.onPointerDown(e, p.id, boxes.current[child ? p.parent_id : 'loose'])} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                <Icon name="M5 9h14M5 15h14" size={18} />
-              </span>
+              <DragHandle dnd={dnd} id={p.id} box={() => boxes.current[child ? p.parent_id : 'loose']} label={`${p.title}`} />
             </div>
           );
 

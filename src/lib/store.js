@@ -235,6 +235,7 @@ export async function houseInvite(household, email) {
   const { data, error } = await supabase.rpc('house_invite', { p_household: household, p_email: email });
   if (error) throw new Error(error.message);
   if (data && !state.house_members.some((x) => x.id === data.id)) set({ house_members: [...state.house_members, data] });
+  loadCollaborators();
   return data;
 }
 /** Relier un compte Ratio à un groupe de dépenses partagées (à la place d'un membre « nom seul », ou en plus) */
@@ -243,6 +244,7 @@ export async function splitInvite(group, email, member = null) {
   const { data, error } = await supabase.rpc('split_invite', { p_group: group, p_email: email, p_member: member });
   if (error) throw new Error(error.message);
   if (data) set({ split_members: state.split_members.some((x) => x.id === data.id) ? state.split_members.map((x) => (x.id === data.id ? data : x)) : [...state.split_members, data] });
+  loadCollaborators();
   return data;
 }
 /** Retirer une personne d'un partage, ou partir soi-même */

@@ -23,8 +23,7 @@ export const dayColorName = (hex) => DAY_COLORS.find((x) => x.c.toUpperCase() ==
 
 /** Textures : aplat, grain, dégradé grainé, aurore (dégradé vers une teinte voisine) */
 export const TEXTURES = [
-  { id: 'uni', label: 'Uni' },
-  { id: 'grain', label: 'Grain' },
+  { id: 'grain', label: 'Uni' },          // l'aplat est grainé lui aussi : même grain partout
   { id: 'degrade', label: 'Dégradé' },
   { id: 'aurore', label: 'Aurore' },
 ];
@@ -52,7 +51,7 @@ if (typeof document !== 'undefined') document.documentElement.style.setProperty(
 
 /** Fond CSS d'une couleur avec sa texture */
 export function paint(color, texture = 'uni') {
-  if (texture === 'grain') return `${GRAIN}, ${color}`;
+  if (texture === 'grain' || texture === 'uni' || !texture) return `${GRAIN}, ${color}`;
   if (texture === 'degrade') return `${GRAIN}, linear-gradient(160deg, ${mixHex(color, '#FFFFFF', 0.28)} 0%, ${color} 55%, ${mixHex(color, '#1A1214', 0.22)} 100%)`;
   if (texture === 'aurore') return `${GRAIN}, radial-gradient(120% 90% at 0% 0%, ${mixHex(neighbour(color), '#FFFFFF', 0.15)} 0%, transparent 65%), linear-gradient(170deg, ${color}, ${mixHex(color, neighbour(color), 0.55)})`;
   return color;

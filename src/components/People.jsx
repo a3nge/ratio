@@ -6,6 +6,7 @@ import { Icon } from './ui.jsx';
 import { useStore, toast } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
 import { inkFor } from '../lib/colors.js';
+import { paint } from '../lib/day.js';
 import { haptic } from '../lib/haptics.js';
 
 /** Profil d'une personne : celui qu'elle a rempli dans Ratio, sinon son adresse */
@@ -24,9 +25,18 @@ export function personOf(p, email) {
   };
 }
 
+/** Photo de profil d'un compte Ratio : la sienne, ou celle d'une personne avec qui l'on partage */
+export function useUserPhoto(userId) {
+  return useStore((s) => {
+    if (!userId) return null;
+    if (userId === (s.session?.user?.id || 'demo')) return s.profile?.avatar || null;
+    return s.collaborators[userId]?.avatar || null;
+  });
+}
+
 /** Visage rond : photo, sinon initiale sur la couleur de la personne */
 export function Face({ person, size = 34, ring }) {
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.44), background: person.avatar ? undefined : person.color, color: inkFor(person.color), boxShadow: ring ? `0 0 0 2px ${ring}` : undefined };
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.44), background: person.avatar ? undefined : paint(person.color || '#E4DDD3', 'grain'), color: inkFor(person.color), boxShadow: ring ? `0 0 0 2px ${ring}` : undefined };
   return (
     <span className="face" style={style} aria-hidden="true">
       {person.avatar ? <img src={person.avatar} alt="" /> : (person.name || '?').trim().charAt(0).toUpperCase()}

@@ -17,7 +17,7 @@ import { ymd, parseYmd, hhmm, cap, longDay, shortDay, JOURS_COURT } from '../lib
 import { inkFor, readableOnDark } from '../lib/colors.js';
 import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
 import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines, syncTripEvent } from '../lib/trips.js';
-import { Icon, Grain, BackButton, Toggle } from '../components/ui.jsx';
+import { Icon, Grain, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 
 const TABS = ['Programme', 'Réservations', 'Menus', 'Budget', 'Valise'];
@@ -663,11 +663,7 @@ function Packing({ trip }) {
                   <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
                     onChange={() => { haptic(); update('packing', i.id, { done: !i.done }); }} style={{ accentColor: 'var(--pink)' }} />
                   <button className="item-main" onClick={() => setSheet(i.id)} aria-label={`Modifier ${i.text}`}><span className="txt">{i.text}</span></button>
-                  <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${i.text}`}
-                    onPointerDown={(e) => dnd.onPointerDown(e, i.id, containers.current[s])}
-                    onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                    <Icon name="M5 9h14M5 15h14" size={18} />
-                  </span>
+                  <DragHandle dnd={dnd} id={i.id} box={() => containers.current[s]} label={`${i.text}`} />
                 </div>
               ))}
             </div>

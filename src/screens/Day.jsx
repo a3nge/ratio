@@ -17,7 +17,7 @@ import {
 } from '../lib/day.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { BUNDLED } from '../lib/dayIcons.js';
-import { Icon, BackButton, Toggle } from '../components/ui.jsx';
+import { Icon, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib } from '../components/DayParts.jsx';
 
@@ -815,16 +815,13 @@ function Melimelo({ items, date, onOpen, onPlace, onPlan }) {
         <div className="mm-list" ref={listRef}>
           {items.map((t) => (
             <div key={t.id} data-id={t.id} className={'drag-row mm-row' + (t.done ? ' done' : '')}>
-              <span className="drag-handle" role="button" tabIndex={-1} aria-label={`Déplacer ${t.title}`}
-                onPointerDown={(e) => dnd.onPointerDown(e, t.id, listRef.current)} onPointerMove={dnd.onPointerMove} onPointerUp={dnd.onPointerUp} onPointerCancel={dnd.onPointerUp}>
-                <Icon name="M5 9h14M5 15h14" size={18} />
-              </span>
               <button className="mm-main" onClick={() => onOpen(t)}>
                 <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={17} fallback={t.title} /></span>
                 <span className="grow ellipsis">{t.title}</span>
                 <span className="muted small">{durLabel(t.duration)}</span>
               </button>
               <button className="link mm-place" onClick={() => onPlace(t)} aria-label={`Placer « ${t.title} » dans la journée`}><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={16} /><span className="txt">Placer</span></button>
+              <DragHandle dnd={dnd} id={t.id} box={() => listRef.current} label={`${t.title}`} />
             </div>
           ))}
         </div>
