@@ -19,7 +19,7 @@ import { useDragSort } from '../lib/dragSort.js';
 import { BUNDLED } from '../lib/dayIcons.js';
 import { Icon, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
-import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib, PaintedIcon, TaskBadge } from '../components/DayParts.jsx';
 
 const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdLocal(d); };
@@ -108,16 +108,17 @@ function useNow() {
   return now;
 }
 
-/* ---------- Une capsule de la frise : sa couleur grainée, avec l'avancement voilé si elle est en cours ---------- */
+/* ---------- Une capsule de la frise : grise avec l'icône en couleur, puis en couleur une fois faite ---------- */
 function Pill({ t, tm, onClick, width }) {
-  // Toujours en couleur grainée, cochée ou non ; seule l'activité en cours montre son avancement (voile léger)
-  const p = t.done || tm.state !== 'current' ? 1 : tm.progress;
-  const ink = inkFor(t.color);
+  // Faite : sa couleur ; pas faite : gris, icône peinte de sa couleur ; en cours : la couleur monte avec l'avancement
+  const p = t.done ? 1 : tm.state === 'current' ? tm.progress : 0;
   return (
     <button className={'tl-pill' + (tm.state === 'current' ? ' live' : '')} style={{ background: paint(t.color, t.texture), width }} onClick={onClick}
       aria-label={`${t.title}${tm.state === 'current' ? `, en cours, ${Math.round(p * 100)} %` : ''}`}>
       {p < 1 && <span className="tl-rest" style={{ height: `${(1 - p) * 100}%` }} aria-hidden="true" />}
-      <span className="tl-ico"><DayIcon icon={t.icon} color={ink} size={width && width < 48 ? 20 : 26} fallback={t.title} /></span>
+      <span className="tl-ico">{p >= 0.5
+        ? <DayIcon icon={t.icon} color={inkFor(t.color)} size={width && width < 48 ? 20 : 26} fallback={t.title} />
+        : <PaintedIcon icon={t.icon} color={t.color} texture={t.texture} size={width && width < 48 ? 20 : 26} fallback={t.title} />}</span>
     </button>
   );
 }
@@ -817,7 +818,7 @@ function Melimelo({ items, date, onOpen, onPlace, onPlan }) {
           {items.map((t) => (
             <div key={t.id} data-id={t.id} className={'drag-row mm-row' + (t.done ? ' done' : '')}>
               <button className="mm-main" onClick={() => onOpen(t)}>
-                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={17} fallback={t.title} /></span>
+                <TaskBadge t={t} size={17} />
                 <span className="grow ellipsis">{t.title}</span>
                 <span className="muted small">{durLabel(t.duration)}</span>
               </button>
@@ -985,7 +986,7 @@ function Backlog({ items, monday, date, all, onOpen }) {
           {shown.map((t) => (
             <div key={t.id} className={'mm-row backlog-row' + (t.done ? ' done' : '')}>
               <button className="mm-main" onClick={() => onOpen(t)}>
-                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={17} fallback={t.title} /></span>
+                <TaskBadge t={t} size={17} />
                 <span className="grow" style={{ minWidth: 0 }}>
                   <span className="ellipsis" style={{ display: 'block' }}>{t.title}</span>
                   <span className="muted small" style={{ fontWeight: 400 }}>{durLabel(t.duration)}{tab === 'plus-tard' && t.backlog_week ? ` · semaine du ${shortDay(t.backlog_week)}` : ''}{tab === 'semaine' && t.backlog_week < monday ? ' · reportée' : ''}</span>
@@ -1170,7 +1171,7 @@ export default function Day({ query }) {
             const tm = timing(t, date, now);
             return (
               <button key={t.id} className="now-row" onClick={() => open(t)}>
-                <span className="now-ico" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={22} fallback={t.title} /></span>
+                <TaskBadge t={t} size={22} className="now-ico" />
                 <span className="grow" style={{ minWidth: 0 }}>
                   <span className="caps" style={{ color: t.color }}>Maintenant · il reste {durLabel(Math.round(tm.left))}</span>
                   <b className="ellipsis" style={{ display: 'block', fontSize: 17 }}>{t.title}</b>
@@ -1180,7 +1181,7 @@ export default function Day({ query }) {
             );
           }) : (
             <button className="now-row" onClick={() => open(next)}>
-              <span className="now-ico" style={{ background: paint(next.color, next.texture) }}><DayIcon icon={next.icon} color={inkFor(next.color)} size={22} fallback={next.title} /></span>
+              <TaskBadge t={next} size={22} className="now-ico" />
               <span className="grow" style={{ minWidth: 0 }}>
                 <span className="caps" style={{ color: next.color }}>Ensuite · dans {durLabel(Math.max(1, Math.round(toMin(next.start) - nowMin(now))))}</span>
                 <b className="ellipsis" style={{ display: 'block', fontSize: 17 }}>{next.title}</b>
@@ -1206,7 +1207,7 @@ export default function Day({ query }) {
           {sharedLoose.map((t) => (
             <div key={t.id} className="shared-loose-row">
               <button className="mm-main" onClick={() => open(t)}>
-                <span className="preset-pill" style={{ background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={16} fallback={t.title} /></span>
+                <TaskBadge t={t} size={16} />
                 <span className="grow ellipsis">{t.title}</span>
                 <OwnerFace id={t.user_id} size={20} />
               </button>

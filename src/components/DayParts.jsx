@@ -65,6 +65,32 @@ export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = ''
   return <span aria-hidden="true" style={{ width: size, height: size, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: size * 0.6, color, flexShrink: 0 }}>{(fallback || '•').slice(0, 1).toUpperCase()}</span>;
 }
 
+/** Icône peinte : la forme de l'icône remplie de la couleur et de sa texture (grain, dégradé…), sur fond neutre */
+export function PaintedIcon({ icon, color, texture, size = 24, fallback = '' }) {
+  const local = !!icon && !BUNDLED[icon] && /^(ph|mdi):/.test(icon);
+  useIconLib(local);
+  const svg = iconSvg(icon);
+  const bg = paint(color, texture);
+  let mask = null;
+  if (svg) mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${svg.vb} ${svg.vb}' fill='black'>${svg.body}</svg>`)}")`;
+  else if (icon && !local) { const [set, name] = icon.split(':'); mask = `url("https://api.iconify.design/${set}/${name}.svg")`; }
+  if (!mask && local && !LIB) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
+  if (mask) {
+    return <span aria-hidden="true" className="painted-icon" style={{ width: size, height: size, background: bg, WebkitMaskImage: mask, maskImage: mask }} />;
+  }
+  return <span aria-hidden="true" className="painted-letter" style={{ width: size, height: size, fontSize: size * 0.6, background: bg }}>{(fallback || '•').slice(0, 1).toUpperCase()}</span>;
+}
+
+/**
+ * Pastille d'une activité de la Journée :
+ * pas faite → fond gris, icône peinte de sa couleur (grainée) ; faite → fond de sa couleur, icône noire ou blanche.
+ */
+export function TaskBadge({ t, done = t.done, size = 17, className = 'preset-pill', style }) {
+  return done
+    ? <span className={className} style={{ ...style, background: paint(t.color, t.texture) }}><DayIcon icon={t.icon} color={inkFor(t.color)} size={size} fallback={t.title} /></span>
+    : <span className={className + ' undone'} style={style}><PaintedIcon icon={t.icon} color={t.color} texture={t.texture} size={size} fallback={t.title} /></span>;
+}
+
 /** Pastille de couleur avec sa texture */
 export function PaintDot({ color, texture, size = 28, selected = false }) {
   return <span className={'paint-dot' + (selected ? ' on' : '')} style={{ width: size, height: size, background: paint(color, texture) }} aria-hidden="true" />;
