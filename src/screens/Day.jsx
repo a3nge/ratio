@@ -108,10 +108,11 @@ function useNow() {
   return now;
 }
 
-/* ---------- Une capsule de la frise : couleur jusqu'à l'avancement, gris ensuite ---------- */
+/* ---------- Une capsule de la frise : sa couleur grainée, avec l'avancement voilé si elle est en cours ---------- */
 function Pill({ t, tm, onClick, width }) {
-  const p = t.done ? 1 : tm.progress;
-  const ink = p >= 0.5 ? inkFor(t.color) : readableOnDark(t.color);
+  // Toujours en couleur grainée, cochée ou non ; seule l'activité en cours montre son avancement (voile léger)
+  const p = t.done || tm.state !== 'current' ? 1 : tm.progress;
+  const ink = inkFor(t.color);
   return (
     <button className={'tl-pill' + (tm.state === 'current' ? ' live' : '')} style={{ background: paint(t.color, t.texture), width }} onClick={onClick}
       aria-label={`${t.title}${tm.state === 'current' ? `, en cours, ${Math.round(p * 100)} %` : ''}`}>
