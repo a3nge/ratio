@@ -7,6 +7,7 @@ import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
 import { applyFont } from './lib/fonts.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { applyGrain, grainSectionOf, GRAIN_DEFAULT } from './lib/day.js';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
@@ -109,7 +110,10 @@ export default function App() {
   // Retour de la banque après l'autorisation (?code=…&state=…)
   useEffect(() => { if (inApp) completeFromUrl(); }, [inApp]);
   // Couleur d'accent choisie dans les réglages (rose Ratio par défaut)
-  const { accent, accentInk, tripAgendaColor, font } = usePrefs();
+  const { accent, accentInk, tripAgendaColor, font, grain, grainOff } = usePrefs();
+  // Grain : intensité choisie, coupé dans les rubriques décochées
+  const grainHere = (grainOff || []).includes(grainSectionOf(parts[0])) ? 0 : (grain ?? GRAIN_DEFAULT);
+  useEffect(() => { applyGrain(grainHere); }, [grainHere]);
   useEffect(() => { applyFont(font); }, [font]);
   setTripAgendaColor(tripAgendaColor);
   useEffect(() => {

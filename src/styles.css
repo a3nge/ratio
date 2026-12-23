@@ -1877,3 +1877,5 @@ a.tl-place:active { opacity: .6; }
 .painted-letter { display: grid; place-items: center; font-weight: 800; flex-shrink: 0; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .preset-pill.undone, .now-ico.undone { background: var(--surface-2); }
 .mm-row .preset-pill.undone { background: var(--surface); }
+.grain-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grain-preview span { height: 54px; border-radius: 16px; }

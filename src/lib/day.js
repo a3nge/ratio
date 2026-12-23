@@ -42,12 +42,40 @@ function neighbour(hex) {
   return NUANCIER[(t + 1) % NUANCIER.length].colors[i].c;   // même rang, thème voisin
 }
 // Grain : bruit fractal en points sombres et clairs, en image de fond répétée
-const NOISE = (dark) => `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch' seed='${dark ? 3 : 7}'/><feColorMatrix values='0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  ${dark ? '.75 0 0 0 -.36' : '0 .75 0 0 -.4'}'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
+// k = intensité (1 = le grain d'origine, plus marqué)
+const NOISE = (dark, k = 1) => `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch' seed='${dark ? 3 : 7}'/><feColorMatrix values='0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  ${dark ? `${(0.75 * k).toFixed(3)} 0 0 0 ${(-0.36 * k).toFixed(3)}` : `0 ${(0.75 * k).toFixed(3)} 0 0 ${(-0.4 * k).toFixed(3)}`}'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
 )}")`;
-export const GRAIN = `${NOISE(true)}, ${NOISE(false)}`;
-// Le même grain, utilisable en CSS sur toutes les zones colorées (var(--grain))
-if (typeof document !== 'undefined') document.documentElement.style.setProperty('--grain', GRAIN);
+/** Intensité du grain par défaut (réglable dans Réglages → Apparence) */
+export const GRAIN_DEFAULT = 0.5;
+const layers = (k) => `${NOISE(true, k)}, ${NOISE(false, k)}`;
+export const GRAIN = 'var(--grain)';
+/** Applique le grain à tout le site : une seule variable CSS, lue par toutes les zones colorées */
+let lastGrain = null;
+export function applyGrain(k = GRAIN_DEFAULT) {
+  if (typeof document === 'undefined') return;
+  const v = k > 0.01 ? layers(Math.min(1.5, k)) : 'none';
+  if (v === lastGrain) return;
+  lastGrain = v;
+  document.documentElement.style.setProperty('--grain', v);
+}
+applyGrain();
+
+/** Les rubriques où l'on peut couper le grain (Réglages → Apparence) */
+export const GRAIN_SECTIONS = [
+  { id: 'accueil', label: 'Accueil', routes: [''] },
+  { id: 'agenda', label: 'Agenda', routes: ['agenda', 'evenement', 'calendriers', 'categories'] },
+  { id: 'journee', label: 'Journée', routes: ['journee'] },
+  { id: 'listes', label: 'Listes', routes: ['listes', 'liste', 'element'] },
+  { id: 'menus', label: 'Menus', routes: ['menus'] },
+  { id: 'voyages', label: 'Voyages', routes: ['voyages', 'voyage'] },
+  { id: 'comptes', label: 'Comptes, RIB et cartes', routes: ['comptes', 'compte', 'operation', 'beneficiaires'] },
+  { id: 'partage', label: 'Partage', routes: ['partage'] },
+  { id: 'routines', label: 'Routines', routes: ['routines', 'routine'] },
+  { id: 'menage', label: 'Ménage', routes: ['menage'] },
+  { id: 'reglages', label: 'Réglages', routes: ['reglages'] },
+];
+export const grainSectionOf = (route) => GRAIN_SECTIONS.find((x) => x.routes.includes(route || ''))?.id || null;
 
 /** Fond CSS d'une couleur avec sa texture */
 export function paint(color, texture = 'uni') {
