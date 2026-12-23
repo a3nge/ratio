@@ -58,7 +58,10 @@ function useHouse() {
     const mine = members.find((m) => m.user_id === me) || null;
     const C = myColors(prefs);
     const memberOf = (id) => members.find((m) => m.id === id) || null;
-    return { house, households, members, rooms, tasks, done, swaps, products, productsOk, scentOk, mine, me, C, memberOf, prefs };
+    // Pièces dans l'ordre du foyer, « Toute la maison » à la place choisie (dernière par défaut)
+    const wp = Math.max(0, Math.min(rooms.length, Number.isInteger(house?.settings?.wholePos) ? house.settings.wholePos : rooms.length));
+    const ordered = [...rooms.slice(0, wp), WHOLE_HOUSE, ...rooms.slice(wp)];
+    return { house, households, members, rooms, ordered, tasks, done, swaps, products, productsOk, scentOk, mine, me, C, memberOf, prefs };
   }, [prefs, me, households, allMembers, allRooms, allTasks, allDone, allSwaps, allProducts, productsOk, scentOk]);
 }
 
@@ -473,7 +476,7 @@ function Rooms({ H, onAdd }) {
   const [sorting, setSorting] = useState(false);
   return (
     <>
-      {H.rooms.length > 1 && (
+      {H.rooms.length > 0 && (
         <div className="between" style={{ marginBottom: -4 }}>
           <span className="caps">{H.rooms.length + 1} pièces</span>
           <button className="link" onClick={() => setSorting(true)}><Icon name="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3" size={16} /> Réorganiser</button>
@@ -481,7 +484,8 @@ function Rooms({ H, onAdd }) {
       )}
       {sorting && <RoomsOrder H={H} onClose={() => setSorting(false)} />}
       <div className="mn-rooms">
-        {H.rooms.map((r) => {
+        {H.ordered.map((r) => {
+          if (r.id === WHOLE_HOUSE.id) return <WholeHouseCard key="maison" H={H} today={today} />;
           const c = H.C.room(r);
           const f = roomFreshness(r.id, H.tasks, H.done, today);
           const late = H.tasks.some((t) => t.room_id === r.id && stateOf(t, today) === 'retard');
@@ -497,25 +501,6 @@ function Rooms({ H, onAdd }) {
             </a>
           );
         })}
-        {(() => {
-          // Toute la maison : les tâches sans pièce
-          const r = WHOLE_HOUSE;
-          const c = H.C.room(r);
-          const ink = inkFor(c);
-          const list = H.tasks.filter((t) => !t.room_id);
-          const f = list.length ? list.reduce((s, t) => s + roomFreshness('__', [{ ...t, room_id: '__' }], H.done, today), 0) / list.length : 1;
-          const late = list.some((t) => stateOf(t, today) === 'retard');
-          return (
-            <a className="mn-room" href={href('/menage/piece/maison')} style={{ background: paint(c, 'grain'), color: ink }}>
-              {late && <span className="mn-flag" style={{ color: H.C.late }}>En retard</span>}
-              <DayIcon icon={r.icon} color={ink} size={28} fallback={r.name} />
-              <span className="stack" style={{ gap: 8 }}>
-                <b>{r.name}</b>
-                <span className="mn-bar" style={{ background: ink === '#FFFFFF' ? 'rgba(255,255,255,.25)' : 'rgba(26,18,20,.18)' }}><i style={{ width: `${Math.round(f * 100)}%`, background: ink }} /></span>
-              </span>
-            </a>
-          );
-        })()}
       </div>
       <p className="muted small" style={{ margin: 0 }}>La barre se vide au fil des jours et se remplit quand les tâches de la pièce sont faites.</p>
       <button className="btn dashed block" onClick={onAdd}>+ Ajouter une pièce</button>
@@ -531,17 +516,41 @@ function Rooms({ H, onAdd }) {
   );
 }
 
+/** Carte « Toute la maison » : les tâches sans pièce */
+function WholeHouseCard({ H, today }) {
+  const r = WHOLE_HOUSE;
+  const c = H.C.room(r);
+  const ink = inkFor(c);
+  const list = H.tasks.filter((t) => !t.room_id);
+  const f = list.length ? list.reduce((s, t) => s + roomFreshness('__', [{ ...t, room_id: '__' }], H.done, today), 0) / list.length : 1;
+  const late = list.some((t) => stateOf(t, today) === 'retard');
+  return (
+    <a className="mn-room" href={href('/menage/piece/maison')} style={{ background: paint(c, 'grain'), color: ink }}>
+      {late && <span className="mn-flag" style={{ color: H.C.late }}>En retard</span>}
+      <DayIcon icon={r.icon} color={ink} size={28} fallback={r.name} />
+      <span className="stack" style={{ gap: 8 }}>
+        <b>{r.name}</b>
+        <span className="mn-bar" style={{ background: ink === '#FFFFFF' ? 'rgba(255,255,255,.25)' : 'rgba(26,18,20,.18)' }}><i style={{ width: `${Math.round(f * 100)}%`, background: ink }} /></span>
+      </span>
+    </a>
+  );
+}
+
 /** Ranger les pièces : on fait glisser ≡ ; l'ordre est le même pour tout le foyer */
 function RoomsOrder({ H, onClose }) {
   const listRef = useRef(null);
-  const dnd = useDragSort((ids) => ids.forEach((id, i) => update('house_rooms', id, { position: i })));
+  const dnd = useDragSort((ids) => {
+    const rest = ids.filter((id) => id !== WHOLE_HOUSE.id);
+    rest.forEach((id, i) => update('house_rooms', id, { position: i }));
+    update('households', H.house.id, { settings: { ...(H.house.settings || {}), wholePos: ids.indexOf(WHOLE_HOUSE.id) } });
+  });
   return (
     <Sheet title="Réorganiser les pièces" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="between"><span style={{ width: 60 }} /><b>Réorganiser les pièces</b><button className="link" style={{ fontWeight: 700 }} onClick={onClose}>OK</button></div>
         <p className="muted small" style={{ margin: 0 }}>Fais glisser ≡ pour changer l’ordre. Il est le même pour tout le foyer.</p>
         <div className="card-rows" ref={listRef}>
-          {H.rooms.map((r) => {
+          {H.ordered.map((r) => {
             const c = H.C.room(r);
             return (
               <div key={r.id} data-id={r.id} className="drag-row item-row">
@@ -552,7 +561,6 @@ function RoomsOrder({ H, onClose }) {
             );
           })}
         </div>
-        <span className="muted small">Toute la maison reste en dernier.</span>
       </div>
     </Sheet>
   );
@@ -984,7 +992,7 @@ export function MenageColors() {
       <span className="caps">Personnes</span>
       <div className="card-rows">{H.members.map((m) => <Row key={m.id} kind="member" id={m.id} label={m.id === H.mine?.id ? 'Toi' : m.name} color={H.C.member(m)} round />)}</div>
       <span className="caps">Pièces</span>
-      <div className="card-rows">{[...H.rooms, WHOLE_HOUSE].map((r) => <Row key={r.id} kind="room" id={r.id} label={r.name} color={H.C.room(r)} />)}</div>
+      <div className="card-rows">{H.ordered.map((r) => <Row key={r.id} kind="room" id={r.id} label={r.name} color={H.C.room(r)} />)}</div>
       {H.products.length > 0 && <><span className="caps">Produits</span>
       <div className="card-rows">{H.products.map((p) => <Row key={p.id} kind="product" id={p.id} label={p.name} color={H.C.product(p)} />)}</div></>}
       <span className="caps">Tâches</span>
