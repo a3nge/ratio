@@ -279,7 +279,7 @@ function PaceChart({ b, period }) {
 }
 
 /** Verdict du jour : combien dépenser aujourd'hui, et où j'en suis par rapport au plan */
-function TodayCard({ b, period }) {
+export function TodayCard({ b, period }) {
   const V = {
     ok: { tone: 'ok', title: <>Tu peux dépenser jusqu’à <b>{eur(Math.max(0, b.todayLeft))}</b> aujourd’hui</>, icon: 'M5 12l5 5L20 7' },
     careful: { tone: 'careful', title: <>Doucement : <b>{eur(Math.max(0, b.todayLeft))}</b> au plus aujourd’hui</>, icon: 'M12 8v5M12 16h.01' },
@@ -319,7 +319,7 @@ function TodayCard({ b, period }) {
 
 /** Et si je ne dépense rien d'ici là ? Budget de demain, ou d'un jour choisi */
 const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdOf(d); };
-function AheadCard({ b, period }) {
+export function AheadCard({ b, period }) {
   const today = ymdOf(new Date());
   const tomorrow = addDaysIso(today, 1);
   const [target, setTarget] = useState(() => { try { const v = localStorage.getItem('ratio-jour-cible'); return v && v > today && v <= period.end ? v : tomorrow; } catch { return tomorrow; } });
@@ -381,7 +381,7 @@ function AheadCard({ b, period }) {
 }
 
 /* ---------- Tableau de bord du plan validé ---------- */
-export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAll }) {
+export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAll, onDay }) {
   const { plan, period, actual, alerts, colors } = cur;
   const data = plan.data;
   const [open, setOpen] = useState(() => new Set(alerts.rows.filter((r) => r.over > 0.5).map((r) => r.id)));
@@ -415,10 +415,14 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
         </span>
       </section>
 
-      <div className="today-row">
-        <TodayCard b={budget} period={period} />
-        <AheadCard b={budget} period={period} />
-      </div>
+      <button className={'today-link ' + ({ ok: 'ok', careful: 'careful', spent: 'stop', stop: 'stop' }[budget.level])} onClick={onDay}>
+        <span className="today-ico" aria-hidden="true"><Icon name={budget.level === 'ok' ? 'M5 12l5 5L20 7' : budget.level === 'careful' ? 'M12 8v5M12 16h.01' : 'M6 6l12 12M18 6L6 18'} size={16} stroke={2.6} /></span>
+        <span className="grow" style={{ minWidth: 0 }}>
+          <b style={{ display: 'block' }}>{budget.level === 'stop' ? 'Reste à vivre épuisé' : <>Encore {eur(Math.max(0, budget.todayLeft))} aujourd’hui</>}</b>
+          <span className="muted small">Budget du jour, « Puis-je me le permettre ? » et remboursements</span>
+        </span>
+        <Icon name="right" size={16} />
+      </button>
 
       {alerts.over.length > 0 && (
         <div className="plan-alert" role="alert">

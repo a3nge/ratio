@@ -15,6 +15,7 @@ import { inkFor } from '../lib/colors.js';
 import Sheet from '../components/Sheet.jsx';
 import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
 import MonthPlan from '../components/MonthPlan.jsx';
+import Everyday from '../components/Everyday.jsx';
 import PlanDashboard, { AssignSheet, SortRow, targetLabel } from '../components/PlanDashboard.jsx';
 import { PLAN_COLORS, OTHER_COLOR, periodOf } from '../lib/monthPlan.js';
 import { useBank, ago, accountColor, strokeOf, WALLET, useCurrentPlan, assignTx } from '../lib/bankData.js';
@@ -334,6 +335,7 @@ function RegularRow({ r, onClick }) {
 
 const TABS = [
   { id: 'mois', label: 'Mon mois' },
+  { id: 'quotidien', label: 'Quotidien' },
   { id: 'plan', label: 'Plan' },
   { id: 'operations', label: 'Opérations' },
   { id: 'analyse', label: 'Analyse' },
@@ -593,7 +595,7 @@ export default function Bank({ query }) {
       {tab === 'mois' && (
         <>
           {cur ? (
-            <PlanDashboard cur={cur} account={accounts.find((a) => a.id === cur.plan.data.account) || null} onEditPlan={() => setTab('plan')} onSeeAll={() => setTab('operations', { filter: 'attribuer' })} />
+            <PlanDashboard cur={cur} account={accounts.find((a) => a.id === cur.plan.data.account) || null} onEditPlan={() => setTab('plan')} onSeeAll={() => setTab('operations', { filter: 'attribuer' })} onDay={() => setTab('quotidien')} />
           ) : (
             <>
               <section className="pop bank-total" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
@@ -665,6 +667,9 @@ export default function Bank({ query }) {
           </section>
         </>
       )}
+
+      {/* ---------- Quotidien : budget du jour, puis-je me le permettre, remboursements ---------- */}
+      {tab === 'quotidien' && <Everyday cur={cur} ltl={ltl} accounts={visible} items={items} plans={plans} usual={perDay} savings={savings} txs={scoped} onPlan={() => setTab('plan')} />}
 
       {/* ---------- Plan du mois ---------- */}
       {tab === 'plan' && <MonthPlan regular={items} plans={plans} txs={scoped} allTxs={txs} accounts={accounts} overrides={overrides} onTrack={() => setTab('mois')} />}

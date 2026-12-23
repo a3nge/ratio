@@ -212,7 +212,32 @@ export function demoData() {
     { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
     { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
     { id: id('py3'), user_id: 'demo', name: 'Moi', iban: 'FR7630004000031234567890143', bic: 'BNPAFRPP', bank: 'BNP Paribas', label: 'Compte courant', reference: null, amount: null, color: '#FCCCDC', icon: null, favorite: true, used_at: null, mine: true, created_at: now },
-  ], bank_cards: [
+  ],
+  split_groups: [{ id: id('sg1'), owner_id: 'demo', name: 'Leeam et moi', color: '#FCCCDC', icon: null, created_at: now }],
+  split_members: [
+    { id: id('sm1'), group_id: id('sg1'), user_id: 'demo', name: 'Moi', email: null, color: '#FCCCDC', share: 55, position: 0, created_at: now },
+    { id: id('sm2'), group_id: id('sg1'), user_id: null, name: 'Leeam', email: null, color: '#A6C888', share: 45, position: 1, created_at: now },
+  ],
+  split_categories: [
+    { id: id('sc1'), group_id: id('sg1'), name: 'Courses', color: '#A6C888', icon: null, shares: null, position: 0, created_at: now },
+    { id: id('sc2'), group_id: id('sg1'), name: 'Loyer et charges', color: '#702F3B', icon: null, shares: { [id('sm1')]: 60, [id('sm2')]: 40 }, position: 1, created_at: now },
+    { id: id('sc3'), group_id: id('sg1'), name: 'Sorties', color: '#F5CF8B', icon: null, shares: { [id('sm1')]: 50, [id('sm2')]: 50 }, position: 2, created_at: now },
+  ],
+  split_expenses: (() => {
+    const d = (k) => { const x = new Date(); x.setDate(x.getDate() - k); return x.toISOString().slice(0, 10); };
+    const e = (n, title, amount, k, by, cat) => ({ id: id('se' + n), group_id: id('sg1'), title, amount, spent_on: d(k), paid_by: id(by), to_member: null, kind: 'depense', category_id: cat ? id(cat) : null, split: null, note: null, created_by: 'demo', created_at: now });
+    return [
+      e(1, 'Loyer', 1150, 20, 'sm1', 'sc2'), e(2, 'Électricité', 64.2, 15, 'sm2', 'sc2'), e(3, 'Courses Carrefour', 87.45, 9, 'sm1', 'sc1'),
+      e(4, 'Marché', 23.8, 6, 'sm2', 'sc1'), e(5, 'Cinéma', 24, 4, 'sm2', 'sc3'), e(6, 'Courses Biocoop', 52.1, 2, 'sm2', 'sc1'),
+      e(7, 'Resto japonais', 58, 1, 'sm1', 'sc3'),
+      { id: id('se8'), group_id: id('sg1'), title: 'Remboursement', amount: 300, spent_on: d(12), paid_by: id('sm2'), to_member: id('sm1'), kind: 'remboursement', category_id: null, split: null, note: null, created_by: 'demo', created_at: now },
+    ];
+  })(),
+  reimbursements: [
+    { id: id('rb1'), user_id: 'demo', title: 'Consultation dermatologue', amount: 60, source: 'Sécu', kind: 'sante', spent_on: new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10), expense_tx: null, expected_on: null, received: [], done: false, note: null, created_at: now },
+    { id: id('rb2'), user_id: 'demo', title: 'Billets de train pour Lou', amount: 86, source: 'Lou', kind: 'pret', spent_on: new Date(Date.now() - 18 * 864e5).toISOString().slice(0, 10), expense_tx: null, expected_on: new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10), received: [{ tx: null, amount: 40, date: new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10) }], done: false, note: null, created_at: now },
+  ],
+  bank_cards: [
     { id: id('bc1'), user_id: 'demo', label: 'Carte perso', bank: 'BNP Paribas', network: 'visa', number: '4111111111102821', last4: '4821', cvv: '123', expiry: '03/27', holder: 'Moi', color: '#702F3B', account_id: id('py3'), position: 0, created_at: now },
   ], profile: { id: 'demo', ical_token: null, widget_token: null, prefs: {} } };
 }

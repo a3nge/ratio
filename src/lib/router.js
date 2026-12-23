@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { haptic } from './haptics.js';
 
 // Sections principales (onglets possibles) : on y va sans empiler de page
-const ROOTS = ['', 'agenda', 'listes', 'menus', 'voyages', 'comptes', 'journee', 'routines', 'menage', 'reglages'];
+const ROOTS = ['', 'agenda', 'listes', 'menus', 'voyages', 'comptes', 'journee', 'routines', 'menage', 'partage', 'reglages'];
 
 function parse(hash) {
   const raw = (hash || '').replace(/^#\/?/, '');

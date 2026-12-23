@@ -184,6 +184,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **V. iCal partagé** : remplace le code de la fonction **ical-export** par la nouvelle version de `supabase/functions/ical-export/index.ts`, puis **Deploy** : les événements marqués « Masquer du lien iCal partagé » disparaissent du lien (ou n'y apparaissent que comme « Occupé »).
 
+**W. Dépenses partagées et remboursements** : colle `supabase/migrations/034_partage_remboursements.sql` dans **SQL Editor → New query** puis **Run** (après l'étape U). Peut être relancée sans risque.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

@@ -7,6 +7,8 @@ import { href } from '../lib/router.js';
 import { useBank } from '../lib/bankData.js';
 import { planForDate, planActuals, periodOf, blockColors, PLAN_COLORS, OTHER_COLOR, planOut, planIn } from '../lib/monthPlan.js';
 import { AssignSheet, targetLabel } from '../components/PlanDashboard.jsx';
+import { ReimbSheet } from '../components/Everyday.jsx';
+import { leftOf } from '../lib/reimburse.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const longDate = (iso) => { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
@@ -25,6 +27,9 @@ export default function Transaction({ id }) {
   const [note, setNote] = useState(null);
   const [assigning, setAssigning] = useState(false);
   const monthPlans = useStore((s) => s.bank_month_plans);
+  const reimbOk = useStore((s) => s.reimbAvailable);
+  const reimbs = useStore((s) => s.reimbursements);
+  const [reimb, setReimb] = useState(null);
 
   if (!t || !raw) {
     return <main className="screen no-tabs"><header className="row"><BackButton to="/comptes" /></header><p className="empty">Cette opération n’existe plus.</p></main>;
@@ -119,6 +124,41 @@ export default function Transaction({ id }) {
         </div>
         {c.neutral && <p className="muted small" style={{ margin: 0 }}>Cette opération n’est comptée ni comme une dépense ni comme un revenu.</p>}
       </section>
+
+      {reimbOk && (() => {
+        const linked = reimbs.find((r) => r.expense_tx === t.id || (r.received || []).some((x) => x.tx === t.id));
+        const open = reimbs.filter((r) => leftOf(r) > 0 && !r.done);
+        if (linked) return (
+          <button className="item-row card" onClick={() => setReimb({ item: linked })}>
+            <Icon name="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" size={18} />
+            <span className="grow"><b>{linked.expense_tx === t.id ? 'Remboursement attendu' : 'Remboursement reçu'}</b><span className="muted small" style={{ display: 'block' }}>{linked.title}{linked.expense_tx === t.id ? ` · reste ${money(leftOf(linked))}` : ''}</span></span>
+            <Icon name="right" size={16} />
+          </button>
+        );
+        if (t.amount < 0) return (
+          <button className="item-row card" onClick={() => setReimb({ prefill: { title: t.label, amount: String(-t.amount).replace('.', ','), spent_on: t.booking_date, expense_tx: t.id, kind: t.category === 'sante' ? 'sante' : 'autre', source: t.category === 'sante' ? 'Sécu' : '' } })}>
+            <Icon name="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" size={18} />
+            <span className="grow"><b>Attendre un remboursement</b><span className="muted small" style={{ display: 'block' }}>Sécu, mutuelle, note de frais, avance à quelqu’un…</span></span>
+            <Icon name="plus" size={16} />
+          </button>
+        );
+        if (t.amount > 0 && open.length) return (
+          <label className="form-row card"><span>C’est un remboursement ?</span>
+            <select value="" onChange={(e) => {
+              const r = open.find((x) => x.id === e.target.value);
+              if (!r) return;
+              const received = [...(r.received || []), { tx: t.id, amount: Math.min(Number(t.amount), leftOf(r)), date: t.booking_date }];
+              update('reimbursements', r.id, { received, done: received.reduce((x, y) => x + Number(y.amount), 0) >= Number(r.amount) - 0.005 });
+              haptic('success'); toast(`Rattaché à « ${r.title} ».`);
+            }} aria-label="Rattacher à un remboursement attendu">
+              <option value="">Rattacher à…</option>
+              {open.map((r) => <option key={r.id} value={r.id}>{r.title} · {money(leftOf(r))}</option>)}
+            </select>
+          </label>
+        );
+        return null;
+      })()}
+      {reimb && <ReimbSheet item={reimb.item} prefill={reimb.prefill} txs={txs} onClose={() => setReimb(null)} />}
 
       <section className="stack" style={{ gap: 8 }}>
         <h2 className="caps">Note</h2>

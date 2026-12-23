@@ -7,10 +7,12 @@ export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transacti
 export const ROUTINE_TABLES = ['routine_products', 'routines', 'routine_logs'];
 export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
 export const PAYEE_TABLES = ['payees', 'bank_cards'];
+export const SPLIT_TABLES = ['split_groups', 'split_members', 'split_categories', 'split_expenses'];
+export const REIMB_TABLES = ['reimbursements'];
 export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'house_tasks', 'house_done', 'house_swaps', 'house_products'];
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES];
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
-const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES]);
+const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES]);
 const DEMO_KEY = 'ratio-demo-v16';
 
 let state = {
@@ -34,7 +36,7 @@ let state = {
   bookings: [],
   expenses: [],
   packing: [],
-  households: [], house_members: [], house_rooms: [], house_tasks: [], house_done: [], house_swaps: [], house_products: [], payees: [], bank_cards: [],
+  households: [], house_members: [], house_rooms: [], house_tasks: [], house_done: [], house_swaps: [], house_products: [], payees: [], bank_cards: [], split_groups: [], split_members: [], split_categories: [], split_expenses: [], reimbursements: [],
 };
 const listeners = new Set();
 
@@ -188,7 +190,7 @@ export async function loadCollaborators() {
   if (error) return;
   set({ collaborators: Object.fromEntries(data.map((p) => [p.id, p])) });
 }
-const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES];
+const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES, ...SPLIT_TABLES];
 /** Recharge ce qui peut être partagé (après un changement fait par une autre personne) */
 export async function refreshShared() {
   if (isDemo || !supabase || !state.ready) return;
@@ -213,7 +215,7 @@ function listenShared() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items' }, soon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'lists' }, soon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'list_members' }, soon);
-  for (const t of ['shares', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES]) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, soon);
+  for (const t of ['shares', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES, ...SPLIT_TABLES]) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, soon);
   channel.subscribe();
   // Au retour dans l'appli, on rattrape ce qui a pu changer pendant l'absence
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(); });
@@ -233,6 +235,14 @@ export async function houseInvite(household, email) {
   const { data, error } = await supabase.rpc('house_invite', { p_household: household, p_email: email });
   if (error) throw new Error(error.message);
   if (data && !state.house_members.some((x) => x.id === data.id)) set({ house_members: [...state.house_members, data] });
+  return data;
+}
+/** Relier un compte Ratio à un groupe de dépenses partagées (à la place d'un membre « nom seul », ou en plus) */
+export async function splitInvite(group, email, member = null) {
+  if (isDemo) throw new Error('L’invitation n’est pas disponible en mode démo.');
+  const { data, error } = await supabase.rpc('split_invite', { p_group: group, p_email: email, p_member: member });
+  if (error) throw new Error(error.message);
+  if (data) set({ split_members: state.split_members.some((x) => x.id === data.id) ? state.split_members.map((x) => (x.id === data.id ? data : x)) : [...state.split_members, data] });
   return data;
 }
 /** Retirer une personne d'un partage, ou partir soi-même */
@@ -286,7 +296,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true });
     remapNuancier();
     return;
   }
@@ -297,7 +307,7 @@ export async function loadAll() {
     set({ loadProgress: { done: 0, total, start: Date.now() } });
     const tick = (x) => { done += 1; if (done % 3 === 0 || done === TABLES.length) set({ loadProgress: { done, total, start: state.loadProgress.start } }); return x; };
     const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t)).then(tick)));
-    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null, payeesAvailable: results[TABLES.indexOf('payees')] !== null, cardsAvailable: results[TABLES.indexOf('bank_cards')] !== null };
+    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null, payeesAvailable: results[TABLES.indexOf('payees')] !== null, cardsAvailable: results[TABLES.indexOf('bank_cards')] !== null, splitAvailable: results[TABLES.indexOf('split_expenses')] !== null, reimbAvailable: results[TABLES.indexOf('reimbursements')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
     // Calendriers partagés : un événement déjà présent (le sien renvoyé par un autre, ou importé deux fois) n'apparaît qu'une fois
     const { kept, hidden } = dedupeEvents(patch.events);
