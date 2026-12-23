@@ -186,6 +186,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **W. Dépenses partagées et remboursements** : colle `supabase/migrations/034_partage_remboursements.sql` dans **SQL Editor → New query** puis **Run** (après l'étape U). Peut être relancée sans risque.
 
+**X. Magasin des dépenses partagées** : colle `supabase/migrations/035_partage_magasin.sql` dans **SQL Editor → New query** puis **Run** (après l'étape W).
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

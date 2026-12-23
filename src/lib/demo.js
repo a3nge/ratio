@@ -219,17 +219,17 @@ export function demoData() {
     { id: id('sm2'), group_id: id('sg1'), user_id: null, name: 'Leeam', email: null, color: '#A6C888', share: 45, position: 1, created_at: now },
   ],
   split_categories: [
-    { id: id('sc1'), group_id: id('sg1'), name: 'Courses', color: '#A6C888', icon: null, shares: null, position: 0, created_at: now },
-    { id: id('sc2'), group_id: id('sg1'), name: 'Loyer et charges', color: '#702F3B', icon: null, shares: { [id('sm1')]: 60, [id('sm2')]: 40 }, position: 1, created_at: now },
-    { id: id('sc3'), group_id: id('sg1'), name: 'Sorties', color: '#F5CF8B', icon: null, shares: { [id('sm1')]: 50, [id('sm2')]: 50 }, position: 2, created_at: now },
+    { id: id('sc1'), group_id: id('sg1'), name: 'Courses', color: '#A6C888', icon: 'ph:shopping-cart-fill', shares: null, position: 0, created_at: now },
+    { id: id('sc2'), group_id: id('sg1'), name: 'Loyer et charges', color: '#702F3B', icon: 'ph:house-fill', shares: { [id('sm1')]: 60, [id('sm2')]: 40 }, position: 1, created_at: now },
+    { id: id('sc3'), group_id: id('sg1'), name: 'Sorties', color: '#F5CF8B', icon: 'ph:popcorn-fill', shares: { [id('sm1')]: 50, [id('sm2')]: 50 }, position: 2, created_at: now },
   ],
   split_expenses: (() => {
     const d = (k) => { const x = new Date(); x.setDate(x.getDate() - k); return x.toISOString().slice(0, 10); };
-    const e = (n, title, amount, k, by, cat) => ({ id: id('se' + n), group_id: id('sg1'), title, amount, spent_on: d(k), paid_by: id(by), to_member: null, kind: 'depense', category_id: cat ? id(cat) : null, split: null, note: null, created_by: 'demo', created_at: now });
+    const e = (n, title, amount, k, by, cat, shop = null) => ({ id: id('se' + n), group_id: id('sg1'), title, shop, amount, spent_on: d(k), paid_by: id(by), to_member: null, kind: 'depense', category_id: cat ? id(cat) : null, split: null, note: null, created_by: 'demo', created_at: now });
     return [
-      e(1, 'Loyer', 1150, 20, 'sm1', 'sc2'), e(2, 'Électricité', 64.2, 15, 'sm2', 'sc2'), e(3, 'Courses Carrefour', 87.45, 9, 'sm1', 'sc1'),
-      e(4, 'Marché', 23.8, 6, 'sm2', 'sc1'), e(5, 'Cinéma', 24, 4, 'sm2', 'sc3'), e(6, 'Courses Biocoop', 52.1, 2, 'sm2', 'sc1'),
-      e(7, 'Resto japonais', 58, 1, 'sm1', 'sc3'),
+      e(1, 'Loyer', 1150, 20, 'sm1', 'sc2'), e(2, 'Électricité', 64.2, 15, 'sm2', 'sc2', 'EDF'), e(3, 'Courses de la semaine', 87.45, 9, 'sm1', 'sc1', 'Carrefour'),
+      e(4, 'Fruits et légumes', 23.8, 6, 'sm2', 'sc1', 'Marché d’Aligre'), e(5, 'Cinéma', 24, 4, 'sm2', 'sc3', 'MK2'), e(6, 'Courses bio', 52.1, 2, 'sm2', 'sc1', 'Biocoop'),
+      e(7, 'Resto japonais', 58, 1, 'sm1', 'sc3', 'Kodawari Ramen'),
       { id: id('se8'), group_id: id('sg1'), title: 'Remboursement', amount: 300, spent_on: d(12), paid_by: id('sm2'), to_member: id('sm1'), kind: 'remboursement', category_id: null, split: null, note: null, created_by: 'demo', created_at: now },
     ];
   })(),

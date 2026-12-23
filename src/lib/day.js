@@ -46,7 +46,9 @@ function neighbour(hex) {
 const NOISE = (dark) => `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch' seed='${dark ? 3 : 7}'/><feColorMatrix values='0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  ${dark ? '.75 0 0 0 -.36' : '0 .75 0 0 -.4'}'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
 )}")`;
-const GRAIN = `${NOISE(true)}, ${NOISE(false)}`;
+export const GRAIN = `${NOISE(true)}, ${NOISE(false)}`;
+// Le même grain, utilisable en CSS sur toutes les zones colorées (var(--grain))
+if (typeof document !== 'undefined') document.documentElement.style.setProperty('--grain', GRAIN);
 
 /** Fond CSS d'une couleur avec sa texture */
 export function paint(color, texture = 'uni') {

@@ -1834,3 +1834,24 @@ a.tl-place:active { opacity: .6; }
 .sp-name { border: none; background: none; color: inherit; font: inherit; font-weight: 700; padding: 0; width: 100%; min-width: 0; }
 .sp-color { width: 30px; height: 30px; border: none; border-radius: 50%; padding: 0; background: none; }
 @media (min-width: 760px) { .bank-tabs { grid-template-columns: repeat(5, 1fr); } }
+
+/* ---------- Grain sur toutes les zones colorées (sous le contenu, au-dessus de la couleur) ---------- */
+.plan-alert, .restock-alert, .pace-chip.fast, .pace-chip.over, .now-card, .mn-swap, .mn-late, .mn-flag, .bc-card, .bc-badge,
+.af-verdict, .rb-state.retard, .rb-state.partiel, .rb-match, .today-card, .today-link, .account-card, .meta-chip.restock,
+.plan-zone.incomes, .rb-progress i, .sp-bar i, .bc-chip, .tl-check.on { isolation: isolate; }
+.plan-alert, .restock-alert, .pace-chip.fast, .pace-chip.over, .now-card, .mn-swap, .mn-late, .bc-badge,
+.af-verdict, .rb-state.retard, .rb-state.partiel, .rb-match, .today-card, .today-link, .account-card, .meta-chip.restock,
+.plan-zone.incomes, .bc-chip { position: relative; }
+.plan-alert::before, .restock-alert::before, .pace-chip.fast::before, .pace-chip.over::before, .now-card::before, .mn-swap::before,
+.mn-late::before, .mn-flag::before, .bc-card::before, .bc-badge::before, .af-verdict::before, .rb-state.retard::before,
+.rb-state.partiel::before, .rb-match::before, .today-card::before, .today-link::before, .account-card::before,
+.meta-chip.restock::before, .plan-zone.incomes::before, .rb-progress i::before, .sp-bar i::before, .bc-chip::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--grain); z-index: -1; pointer-events: none;
+}
+.rb-progress i, .sp-bar i { position: relative; }
+.sp-bar i { position: absolute; }
+.sp-shop { font-weight: 500; color: var(--muted); }
+.sp-ico-btn { border: none; background: none; padding: 0; }
+.chips .sp-ico { border-radius: 7px; font-size: 11px; }
+.chips button:has(> .sp-ico), .chips button:has(> .mn-bubble) { display: inline-flex; align-items: center; gap: 7px; padding-left: 6px; }
+.chips button > .sp-ico { border-radius: 7px; }

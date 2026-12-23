@@ -9,12 +9,23 @@ import { paint } from '../lib/day.js';
 import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
+import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 
 const eur = (n) => money(n, 'EUR');
 const pct = (n) => `${Math.round(n)} %`;
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const COLORS = ['#FCCCDC', '#A6C888', '#F5CF8B', '#C9B8E8', '#89A6C2', '#E4DDD3'];
-const DEFAULT_CATS = [['Courses', '#A6C888'], ['Logement et charges', '#702F3B'], ['Sorties', '#F5CF8B'], ['Maison', '#C9B8E8']];
+const DEFAULT_CATS = [['Courses', '#A6C888', 'ph:shopping-cart-fill'], ['Logement et charges', '#702F3B', 'ph:house-fill'], ['Sorties', '#F5CF8B', 'ph:popcorn-fill'], ['Maison', '#C9B8E8', 'ph:couch-fill']];
+
+/** Pastille d'une catégorie : son icône (ou son initiale) sur sa couleur grainée */
+function CatIco({ cat, size = 34, fallback = '' }) {
+  const color = cat?.color || '#E4DDD3';
+  return (
+    <span className="sp-ico" style={{ width: size, height: size, background: paint(color, 'grain'), color: inkFor(color) }} aria-hidden="true">
+      {cat?.icon ? <DayIcon icon={cat.icon} color={inkFor(color)} size={size * 0.52} fallback={cat.name} /> : (cat?.name || fallback || '?').trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
 const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const dayLabel = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${MOIS_C[d.getMonth()]}`; };
 
@@ -98,7 +109,7 @@ function Setup({ onCancel }) {
     const g = await insert('split_groups', { name: name.trim(), color: '#FCCCDC', owner_id: me });
     await insert('split_members', { group_id: g.id, user_id: me, name: profile?.display_name?.trim() || 'Moi', color: '#FCCCDC', share: other.trim() ? mineShare : 100, position: 0 });
     if (other.trim()) await insert('split_members', { group_id: g.id, user_id: null, name: other.trim(), color: '#A6C888', share: 100 - mineShare, position: 1 });
-    for (const [i, [n, c]] of DEFAULT_CATS.entries()) await insert('split_categories', { group_id: g.id, name: n, color: c, shares: null, position: i });
+    for (const [i, [n, c, ic]] of DEFAULT_CATS.entries()) await insert('split_categories', { group_id: g.id, name: n, color: c, icon: ic, shares: null, position: i });
     go('/partage/' + g.id, { replace: true });
   }
   return (
@@ -223,7 +234,7 @@ function GroupScreen({ id, query, single, onNew }) {
             <div className="chips" role="group" aria-label="Filtrer par catégorie">
               <button aria-pressed={!catFilter} onClick={() => setCatFilter('')}>Toutes</button>
               {G.cats.filter((c) => G.expenses.some((e) => e.category_id === c.id)).map((c) => (
-                <button key={c.id} aria-pressed={catFilter === c.id} onClick={() => setCatFilter(catFilter === c.id ? '' : c.id)}><span className="dot" style={{ background: c.color, width: 8, height: 8 }} aria-hidden="true" />{c.name}</button>
+                <button key={c.id} aria-pressed={catFilter === c.id} onClick={() => setCatFilter(catFilter === c.id ? '' : c.id)}><CatIco cat={c} size={20} />{c.name}</button>
               ))}
               {G.expenses.some((e) => e.kind === 'remboursement') && <button aria-pressed={catFilter === 'remb'} onClick={() => setCatFilter(catFilter === 'remb' ? '' : 'remb')}>Remboursements</button>}
             </div>
@@ -268,9 +279,9 @@ function ExpenseRow({ e, G, onClick }) {
   }
   return (
     <button className="form-row sp-row" onClick={onClick}>
-      <span className="sp-ico" style={{ background: paint(cat?.color || '#E4DDD3', 'grain'), color: inkFor(cat?.color || '#E4DDD3') }} aria-hidden="true">{(cat?.name || e.title).trim().charAt(0).toUpperCase()}</span>
+      <CatIco cat={cat} fallback={e.title} />
       <span className="grow" style={{ minWidth: 0 }}>
-        <b className="ellipsis" style={{ display: 'block' }}>{e.title}</b>
+        <b className="ellipsis" style={{ display: 'block' }}>{e.title}{e.shop ? <span className="sp-shop"> · {e.shop}</span> : null}</b>
         <span className="muted small">{dayLabel(e.spent_on)} · payé par {G.name(e.paid_by)}{e.split ? ' · répartition à part' : ''}</span>
       </span>
       <span className="row" style={{ gap: 8 }}><b>{eur(Number(e.amount))}</b><Face m={payer} size={22} mine={payer?.id === G.mine?.id} /></span>
@@ -337,7 +348,7 @@ function Balance({ G }) {
         {sum.byCat.map((c) => (
           <section key={c.id || 'none'} className="card stack" style={{ gap: 8 }}>
             <div className="between">
-              <span className="row" style={{ gap: 8, minWidth: 0 }}><span className="dot" style={{ background: c.cat?.color || '#E4DDD3' }} aria-hidden="true" /><b className="ellipsis">{c.cat?.name || 'Sans catégorie'}</b></span>
+              <span className="row" style={{ gap: 8, minWidth: 0 }}><CatIco cat={c.cat} size={26} fallback="?" /><b className="ellipsis">{c.cat?.name || 'Sans catégorie'}</b></span>
               <b>{eur(c.amount)}</b>
             </div>
             <GoalBar rows={c.rows} G={G} />
@@ -358,7 +369,14 @@ function ExpenseSheet({ G, item, onClose }) {
   const isNew = !item;
   const isRemb = item?.kind === 'remboursement';
   const [f, setF] = useState(() => item ? { ...item, amount: String(item.amount).replace('.', ',') }
-    : { title: '', amount: '', spent_on: ymdOf(new Date()), paid_by: G.mine?.id || G.members[0]?.id, category_id: G.cats[0]?.id || null, split: null, note: '' });
+    : { title: '', shop: '', amount: '', spent_on: ymdOf(new Date()), paid_by: G.mine?.id || G.members[0]?.id, category_id: G.cats[0]?.id || null, split: null, note: '' });
+  const shopOk = useStore((s) => s.splitShopAvailable);
+  // Magasins déjà utilisés dans le groupe (les plus fréquents d'abord), et la catégorie qui va avec
+  const shops = useMemo(() => {
+    const n = new Map();
+    for (const e of G.expenses) if (e.shop) { const k = e.shop.trim(); const x = n.get(k) || { name: k, count: 0, cat: e.category_id }; x.count += 1; n.set(k, x); }
+    return [...n.values()].sort((a, b) => b.count - a.count);
+  }, [G.expenses]);
   const [newCat, setNewCat] = useState('');
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const cat = G.cats.find((c) => c.id === f.category_id);
@@ -373,12 +391,13 @@ function ExpenseSheet({ G, item, onClose }) {
   }
   function save(e) {
     e?.preventDefault();
+    if (!isRemb && !f.title.trim() && f.shop?.trim()) f.title = f.shop.trim();
     if (!isRemb && !f.title.trim()) { toast('Donne un nom à la dépense.'); return; }
     if (!(amount > 0)) { toast('Indique un montant.'); return; }
     haptic('success');
     const row = isRemb
       ? { amount, spent_on: f.spent_on, paid_by: f.paid_by, to_member: f.to_member, note: f.note?.trim() || null }
-      : { title: f.title.trim(), amount, spent_on: f.spent_on, paid_by: f.paid_by, category_id: f.category_id || null, split: f.split || null, note: f.note?.trim() || null };
+      : { title: f.title.trim(), ...(shopOk ? { shop: f.shop?.trim() || null } : {}), amount, spent_on: f.spent_on, paid_by: f.paid_by, category_id: f.category_id || null, split: f.split || null, note: f.note?.trim() || null };
     if (isNew) insert('split_expenses', { group_id: G.group.id, kind: 'depense', to_member: null, ...row });
     else update('split_expenses', item.id, row);
     onClose();
@@ -396,8 +415,14 @@ function ExpenseSheet({ G, item, onClose }) {
           <b>{isNew ? 'Nouvelle dépense' : isRemb ? 'Remboursement' : 'Modifier'}</b>
           <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
         </div>
-        {!isRemb && <label className="field"><span className="field-label">Quoi ?</span>
-          <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Courses, loyer, resto…" autoFocus={isNew} /></label>}
+        {!isRemb && <div className="row" style={{ gap: 10 }}>
+          <label className="field grow" style={{ flex: 3 }}><span className="field-label">Quoi ?</span>
+            <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Courses, loyer, resto…" autoFocus={isNew} /></label>
+          {shopOk && <label className="field grow" style={{ flex: 2 }}><span className="field-label">Où ?</span>
+            <input className="input" list="sp-shops" value={f.shop || ''} placeholder="Magasin"
+              onChange={(e) => { const v = e.target.value; const known = shops.find((x) => x.name.toLowerCase() === v.trim().toLowerCase()); set({ shop: v, ...(isNew && known?.cat ? { category_id: known.cat } : {}) }); }} />
+            <datalist id="sp-shops">{shops.map((x) => <option key={x.name} value={x.name} />)}</datalist></label>}
+        </div>}
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow"><span className="field-label">Montant</span>
             <input className="input sp-amount" value={f.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^0-9.,]/g, '') })} placeholder="0,00" inputMode="decimal" /></label>
@@ -417,7 +442,7 @@ function ExpenseSheet({ G, item, onClose }) {
         {!isRemb && <>
           <span className="field-label">Catégorie</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-            {G.cats.map((c) => <button key={c.id} type="button" aria-pressed={f.category_id === c.id} onClick={() => set({ category_id: c.id })}><span className="dot" style={{ background: c.color, width: 8, height: 8 }} aria-hidden="true" />{c.name}</button>)}
+            {G.cats.map((c) => <button key={c.id} type="button" aria-pressed={f.category_id === c.id} onClick={() => set({ category_id: c.id })}><CatIco cat={c} size={20} />{c.name}</button>)}
             <button type="button" aria-pressed={!f.category_id} onClick={() => set({ category_id: null })}>Aucune</button>
           </div>
           <div className="row" style={{ gap: 8 }}>
@@ -454,14 +479,15 @@ function ExpenseSheet({ G, item, onClose }) {
 /* ---------- Catégorie : nom, couleur, répartition propre ---------- */
 function CategorySheet({ G, item, onClose }) {
   const isNew = !item;
-  const [f, setF] = useState(() => item ? { ...item } : { name: '', color: COLORS[G.cats.length % COLORS.length], shares: null });
+  const [f, setF] = useState(() => item ? { ...item } : { name: '', color: COLORS[G.cats.length % COLORS.length], icon: null, shares: null });
+  const [picker, setPicker] = useState(false);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const used = item ? G.expenses.filter((e) => e.category_id === item.id).length : 0;
   function save(e) {
     e?.preventDefault();
     if (!f.name.trim()) { toast('Donne un nom à la catégorie.'); return; }
     haptic('success');
-    const row = { name: f.name.trim(), color: f.color, shares: f.shares || null };
+    const row = { name: f.name.trim(), color: f.color, icon: f.icon || null, shares: f.shares || null };
     if (isNew) insert('split_categories', { group_id: G.group.id, position: G.cats.length, ...row });
     else update('split_categories', item.id, row);
     onClose();
@@ -479,8 +505,15 @@ function CategorySheet({ G, item, onClose }) {
           <b>{isNew ? 'Nouvelle catégorie' : 'Catégorie'}</b>
           <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
         </div>
-        <label className="field"><span className="field-label">Nom</span>
-          <input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Courses, loyer, vacances…" autoFocus={isNew} /></label>
+        <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
+          <button type="button" className="sp-ico-btn" onClick={() => setPicker(true)} aria-label="Choisir une icône"><CatIco cat={{ ...f, name: f.name || '?' }} size={56} /></button>
+          <label className="field grow"><span className="field-label">Nom</span>
+            <input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Courses, loyer, vacances…" autoFocus={isNew} /></label>
+        </div>
+        <div className="row" style={{ gap: 12 }}>
+          <button type="button" className="link small" onClick={() => setPicker(true)}>{f.icon ? 'Changer l’icône' : 'Choisir une icône'}</button>
+          {f.icon && <button type="button" className="link small muted" onClick={() => set({ icon: null })}>Retirer l’icône</button>}
+        </div>
         <span className="field-label">Participation visée</span>
         <div className="segmented light" role="radiogroup" aria-label="Participation visée">
           <button type="button" role="radio" aria-checked={!f.shares} onClick={() => set({ shares: null })}>Comme le groupe</button>
@@ -492,6 +525,7 @@ function CategorySheet({ G, item, onClose }) {
         <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la catégorie</button>}
       </form>
+      {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
     </Sheet>
   );
 }
@@ -591,7 +625,7 @@ function GroupSettings({ G, onCat }) {
       <div className="card-rows">
         {G.cats.map((c) => (
           <button key={c.id} className="form-row sp-row" onClick={() => onCat(c)}>
-            <span className="row" style={{ gap: 10 }}><span className="dot" style={{ background: c.color }} aria-hidden="true" /><span>{c.name}</span></span>
+            <span className="row" style={{ gap: 10 }}><CatIco cat={c} size={28} /><span>{c.name}</span></span>
             <span className="row muted small" style={{ gap: 6 }}>{c.shares ? G.members.map((m) => pct(sharesFor(G.members, c, null)[m.id])).join('/') : 'comme le groupe'}<Icon name="right" size={14} /></span>
           </button>
         ))}

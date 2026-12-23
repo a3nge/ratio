@@ -29,11 +29,11 @@ function luminance(hex) {
 
 /** Couleur de texte lisible sur un fond donné */
 /** Une couleur assez claire pour se lire sur un fond sombre (icône d'une tâche à venir, par exemple) */
-export function readableOnDark(hex, bg = '#2A2526') {
+export function readableOnDark(hex, bg = '#2A2526', min = 3) {
   try {
     const ratio = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
     let c = hex;
-    for (let t = 0.2; t <= 1 && ratio(c, bg) < 3; t += 0.15) {
+    for (let t = 0.2; t <= 1 && ratio(c, bg) < min; t += 0.15) {
       const mix = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
       const [a, w] = [mix(hex), [255, 255, 255]];
       c = '#' + a.map((v, i) => Math.round(v + (w[i] - v) * t).toString(16).padStart(2, '0')).join('');

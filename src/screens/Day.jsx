@@ -125,7 +125,8 @@ function CheckButton({ t, small }) {
   // Activité de quelqu'un d'autre : on ne la coche pas, on voit qui la fait
   if (t.foreign) return <span className={'tl-check tl-owner' + (small ? ' sm' : '')} title="Partagée avec toi"><OwnerFace id={t.user_id} size={small ? 20 : 28} /></span>;
   return (
-    <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')} style={{ '--c': readableOnDark(t.color, '#141213') }}
+    <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')}
+      style={{ '--c': readableOnDark(t.color, '#141213', 1.5), ...(t.done ? { background: paint(t.color, t.texture), color: inkFor(t.color), borderColor: 'transparent' } : {}) }}
       aria-label={t.done ? `Décocher « ${t.title} »` : `Cocher « ${t.title} »`} aria-pressed={t.done}
       onClick={(e) => { e.stopPropagation(); haptic(t.done ? 'tap' : 'success'); update('day_tasks', t.id, { done: !t.done, done_at: t.done ? null : new Date().toISOString() }); }}>
       {t.done && <Icon name={CHECK} size={small ? 13 : 16} stroke={2.6} />}
