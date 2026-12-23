@@ -10,6 +10,8 @@ import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar } from '../components/DayParts.jsx';
 import { usePresets, groupPresets } from './Day.jsx';
+import { GrainQuick } from '../components/GrainSettings.jsx';
+import { NotifLink } from '../components/NotificationSettings.jsx';
 
 /** Les actions livrées avec Ratio deviennent les tiennes dès la première modification */
 async function materialize(presets) {
@@ -225,6 +227,12 @@ export default function DaySettings() {
       <section className="stack" style={{ gap: 8 }}>
         <h2 className="caps">Widget</h2>
         <p className="muted small" style={{ margin: 0 }}>Dans Scriptable, mets le paramètre <code style={{ color: 'var(--pink-text, var(--pink))' }}>journee</code> pour voir la tâche en cours et les suivantes, ou <code style={{ color: 'var(--pink-text, var(--pink))' }}>frise</code> pour la journée verticale, heure par heure (Réglages → Widgets).</p>
+      </section>
+
+      <section className="stack" style={{ gap: 8 }}>
+        <h2 className="caps">Apparence et rappels</h2>
+        <GrainQuick section="journee" title="Grain dans la Journée" />
+        <NotifLink section="journee" label="Notifications des activités" />
       </section>
 
       {sheet?.type === 'preset' && <PresetSheet preset={sheet.preset} kind={sheet.kind} parentId={sheet.parentId} categories={groups.cats} onSave={savePreset} onDelete={deletePreset} onClose={() => setSheet(null)} />}

@@ -12,7 +12,8 @@ import { FONTS, loadAllFonts } from '../lib/fonts.js';
 import { TAB_CATALOG, chosenTabs, TabIcon } from '../components/ui.jsx';
 import { IconPicker } from '../components/DayParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
-import { paint, GRAIN_DEFAULT, GRAIN_SECTIONS } from '../lib/day.js';
+import GrainSettings from '../components/GrainSettings.jsx';
+import NotificationSettings from '../components/NotificationSettings.jsx';
 
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -25,102 +26,6 @@ function b64ToBytes(b64) {
 }
 async function copy(text, done) {
   try { await navigator.clipboard.writeText(text); toast(done); } catch { window.prompt('Copie ce texte :', text); }
-}
-
-function Notifications() {
-  const profile = useStore((s) => s.profile);
-  const [status, setStatus] = useState('…'); // 'on' | 'off' | 'blocked' | 'unsupported'
-  const [busy, setBusy] = useState(false);
-
-  async function refresh() {
-    if (!pushSupported) { setStatus('unsupported'); return; }
-    if (Notification.permission === 'denied') { setStatus('blocked'); return; }
-    const reg = await navigator.serviceWorker.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    setStatus(sub && Notification.permission === 'granted' ? 'on' : 'off');
-  }
-  useEffect(() => { refresh(); }, []);
-
-  async function enable() {
-    setBusy(true);
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { toast('Notifications refusées. Tu peux les autoriser dans Réglages > Notifications > Ratio.'); await refresh(); return; }
-      const reg = await navigator.serviceWorker.ready;
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/push?action=key`);
-      const { key } = await res.json();
-      if (!key) throw new Error('clé indisponible');
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
-      const { error } = await callFunction('push', {
-        action: 'subscribe', subscription: sub.toJSON(), device: navigator.userAgent,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
-      if (error) throw error;
-      toast('Notifications activées sur cet appareil.');
-    } catch (e) {
-      console.error(e);
-      toast('Activation impossible. Vérifie que la fonction « push » est déployée (voir le guide).');
-    }
-    await refresh();
-    setBusy(false);
-  }
-
-  async function disable() {
-    setBusy(true);
-    const reg = await navigator.serviceWorker.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) {
-      await callFunction('push', { action: 'unsubscribe', endpoint: sub.endpoint });
-      await sub.unsubscribe();
-    }
-    await refresh();
-    setBusy(false);
-  }
-
-  async function test() {
-    setBusy(true);
-    const { data, error } = await callFunction('push', { action: 'test' });
-    toast(error ? 'Envoi impossible.' : data?.sent ? 'Notification envoyée : elle arrive dans quelques secondes.' : 'Aucun appareil abonné.');
-    setBusy(false);
-  }
-
-  return (
-    <section className="stack">
-      
-      {isDemo ? (
-        <p className="banner">Disponible une fois Supabase configuré.</p>
-      ) : isIos && !standalone ? (
-        <p className="banner">Sur iPhone, les notifications ne marchent que dans l’app installée : ouvre Ratio depuis son icône sur l’écran d’accueil (Partager → Sur l’écran d’accueil).</p>
-      ) : status === 'unsupported' ? (
-        <p className="banner">Ce navigateur ne gère pas les notifications web.</p>
-      ) : (
-        <div className="card stack" style={{ gap: 10 }}>
-          <div className="between">
-            <span>Sur cet appareil</span>
-            <span className="pill" style={status === 'on' ? { background: 'rgba(141,176,81,0.16)', color: '#A9C878' } : { background: 'var(--surface-2)', color: 'var(--muted)' }}>
-              {status === 'on' ? 'Activées' : status === 'blocked' ? 'Bloquées' : 'Désactivées'}
-            </span>
-          </div>
-          {status === 'blocked' && <p className="muted small" style={{ margin: 0 }}>Tu les as refusées : réautorise-les dans Réglages de l’iPhone → Notifications → Ratio.</p>}
-          {status === 'off' && <button className="btn primary block" onClick={enable} disabled={busy}>{busy ? 'Activation…' : 'Activer les notifications'}</button>}
-          {status === 'on' && (
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn grow" onClick={test} disabled={busy}>Tester</button>
-              <button className="btn grow" onClick={disable} disabled={busy}>Désactiver</button>
-            </div>
-          )}
-        </div>
-      )}
-      {!isDemo && profile && (
-        <div className="card-rows">
-          <Toggle label="Résumé de la journée à 7 h 30" checked={profile.morning_digest} onChange={(v) => updateProfile({ morning_digest: v })} />
-          <Toggle label="Réservations à faire (la veille de la date limite)" checked={profile.booking_alerts !== false} onChange={(v) => updateProfile({ booking_alerts: v })} />
-        </div>
-      )}
-      <p className="muted small" style={{ margin: 0 }}>Les rappels d’événements se règlent dans chaque événement (champ « Rappel »). Pour un événement sur la journée, l’heure de référence est 9 h.</p>
-    </section>
-  );
 }
 
 function Widgets() {
@@ -274,43 +179,8 @@ function Appearance() {
         </div>
         {prefs.accent && <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => setPrefs({ accent: null })}>Revenir au rose Ratio</button>}
       </div>
-      <GrainSettings />
+      <a className="card row" href={href('/reglages/grain')}><Icon name="M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01" size={18} /><span className="grow">Grain et textures</span><Icon name="right" size={16} /></a>
     </section>
-  );
-}
-
-/** Grain : intensité, et rubriques où il est coupé */
-function GrainSettings() {
-  const prefs = usePrefs();
-  const k = prefs.grain ?? GRAIN_DEFAULT;
-  const off = prefs.grainOff || [];
-  const toggle = (id, on) => setPrefs({ grainOff: on ? off.filter((x) => x !== id) : [...off, id] });
-  return (
-    <>
-      <span className="caps">Grain</span>
-      <div className="card stack" style={{ gap: 12 }}>
-        <div className="grain-preview" aria-hidden="true">
-          {['#FCCCDC', '#8DB051', '#702F3B', '#428ECA'].map((c) => <span key={c} style={{ background: paint(c, 'grain') }} />)}
-        </div>
-        <label className="field">
-          <span className="field-label between">Intensité <b>{k <= 0.01 ? 'Sans grain' : `${Math.round(k * 100)} %`}</b></span>
-          <input type="range" min="0" max="1" step="0.05" value={k} onChange={(e) => setPrefs({ grain: Number(e.target.value) })} aria-label="Intensité du grain" style={{ width: '100%', accentColor: 'var(--pink)' }} />
-        </label>
-        <div className="row" style={{ gap: 12 }}>
-          {prefs.grain != null && Math.abs(k - GRAIN_DEFAULT) > 0.001 && <button className="link small" onClick={() => setPrefs({ grain: null })}>Intensité par défaut ({Math.round(GRAIN_DEFAULT * 100)} %)</button>}
-          {k > 0.01 && <button className="link small muted" onClick={() => setPrefs({ grain: 0 })}>Enlever partout</button>}
-        </div>
-      </div>
-      {k > 0.01 && (
-        <>
-          <span className="caps">Grain par rubrique</span>
-          <div className="card-rows">
-            {GRAIN_SECTIONS.map((x) => <Toggle key={x.id} label={x.label} checked={!off.includes(x.id)} onChange={(on) => toggle(x.id, on)} />)}
-          </div>
-          <span className="muted small">Décoche une rubrique pour y retirer le grain : couleurs unies, icônes, cartes, événements…</span>
-        </>
-      )}
-    </>
   );
 }
 
@@ -399,7 +269,8 @@ const GROUPS = [
     { id: 'compte', label: 'Compte', desc: 'Adresse, déconnexion', icon: 'logout' },
   ] },
   { title: 'Personnalisation', items: [
-    { id: 'apparence', label: 'Apparence', desc: 'Couleur d’accent, grain', icon: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
+    { id: 'grain', label: 'Grain', desc: 'Intensité, par type d’élément et par rubrique', icon: 'M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01' },
+    { id: 'apparence', label: 'Apparence', desc: 'Couleur d’accent, texte sur l’accent', icon: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
     { id: 'police', label: 'Police des titres', desc: '17 styles au choix', icon: 'M4 20l6-16h1l6 16M7 14h8' },
     { id: 'onglets', label: 'Barre d’onglets', desc: 'Onglets, ordre, icônes', icon: 'M3 17h18M6 20h.01M12 20h.01M18 20h.01M5 4h14v10H5z' },
     { id: 'accueil', label: 'Écran d’accueil', desc: 'Widgets, tuiles, compte à rebours', icon: 'home', to: '/?modifier=1' },
@@ -409,13 +280,13 @@ const GROUPS = [
     { id: 'journee', label: 'Journée', desc: 'Actions par défaut, catégories, personnes', icon: 'M4 6h16M4 12h10M4 18h6', to: '/journee/reglages' },
   ] },
   { title: 'Connexions', items: [
-    { id: 'notifications', label: 'Notifications', desc: 'Rappels sur ce téléphone', icon: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0' },
+    { id: 'notifications', label: 'Notifications', desc: 'Rappels, résumé, Journée, Ménage, Partage…', icon: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0' },
     { id: 'widgets', label: 'Widgets iPhone', desc: 'Scriptable, écran d’accueil du téléphone', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   ] },
 ];
 const TITLES = Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.id, i.label])));
 
-export default function Settings({ sub = '' }) {
+export default function Settings({ sub = '', query = {} }) {
   const [email, setEmail] = useState('');
   useEffect(() => { if (supabase) supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email || '')); }, []);
   if (sub && TITLES[sub]) {
@@ -427,9 +298,10 @@ export default function Settings({ sub = '' }) {
         </header>
         {sub === 'profil' && <Profile />}
         {sub === 'apparence' && <Appearance />}
+        {sub === 'grain' && <GrainSettings />}
         {sub === 'police' && <FontPicker />}
         {sub === 'onglets' && <TabsSettings />}
-        {sub === 'notifications' && <Notifications />}
+        {sub === 'notifications' && <NotificationSettings query={query} />}
         {sub === 'widgets' && <Widgets />}
         {sub === 'agenda' && (
           <section className="stack">

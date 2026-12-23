@@ -190,6 +190,8 @@ Ratio lit tes soldes et tes opérations via **Enable Banking**, un intermédiair
 
 **Y. Photos de profil partout** : colle `supabase/migrations/036_photos_partout.sql` dans **SQL Editor → New query** puis **Run** (après les étapes Q et W) : les membres du foyer et des groupes de dépenses partagées voient la photo des autres.
 
+**Z. Nouvelles notifications** : remplace le code de la fonction **push** par la nouvelle version de `supabase/functions/push/index.ts`, puis **Deploy**. Aucune migration : les réglages sont enregistrés dans les préférences du profil.
+
 ## 5. Mettre le site en ligne sur GitHub Pages
 
 1. Crée un compte sur [github.com](https://github.com), puis un **nouveau dépôt** nommé `ratio`.

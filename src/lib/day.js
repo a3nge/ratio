@@ -23,7 +23,8 @@ export const dayColorName = (hex) => DAY_COLORS.find((x) => x.c.toUpperCase() ==
 
 /** Textures : aplat, grain, dégradé grainé, aurore (dégradé vers une teinte voisine) */
 export const TEXTURES = [
-  { id: 'grain', label: 'Uni' },          // l'aplat est grainé lui aussi : même grain partout
+  { id: 'uni', label: 'Uni' },
+  { id: 'grain', label: 'Grain' },
   { id: 'degrade', label: 'Dégradé' },
   { id: 'aurore', label: 'Aurore' },
 ];
@@ -46,22 +47,51 @@ function neighbour(hex) {
 const NOISE = (dark, k = 1) => `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch' seed='${dark ? 3 : 7}'/><feColorMatrix values='0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  0 0 0 0 ${dark ? 0 : 1}  ${dark ? `${(0.75 * k).toFixed(3)} 0 0 0 ${(-0.36 * k).toFixed(3)}` : `0 ${(0.75 * k).toFixed(3)} 0 0 ${(-0.4 * k).toFixed(3)}`}'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
 )}")`;
-/** Intensité du grain par défaut (réglable dans Réglages → Apparence) */
+/** Intensité du grain par défaut (réglable dans Réglages → Grain) */
 export const GRAIN_DEFAULT = 0.5;
 const layers = (k) => `${NOISE(true, k)}, ${NOISE(false, k)}`;
+
+/** Types d'éléments grainés : chacun a sa variable CSS, réglable à part */
+export const GRAIN_KINDS = [
+  { id: 'zone', label: 'Activités et zones de couleur', desc: 'Capsules de la Journée, pièces, catégories, pastilles', css: '--grain' },
+  { id: 'icon', label: 'Icônes en couleur', desc: 'Icône d’une activité pas encore faite', css: '--grain-icon' },
+  { id: 'event', label: 'Événements de l’agenda', desc: 'Mois, semaine et liste du jour', css: '--grain-event' },
+  { id: 'hero', label: 'Bandeaux et grandes cartes', desc: 'En-têtes colorés, cartes bancaires', css: '--grain-hero' },
+  { id: 'badge', label: 'Étiquettes et icônes d’alerte', desc: 'Badges, alertes des comptes et du ménage', css: '--grain-badge' },
+  { id: 'face', label: 'Initiales des personnes', desc: 'Quand il n’y a pas de photo', css: '--grain-face' },
+];
+/** Niveaux, par type et par rubrique */
+export const GRAIN_LEVELS = [
+  { id: 'off', label: 'Sans', f: 0 },
+  { id: 'leger', label: 'Léger', f: 0.5 },
+  { id: 'normal', label: 'Normal', f: 1 },
+  { id: 'fort', label: 'Fort', f: 1.6 },
+];
+const factorOf = (lvl) => GRAIN_LEVELS.find((x) => x.id === lvl)?.f ?? 1;
 export const GRAIN = 'var(--grain)';
-/** Applique le grain à tout le site : une seule variable CSS, lue par toutes les zones colorées */
-let lastGrain = null;
-export function applyGrain(k = GRAIN_DEFAULT) {
+const KIND_VAR = Object.fromEntries(GRAIN_KINDS.map((x) => [x.id, x.css]));
+
+/** Le grain d'un type d'élément, prêt à mettre dans un fond CSS (même valeur que celle de la page) */
+export const grainOf = (kind = 'zone') => `var(${KIND_VAR[kind] || '--grain'})`;
+/** Valeur CSS d'un grain d'intensité k (pour les aperçus) */
+export const grainLayers = (k) => (k > 0.01 ? layers(Math.min(1.5, k)) : 'none');
+
+/**
+ * Applique le grain à tout le site. k = intensité générale ; kinds = niveau par type ; section = niveau de la rubrique affichée.
+ */
+const last = {};
+export function applyGrain(k = GRAIN_DEFAULT, kinds = {}, section = 'normal') {
   if (typeof document === 'undefined') return;
-  const v = k > 0.01 ? layers(Math.min(1.5, k)) : 'none';
-  if (v === lastGrain) return;
-  lastGrain = v;
-  document.documentElement.style.setProperty('--grain', v);
+  for (const x of GRAIN_KINDS) {
+    const v = grainLayers(k * factorOf(kinds[x.id] || 'normal') * factorOf(section || 'normal'));
+    if (last[x.css] === v) continue;
+    last[x.css] = v;
+    document.documentElement.style.setProperty(x.css, v);
+  }
 }
 applyGrain();
 
-/** Les rubriques où l'on peut couper le grain (Réglages → Apparence) */
+/** Les rubriques où l'on peut régler le grain */
 export const GRAIN_SECTIONS = [
   { id: 'accueil', label: 'Accueil', routes: [''] },
   { id: 'agenda', label: 'Agenda', routes: ['agenda', 'evenement', 'calendriers', 'categories'] },
@@ -76,10 +106,19 @@ export const GRAIN_SECTIONS = [
   { id: 'reglages', label: 'Réglages', routes: ['reglages'] },
 ];
 export const grainSectionOf = (route) => GRAIN_SECTIONS.find((x) => x.routes.includes(route || ''))?.id || null;
+/** Niveau de grain d'une rubrique, d'après les préférences (gère l'ancien réglage grainOff) */
+export function sectionGrain(prefs, id) {
+  if (!id) return 'normal';
+  const v = prefs.grainSections?.[id];
+  if (v) return v;
+  return (prefs.grainOff || []).includes(id) ? 'off' : 'normal';
+}
 
 /** Fond CSS d'une couleur avec sa texture */
-export function paint(color, texture = 'uni') {
-  if (texture === 'grain' || texture === 'uni' || !texture) return `${GRAIN}, ${color}`;
+export function paint(color, texture = 'uni', kind = 'zone') {
+  const GRAIN = grainOf(kind);
+  if (texture === 'uni' || !texture) return color;
+  if (texture === 'grain') return `${GRAIN}, ${color}`;
   if (texture === 'degrade') return `${GRAIN}, linear-gradient(160deg, ${mixHex(color, '#FFFFFF', 0.28)} 0%, ${color} 55%, ${mixHex(color, '#1A1214', 0.22)} 100%)`;
   if (texture === 'aurore') return `${GRAIN}, radial-gradient(120% 90% at 0% 0%, ${mixHex(neighbour(color), '#FFFFFF', 0.15)} 0%, transparent 65%), linear-gradient(170deg, ${color}, ${mixHex(color, neighbour(color), 0.55)})`;
   return color;

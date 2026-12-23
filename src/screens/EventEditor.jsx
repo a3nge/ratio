@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import { useStore, insert, update, remove, toast, getState, readLocalPrefs } from '../lib/store.js';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
 import { go, back, href } from '../lib/router.js';
 import { ymd, toLocalInput } from '../lib/dates.js';
@@ -46,7 +46,9 @@ function initialForm(ev, query, categories) {
   return {
     title: '', category_id: '', all_day: false,
     start: `${day}T09:00`, end: `${day}T10:00`, startDate: day, endDate: day,
-    reminder: '', countdown: query.rebours === '1', place: null, notes: '', legs: [],
+    // Rappel par défaut choisi dans Réglages → Notifications
+    reminder: (() => { const p = { ...readLocalPrefs(), ...(getState().profile?.prefs || {}) }; const v = p.notif?.events?.defaultLead; return v == null || v === '' ? '' : String(v); })(),
+    countdown: query.rebours === '1', place: null, notes: '', legs: [],
     trip_id: query.voyage || '',
     recurrence: null,
   };

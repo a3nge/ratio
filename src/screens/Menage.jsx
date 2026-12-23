@@ -17,6 +17,8 @@ import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 import { useUserPhoto } from '../components/People.jsx';
 import { useDragSort } from '../lib/dragSort.js';
+import { GrainQuick } from '../components/GrainSettings.jsx';
+import { NotifLink } from '../components/NotificationSettings.jsx';
 
 const CHECK = 'M5 12l5 5L20 7';
 const SWAP = 'M4 9h13l-3-3M20 15H7l3 3';
@@ -69,7 +71,7 @@ function useHouse() {
 function MemberFace({ member, color, size }) {
   const photo = useUserPhoto(member.user_id);
   return (
-    <span className={'mn-bubble' + (photo ? ' has-photo' : '')} title={member.name} style={{ width: size, height: size, fontSize: size * 0.44, background: photo ? undefined : paint(color, 'grain'), color: inkFor(color) }}>
+    <span className={'mn-bubble' + (photo ? ' has-photo' : '')} title={member.name} style={{ width: size, height: size, fontSize: size * 0.44, background: photo ? undefined : paint(color, 'grain', 'face'), color: inkFor(color) }}>
       {photo ? <img src={photo} alt="" /> : member.name.trim().charAt(0).toUpperCase()}
     </span>
   );
@@ -1119,6 +1121,10 @@ export function MenageHouse() {
         <div className="form-row"><span>Écart toléré</span><Stepper label="écart toléré" value={Number(settings.tolerance ?? 5)} max={30} onChange={(v) => update('households', H.house.id, { settings: { ...settings, tolerance: v } })} format={(v) => `± ${v} min`} /></div>
         <p className="muted small" style={{ margin: 0, padding: '4px 14px 12px', lineHeight: 1.45 }}>Quand quelqu’un fait une tâche prévue pour une autre personne, celle-ci rend le même temps de ménage, au plus tôt, avec des tâches de la première, en commençant par celles qu’elle préfère.</p>
       </div>
+
+      <span className="caps">Apparence et rappels</span>
+      <GrainQuick section="menage" title="Grain dans le Ménage" />
+      <NotifLink section="menage" label="Notifications du ménage" />
     </main>
   );
 }

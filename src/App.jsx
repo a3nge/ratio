@@ -7,7 +7,7 @@ import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
 import { applyFont } from './lib/fonts.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import { applyGrain, grainSectionOf, GRAIN_DEFAULT } from './lib/day.js';
+import { applyGrain, grainSectionOf, sectionGrain, GRAIN_DEFAULT } from './lib/day.js';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
@@ -80,7 +80,7 @@ export default function App() {
       case 'listes': content = <Lists key={query.type || ''} query={query} />; break;
       case 'liste': content = <ListDetail id={parts[1]} />; break;
       case 'element': content = <ItemView key={parts[1]} id={parts[1]} />; tabs = false; break;
-      case 'reglages': content = <Settings key={parts[1] || ''} sub={parts[1] || ''} />; tabs = false; break;
+      case 'reglages': content = <Settings key={parts[1] || ''} sub={parts[1] || ''} query={query} />; tabs = false; break;
       case 'menus': content = <Menus />; break;
       case 'comptes': content = <Suspense fallback={<Loading />}><Bank query={query} /></Suspense>; break;
       case 'partage': content = <Suspense fallback={<Loading />}><Split key={parts[1] || ''} id={parts[1]} query={query} /></Suspense>; break;
@@ -110,10 +110,13 @@ export default function App() {
   // Retour de la banque après l'autorisation (?code=…&state=…)
   useEffect(() => { if (inApp) completeFromUrl(); }, [inApp]);
   // Couleur d'accent choisie dans les réglages (rose Ratio par défaut)
-  const { accent, accentInk, tripAgendaColor, font, grain, grainOff } = usePrefs();
-  // Grain : intensité choisie, coupé dans les rubriques décochées
-  const grainHere = (grainOff || []).includes(grainSectionOf(parts[0])) ? 0 : (grain ?? GRAIN_DEFAULT);
-  useEffect(() => { applyGrain(grainHere); }, [grainHere]);
+  const allPrefs = usePrefs();
+  const { accent, accentInk, tripAgendaColor, font } = allPrefs;
+  // Grain : intensité générale × niveau du type d'élément × niveau de la rubrique affichée
+  const grainK = allPrefs.grain ?? GRAIN_DEFAULT;
+  const grainKinds = JSON.stringify(allPrefs.grainKinds || {});
+  const grainHere = sectionGrain(allPrefs, grainSectionOf(parts[0]));
+  useEffect(() => { applyGrain(grainK, JSON.parse(grainKinds), grainHere); }, [grainK, grainKinds, grainHere]);
   useEffect(() => { applyFont(font); }, [font]);
   setTripAgendaColor(tripAgendaColor);
   useEffect(() => {

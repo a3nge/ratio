@@ -65,16 +65,50 @@ export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = ''
   return <span aria-hidden="true" style={{ width: size, height: size, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: size * 0.6, color, flexShrink: 0 }}>{(fallback || '•').slice(0, 1).toUpperCase()}</span>;
 }
 
+/* Icônes Iconify (hors bibliothèque) : le SVG est récupéré une fois, pour servir de masque (une image d'un autre site
+   ne sert pas toujours de masque, Safari la remplace alors par un carré plein) */
+const REMOTE = new Map();          // nom → data URI | 'loading' | 'failed'
+const remoteWaiters = new Map();
+function useRemoteSvg(icon) {
+  const [, force] = useState(0);
+  const need = !!icon && !iconSvg(icon) && !(/^(ph|mdi):/.test(icon) && !LIB && !failed);
+  useEffect(() => {
+    if (!need) return undefined;
+    const st = REMOTE.get(icon);
+    if (st && st !== 'loading') return undefined;
+    const f = () => force((x) => x + 1);
+    if (!remoteWaiters.has(icon)) remoteWaiters.set(icon, new Set());
+    remoteWaiters.get(icon).add(f);
+    if (!st) {
+      REMOTE.set(icon, 'loading');
+      const [set, name] = icon.split(':');
+      fetch(`https://api.iconify.design/${set}/${name}.svg`)
+        .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+        .then((txt) => REMOTE.set(icon, `url("data:image/svg+xml,${encodeURIComponent(txt)}")`))
+        .catch(() => REMOTE.set(icon, 'failed'))
+        .finally(() => { remoteWaiters.get(icon)?.forEach((w) => w()); remoteWaiters.delete(icon); });
+    }
+    return () => remoteWaiters.get(icon)?.delete(f);
+  }, [icon, need]);
+  const v = REMOTE.get(icon);
+  return need ? v : null;
+}
+
 /** Icône peinte : la forme de l'icône remplie de la couleur et de sa texture (grain, dégradé…), sur fond neutre */
 export function PaintedIcon({ icon, color, texture, size = 24, fallback = '' }) {
   const local = !!icon && !BUNDLED[icon] && /^(ph|mdi):/.test(icon);
   useIconLib(local);
+  const remote = useRemoteSvg(icon);
   const svg = iconSvg(icon);
-  const bg = paint(color, texture);
+  const bg = paint(color, texture, 'icon');
   let mask = null;
   if (svg) mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${svg.vb} ${svg.vb}' fill='black'>${svg.body}</svg>`)}")`;
-  else if (icon && !local) { const [set, name] = icon.split(':'); mask = `url("https://api.iconify.design/${set}/${name}.svg")`; }
-  if (!mask && local && !LIB) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
+  else if (remote && remote !== 'loading' && remote !== 'failed') mask = remote;
+  if (!mask && (remote === 'loading' || (local && !LIB))) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
+  // Émojis et icônes en plusieurs couleurs : montrées telles quelles, un peu éteintes tant que l'activité n'est pas faite
+  if (mask && icon && /^(fluent-emoji|noto|twemoji|openmoji|emojione|fxemoji)/.test(icon) && !icon.endsWith('-high-contrast')) {
+    return <span aria-hidden="true" style={{ width: size, height: size, flexShrink: 0, filter: 'grayscale(.75)', opacity: 0.75, display: 'grid' }}><DayIcon icon={icon} size={size} /></span>;
+  }
   if (mask) {
     return <span aria-hidden="true" className="painted-icon" style={{ width: size, height: size, background: bg, WebkitMaskImage: mask, maskImage: mask }} />;
   }
@@ -256,7 +290,7 @@ export function ColorPicker({ color, texture, icon, onChange, onClose }) {
         </div>
         <div className="chips" role="radiogroup" aria-label="Texture" style={{ marginRight: 0 }}>
           {TEXTURES.map((t) => (
-            <button key={t.id} role="radio" aria-checked={texture === t.id || (t.id === 'grain' && (!texture || texture === 'uni'))} aria-pressed={texture === t.id || (t.id === 'grain' && (!texture || texture === 'uni'))} onClick={() => { haptic(); onChange({ texture: t.id }); }}>
+            <button key={t.id} role="radio" aria-checked={(texture || 'uni') === t.id} aria-pressed={(texture || 'uni') === t.id} onClick={() => { haptic(); onChange({ texture: t.id }); }}>
               <PaintDot color={color} texture={t.id} size={16} />{t.label}
             </button>
           ))}

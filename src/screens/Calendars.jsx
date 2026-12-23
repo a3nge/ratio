@@ -5,6 +5,8 @@ import { href } from '../lib/router.js';
 import { BackButton, Swatches, Icon } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
+import { GrainQuick } from '../components/GrainSettings.jsx';
+import { NotifLink } from '../components/NotificationSettings.jsx';
 
 function hostOf(url) {
   try { return new URL(url.replace(/^webcal:/i, 'https:')).hostname; } catch { return url; }
@@ -145,6 +147,8 @@ export default function Calendars() {
         <button className="btn primary block" disabled={busy}>{busy ? 'Synchronisation…' : 'S’abonner'}</button>
         <p className="muted small" style={{ margin: 0 }}>Le nom est repris du calendrier, tu peux le renommer ensuite. Mise à jour automatique toutes les 30 min.</p>
       </form>
+      <GrainQuick section="agenda" title="Grain dans l’Agenda" />
+      <NotifLink section="agenda" label="Rappels d’événements" />
       {editing && (
         <Sheet title="Couleur du calendrier" onClose={() => setColorOf(null)}>
           <div className="stack" style={{ gap: 14 }}>

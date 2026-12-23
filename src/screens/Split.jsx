@@ -11,6 +11,8 @@ import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 import { useUserPhoto } from '../components/People.jsx';
+import { GrainQuick } from '../components/GrainSettings.jsx';
+import { NotifLink } from '../components/NotificationSettings.jsx';
 
 const eur = (n) => money(n, 'EUR');
 const pct = (n) => `${Math.round(n)} %`;
@@ -53,7 +55,7 @@ function Face({ m, size = 30, mine }) {
 function FaceInner({ m, size, mine }) {
   const photo = useUserPhoto(m.user_id);
   return (
-    <span className={'mn-bubble' + (photo ? ' has-photo' : '')} title={m.name} style={{ width: size, height: size, fontSize: size * 0.44, background: photo ? undefined : paint(m.color, 'grain'), color: inkFor(m.color), flex: 'none' }}>
+    <span className={'mn-bubble' + (photo ? ' has-photo' : '')} title={m.name} style={{ width: size, height: size, fontSize: size * 0.44, background: photo ? undefined : paint(m.color, 'grain', 'face'), color: inkFor(m.color), flex: 'none' }}>
       {photo ? <img src={photo} alt="" /> : (mine ? 'T' : m.name.trim().charAt(0)).toUpperCase()}
     </span>
   );
@@ -640,6 +642,10 @@ function GroupSettings({ G, onCat }) {
         ))}
         {!G.cats.length && <p className="muted small" style={{ margin: 0, padding: 12 }}>Aucune catégorie : ajoutes-en pour suivre la participation par poste.</p>}
       </div>
+
+      <span className="caps">Apparence et rappels</span>
+      <GrainQuick section="partage" title="Grain dans le Partage" />
+      <NotifLink section="partage" label="Notifications des dépenses partagées" />
 
       {isOwner && <button className="btn danger block" onClick={delGroup}>Supprimer le groupe</button>}
     </>

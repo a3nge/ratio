@@ -387,7 +387,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
               {subs.map((s) => {
                 const p = people.find((x) => x.id === s.person);
                 return (
-                  <label key={s.id} className="item-row sub-row">
+                  <label key={s.id} className="item-row sub-row" style={{ '--c': t.color }}>
                     <input type="checkbox" checked={!!s.done} onChange={() => { haptic(); setSub(s.id, { done: !s.done }); }} />
                     <span className={'grow' + (s.done ? ' muted' : '')} style={{ textDecoration: s.done ? 'line-through' : 'none' }}>{s.title}</span>
                     {s.time && <span className="muted small">{s.time}</span>}
@@ -687,7 +687,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         <section className="stack" style={{ gap: 8 }}>
           <span className="field-label">Sous-tâches</span>
           {f.subtasks.map((s) => (
-            <div key={s.id} className="sub-edit">
+            <div key={s.id} className="sub-edit" style={{ '--c': f.color }}>
               <input type="checkbox" checked={!!s.done} onChange={() => setSub(s.id, { done: !s.done })} aria-label="Fait" />
               <input className="input grow" value={s.title} onChange={(e) => setSub(s.id, { title: e.target.value })} placeholder="Sous-tâche" aria-label="Sous-tâche" />
               <TimeField compact allowEmpty label="Heure de la sous-tâche" value={s.time || ''} onChange={(v) => setSub(s.id, { time: v || null })} />

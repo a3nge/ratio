@@ -36,7 +36,7 @@ export function useUserPhoto(userId) {
 
 /** Visage rond : photo, sinon initiale sur la couleur de la personne */
 export function Face({ person, size = 34, ring }) {
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.44), background: person.avatar ? undefined : paint(person.color || '#E4DDD3', 'grain'), color: inkFor(person.color), boxShadow: ring ? `0 0 0 2px ${ring}` : undefined };
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.44), background: person.avatar ? undefined : paint(person.color || '#E4DDD3', 'grain', 'face'), color: inkFor(person.color), boxShadow: ring ? `0 0 0 2px ${ring}` : undefined };
   return (
     <span className="face" style={style} aria-hidden="true">
       {person.avatar ? <img src={person.avatar} alt="" /> : (person.name || '?').trim().charAt(0).toUpperCase()}
