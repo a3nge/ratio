@@ -184,7 +184,7 @@ export default function Agenda({ query }) {
         <div className="agenda-layout">
           <section className="month" aria-label={heading}>
             <div className="weekdays" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span className="we">Sam</span><span className="we">Dim</span></div>
-            <div className={'month-grid ' + dir} key={`${cursor.y}-${cursor.m}`}>
+            <div className={'month-grid ' + dir} key={`${cursor.y}-${cursor.m}`} style={{ '--rows': Math.ceil(cells.length / 7) }}>
               {cells.map((d, i) => {
                 if (!d) {
                   // Jours du mois précédent ou suivant : estompés plutôt qu'une case noire vide
