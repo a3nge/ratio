@@ -25,10 +25,9 @@ function AccountSettings({ account, onClose }) {
   return (
     <Sheet title="Réglages du compte" onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
-        <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>Compte</b>
-          <button className="btn primary" style={{ height: 40 }} onClick={() => { update('bank_accounts', account.id, { custom_name: name.trim() || null }); onClose(); }}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Compte</b><span />
         </div>
         <label className="field"><span className="field-label">Nom dans Ratio</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={account.name || 'Compte'} /></label>
@@ -37,6 +36,8 @@ function AccountSettings({ account, onClose }) {
         <p className="muted small" style={{ margin: 0 }}>
           {account.bank_name}{account.iban ? ` · ${account.iban.replace(/(.{4})/g, '$1 ').trim()}` : ''}{account.product ? ` · ${account.product}` : ''}
         </p>
+      
+        <div className="q-foot"><button onClick={() => { update('bank_accounts', account.id, { custom_name: name.trim() || null }); onClose(); }} className="btn primary q-main">Enregistrer</button></div>
       </div>
     </Sheet>
   );

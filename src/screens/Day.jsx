@@ -562,10 +562,9 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   if (foreign) return (
     <Sheet title="Couleur et icône" onClose={onClose}>
       <div className="stack task-editor" style={{ gap: 14 }}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>Chez toi</b>
-          <button type="button" className="link" style={{ minHeight: 44, fontWeight: 700 }} onClick={() => { haptic(); setLook(task.id, { color: f.color, texture: f.texture, icon: f.icon }); onClose(); }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Chez toi</b><span />
         </div>
         <div className="task-title-row">
           <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
@@ -579,6 +578,8 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         </button>
         <p className="muted small" style={{ margin: 0 }}>Activité partagée avec toi pour info. Ta couleur et ton icône ne changent que chez toi.</p>
         <button type="button" className="btn block" onClick={() => { hideShared(task); onClose(); }}>Masquer de ma Journée</button>
+      
+        <div className="q-foot"><button type="button" onClick={() => { haptic(); setLook(task.id, { color: f.color, texture: f.texture, icon: f.icon }); onClose(); }} className="btn primary q-main">Enregistrer</button></div>
       </div>
       {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
       {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
@@ -912,16 +913,17 @@ function PlaceSheet({ t, placed, date, onClose }) {
   return (
     <Sheet title="Placer" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={async (e) => { e.preventDefault(); haptic(); await update('day_tasks', t.id, { start }); onClose(); }}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b className="ellipsis" style={{ maxWidth: '60%' }}>{t.title}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>Placer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b className="ellipsis" style={{ maxWidth: '60%' }}>{t.title}</b><span />
         </div>
         <div className="card-rows">
           <div className="form-row"><span>Début</span><TimeField label="Heure de début" value={start} onChange={(v) => v && setStart(v)} /></div>
           <div className="form-row"><span>Fin</span><span className="muted">{fromMin(toMin(start) + t.duration)} · {durLabel(t.duration)}</span></div>
         </div>
         <button type="submit" className="btn primary block">Placer à {start}</button>
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">Placer</button></div>
       </form>
     </Sheet>
   );

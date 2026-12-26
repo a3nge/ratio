@@ -141,39 +141,36 @@ export default function Agenda({ query }) {
   const w6 = weekDays[6];
 
   const heading = view === 'mois'
-    ? `${cap(MOIS[cursor.m])} ${cursor.y}`
+    ? `${cap(MOIS[cursor.m])}${cursor.y !== new Date().getFullYear() ? ' ' + cursor.y : ''}`
     : view === 'jour' ? cap(longDay(sel))
     : `${week.getDate()}${week.getMonth() !== w6.getMonth() ? ' ' + MOIS_COURT[week.getMonth()] : ''} – ${w6.getDate()} ${MOIS_COURT[w6.getMonth()]}`;
 
   return (
     <main className="screen" style={{ gap: 14 }}>
       {filtering && <FilterSheet categories={categories} calendars={calendars} filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} />}
-      <header className="stack" style={{ gap: 8 }}>
-        <div className="row" style={{ gap: 6 }}>
-          <div className="segmented light" role="tablist" aria-label="Vue" style={{ borderRadius: 22, padding: 3, marginRight: 'auto' }}>
-            {['mois', 'semaine', 'jour'].map((v) => (
-              <button key={v} role="tab" aria-selected={view === v} onClick={() => switchView(v)} style={{ borderRadius: 19, padding: '0 11px' }}>{cap(v)}</button>
-            ))}
-          </div>
-          <button className="btn today-btn" style={{ padding: '0 12px', fontSize: 13 }} aria-label="Aujourd’hui"
-            onClick={() => { setSel(today); setCursor({ y: today.getFullYear(), m: today.getMonth() }); setWeek(mondayOf(today)); }}>
-            <span className="long">Aujourd’hui</span><span className="short" aria-hidden="true">Auj.</span>
-          </button>
-          <button className={'icon-btn filter-btn' + (filter.size ? ' on' : '')} aria-label={filter.size ? `Filtre actif (${filter.size})` : 'Filtrer l’agenda'} onClick={() => setFiltering(true)}>
-            <Icon name="M4 6h16M7 12h10M10 18h4" size={20} />
-            {filter.size > 0 && <span className="badge" aria-hidden="true">{filter.size}</span>}
-          </button>
-          <a className="icon-btn" href={href('/calendriers')} aria-label="Calendriers, lien iCal et catégories"><Icon name="layers" size={20} /></a>
-          <a className="icon-btn primary" href={href('/evenement/nouveau?jour=' + ymd(sel))} aria-label="Nouvel événement"><Icon name="plus" size={20} stroke={2} /></a>
-        </div>
+      <header className="stack" style={{ gap: 10 }}>
         <div className="between">
-          <h1 style={{ fontSize: view === 'jour' ? 24 : 28, whiteSpace: 'nowrap' }}>{view === 'jour' && sameDay(sel, today) ? 'Aujourd’hui' : heading}</h1>
-          <div className="row" style={{ gap: 4 }}>
+          <h1 style={{ fontSize: view === 'jour' ? 26 : 30, minWidth: 0, flex: 1 }}>{view === 'jour' && sameDay(sel, today) ? 'Aujourd’hui' : heading}</h1>
+          <div className="row" style={{ gap: 4, flex: 'none' }}>
             <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois précédent' : view === 'jour' ? 'Jour précédent' : 'Semaine précédente'}
               onClick={() => (view === 'mois' ? shiftMonth(-1) : view === 'jour' ? shiftDay(-1) : shiftWeek(-1))}><Icon name="left" /></button>
             <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois suivant' : view === 'jour' ? 'Jour suivant' : 'Semaine suivante'}
               onClick={() => (view === 'mois' ? shiftMonth(1) : view === 'jour' ? shiftDay(1) : shiftWeek(1))}><Icon name="right" /></button>
           </div>
+        </div>
+        <div className="segmented light ag-views" role="tablist" aria-label="Vue">
+          {['mois', 'semaine', 'jour'].map((v) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => switchView(v)}>{cap(v)}</button>
+          ))}
+        </div>
+        <div className="ag-tools">
+          <button className="ag-chip" onClick={() => { setSel(today); setCursor({ y: today.getFullYear(), m: today.getMonth() }); setWeek(mondayOf(today)); }}>
+            <Icon name="timer" size={16} />Aujourd’hui
+          </button>
+          <button className={'ag-chip' + (filter.size ? ' on' : '')} onClick={() => setFiltering(true)}>
+            <Icon name="M4 6h16M7 12h10M10 18h4" size={16} />{filter.size ? `Filtre · ${filter.size}` : 'Filtrer'}
+          </button>
+          <a className="ag-chip" href={href('/calendriers')}><Icon name="layers" size={16} />Calendriers</a>
         </div>
       </header>
       <CalendarToggles calendars={calendars} />
@@ -240,7 +237,6 @@ export default function Agenda({ query }) {
           <section className="stack day-panel" style={{ gap: 8 }}>
             <div className="between">
               <h2>{sameDay(sel, today) ? 'Aujourd’hui · ' : ''}{cap(longDay(sel))}</h2>
-              <a className="link" href={href('/evenement/nouveau?jour=' + ymd(sel))}>Ajouter</a>
             </div>
             {selList.map((e) => {
               const [a, b] = spanOf(e);
@@ -321,6 +317,7 @@ export default function Agenda({ query }) {
           </div>
         </Sheet>
       )}
+      <a className="q-fab" href={href('/evenement/nouveau?jour=' + ymd(sel))}><Icon name="plus" size={20} stroke={2.4} />Événement</a>
     </main>
   );
 }

@@ -2142,3 +2142,22 @@ html[data-design="pj"] .q-wheel::after { background: linear-gradient(180deg, var
 .q-addrow .input { flex: 1; padding-right: 120px; }
 .q-auto { position: absolute; right: 8px; height: 34px; max-width: 110px; padding: 0 11px; border-radius: 17px; border: none; background: var(--text); color: var(--bg); font: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .q-auto small { font-weight: 600; opacity: .7; }
+
+.ag-views { display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 22px; padding: 3px; }
+.ag-views button { border-radius: 19px; }
+.ag-tools { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--pad, 20px)); padding-right: var(--pad, 20px); }
+.ag-tools::-webkit-scrollbar { display: none; }
+.ag-chip { flex: none; height: 38px; padding: 0 13px; border-radius: 19px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; cursor: pointer; }
+.ag-chip.on { background: var(--text); color: var(--bg); border-color: transparent; }
+.q-fab { position: fixed; right: max(18px, calc(50vw - 330px)); bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 96px); z-index: 25; height: 54px; padding: 0 20px 0 16px; border-radius: 27px; display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; background: var(--pink); color: var(--on-pink); text-decoration: none; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+@media (min-width: 900px) { .q-fab { bottom: 32px; right: 40px; } }
+html[data-design="pj"] .ag-chip { background: linear-gradient(160deg, color-mix(in oklab, var(--text) 9%, transparent), color-mix(in oklab, var(--text) 4%, transparent)); border-color: color-mix(in oklab, var(--text) 12%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+html[data-design="pj"] .ag-chip.on { background: var(--text); color: var(--bg); }
+.screen:has(.q-fab) { padding-bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 170px); }
+
+.q-addbar { position: fixed; left: max(14px, calc(50vw - 340px)); right: max(14px, calc(50vw - 340px)); bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 94px); z-index: 25; display: flex; align-items: center; gap: 8px; height: 58px; padding: 0 6px 0 18px; border-radius: 29px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 10px 28px rgba(0, 0, 0, .4); color: var(--muted); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.q-addbar > span:first-child { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-addbar-btn { height: 46px; padding: 0 16px; border-radius: 23px; display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; flex: none; }
+@media (min-width: 900px) { .q-addbar { bottom: 28px; } }
+.screen:has(> .q-addbar) { padding-bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 180px); }
+html[data-design="pj"] .q-addbar { background: linear-gradient(160deg, color-mix(in oklab, var(--text) 12%, transparent), color-mix(in oklab, var(--text) 6%, transparent)); border-color: color-mix(in oklab, var(--text) 14%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }

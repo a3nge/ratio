@@ -158,10 +158,9 @@ function ItemSheet({ item, isIncome, blocks, blockId, onSave, onDelete, onMove, 
         onSave({ ...item, label: label.trim(), amount: n, category: category || null, source });
         onClose();
       }}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isIncome ? 'Revenu' : 'Dépense'}</b>
-          <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isIncome ? 'Revenu' : 'Dépense'}</b><span />
         </div>
         <label className="field"><span className="field-label">Nom</span>
           <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
@@ -190,6 +189,8 @@ function ItemSheet({ item, isIncome, blocks, blockId, onSave, onDelete, onMove, 
           </label>
         )}
         <button type="button" className="btn danger block" onClick={() => { onDelete(); onClose(); }}><Icon name="trash" size={18} />Retirer du plan</button>
+      
+        <div className="q-foot"><button  className="btn primary q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );
@@ -266,10 +267,9 @@ function BlockSheet({ block, color: autoColor, colorOnly = false, onSave, onDele
         onSave({ ...block, title: title.trim() || block.title, limit: limit === '' ? null : Math.max(0, Number(limit)), categories: [...cats], color: color || null });
         onClose();
       }}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>Bloc</b>
-          <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Bloc</b><span />
         </div>
         {colorOnly && <p className="muted small" style={{ margin: 0 }}>Plan validé : seule la couleur se change ici. Pour le reste, touche « Ajuster le plan ».</p>}
         {!colorOnly && <label className="field"><span className="field-label">Nom du bloc</span>
@@ -289,6 +289,8 @@ function BlockSheet({ block, color: autoColor, colorOnly = false, onSave, onDele
           if (block.items.length && !await ask(`Supprimer « ${block.title} » et ses ${block.items.length} ligne${block.items.length > 1 ? 's' : ''} ?`)) return;
           onDelete(); onClose();
         }}><Icon name="trash" size={18} />Supprimer le bloc</button>}
+      
+        <div className="q-foot"><button  className="btn primary q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );

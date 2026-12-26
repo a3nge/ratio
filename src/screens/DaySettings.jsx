@@ -32,10 +32,9 @@ function PresetSheet({ preset, kind = 'action', categories = [], parentId = null
   return (
     <Sheet title="Action par défaut" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!f.title.trim()) { toast('Donne un nom.'); return; } onSave({ title: f.title.trim(), duration: Math.min(1440, Math.max(1, Math.round(Number(f.duration)) || 30)), color: f.color, texture: f.texture, icon: f.icon, ...(catsOk ? { kind: isCat ? 'categorie' : 'action', parent_id: isCat ? null : f.parent_id } : {}) }); }}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isCat ? (preset ? 'Modifier la catégorie' : 'Nouvelle catégorie') : preset ? 'Modifier l’action' : 'Nouvelle action'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isCat ? (preset ? 'Modifier la catégorie' : 'Nouvelle catégorie') : preset ? 'Modifier l’action' : 'Nouvelle action'}</b><span />
         </div>
         <div className="task-title-row">
           <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
@@ -69,6 +68,8 @@ function PresetSheet({ preset, kind = 'action', categories = [], parentId = null
           </div>
         </div>
         {preset && <button type="button" className="btn block danger" onClick={onDelete}>{isCat ? 'Supprimer la catégorie' : 'Supprimer l’action'}</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">Enregistrer</button></div>
       </form>
       {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
       {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
@@ -89,10 +90,9 @@ function PersonSheet({ person, onClose }) {
   return (
     <Sheet title="Personne" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{person ? 'Modifier' : 'Nouvelle personne'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{person ? 'Modifier' : 'Nouvelle personne'}</b><span />
         </div>
         <div className="row" style={{ gap: 12 }}>
           <Avatar person={{ name: name || '?', color }} size={44} />
@@ -106,6 +106,8 @@ function PersonSheet({ person, onClose }) {
             onClose();
           }}>Retirer {person.name}</button>
         )}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );

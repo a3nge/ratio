@@ -76,9 +76,9 @@ export default function RoutineEditor({ id }) {
       <form className="stack" style={{ gap: 16 }} onSubmit={save}>
         <header className="between">
           <BackButton to={'/routine/' + routine.id} />
-          <button className="btn primary">Enregistrer</button>
+          <b>Modifier la routine</b><span style={{ width: 44 }} />
         </header>
-        <input className="title-input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nom de la routine" aria-label="Nom de la routine" />
+        <input className="q-title" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nom de la routine" aria-label="Nom de la routine" />
 
         <section className="sheet" style={{ gap: 12 }}>
           <div className="chips" role="radiogroup" aria-label="Type" style={{ flexWrap: 'wrap', marginRight: 0 }}>
@@ -178,6 +178,7 @@ export default function RoutineEditor({ id }) {
 
         <button className="btn primary block">Enregistrer</button>
         <button type="button" className="btn danger block" onClick={del}><Icon name="trash" size={18} />Supprimer la routine</button>
+        <div className="q-foot"><button className="btn primary q-main">Enregistrer la routine</button></div>
       </form>
 
       {productFor && (

@@ -136,10 +136,9 @@ function WeekSheet({ wk, saved, meals, onClose, onSaved }) {
   return (
     <Sheet title="Régler la semaine" onClose={onClose}>
       <div className="stack" style={{ gap: 16 }}>
-        <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>Semaine de menus</b>
-          <button className="btn primary" style={{ height: 40 }} onClick={save}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Semaine de menus</b><span />
         </div>
         <label className="field">
           <span className="field-label">Elle commence le</span>
@@ -158,6 +157,8 @@ function WeekSheet({ wk, saved, meals, onClose, onSaved }) {
             ))}
           </div>
         </div>
+      
+        <div className="q-foot"><button onClick={save} className="btn primary q-main">Enregistrer</button></div>
       </div>
     </Sheet>
   );
@@ -238,7 +239,7 @@ function MealForm({ meal, date, slot, onDone, onToPool, ownerId }) {
         <textarea className="input" rows={4} value={ingredients} onChange={(e) => setIngredients(e.target.value)} placeholder={'Potimarron\nCrème fraîche'} /></label>
       <label className="field"><span className="field-label">Notes (facultatif)</span>
         <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Recette, lien, invités…" /></label>
-      <button className="btn primary block">Enregistrer</button>
+      <button className="btn primary block">{meal ? 'Enregistrer' : 'Ajouter le repas'}</button>
       <div className="between">
         <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
         {meal && <button type="button" className="btn danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}

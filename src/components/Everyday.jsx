@@ -318,10 +318,9 @@ export function ReimbSheet({ item, prefill, txs = [], taken = new Set(), onClose
   return (
     <Sheet title={isNew ? 'Remboursement attendu' : 'Remboursement'} onClose={onClose}>
       <form className="stack" style={{ gap: 12 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouveau' : 'Modifier'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouveau' : 'Modifier'}</b><span />
         </div>
         <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }} role="radiogroup" aria-label="Type">
           {REIMB_KINDS.map((k) => <button key={k.id} type="button" role="radio" aria-checked={f.kind === k.id} aria-pressed={f.kind === k.id} onClick={() => set({ kind: k.id })}>{k.label}</button>)}
@@ -377,6 +376,8 @@ export function ReimbSheet({ item, prefill, txs = [], taken = new Set(), onClose
         <label className="field"><span className="field-label">Note</span>
           <input className="input" value={f.note || ''} onChange={(e) => set({ note: e.target.value })} placeholder="Numéro de dossier, rappel…" /></label>
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );

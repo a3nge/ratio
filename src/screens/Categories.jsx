@@ -154,7 +154,7 @@ export default function Categories() {
             </div>
           )}
           <Swatches value={color} onChange={setColor} />
-          <button className="btn primary block">{editing ? 'Enregistrer' : 'Créer'}</button>
+          <button className="btn primary block">{editing ? 'Enregistrer' : 'Créer la catégorie'}</button>
           <div className="between">
             <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={reset}>Annuler</button>
             {editing && <button type="button" className="btn danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}

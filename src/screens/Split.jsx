@@ -86,7 +86,7 @@ export default function Split({ id, query = {} }) {
     <main className="screen" style={{ gap: 14 }}>
       <header className="between">
         <div className="row" style={{ gap: 8 }}><BackButton to="/" /><h1 style={{ fontSize: 30 }}>Dépenses partagées</h1></div>
-        <button className="icon-btn primary" aria-label="Nouveau groupe" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.2} /></button>
+        <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Groupe</button>
       </header>
       <div className="sp-groups">
         {groups.map((g) => {
@@ -215,7 +215,7 @@ function GroupScreen({ id, query, single, onNew }) {
         <div className="row" style={{ gap: 8, minWidth: 0 }}><BackButton to={single ? '/' : '/partage'} /><h1 className="ellipsis" style={{ fontSize: 28 }}>{G.group.name}</h1></div>
         <div className="row" style={{ gap: 8 }}>
           {single && <button className="icon-btn" aria-label="Nouveau groupe" onClick={onNew}><Icon name="M4 7h16M4 12h10M4 17h7M18 14v6M15 17h6" size={19} /></button>}
-          <button className="icon-btn primary" aria-label="Nouvelle dépense" onClick={() => setSheet({ type: 'expense' })}><Icon name="plus" size={20} stroke={2.2} /></button>
+          <button className="q-fab" onClick={() => setSheet({ type: 'expense' })}><Icon name="plus" size={20} stroke={2.4} />Dépense</button>
         </div>
       </header>
 
@@ -422,10 +422,9 @@ function ExpenseSheet({ G, item, onClose }) {
   return (
     <Sheet title={isNew ? 'Nouvelle dépense' : 'Modifier'} onClose={onClose}>
       <form className="stack" style={{ gap: 12 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouvelle dépense' : isRemb ? 'Remboursement' : 'Modifier'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouvelle dépense' : isRemb ? 'Remboursement' : 'Modifier'}</b><span />
         </div>
         {!isRemb && <div className="row" style={{ gap: 10 }}>
           <label className="field grow" style={{ flex: 3 }}><span className="field-label">Quoi ?</span>
@@ -483,6 +482,8 @@ function ExpenseSheet({ G, item, onClose }) {
         <label className="field"><span className="field-label">Note</span>
           <input className="input" value={f.note || ''} onChange={(e) => set({ note: e.target.value })} placeholder="Facultatif" /></label>
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter la dépense' : 'Enregistrer'}</button></div>
       </form>
     </Sheet>
   );
@@ -512,10 +513,9 @@ function CategorySheet({ G, item, onClose }) {
   return (
     <Sheet title={isNew ? 'Nouvelle catégorie' : 'Catégorie'} onClose={onClose}>
       <form className="stack" style={{ gap: 12 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouvelle catégorie' : 'Catégorie'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouvelle catégorie' : 'Catégorie'}</b><span />
         </div>
         <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
           <button type="button" className="sp-ico-btn" onClick={() => setPicker(true)} aria-label="Choisir une icône"><CatIco cat={{ ...f, name: f.name || '?' }} size={56} /></button>
@@ -536,6 +536,8 @@ function CategorySheet({ G, item, onClose }) {
           : <p className="muted small" style={{ margin: 0 }}>{G.members.map((m) => `${G.name(m.id)} ${pct(groupShares(G.members)[m.id])}`).join(' · ')}</p>}
         <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la catégorie</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter la catégorie' : 'Enregistrer'}</button></div>
       </form>
       {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
     </Sheet>

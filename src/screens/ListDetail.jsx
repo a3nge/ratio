@@ -263,10 +263,9 @@ export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDele
   return (
     <Sheet title={`Modifier ${item.text}`} onClose={onClose}>
       <form className="stack item-editor" style={{ gap: 14 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{parent ? 'Sous-tâche' : 'Modifier'}</b>
-          <button className="btn primary" style={{ height: 40, background: list.color, color: inkFor(list.color) }}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{parent ? 'Sous-tâche' : 'Modifier'}</b><span />
         </div>
         <ItemFields list={list} groups={groups} f={f} set={set} section={section} onSection={(g) => setSection(g)}
           parent={parent} kidsMinutes={kids.length ? taskMinutes(item, items) : null} />
@@ -283,6 +282,8 @@ export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDele
         <button type="button" className="btn danger block" onClick={del}>
           <Icon name="trash" size={18} />Supprimer{kids.length ? ' avec les sous-tâches' : ''}
         </button>
+      
+        <div className="q-foot"><button  className="btn primary q-main" style={{ background: list.color, color: inkFor(list.color) }}>Enregistrer</button></div>
       </form>
     </Sheet>
   );
@@ -476,15 +477,11 @@ export default function ListDetail({ id }) {
       <header className="between list-topbar">
         <BackButton to="/listes" />
         <div className="row" style={{ gap: 8 }}>
-          <button className={'icon-btn' + (faces.length ? ' on' : '')} aria-label={faces.length ? `Partagée avec ${faces.length} personne${faces.length > 1 ? 's' : ''} : gérer` : 'Partager la liste'} onClick={() => setSharing(true)}>
-            <Icon name={PEOPLE_ICON} size={20} />
+          <button className={'ag-chip' + (faces.length ? ' on' : '')} aria-label={faces.length ? `Partagée avec ${faces.length} personne${faces.length > 1 ? 's' : ''} : gérer` : 'Partager la liste'} onClick={() => setSharing(true)}>
+            <Icon name={PEOPLE_ICON} size={16} />{faces.length ? `Partagée · ${faces.length}` : 'Partager'}
           </button>
-          <button className={'icon-btn' + (settings ? ' on' : '')} aria-expanded={settings} aria-label="Réglages de la liste" onClick={() => setSettings((v) => !v)}>
-            <Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={20} />
-          </button>
-          <button className="icon-btn add-btn" aria-label="Ajouter un élément" onClick={() => { haptic(); setAdding(true); }}
-            style={{ background: accent, color: ink, borderColor: 'transparent' }}>
-            <Icon name="plus" size={22} stroke={2.2} />
+          <button className={'ag-chip' + (settings ? ' on' : '')} aria-expanded={settings} onClick={() => setSettings((v) => !v)}>
+            <Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} />Réglages
           </button>
         </div>
       </header>
@@ -578,6 +575,10 @@ export default function ListDetail({ id }) {
         parent={adding === true ? null : adding} onClose={() => setAdding(false)} />}
       {editItem && <EditSheet item={editItem} list={list} items={items} groups={groups} onClose={() => setEditing(null)}
         onAddSub={(p) => { setEditing(null); setAdding(p); }} />}
+      <button type="button" className="q-addbar" onClick={() => { haptic(); setAdding(true); }}>
+        <span>{list.kind === 'chansons' ? 'Ajouter une chanson…' : list.kind === 'todo' ? 'Ajouter une tâche…' : 'Ajouter un élément…'}</span>
+        <span className="q-addbar-btn" style={{ background: accent, color: ink }}><Icon name="plus" size={18} stroke={2.4} />Ajouter</span>
+      </button>
     </main>
   );
 }

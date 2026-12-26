@@ -50,10 +50,9 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
   return (
     <Sheet title={product ? product.name : 'Nouveau produit'} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{product ? 'Produit' : 'Nouveau produit'}</b>
-          <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{product ? 'Produit' : 'Nouveau produit'}</b><span />
         </div>
         <div className="product-photo-edit">
           <button type="button" className={'product-photo lg' + (f.photo ? '' : ' empty')} onClick={() => input.current?.click()} disabled={busy}
@@ -90,6 +89,8 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
             await remove('routine_products', product.id); onClose();
           }}><Icon name="trash" size={18} />Supprimer le produit</button>
         )}
+      
+        <div className="q-foot"><button  className="btn primary q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );
@@ -207,8 +208,8 @@ export default function Routines({ query }) {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Routines</h1>
-        <button className="icon-btn primary" aria-label={tab === 'routines' ? 'Nouvelle routine' : 'Nouveau produit'}
-          onClick={() => setSheet(tab === 'routines' ? { type: 'new' } : { type: 'product' })}><Icon name="plus" size={20} stroke={2} /></button>
+        <button className="q-fab"
+          onClick={() => setSheet(tab === 'routines' ? { type: 'new' } : { type: 'product' })}><Icon name="plus" size={20} stroke={2.4} />{tab === 'routines' ? 'Routine' : 'Produit'}</button>
       </header>
       <div className="segmented" role="tablist" aria-label="Routines ou produits">
         <button role="tab" aria-selected={tab === 'routines'} onClick={() => setTab('routines')}>Routines</button>

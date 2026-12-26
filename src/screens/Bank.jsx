@@ -120,10 +120,9 @@ function BudgetSheet({ budgets, onClose }) {
   return (
     <Sheet title="Enveloppes du mois" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>Enveloppes</b>
-          <button className="btn primary" style={{ height: 40 }} onClick={save}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Enveloppes</b><span />
         </div>
         <p className="muted small" style={{ margin: 0 }}>Combien veux-tu t’accorder chaque mois ? Laisse vide pour ne pas suivre une catégorie.</p>
         <div className="card-rows" style={{ background: 'var(--bg)' }}>
@@ -138,6 +137,8 @@ function BudgetSheet({ budgets, onClose }) {
             </label>
           ))}
         </div>
+      
+        <div className="q-foot"><button onClick={save} className="btn primary q-main">Enregistrer</button></div>
       </div>
     </Sheet>
   );
@@ -213,10 +214,9 @@ function RecurringSheet({ item, accounts, onClose }) {
   return (
     <Sheet title={isNew ? 'Ajouter une charge régulière' : item.label} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouvelle' : 'Modifier'}</b>
-          <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouvelle' : 'Modifier'}</b><span />
         </div>
         <div className="segmented" role="radiogroup" aria-label="Sens">
           <button type="button" role="radio" aria-checked={sign < 0} aria-selected={sign < 0} onClick={() => setSign(-1)}>Sortie</button>
@@ -254,6 +254,8 @@ function RecurringSheet({ item, accounts, onClose }) {
             {item.manual ? 'Supprimer' : 'Ce n’est pas régulier'}
           </button>
         )}
+      
+        <div className="q-foot"><button  className="btn primary q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );
@@ -277,10 +279,9 @@ function PlanSheet({ plan, onClose }) {
   return (
     <Sheet title={plan ? 'Modifier la prévision' : 'Prévoir une dépense'} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{plan ? 'Modifier' : 'Prévoir'}</b>
-          <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{plan ? 'Modifier' : 'Prévoir'}</b><span />
         </div>
         <div className="segmented" role="radiogroup" aria-label="Sens">
           <button type="button" role="radio" aria-checked={sign < 0} aria-selected={sign < 0} onClick={() => setSign(-1)}>Dépense</button>
@@ -299,6 +300,8 @@ function PlanSheet({ plan, onClose }) {
             <Icon name="trash" size={18} />Supprimer
           </button>
         )}
+      
+        <div className="q-foot"><button  className="btn primary q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );

@@ -147,7 +147,7 @@ export default function Menage({ query }) {
             {H.members.slice(0, 3).map((m) => <Bubble key={m.id} member={m} color={H.C.member(m)} size={30} />)}
           </a>
           <a className="icon-btn" href={href('/menage/couleurs')} aria-label="Mes couleurs"><Icon name={PALETTE} size={20} /></a>
-          <button className="icon-btn primary" aria-label="Nouvelle tâche" onClick={() => setSheet({ type: 'task' })}><Icon name="plus" size={20} stroke={2.2} /></button>
+          <button className="q-fab" onClick={() => setSheet({ type: 'task' })}><Icon name="plus" size={20} stroke={2.4} />Tâche</button>
         </div>
       </header>
       <Tabs tab={tab} />
@@ -221,7 +221,10 @@ function SwapEditSheet({ H, swap, onClose }) {
   return (
     <Sheet title="Autre échange" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <div className="between"><button className="link muted" onClick={onClose}>Annuler</button><b>Rendre {dur(swap.minutes)}</b><button className="link" style={{ fontWeight: 700 }} onClick={save}>OK</button></div>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Rendre {dur(swap.minutes)}</b><span />
+        </div>
         <p className="muted small" style={{ margin: 0 }}>Coche les tâches de {H.memberOf(swap.helper)?.name || 'l’autre'} que {H.memberOf(swap.debtor)?.name === H.mine?.name ? 'tu prends' : (H.memberOf(swap.debtor)?.name || 'l’autre') + ' prend'} à la place. Choisi : {dur(total)}.</p>
         <div className="card-rows">
           {pool.map((t) => (
@@ -232,6 +235,8 @@ function SwapEditSheet({ H, swap, onClose }) {
           ))}
           {!pool.length && <p className="muted small" style={{ padding: 12, margin: 0 }}>Aucune tâche à échanger dans les 4 semaines.</p>}
         </div>
+      
+        <div className="q-foot"><button onClick={save} className="btn primary q-main">Enregistrer</button></div>
       </div>
     </Sheet>
   );
@@ -728,10 +733,9 @@ function TaskSheet({ H, task, roomId, noRoom, onClose }) {
   return (
     <Sheet title={isNew ? 'Nouvelle tâche' : 'Modifier la tâche'} onClose={onClose}>
       <form className="stack mn-editor" style={{ gap: 12 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouvelle tâche' : 'Modifier la tâche'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouvelle tâche' : 'Modifier la tâche'}</b><span />
         </div>
         <div className="row" style={{ gap: 12 }}>
           <button type="button" className="mn-pill big" style={{ background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
@@ -819,6 +823,8 @@ function TaskSheet({ H, task, roomId, noRoom, onClose }) {
         <ColorField label={isNew ? 'Couleur' : 'Couleur (chez toi)'} value={f.color} onChange={(c) => set({ color: c })} />
         {!isNew && <span className="muted small">{everyLabel(f)}{f.due ? ` · prochaine fois ${dayLong(f.due).toLowerCase()}` : ''}</span>}
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la tâche</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter la tâche' : 'Enregistrer'}</button></div>
       </form>
       {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
       {prodNew && <ProductSheet H={H} onClose={() => setProdNew(false)} onCreated={(p) => set({ products: [...(f.products || []), p.id] })} />}
@@ -876,10 +882,9 @@ function ProductSheet({ H, product, onClose, onCreated }) {
   return (
     <Sheet title={isNew ? 'Nouveau produit' : 'Modifier le produit'} onClose={onClose}>
       <form className="stack mn-editor" style={{ gap: 12 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouveau produit' : 'Modifier le produit'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouveau produit' : 'Modifier le produit'}</b><span />
         </div>
         <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
           <button type="button" className="mn-pill big" style={{ background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
@@ -923,6 +928,8 @@ function ProductSheet({ H, product, onClose, onCreated }) {
           </>
         )}
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer le produit</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter le produit' : 'Enregistrer'}</button></div>
       </form>
       {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
     </Sheet>
@@ -938,7 +945,7 @@ export function MenageProducts() {
     <main className="screen menage" style={{ gap: 12 }}>
       <header className="between">
         <div className="row" style={{ gap: 8 }}><BackButton to="/menage?vue=pieces" /><h1 style={{ fontSize: 26 }}>Produits d’entretien</h1></div>
-        {H.productsOk && <button className="icon-btn primary" aria-label="Nouveau produit" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.2} /></button>}
+        {H.productsOk && <button className="btn primary" style={{ height: 40 }} onClick={() => setSheet({})}><Icon name="plus" size={18} stroke={2.4} />Produit</button>}
       </header>
       {!H.productsOk && <p className="banner">Pour ajouter des produits, lance la migration <b>030_menage_produits.sql</b> dans Supabase (étape R du README).</p>}
       {H.products.map((p) => {

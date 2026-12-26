@@ -87,8 +87,8 @@ export default function Payees({ query = {} }) {
         <div className="row" style={{ gap: 8 }}><BackButton to="/comptes" /><h1 style={{ fontSize: 30 }}>RIB et cartes</h1></div>
         <div className="row" style={{ gap: 8 }}>
           {tab !== 'cartes' && payees.length > 0 && <button className="icon-btn" aria-label={hidden ? 'Afficher les IBAN' : 'Masquer les IBAN'} aria-pressed={hidden} onClick={toggleHidden}><Icon name={hidden ? EYE_OFF : EYE} size={20} /></button>}
-          {ok && tab !== 'cartes' && <button className="icon-btn primary" aria-label={mine ? 'Nouveau RIB à moi' : 'Nouveau bénéficiaire'} onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.2} /></button>}
-          {cardsOk && tab === 'cartes' && <button className="icon-btn primary" aria-label="Nouvelle carte" onClick={() => setSheet({ card: {} })}><Icon name="plus" size={20} stroke={2.2} /></button>}
+          {ok && tab !== 'cartes' && <button className="q-fab" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.4} />{mine ? 'Mon RIB' : 'Bénéficiaire'}</button>}
+          {cardsOk && tab === 'cartes' && <button className="q-fab" onClick={() => setSheet({ card: {} })}><Icon name="plus" size={20} stroke={2.4} />Carte</button>}
         </div>
       </header>
       {ok && (
@@ -209,10 +209,9 @@ function PayeeSheet({ payee, mine, onClose }) {
   return (
     <Sheet title={isNew ? (mine ? 'Nouveau RIB à moi' : 'Nouveau bénéficiaire') : 'Modifier'} onClose={onClose}>
       <form className="stack" style={{ gap: 12 }} onSubmit={save}>
-        <div className="between">
-          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouveau bénéficiaire' : 'Modifier'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouveau bénéficiaire' : 'Modifier'}</b><span />
         </div>
         <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
           <button type="button" className="py-avatar" style={{ width: 56, height: 56, border: 'none', background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
@@ -243,6 +242,8 @@ function PayeeSheet({ payee, mine, onClose }) {
         <label className="form-row card"><span>Favori, en tête de liste</span>
           <input type="checkbox" checked={!!f.favorite} onChange={(e) => set({ favorite: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--pink)' }} /></label>
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer le bénéficiaire</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter le bénéficiaire' : 'Enregistrer'}</button></div>
       </form>
       {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
     </Sheet>
@@ -383,10 +384,9 @@ function CardSheet({ card, accounts, count, onClose }) {
   return (
     <Sheet title={isNew ? 'Nouvelle carte' : 'Modifier la carte'} onClose={onClose}>
       <form className="stack" style={{ gap: 12 }} onSubmit={save} autoComplete="off">
-        <div className="between">
-          <button type="button" className="link muted" style={{ minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouvelle carte' : 'Modifier'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouvelle carte' : 'Modifier'}</b><span />
         </div>
         <label className="field"><span className="field-label">Nom de la carte</span>
           <input className="input" value={f.label} onChange={(e) => set({ label: e.target.value })} placeholder="Carte perso, carte du compte joint…" autoFocus={isNew} /></label>
@@ -419,6 +419,8 @@ function CardSheet({ card, accounts, count, onClose }) {
         <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
         <p className="muted small" style={{ margin: 0 }}>Visibles par toi seul, derrière ta connexion à deux facteurs. Ils ne sont jamais envoyés ailleurs.</p>
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la carte</button>}
+      
+        <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter la carte' : 'Enregistrer'}</button></div>
       </form>
     </Sheet>
   );

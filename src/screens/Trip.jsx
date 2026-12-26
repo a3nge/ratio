@@ -301,7 +301,7 @@ function BookingForm({ trip, booking, onDone }) {
         <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
       {f.amount !== '' && <Toggle label="Déjà payé" checked={f.paid} onChange={(v) => set({ paid: v })} />}
       {f.amount !== '' && splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={f.amount} onChange={setWho} />}
-      <button className="btn primary block">Enregistrer</button>
+      <button className="btn primary block">{booking ? 'Enregistrer' : 'Ajouter la réservation'}</button>
       <div className="between">
         <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
         {booking && <button type="button" className="btn danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}
@@ -378,7 +378,7 @@ function Bookings({ trip }) {
     <section className="stack">
       <div className="between">
         <h2>{ok} confirmée{ok > 1 ? 's' : ''} · {list.length - ok} à réserver</h2>
-        <button className="icon-btn primary" aria-label="Ajouter une réservation" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2} /></button>
+        <button className="btn primary" style={{ height: 40 }} onClick={() => setEditing('new')}><Icon name="plus" size={18} stroke={2.4} />Réservation</button>
       </div>
       {editing === 'new' && <BookingForm trip={trip} onDone={() => setEditing(null)} />}
       {groups.filter((g) => g.items.length).map((g) => (
@@ -426,7 +426,7 @@ function ExpenseForm({ trip, expense, onDone }) {
       </div>
       <Toggle label="Déjà payé" checked={paid} onChange={setPaid} />
       {splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={amount} onChange={setWho} />}
-      <button className="btn primary block">Enregistrer</button>
+      <button className="btn primary block">{expense ? 'Enregistrer' : 'Ajouter la dépense'}</button>
       <div className="between">
         <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
         {expense && <button type="button" className="btn danger" onClick={async () => { await remove('expenses', expense.id); onDone(); }}><Icon name="trash" size={18} />Supprimer</button>}
@@ -494,7 +494,7 @@ function Budget({ trip, onTab }) {
 
       <div className="between">
         <h2>Dépenses</h2>
-        <button className="icon-btn primary" aria-label="Ajouter une dépense" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2} /></button>
+        <button className="btn primary" style={{ height: 40 }} onClick={() => setEditing('new')}><Icon name="plus" size={18} stroke={2.4} />Dépense</button>
       </div>
       {editing === 'new' && <ExpenseForm trip={trip} onDone={() => setEditing(null)} />}
       {lines.length > 0 && (
@@ -628,7 +628,7 @@ function Packing({ trip }) {
           <span style={{ display: 'block', height: '100%', width: items.length ? `${(done / items.length) * 100}%` : 0, background: 'var(--green)', borderRadius: 3, transition: 'width .5s var(--ios)' }} />
         </span>
         <button className="btn" style={{ height: 36, fontSize: 13 }} onClick={() => setTemplates((v) => !v)} aria-expanded={templates}>Modèles</button>
-        <button className="icon-btn primary add-btn" aria-label="Ajouter un objet" onClick={() => { haptic(); setSheet('new'); }}><Icon name="plus" size={20} stroke={2.2} /></button>
+        <button className="btn primary" style={{ height: 40 }} onClick={() => { haptic(); setSheet('new'); }}><Icon name="plus" size={18} stroke={2.4} />Objet</button>
       </div>
       {templates && (
         <div className="sheet" style={{ gap: 10 }}>
