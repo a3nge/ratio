@@ -493,7 +493,7 @@ function Rooms({ H, onAdd }) {
           const late = H.tasks.some((t) => t.room_id === r.id && stateOf(t, today) === 'retard');
           const ink = inkFor(c);
           return (
-            <a key={r.id} className="mn-room" href={href('/menage/piece/' + r.id)} style={{ background: paint(c, 'grain'), color: ink }}>
+            <a key={r.id} className="mn-room" href={href('/menage/piece/' + r.id)} style={{ background: paint(c, 'grain'), color: ink, '--tile': c }}>
               {late && <span className="mn-flag" style={{ color: H.C.late }}>En retard</span>}
               <DayIcon icon={r.icon} color={ink} size={28} fallback={r.name} />
               <span className="stack" style={{ gap: 8 }}>
@@ -527,7 +527,7 @@ function WholeHouseCard({ H, today }) {
   const f = list.length ? list.reduce((s, t) => s + roomFreshness('__', [{ ...t, room_id: '__' }], H.done, today), 0) / list.length : 1;
   const late = list.some((t) => stateOf(t, today) === 'retard');
   return (
-    <a className="mn-room" href={href('/menage/piece/maison')} style={{ background: paint(c, 'grain'), color: ink }}>
+    <a className="mn-room" href={href('/menage/piece/maison')} style={{ background: paint(c, 'grain'), color: ink, '--tile': c }}>
       {late && <span className="mn-flag" style={{ color: H.C.late }}>En retard</span>}
       <DayIcon icon={r.icon} color={ink} size={28} fallback={r.name} />
       <span className="stack" style={{ gap: 8 }}>

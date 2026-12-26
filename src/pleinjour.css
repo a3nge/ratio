@@ -1,0 +1,118 @@
+/* ================================================================
+   Ratio — design « Plein Jour » (Réglages › Apparence).
+   Actif seulement avec html[data-design="pj"] : le design d'origine n'est pas touché.
+   Noir et blanc par défaut, couleur de fond par onglet, Liquid Glass, léger dégradé et léger grain.
+   ================================================================ */
+html[data-design="pj"] { --pj-blur: 22px; color-scheme: dark; }
+html[data-design="pj"][data-pj-light] { color-scheme: light; }
+html[data-design="pj"] body { background: var(--bg); color: var(--text); }
+
+/* ---------- Fond : couleur, halo, ombre, halo de l'objet ouvert, grain ---------- */
+html[data-design="pj"] .app { position: relative; isolation: isolate; min-height: 100dvh; }
+html[data-design="pj"] .app::before {
+  content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(140% 46% at 50% -12%, var(--pj-halo, transparent) 0%, transparent 72%),
+    radial-gradient(130% 70% at 0% -12%, var(--pj-glow) 0%, transparent 62%),
+    radial-gradient(120% 70% at 100% 112%, var(--pj-deep) 0%, transparent 74%),
+    var(--bg);
+  transition: background .4s ease;
+}
+html[data-design="pj"] .app::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: var(--grain); mix-blend-mode: overlay; opacity: .55;
+}
+
+/* ---------- Liquid Glass ---------- */
+html[data-design="pj"] :where(.card, .card-rows, .segmented, .now-card, .mm-pair > .melimelo, .melimelo, .backlog, .event-row, .hero-glass, .banner, .mn-swap, .week-row, .item-row.card, .list-card:not([style*="--tile"])) {
+  background: linear-gradient(155deg, var(--pj-shine) -45%, var(--pj-glass) 32%, var(--pj-glass) 75%, var(--pj-glass2) 135%);
+  -webkit-backdrop-filter: blur(var(--pj-blur)) saturate(1.7); backdrop-filter: blur(var(--pj-blur)) saturate(1.7);
+  border: 1px solid var(--pj-stroke);
+  box-shadow: inset 0 1px 0.5px var(--pj-shine), inset 0 -1px 1px rgba(0, 0, 0, .22), 0 10px 28px -14px rgba(0, 0, 0, .55);
+}
+html[data-design="pj"] .card-rows > * + * { border-top-color: var(--line-soft); }
+html[data-design="pj"] :where(.chips button, .icon-btn:not(.primary):not(.on):not(.ghost), .btn:not(.primary):not(.green):not(.wine)) {
+  background: linear-gradient(160deg, var(--pj-shine) -60%, var(--pj-glass) 40%, var(--pj-glass2) 140%);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+  border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0.5px var(--pj-shine);
+}
+html[data-design="pj"] .chips button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: transparent; }
+html[data-design="pj"] .segmented button[aria-selected="true"], html[data-design="pj"] .segmented button[aria-checked="true"] { background: var(--text); color: var(--bg); }
+/* Bouton principal : la couleur de fond de l'onglet (blanc sur le noir et blanc), avec un léger relief */
+html[data-design="pj"] :is(.btn.primary, .icon-btn.primary, .icon-btn.on) {
+  background-color: var(--pink); background-image: var(--grain), linear-gradient(160deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .1));
+  background-blend-mode: overlay, normal; color: var(--on-pink);
+  border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .6), 0 8px 20px -8px rgba(0, 0, 0, .55);
+}
+/* Feuilles, menus, messages : verre épais, presque opaque */
+html[data-design="pj"] :is(.bottom-sheet, .toast) {
+  background: linear-gradient(160deg, var(--pj-glass2), var(--pj-glass) 40%), color-mix(in oklab, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8);
+  border: 1px solid var(--pj-stroke);
+}
+html[data-design="pj"] .sheet { background: var(--pj-glass); }
+html[data-design="pj"] .input, html[data-design="pj"] .sheet .input { background: color-mix(in oklab, var(--bg) 70%, transparent); border-color: var(--pj-stroke); }
+
+/* ---------- Barre d'onglets : flottante (par défaut) ou attachée ---------- */
+@media (max-width: 899px) {
+  html[data-design="pj"] .tabbar {
+    background: linear-gradient(160deg, var(--pj-shine) -50%, var(--pj-glass) 35%, var(--pj-glass2) 140%);
+    -webkit-backdrop-filter: blur(26px) saturate(1.8); backdrop-filter: blur(26px) saturate(1.8);
+    border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0.5px var(--pj-shine), 0 18px 40px -12px rgba(0, 0, 0, .6);
+  }
+  html[data-design="pj"][data-tabbar="flottante"] .tabbar { left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); padding: 6px; border-radius: 32px; }
+  html[data-design="pj"][data-tabbar="attachee"] .tabbar { border-radius: 28px 28px 0 0; border-bottom: 0; border-left: 0; border-right: 0; }
+  html[data-design="pj"] .tabbar a { border-radius: 26px; min-width: 54px; }
+  html[data-design="pj"] .tabbar a.on { color: var(--text); background: var(--pj-glass2); }
+}
+@media (min-width: 900px) {
+  html[data-design="pj"] .tabbar { background: color-mix(in oklab, var(--bg) 70%, transparent); -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); border-right-color: var(--pj-stroke); }
+  html[data-design="pj"] .tabbar a.on { background: var(--pj-glass2); color: var(--text); }
+}
+
+/* ---------- Blocs de listes et de pièces : verre teinté de leur couleur (--tile) ---------- */
+html[data-design="pj"] :is(.list-card, .mn-room)[style*="--tile"] {
+  background: linear-gradient(155deg, color-mix(in oklab, var(--tile) 70%, white) -30%, color-mix(in oklab, var(--tile) 84%, transparent) 40%, color-mix(in oklab, var(--tile) 74%, transparent) 100%) !important;
+  -webkit-backdrop-filter: blur(var(--pj-blur)) saturate(1.8); backdrop-filter: blur(var(--pj-blur)) saturate(1.8);
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .55), inset 0 -1.5px 1px rgba(0, 0, 0, .18), 0 10px 28px -12px rgba(0, 0, 0, .55);
+}
+html[data-design="pj"] :is(.list-card, .mn-room)[style*="--tile"]::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(120% 60% at 12% -10%, rgba(255, 255, 255, .4), transparent 55%);
+}
+
+/* ---------- Agenda : cases à angles droits à l'intérieur, arrondies sur les bords, traits légers ---------- */
+html[data-design="pj"] .month { margin: 0; }
+html[data-design="pj"] .month-grid {
+  gap: 1px; padding: 0; border-radius: 18px; overflow: hidden;
+  background: var(--pj-stroke); border: 1px solid var(--pj-stroke);
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, .55);
+}
+html[data-design="pj"] .cell { border-radius: 0; background: linear-gradient(var(--pj-glass), var(--pj-glass)), var(--bg); }
+html[data-design="pj"] .cell.blank, html[data-design="pj"] .cell.out { background: linear-gradient(rgba(0, 0, 0, .12), rgba(0, 0, 0, .12)), var(--bg); }
+/* Événement sur plusieurs jours : la case entière garde sa couleur (et son dégradé entre couleurs), avec un reflet et un grain légers */
+html[data-design="pj"] .cell.long::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: var(--grain), linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .08));
+  background-blend-mode: overlay, normal;
+}
+html[data-design="pj"] .cell.long > * { position: relative; z-index: 1; }
+html[data-design="pj"] .week-stack { border-radius: 18px; overflow: hidden; border: 1px solid var(--pj-stroke); }
+
+/* ---------- Journée : capsules en verre, icône au milieu ---------- */
+html[data-design="pj"] .tl-pill { border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0.5px var(--pj-shine), 0 8px 20px -10px rgba(0, 0, 0, .55); place-items: center; }
+html[data-design="pj"] .tl-rest {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05) 60%, rgba(255, 255, 255, .1)), var(--bg);
+}
+html[data-design="pj"][data-pj-light] .tl-rest { background: linear-gradient(160deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .45)), var(--bg); }
+html[data-design="pj"] .tl-ico { position: absolute; inset: 0; display: grid; place-items: center; }
+html[data-design="pj"] .mm-row { background: var(--pj-glass); border: 1px solid var(--line-soft); }
+
+/* ---------- Fond clair choisi pour un onglet : textes et traits restent lisibles ---------- */
+html[data-design="pj"][data-pj-light] :is(.tabbar a, .caps, .eyebrow) { color: var(--muted); }
+html[data-design="pj"][data-pj-light] .tabbar a.on { color: var(--text); }
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-design="pj"] :where(.card, .card-rows, .segmented, .tabbar, .sheet, .list-card, .mn-room) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

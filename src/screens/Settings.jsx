@@ -9,6 +9,8 @@ import { BackButton, Icon, Toggle, DragHandle } from '../components/ui.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { FONTS, loadAllFonts } from '../lib/fonts.js';
+import Sheet from '../components/Sheet.jsx';
+import { PJ_TABS, pjOf, isPJ, colorLabel, sameHueInk } from '../lib/design.js';
 import { TAB_CATALOG, chosenTabs, TabIcon } from '../components/ui.jsx';
 import { IconPicker } from '../components/DayParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
@@ -153,7 +155,95 @@ function Profile() {
   );
 }
 
+/* ---------- Apparence : deux designs, chacun avec ses réglages, gardés séparément ---------- */
 function Appearance() {
+  const prefs = usePrefs();
+  const pj = isPJ(prefs);
+  return (
+    <section className="stack" style={{ gap: 18 }}>
+      <div className="card stack" style={{ gap: 10 }}>
+        <span className="field-label">Design</span>
+        <div className="segmented light" role="radiogroup" aria-label="Design">
+          {[['original', 'Original'], ['pleinjour', 'Plein Jour']].map(([id, l]) => (
+            <button key={id} type="button" role="radio" aria-checked={(prefs.design || 'original') === id} onClick={() => setPrefs({ design: id === 'original' ? null : id })}>{l}</button>
+          ))}
+        </div>
+        <span className="muted small">{pj
+          ? 'Plein Jour : noir et blanc, Liquid Glass, une couleur de fond par onglet. Tes réglages du design Original sont gardés de côté.'
+          : 'Original : le design d’origine de Ratio. Tes réglages Plein Jour sont gardés de côté si tu y reviens.'}</span>
+      </div>
+      {pj ? <PleinJourAppearance /> : <ClassicAppearance />}
+    </section>
+  );
+}
+
+function ColorRow({ label, value, auto, onPick, onReset, sub, compact }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={'pj-row' + (compact ? ' compact' : '')} onClick={() => setOpen(true)} aria-label={`${label} : ${value ? colorLabel(value) : 'Auto'}`}>
+        {compact ? <span className="muted small">{compact}</span> : <span className="grow" style={{ textAlign: 'left' }}><b style={{ display: 'block', fontWeight: 600 }}>{label}</b>{sub && <span className="muted small">{sub}</span>}</span>}
+        <span className={'pj-pick' + (value ? '' : ' auto')}>{value ? colorLabel(value) : 'Auto'}<i style={{ background: value || auto || 'transparent' }} /></span>
+      </button>
+      {open && (
+        <Sheet title={label} onClose={() => setOpen(false)}>
+          <ColorField label={label} value={value || auto || '#111113'} onChange={onPick} />
+          <button className="btn block" onClick={() => { onReset(); setOpen(false); }}>Revenir à Auto</button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function PleinJourAppearance() {
+  const prefs = usePrefs();
+  const pj = pjOf(prefs);
+  const save = (patch) => setPrefs({ pj: { ...pjOf(prefs), ...patch } });
+  const setTab = (id, patch) => {
+    const tabs = { ...(pj.tabs || {}) };
+    const next = { ...(tabs[id] || {}), ...patch };
+    Object.keys(next).forEach((k) => next[k] == null && delete next[k]);
+    if (Object.keys(next).length) tabs[id] = next; else delete tabs[id];
+    save({ tabs });
+  };
+  const seg = (label, key, opts, sub) => (
+    <div className="field">
+      <span className="field-label">{label}</span>
+      <div className="segmented light" role="radiogroup" aria-label={label}>
+        {opts.map(([id, l]) => <button key={id} type="button" role="radio" aria-checked={pj[key] === id} onClick={() => save({ [key]: id })}>{l}</button>)}
+      </div>
+      {sub && <span className="muted small">{sub}</span>}
+    </div>
+  );
+  return (
+    <>
+      <div className="stack" style={{ gap: 8 }}>
+        <h2 className="caps">Onglets</h2>
+        <span className="muted small">Par défaut, tout est en noir et blanc. Donne une couleur de fond à un onglet : son texte, son verre et son bouton principal s’accordent tout seuls.</span>
+        <div className="card-rows">
+          {PJ_TABS.map((t) => {
+            const c = pj.tabs?.[t.id] || {};
+            return (
+              <div key={t.id} className="pj-tab">
+                <b>{t.label}</b>
+                <ColorRow compact="Fond" label={`Fond · ${t.label}`} value={c.bg} onPick={(v) => setTab(t.id, { bg: v })} onReset={() => setTab(t.id, { bg: null, ink: null })} />
+                {c.bg ? <ColorRow compact="Texte" label={`Texte · ${t.label}`} value={c.ink} auto={sameHueInk(c.bg)} onPick={(v) => setTab(t.id, { ink: v })} onReset={() => setTab(t.id, { ink: null })} /> : <span />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="card stack" style={{ gap: 14 }}>
+        {seg('Couleur d’une liste, d’un voyage, d’une pièce… ouverts', 'listMode', [['aucun', 'Aucun'], ['halo', 'Halo'], ['complet', 'Complet']], 'Halo : une lueur de sa couleur en haut de la page. Complet : sa couleur devient le fond de la page.')}
+        {seg('Barre d’onglets', 'tabbar', [['flottante', 'Flottante'], ['attachee', 'Attachée']])}
+        <ColorRow label="Bouton principal" value={pj.button} sub="Auto : la couleur de fond de l’onglet (blanc sur le noir et blanc)" onPick={(v) => save({ button: v })} onReset={() => save({ button: null })} />
+      </div>
+      <a className="card row" href={href('/reglages/police')}><Icon name="M4 20l6-16h1l6 16M7 14h8" size={18} /><span className="grow">Police des titres (Plein Jour)</span><Icon name="right" size={16} /></a>
+    </>
+  );
+}
+
+function ClassicAppearance() {
   const prefs = usePrefs();
   const accent = prefs.accent || '#FCCCDC';
   return (
@@ -187,7 +277,9 @@ function Appearance() {
 /** Police des titres : aperçu de chaque police dans sa propre écriture */
 function FontPicker() {
   const prefs = usePrefs();
-  const cur = prefs.font || 'Bricolage Grotesque';
+  const pjOn = isPJ(prefs);
+  const cur = (pjOn ? pjOf(prefs).font : prefs.font) || 'Bricolage Grotesque';
+  const choose = (id) => { const v = id === 'Bricolage Grotesque' ? null : id; if (pjOn) setPrefs({ pj: { ...pjOf(prefs), font: v } }); else setPrefs({ font: v }); };
   useEffect(() => { loadAllFonts(); }, []);
   return (
     <section className="stack">
@@ -198,7 +290,7 @@ function FontPicker() {
           {label === 'Extravagantes' && <p className="muted small" style={{ margin: 0 }}>Très marquées, comme les polices des stories Instagram : idéales pour de grands titres.</p>}
           <div className="font-grid" role="radiogroup" aria-label={`Police des titres : ${label.toLowerCase()}`}>
             {group.map((f) => (
-              <button key={f.id} type="button" role="radio" aria-checked={cur === f.id} className="font-card" onClick={() => setPrefs({ font: f.id === 'Bricolage Grotesque' ? null : f.id })}>
+              <button key={f.id} type="button" role="radio" aria-checked={cur === f.id} className="font-card" onClick={() => choose(f.id)}>
                 <span className="font-sample" style={{ fontFamily: `'${f.id}', system-ui` }}>Ratio · Été 26</span>
                 <span className="small"><b>{f.id}</b><span className="muted"> · {f.style}</span></span>
               </button>
@@ -287,6 +379,7 @@ const GROUPS = [
 const TITLES = Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.id, i.label])));
 
 export default function Settings({ sub = '', query = {} }) {
+  const prefsAll = usePrefs();
   const [email, setEmail] = useState('');
   useEffect(() => { if (supabase) supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email || '')); }, []);
   if (sub && TITLES[sub]) {
@@ -326,6 +419,7 @@ export default function Settings({ sub = '', query = {} }) {
       </main>
     );
   }
+  const pjOn = isPJ(prefsAll);
   return (
     <main className="screen no-tabs" style={{ gap: 20 }}>
       <header className="row" style={{ gap: 8 }}>
@@ -336,10 +430,10 @@ export default function Settings({ sub = '', query = {} }) {
         <section key={g.title} className="stack" style={{ gap: 8 }}>
           <h2 className="caps">{g.title}</h2>
           <div className="card-rows settings-rows">
-            {g.items.map((i) => (
+            {g.items.filter((i) => !(pjOn && i.id === 'grain')).map((i) => (
               <a key={i.id} className="item-row" href={href(i.to || '/reglages/' + i.id)}>
                 <span className="settings-ico"><Icon name={i.icon} size={18} /></span>
-                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.desc}</span></span>
+                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Design Plein Jour · couleurs des onglets' : 'Design Original · couleur d’accent') : i.desc}</span></span>
                 <Icon name="right" size={16} />
               </a>
             ))}

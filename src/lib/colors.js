@@ -42,7 +42,11 @@ export function readableOnDark(hex, bg = '#2A2526', min = 3) {
   } catch { return hex; }
 }
 
+// Design Plein Jour : le texte sur une couleur garde sa teinte (plus foncé ou plus clair)
+let sameHue = null;
+export const setSameHueInk = (fn) => { sameHue = fn; };
 export function inkFor(hex) {
+  if (sameHue && hex) return sameHue(hex);
   try {
     if (hex.toUpperCase() === '#702F3B' || hex.toUpperCase() === '#4A1F28') return '#FCCCDC';
     return luminance(hex) > 0.22 ? '#1A1214' : '#FFFFFF';

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import './pleinjour.css';
 import App from './App.jsx';
 import './lib/day.js';
 import { reloadOnce } from './components/ErrorBoundary.jsx';

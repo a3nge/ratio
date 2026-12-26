@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
 import { usePrefs } from './lib/prefs.js';
-import { inkFor, readableOnDark } from './lib/colors.js';
+import { inkFor, readableOnDark, setSameHueInk } from './lib/colors.js';
+import { isPJ, pjOf, applyPJ, tabOfRoute, objectColor, sameHueInk } from './lib/design.js';
 import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
 import { applyFont } from './lib/fonts.js';
@@ -111,16 +112,34 @@ export default function App() {
   useEffect(() => { if (inApp) completeFromUrl(); }, [inApp]);
   // Couleur d'accent choisie dans les réglages (rose Ratio par défaut)
   const allPrefs = usePrefs();
-  const { accent, accentInk, tripAgendaColor, font } = allPrefs;
-  // Grain : intensité générale × niveau du type d'élément × niveau de la rubrique affichée
-  const grainK = allPrefs.grain ?? GRAIN_DEFAULT;
-  const grainKinds = JSON.stringify(allPrefs.grainKinds || {});
-  const grainHere = sectionGrain(allPrefs, grainSectionOf(parts[0]));
+  const { accent, accentInk, tripAgendaColor } = allPrefs;
+  // Deux designs : l'original (par défaut) et « Plein Jour ». Chacun garde ses propres réglages.
+  const pj = isPJ(allPrefs);
+  const pjSet = pjOf(allPrefs);
+  const font = pj ? pjSet.font : allPrefs.font;
+  const tab = tabOfRoute(parts);
+  const objColor = useStore((s) => (pj && pjSet.listMode !== 'aucun' ? objectColor(parts, s, allPrefs) : null));
+  const tabCfg = pjSet.tabs?.[tab] || {};
+  const pjBg = pj ? (objColor && pjSet.listMode === 'complet' ? objColor : tabCfg.bg || null) : null;
+  const pjInk = pj && !(objColor && pjSet.listMode === 'complet') ? tabCfg.ink || null : null;
+  const pjHalo = pj && objColor && pjSet.listMode === 'halo' ? objColor : null;
+  // Grain : intensité générale × niveau du type d'élément × niveau de la rubrique affichée (Plein Jour : léger, fixe)
+  const grainK = pj ? 0.5 : (allPrefs.grain ?? GRAIN_DEFAULT);
+  const grainKinds = pj ? '{}' : JSON.stringify(allPrefs.grainKinds || {});
+  const grainHere = pj ? 'normal' : sectionGrain(allPrefs, grainSectionOf(parts[0]));
   useEffect(() => { applyGrain(grainK, JSON.parse(grainKinds), grainHere); }, [grainK, grainKinds, grainHere]);
   useEffect(() => { applyFont(font); }, [font]);
   setTripAgendaColor(tripAgendaColor);
+  setSameHueInk(pj ? sameHueInk : null);
   useEffect(() => {
     const root = document.documentElement.style;
+    const html = document.documentElement;
+    const p = applyPJ({ on: pj, bg: pjBg, ink: pjInk, halo: pjHalo, button: pj ? pjSet.button : null });
+    if (pj) html.dataset.tabbar = pjSet.tabbar; else delete html.dataset.tabbar;
+    if (p) {
+      root.setProperty('--pink', p.pink); root.setProperty('--on-pink', p.onPink); root.setProperty('--pink-text', p.pinkText);
+      return;
+    }
     const c = accent || '#FCCCDC';
     // Texte posé sur l'accent : automatique, ou blanc / noir au choix
     const ink = accentInk === 'blanc' ? '#FFFFFF' : accentInk === 'noir' ? '#1A1214' : inkFor(c);
@@ -129,7 +148,7 @@ export default function App() {
     if (accent) root.setProperty('--pink', accent); else root.removeProperty('--pink');
     root.setProperty('--on-pink', ink);
     root.setProperty('--pink-text', text);
-  }, [accent, accentInk]);
+  }, [accent, accentInk, pj, pjBg, pjInk, pjHalo, pjSet.tabbar, pjSet.button]);
   return (
     <>
       <GrainDefs />
