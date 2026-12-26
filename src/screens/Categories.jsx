@@ -104,7 +104,7 @@ export default function Categories() {
           <BackButton to="/calendriers" />
           <h1 style={{ fontSize: 30 }}>Catégories</h1>
         </div>
-        <button className="icon-btn primary" aria-label="Nouvelle catégorie" onClick={addTop}><Icon name="plus" size={20} stroke={2} /></button>
+        <button className="q-fab" onClick={addTop}><Icon name="plus" size={20} stroke={2.4} />Catégorie</button>
       </header>
       <p className="muted small" style={{ margin: 0 }}>Touche une catégorie pour la modifier. Ajoute des sous-catégories pour ranger plus finement (ex. Travail → Réunions).</p>
 

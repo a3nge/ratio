@@ -2204,3 +2204,30 @@ html[data-design="pj"] .lg-sum, html[data-design="pj"] .lg-bag, html[data-design
 html[data-design="pj"] .lg-bag.best { border-color: var(--c); }
 @media (max-width: 380px) { .lg-sum { grid-template-columns: 1fr; } .lg-rec { padding-left: 0; border-left: none; border-top: 1px solid var(--line); padding-top: 10px; } }
 .lg-rec-bags b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
+.aday-todo { grid-template-columns: minmax(0, 1fr); } .aday-todo > * { min-width: 0; }
+/* Accueil sur ordinateur : grille en maçonnerie (rangées de 4 px), sans étirement qui fait grandir les cartes à l'infini */
+@media (min-width: 900px) {
+  .home-widgets:not(.is-editing) { gap: 0 24px; align-items: start; }
+  .home-widgets:not(.is-editing) .home-widget > * { flex: none; }
+  .home-widgets:not(.is-editing) .home-widget :is(.hero, .note-widget, .bank-cta, .now-card) { height: auto; }
+}
+
+/* ===== Zones tactiles : 44 px minimum au doigt (écrans tactiles seulement) ===== */
+@media (pointer: coarse) {
+  .segmented button, .chips button, .ag-chip, .q-chips > button, .q-chips > .q-other, .q-extras > button, .py-chip, .btn.sm, .day-act-btn, .cal-toggles button { min-height: 44px; }
+  .segmented { min-height: 50px; }
+  /* Zone élargie invisible autour des petites cibles, sans changer le dessin */
+  :is(a.link, button.link, .tl-check, .mn-ring, .icon-btn.sm, .hc-link, a.none, .week-day, .week-row .day, .aday-task, .mn-faces, .zone-w, .drag-handle, .add-sub, .lg-res-add, .q-x) { position: relative; }
+  :is(a.link, button.link, .tl-check, .mn-ring, .icon-btn.sm, .hc-link, a.none, .week-day, .week-row .day, .aday-task, .mn-faces, .zone-w, .drag-handle, .add-sub, .q-x)::before {
+    content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2));
+  }
+  a.link, button.link { display: inline-flex; align-items: center; }
+}
+/* Liens dans le texte : soulignés */
+a.none, .muted a, p a.link, .banner a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); }
+.mm-pair .mm-place .txt { display: inline; font-size: 13px; }
+@media (pointer: coarse) {
+  .level-seg button, .done-toggle, .wait-btn, .from-agenda-chip, .tl-chip, .mm-main, .btn:not(.block):not(.q-main) { min-height: 44px; }
+}
+.mm-pair .mm-place .txt { display: none; }
+@media (max-width: 899px) { .day-header .day-tools { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .day-header .day-tools .icon-btn { margin-left: auto; } }

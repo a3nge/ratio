@@ -438,13 +438,13 @@ export default function Menus() {
   return (
     <main className="screen" style={{ gap: 14 }}>
       {/* En-tête simple : titre et trois actions ; dessous, la semaine (flèches) et son type */}
-      <header className="between">
+      <header className="between" style={{ flexWrap: 'wrap', rowGap: 8 }}>
         <h1 style={{ fontSize: 34 }}>Menus</h1>
-        <div className="row" style={{ gap: 8 }}>
-          <button className="icon-btn" onClick={() => setSharing(true)} aria-label={people.length ? 'Semaine partagée : gérer' : 'Partager cette semaine de menus'}>
-            {people.length ? <Faces people={people} size={22} /> : <Icon name={PEOPLE_ICON} size={20} />}
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className={'ag-chip' + (people.length ? ' on' : '')} onClick={() => setSharing(true)}>
+            {people.length ? <Faces people={people} size={20} /> : <Icon name={PEOPLE_ICON} size={16} />}{people.length ? 'Partagée' : 'Partager'}
           </button>
-          <button className="icon-btn primary" onClick={() => sendToShopping(weekMeals)} aria-label="Envoyer les ingrédients de la semaine vers les courses"><Icon name="cart" size={20} /></button>
+          <button className="ag-chip" onClick={() => sendToShopping(weekMeals)}><Icon name="cart" size={16} />Vers les courses</button>
         </div>
       </header>
 

@@ -214,7 +214,7 @@ function GroupScreen({ id, query, single, onNew }) {
       <header className="between">
         <div className="row" style={{ gap: 8, minWidth: 0 }}><BackButton to={single ? '/' : '/partage'} /><h1 className="ellipsis" style={{ fontSize: 28 }}>{G.group.name}</h1></div>
         <div className="row" style={{ gap: 8 }}>
-          {single && <button className="icon-btn" aria-label="Nouveau groupe" onClick={onNew}><Icon name="M4 7h16M4 12h10M4 17h7M18 14v6M15 17h6" size={19} /></button>}
+          {single && <button className="ag-chip" onClick={onNew}><Icon name="plus" size={16} stroke={2.2} />Groupe</button>}
           <button className="q-fab" onClick={() => setSheet({ type: 'expense' })}><Icon name="plus" size={20} stroke={2.4} />Dépense</button>
         </div>
       </header>

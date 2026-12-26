@@ -693,8 +693,8 @@ export default function Trip({ id, query }) {
         <div className="between">
           <BackButton to="/voyages" />
           <div className="row" style={{ gap: 6 }}>
-            <button className="icon-btn" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} aria-label={people.length ? 'Voyage partagé : gérer' : 'Partager le voyage'} onClick={() => setSharing(true)}>
-              {people.length ? <Faces people={people} size={24} ring={trip.color} /> : <Icon name={PEOPLE_ICON} size={20} />}
+            <button className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onClick={() => setSharing(true)}>
+              {people.length ? <Faces people={people} size={22} ring={trip.color} /> : <Icon name={PEOPLE_ICON} size={16} />}{people.length ? 'Partagé' : 'Partager'}
             </button>
             <button className="icon-btn" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} aria-label="Modifier le voyage" onClick={() => setEditing((v) => !v)}>
               <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={20} />

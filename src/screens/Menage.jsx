@@ -146,7 +146,7 @@ export default function Menage({ query }) {
           <a className="mn-faces" href={href('/menage/foyer')} aria-label="Le foyer">
             {H.members.slice(0, 3).map((m) => <Bubble key={m.id} member={m} color={H.C.member(m)} size={30} />)}
           </a>
-          <a className="icon-btn" href={href('/menage/couleurs')} aria-label="Mes couleurs"><Icon name={PALETTE} size={20} /></a>
+          <a className="ag-chip" href={href('/menage/couleurs')}><Icon name={PALETTE} size={16} />Couleurs</a>
           <button className="q-fab" onClick={() => setSheet({ type: 'task' })}><Icon name="plus" size={20} stroke={2.4} />Tâche</button>
         </div>
       </header>

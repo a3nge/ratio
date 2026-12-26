@@ -123,6 +123,7 @@ export function TravelersSheet({ trip, people, onClose }) {
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Prénom" aria-label="Prénom du voyageur" />
           <button className="btn primary" disabled={!name.trim()}>Ajouter</button>
         </form>
+        {!name.trim() && <span className="q-why">Indique un prénom pour ajouter ce voyageur.</span>}
       </div>
     </Sheet>
   );

@@ -86,7 +86,7 @@ export default function Payees({ query = {} }) {
       <header className="between">
         <div className="row" style={{ gap: 8 }}><BackButton to="/comptes" /><h1 style={{ fontSize: 30 }}>RIB et cartes</h1></div>
         <div className="row" style={{ gap: 8 }}>
-          {tab !== 'cartes' && payees.length > 0 && <button className="icon-btn" aria-label={hidden ? 'Afficher les IBAN' : 'Masquer les IBAN'} aria-pressed={hidden} onClick={toggleHidden}><Icon name={hidden ? EYE_OFF : EYE} size={20} /></button>}
+          {tab !== 'cartes' && payees.length > 0 && <button className={'ag-chip' + (hidden ? ' on' : '')} aria-pressed={hidden} onClick={toggleHidden}><Icon name={hidden ? EYE_OFF : EYE} size={16} />{hidden ? 'Afficher les IBAN' : 'Masquer'}</button>}
           {ok && tab !== 'cartes' && <button className="q-fab" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.4} />{mine ? 'Mon RIB' : 'Bénéficiaire'}</button>}
           {cardsOk && tab === 'cartes' && <button className="q-fab" onClick={() => setSheet({ card: {} })}><Icon name="plus" size={20} stroke={2.4} />Carte</button>}
         </div>
@@ -130,8 +130,8 @@ export default function Payees({ query = {} }) {
                 </button>
               )}
               <span className="grow" />
-              <button className="icon-btn sm ghost" aria-label={`Afficher l’IBAN de ${p.name} en grand`} onClick={() => setSheet({ big: p })}><Icon name="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" size={18} /></button>
-              <button className="icon-btn sm ghost" aria-label={`Partager le RIB de ${p.name}`} onClick={() => share(p)}><Icon name={SHARE} size={18} /></button>
+              <button className="ag-chip" aria-label={`Afficher l’IBAN de ${p.name} en grand`} onClick={() => setSheet({ big: p })}><Icon name="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" size={15} />En grand</button>
+              <button className="ag-chip" aria-label={`Partager le RIB de ${p.name}`} onClick={() => share(p)}><Icon name={SHARE} size={15} />Partager</button>
             </div>
           </article>
         ))}

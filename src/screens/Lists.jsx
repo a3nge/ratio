@@ -156,9 +156,9 @@ export default function Lists({ query }) {
         ))}
       </div>
       {shown.length > 1 && (
-        <button className={'icon-btn' + (arranging ? ' on' : '')} aria-pressed={arranging} aria-label={arranging ? 'Terminer la réorganisation' : 'Réorganiser les listes'}
+        <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging}
           onClick={() => { haptic(); setArranging((v) => !v); }}>
-          <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={20} />
+          <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
         </button>
       )}
       </div>

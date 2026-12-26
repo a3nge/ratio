@@ -121,20 +121,16 @@ export default function Calendars() {
                 </div>
               </div>
             </div>
-            <div className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
-              <button className={'icon-btn' + (c.visible ? ' on' : ' ghost')} aria-pressed={c.visible}
-                aria-label={`Afficher ${c.name || 'ce calendrier'} dans l’agenda`} title="Afficher dans l’agenda"
-                onClick={() => update('calendars', c.id, { visible: !c.visible })}><Icon name="eye" size={20} /></button>
-              <button className={'icon-btn' + (c.widget ? ' on' : ' ghost')} aria-pressed={c.widget}
-                aria-label={`Proposer ${c.name || 'ce calendrier'} en widget`} title="Disponible en widget"
-                onClick={() => update('calendars', c.id, { widget: !c.widget })}><Icon name="widget" size={20} /></button>
-              <button className="icon-btn ghost" aria-label="Synchroniser maintenant" title="Synchroniser" onClick={() => sync(c.id)}><Icon name="sync" size={20} /></button>
-              <button className="icon-btn ghost" aria-label={`Se désabonner de ${c.name || 'ce calendrier'}`} title="Se désabonner" onClick={() => del(c)}><Icon name="trash" size={20} /></button>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <button className={'ag-chip' + (c.visible ? ' on' : '')} aria-pressed={c.visible} onClick={() => update('calendars', c.id, { visible: !c.visible })}><Icon name="eye" size={16} />{c.visible ? 'Affiché' : 'Masqué'}</button>
+              <button className={'ag-chip' + (c.widget ? ' on' : '')} aria-pressed={c.widget} onClick={() => update('calendars', c.id, { widget: !c.widget })}><Icon name="widget" size={16} />Widget</button>
+              <button className="ag-chip" onClick={() => sync(c.id)}><Icon name="sync" size={16} />Synchroniser</button>
+              <button className="q-danger" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => del(c)}><Icon name="trash" size={16} />Se désabonner</button>
             </div>
           </div>
         ))}
         {!calendars.length && <p className="empty">Aucun abonnement. Ajoute le lien iCal d’un autre calendrier (travail, école, sport…).</p>}
-        {calendars.length > 0 && <p className="muted small" style={{ margin: 0 }}>L’œil affiche le calendrier dans l’agenda ; le carré le rend disponible en widget.</p>}
+        {calendars.length > 0 && <p className="muted small" style={{ margin: 0 }}>« Affiché » le montre dans l’agenda ; « Widget » le rend disponible dans les widgets de l’écran d’accueil.</p>}
       </section>
 
       <form className="sheet" onSubmit={subscribe}>

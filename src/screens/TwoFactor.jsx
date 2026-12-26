@@ -15,6 +15,7 @@ function CodeForm({ onSubmit, busy, label = 'Valider' }) {
           style={{ letterSpacing: '0.35em', fontSize: 22, textAlign: 'center', height: 56 }} />
       </label>
       <button className="btn primary block" disabled={busy || code.length !== 6}>{busy ? 'Vérification…' : label}</button>
+      {!busy && code.length !== 6 && <span className="q-why">Tape les 6 chiffres du code pour continuer.</span>}
     </form>
   );
 }

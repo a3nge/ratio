@@ -69,6 +69,7 @@ function ValidateSheet({ month, regular, current, others = [], onValidate, onClo
         <button className="btn primary block" disabled={!start} onClick={() => { onValidate(start); onClose(); }}>
           <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />Valider {start ? periodLabel({ start, end: periodEnd(start) }) : ''}
         </button>
+        {!start && <span className="q-why">Choisis le jour de début pour valider.</span>}
         <p className="muted small" style={{ margin: 0 }}>Le suivi et les alertes compareront ton plan aux opérations de cette période.</p>
       </div>
     </Sheet>

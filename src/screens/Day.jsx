@@ -902,6 +902,7 @@ function PlanSheet({ items, placed, date, onClose }) {
         </div>
         {overflow.length > 0 && <p className="small minus" style={{ margin: 0 }}>{overflow.length} tâche{overflow.length > 1 ? 's dépassent' : ' dépasse'} minuit et resteront dans le méli-mélo.</p>}
         <button className="btn primary block" onClick={apply} disabled={!out.length}>Placer {out.length} tâche{out.length > 1 ? 's' : ''}</button>
+        {!out.length && <span className="q-why">Coche au moins une tâche à placer.</span>}
       </div>
     </Sheet>
   );
@@ -1148,18 +1149,18 @@ export default function Day({ query }) {
 
   return (
     <main className="screen day-screen" style={{ gap: 14 }}>
-      <header className="between day-header">
+      <header className="between day-header" style={{ flexWrap: 'wrap', rowGap: 8 }}>
         <BackButton to="/" />
         <label className="day-title grow">
           <span><span className="m-long">{d.getDate()} {MOIS[d.getMonth()]}</span><span className="m-short">{d.getDate()} {MOIS_COURT[d.getMonth()]}</span> <em>{d.getFullYear()}</em></span>
           <Icon name="right" size={20} stroke={2.4} />
           <input type="date" value={date} onChange={(e) => e.target.value && changeDate(e.target.value)} aria-label="Choisir le jour" />
         </label>
-        <div className="row" style={{ gap: 8 }}>
-          {date !== todayIso && <button className="btn sm" onClick={() => changeDate(todayIso)}>Auj.</button>}
-          {linksOk && <button className="icon-btn" aria-label="Partager ma Journée" onClick={() => setSheet({ type: 'share' })}><Icon name={PEOPLE_ICON} size={20} /></button>}
-          <button className="icon-btn" aria-label="Exporter la journée en PDF" onClick={() => setSheet({ type: 'pdf' })} disabled={!tasks.length}>
-            <Icon name="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5" size={20} />
+        <div className="row day-tools" style={{ gap: 8 }}>
+          {date !== todayIso && <button className="ag-chip" onClick={() => changeDate(todayIso)}>Aujourd’hui</button>}
+          {linksOk && <button className="ag-chip" onClick={() => setSheet({ type: 'share' })}><Icon name={PEOPLE_ICON} size={16} />Partager</button>}
+          <button className="ag-chip" onClick={() => (tasks.length ? setSheet({ type: 'pdf' }) : toast('Ajoute une activité pour exporter la journée en PDF.'))}>
+            <Icon name="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5" size={16} />PDF
           </button>
           <a className="icon-btn" href={href('/journee/reglages')} aria-label="Réglages de la journée"><Icon name="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" size={20} /></a>
         </div>
@@ -1254,7 +1255,7 @@ export default function Day({ query }) {
       </div>
       </div>
 
-      <button className="fab" aria-label="Nouvelle tâche" onClick={() => { haptic(); setSheet({ type: 'new' }); }}><Icon name="plus" size={26} stroke={2.4} /></button>
+      <button className="q-fab" onClick={() => { haptic(); setSheet({ type: 'new' }); }}><Icon name="plus" size={20} stroke={2.4} />Activité</button>
 
       {sheet?.type === 'view' && viewed && (
         <TaskView t={viewed} viewDate={date} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'edit', id: viewed.id })}

@@ -107,6 +107,7 @@ export function ShareSheet({ title = 'Partager', what, intro, owner, ownerRef, p
                 value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} aria-label="Adresse e-mail de la personne à inviter" aria-invalid={!!error} />
               <button className="btn primary" disabled={busy || !email.trim()}>{busy ? 'Invitation…' : 'Inviter'}</button>
             </form>
+            {!email.trim() && !busy && <span className="q-why">Indique l’adresse e-mail de la personne pour l’inviter.</span>}
             {error && <p className="share-error" role="alert">{error}</p>}
           </>
         ) : (
