@@ -139,7 +139,7 @@ function Programme({ trip, onTab }) {
           <div key={key} className="stack" style={{ gap: 8 }}>
             <div className="between">
               <h2 style={{ fontSize: 16 }}>{n >= 0 ? `Jour ${n + 1} · ` : ''}{longDay(d)}</h2>
-              <a className="link" href={href(`/evenement/nouveau?jour=${key}&voyage=${trip.id}`)}>Ajouter</a>
+              <a className="link" href={href(`/evenement/nouveau?jour=${key}&voyage=${trip.id}`)}>+ Événement</a>
             </div>
             {[...list.map((e) => ({ e, at: e.all_day ? '' : e.starts_at })), ...rides.filter((r) => r.day === key).map((r) => ({ r, at: r.at }))]
               .sort((x, y) => String(x.at).localeCompare(String(y.at))).map(({ e, r }) => (e ? (
@@ -257,8 +257,12 @@ function BookingForm({ trip, booking, onDone }) {
 
   const lodging = f.kind === 'hebergement';
   return (
-    <form className="sheet" onSubmit={save}>
-      <h2>{booking ? 'Modifier la réservation' : 'Nouvelle réservation'}</h2>
+    <Sheet title={booking ? 'Modifier la réservation' : 'Nouvelle réservation'} onClose={onDone}>
+    <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+      <div className="q-head">
+        <button type="button" className="q-x" aria-label="Fermer" onClick={onDone}><Icon name="close" size={18} /></button>
+        <b>{booking ? 'Modifier la réservation' : 'Nouvelle réservation'}</b><span />
+      </div>
       <div className="chips" role="radiogroup" aria-label="Type" style={{ flexWrap: 'wrap', marginRight: 0 }}>
         {BOOKING_KINDS.map((x) => <button type="button" key={x.id} role="radio" aria-checked={f.kind === x.id} aria-pressed={f.kind === x.id} onClick={() => set({ kind: x.id })}>{x.label}</button>)}
       </div>
@@ -303,12 +307,10 @@ function BookingForm({ trip, booking, onDone }) {
         <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
       {f.amount !== '' && <Toggle label="Déjà payé" checked={f.paid} onChange={(v) => set({ paid: v })} />}
       {f.amount !== '' && splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={f.amount} onChange={setWho} />}
-      <button className="btn primary block">{booking ? 'Enregistrer' : 'Ajouter la réservation'}</button>
-      <div className="between">
-        <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
-        {booking && <button type="button" className="btn danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}
-      </div>
+      {booking && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}
+      <div className="q-foot"><button className="btn primary q-main">{booking ? 'Enregistrer' : 'Ajouter la réservation'}</button></div>
     </form>
+    </Sheet>
   );
 }
 
@@ -383,12 +385,11 @@ function Bookings({ trip }) {
         <button className="btn primary" style={{ height: 40 }} onClick={() => setEditing('new')}><Icon name="plus" size={18} stroke={2.4} />Réservation</button>
       </div>
       {editing === 'new' && <BookingForm trip={trip} onDone={() => setEditing(null)} />}
+      {editing && editing !== 'new' && list.find((b) => b.id === editing) && <BookingForm key={editing} trip={trip} booking={list.find((b) => b.id === editing)} onDone={() => setEditing(null)} />}
       {groups.filter((g) => g.items.length).map((g) => (
         <div key={g.id} className="stack" style={{ gap: 8 }}>
           <h3 className="caps">{g.label}</h3>
-          {g.items.map((b) => (editing === b.id
-            ? <BookingForm key={b.id} trip={trip} booking={b} onDone={() => setEditing(null)} />
-            : <BookingCard key={b.id} b={b} onEdit={() => setEditing(b.id)} />))}
+          {g.items.map((b) => <BookingCard key={b.id} b={b} onEdit={() => setEditing(b.id)} />)}
         </div>
       ))}
       {!list.length && editing !== 'new' && <p className="empty">Aucune réservation. Ajoute tes transports, ton logement et tes activités.</p>}
@@ -414,8 +415,12 @@ function ExpenseForm({ trip, expense, onDone }) {
     onDone();
   }
   return (
-    <form className="sheet" onSubmit={save}>
-      <h2>{expense ? 'Modifier la dépense' : 'Nouvelle dépense'}</h2>
+    <Sheet title={expense ? 'Modifier la dépense' : 'Nouvelle dépense'} onClose={onDone}>
+    <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+      <div className="q-head">
+        <button type="button" className="q-x" aria-label="Fermer" onClick={onDone}><Icon name="close" size={18} /></button>
+        <b>{expense ? 'Modifier la dépense' : 'Nouvelle dépense'}</b><span />
+      </div>
       <label className="field"><span className="field-label">Libellé</span>
         <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Repas, musée, taxi…" /></label>
       <div className="row" style={{ gap: 8 }}>
@@ -428,12 +433,10 @@ function ExpenseForm({ trip, expense, onDone }) {
       </div>
       <Toggle label="Déjà payé" checked={paid} onChange={setPaid} />
       {splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={amount} onChange={setWho} />}
-      <button className="btn primary block">{expense ? 'Enregistrer' : 'Ajouter la dépense'}</button>
-      <div className="between">
-        <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
-        {expense && <button type="button" className="btn danger" onClick={async () => { await remove('expenses', expense.id); onDone(); }}><Icon name="trash" size={18} />Supprimer</button>}
-      </div>
+      {expense && <button type="button" className="q-danger" onClick={async () => { await remove('expenses', expense.id); onDone(); }}><Icon name="trash" size={18} />Supprimer</button>}
+      <div className="q-foot"><button className="btn primary q-main">{expense ? 'Enregistrer' : 'Ajouter la dépense'}</button></div>
     </form>
+    </Sheet>
   );
 }
 
@@ -500,10 +503,11 @@ function Budget({ trip, onTab }) {
         <button className="btn primary" style={{ height: 40 }} onClick={() => setEditing('new')}><Icon name="plus" size={18} stroke={2.4} />Dépense</button>
       </div>
       {editing === 'new' && <ExpenseForm trip={trip} onDone={() => setEditing(null)} />}
+      {editing && editing !== 'new' && expenses.find((x) => x.id === editing) && <ExpenseForm key={editing} trip={trip} expense={expenses.find((x) => x.id === editing)} onDone={() => setEditing(null)} />}
       {lines.length > 0 && (
         <div className="card-rows">
-          {lines.map((l) => (editing === l.id && !l.booking
-            ? <div key={l.id} style={{ padding: '12px 0' }}><ExpenseForm trip={trip} expense={expenses.find((x) => x.id === l.id)} onDone={() => setEditing(null)} /></div>
+          {lines.map((l) => (false
+            ? null
             : (
               <button key={l.id} className="item-row" onClick={() => (l.booking ? onTab(1) : setEditing(l.id))}
                 style={{ width: '100%', border: 'none', background: 'transparent', padding: 0, textAlign: 'left', minHeight: 52 }}>
@@ -554,7 +558,7 @@ function Packing({ trip }) {
     const have = new Set(items.map((i) => i.text.toLowerCase()));
     const fresh = t.items.filter(([x]) => !have.has(x.toLowerCase()));
     const p = Math.max(0, ...items.map((i) => i.position)) + 1;
-    if (fresh.length) await insertMany('packing', fresh.map(([x, s], k) => { const g = volOk ? guessType(x) : null; return { trip_id: trip.id, text: x, section: s, done: false, position: p + k, ...(bags && bag ? { owner: bag } : {}), ...(g ? { type_id: g.id, qty: 1, volume: g.vol } : {}) }; }));
+    if (fresh.length) await insertMany('packing', fresh.map(([x, s], k) => { const g = getState().packVolumeAvailable ? guessType(x) : null; return { trip_id: trip.id, text: x, section: s, done: false, position: p + k, ...(bags && bag ? { owner: bag } : {}), ...(g ? { type_id: g.id, qty: 1, volume: g.vol } : {}) }; }));
     toast(fresh.length ? `${fresh.length} objet${fresh.length > 1 ? 's' : ''} ajouté${fresh.length > 1 ? 's' : ''}.` : 'Tout y est déjà.');
     setTemplates(false);
   }
@@ -584,13 +588,15 @@ function Packing({ trip }) {
         <button className="btn primary" style={{ height: 40 }} onClick={() => { haptic(); setSheet('new'); }}><Icon name="plus" size={18} stroke={2.4} />Objet</button>
       </div>
       {templates && (
-        <div className="sheet" style={{ gap: 10 }}>
-          <h2>Ajouter un modèle</h2>
-          <p className="muted small" style={{ margin: 0 }}>Les objets déjà présents ne sont pas ajoutés en double.</p>
-          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-            {PACKING_TEMPLATES.map((t) => <button key={t.id} onClick={() => useTemplate(t)}>{t.label}</button>)}
+        <Sheet title="Partir d’un modèle" onClose={() => setTemplates(false)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setTemplates(false)}><Icon name="close" size={18} /></button><b>Partir d’un modèle</b><span /></div>
+            <p className="muted small" style={{ margin: 0 }}>Les objets du modèle s’ajoutent à la valise. Ceux déjà présents ne sont pas ajoutés en double.</p>
+            <div className="lg-results">
+              {PACKING_TEMPLATES.map((t) => <button key={t.id} type="button" className="lg-res" onClick={() => useTemplate(t)}><span className="grow"><b>{t.label}</b><small className="muted" style={{ display: 'block' }}>{t.items.length} objets : {t.items.slice(0, 3).map(([x]) => x).join(', ')}…</small></span><span className="lg-res-add" aria-hidden="true"><Icon name="plus" size={16} stroke={2.4} /></span></button>)}
+            </div>
           </div>
-        </div>
+        </Sheet>
       )}
       {done > 0 && (
         <div className="row" style={{ gap: 8 }}>
@@ -692,15 +698,15 @@ export default function Trip({ id, query }) {
         <Grain />
         <div className="between">
           <BackButton to="/voyages" />
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             <button className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onClick={() => setSharing(true)}>
               {people.length ? <Faces people={people} size={22} ring={trip.color} /> : <Icon name={PEOPLE_ICON} size={16} />}{people.length ? 'Partagé' : 'Partager'}
             </button>
-            <button className="icon-btn" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} aria-label="Modifier le voyage" onClick={() => setEditing((v) => !v)}>
-              <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={20} />
+            <button className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onClick={() => setEditing(true)}>
+              <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={16} />Modifier
             </button>
-            <button className="btn" style={{ background: 'rgba(20,18,19,0.16)', border: 'none', color: ink }} onClick={exportPdf} disabled={exporting}>
-              <Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={18} />{exporting ? 'Création…' : 'Exporter en PDF'}
+            <button className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onClick={exportPdf} disabled={exporting}>
+              {exporting ? <span className="spin" style={{ display: 'inline-flex' }}><Icon name="M12 3a9 9 0 1 0 9 9" size={16} stroke={2.4} /></span> : <Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} />}{exporting ? 'Création…' : 'PDF'}
             </button>
           </div>
         </div>
@@ -710,12 +716,12 @@ export default function Trip({ id, query }) {
       </header>
 
       {editing && (
-        <>
+        <Sheet title="Modifier le voyage" onClose={() => setEditing(false)}>
           <TripForm trip={trip} onDone={() => setEditing(false)} />
           {owner
-            ? <button className="btn danger block" onClick={delTrip}><Icon name="trash" size={18} />Supprimer le voyage</button>
+            ? <button className="q-danger" style={{ display: 'flex', margin: '0 auto' }} onClick={delTrip}><Icon name="trash" size={17} />Supprimer le voyage</button>
             : <button className="btn block" onClick={() => setSharing(true)}><Icon name="logout" size={18} />Quitter le voyage…</button>}
-        </>
+        </Sheet>
       )}
 
       <div className="segmented" role="tablist" aria-label="Sections du voyage">

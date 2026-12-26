@@ -111,7 +111,7 @@ export function TripForm({ trip, onDone }) {
   );
   const onC = inkFor(color);
   return (
-    <form className={isNew ? 'stack' : 'sheet'} style={{ gap: 18 }} onSubmit={(e) => { if (isNew && step === 1) { e.preventDefault(); if (!name.trim()) { toast('Choisis une destination ou donne un nom au voyage.'); return; } setStep(2); return; } save(e); }}>
+    <form className="stack" style={{ gap: 18 }} onSubmit={(e) => { if (isNew && step === 1) { e.preventDefault(); if (!name.trim()) { toast('Choisis une destination ou donne un nom au voyage.'); return; } setStep(2); return; } save(e); }}>
       {isNew ? (
         <>
           <div className="q-head">
@@ -130,11 +130,10 @@ export function TripForm({ trip, onDone }) {
         </>
       ) : (
         <>
-          <h2>Modifier le voyage</h2>
+          <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => onDone(null)}><Icon name="close" size={18} /></button><b>Modifier le voyage</b><span /></div>
           {stepOne}
           {stepTwo}
-          <button className="btn primary block">Enregistrer</button>
-          <button type="button" className="link" style={{ color: 'var(--muted)', alignSelf: 'flex-start' }} onClick={() => onDone(null)}>Annuler</button>
+          <Foot label="Enregistrer" color={color} onColor={onC} missing={!name.trim() ? 'Donne un nom au voyage.' : null} />
         </>
       )}
     </form>
