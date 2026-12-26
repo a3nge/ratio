@@ -2019,3 +2019,26 @@ input[type="checkbox"]:not([role="switch"]):focus-visible { outline: 2px solid v
 .pj-picks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .size-half .hc-link-t { display: none; }
 .size-half .hc-head h2 { font-size: 14px; }
+
+/* Accueil v2 : en-tête, comptes, cartes étroites */
+.home-head { display: flex; flex-direction: column; gap: 2px; }
+.home-head-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.home-head-top .eyebrow { margin: 0; }
+.home-greet { font-size: 34px; }
+.home-widget { container-type: inline-size; }
+.bank-home { color: inherit; gap: 2px; padding-bottom: 12px; }
+.bh-big { display: block; font-family: var(--display); font-size: 28px; line-height: 1.05; font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.bh-big.bh-cta { font-size: 20px; }
+.bh-sub { display: block; font-size: 13px; line-height: 1.35; }
+.bh-alert { display: block; margin-top: 4px; }
+@container (max-width: 260px) {
+  .hc-row:not(.hc-stack) { flex-wrap: wrap; align-items: flex-start; gap: 0 8px; }
+  .hc-row:not(.hc-stack) .time { order: -1; width: 100%; min-width: 0; font-size: 11px; }
+  .hc-row:not(.hc-stack) .dot { display: none; }
+  .hc-row .title { font-size: 14px; line-height: 1.3; }
+  .hc-row .meta { font-size: 11.5px; }
+  .hc-link-t { display: none; }
+  .hc-head h2 { font-size: 14px; }
+  .bh-big { font-size: 24px; }
+  .bh-sub { font-size: 12px; }
+}

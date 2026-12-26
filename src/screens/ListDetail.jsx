@@ -1,3 +1,4 @@
+import { isPJ } from '../lib/design.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
@@ -439,7 +440,7 @@ export default function ListDetail({ id }) {
           <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}{faces.length ? ' · partagée' : ''}</span>
           <button type="button" className="shared-faces-btn" onClick={() => setSharing(true)} hidden={!faces.length} aria-label="Personnes sur la liste"><Faces people={facePeople} ring={ink} /></button>
         </span>
-        <h1 className="list-title">{list.icon && <span className="list-title-icon"><DayIcon icon={list.icon} color={ink} size={30} fallback={list.name} /></span>}{list.name}</h1>
+        <h1 className="list-title">{list.icon && <span className="list-title-icon"><DayIcon icon={list.icon} color={isPJ(prefsNow) ? accent : ink} size={30} fallback={list.name} /></span>}{list.name}</h1>
         <div className="list-hero-foot">
           <span className="list-ring" style={{ '--p': pct, '--ink': ink }} aria-hidden="true"><b>{pct}%</b></span>
           <span className="grow">

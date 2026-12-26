@@ -26,27 +26,23 @@ function BankCard() {
   if (!available) return null;
   if (!accounts.length) {
     return (
-      <a className="bank-cta" href={href('/comptes')}>
-        <span className="tile" style={{ background: 'linear-gradient(140deg,#E4DDD3,#FCCCDC)', color: '#1A1214' }}><Grain blend="multiply" /><span style={{ position: 'relative', display: 'flex' }}><Icon name={WALLET} size={22} /></span></span>
-        <span className="grow">
-          <b style={{ display: 'block' }}>Connecter ma banque</b>
-          <span className="muted small">Suis tes comptes, tes dépenses et ton reste à vivre. Lecture seule.</span>
-        </span>
-        <Icon name="right" size={18} />
+      <a className="home-card bank-home" href={href('/comptes')}>
+        <div className="hc-head"><span className="hc-ico" aria-hidden="true"><Icon name={WALLET} size={16} /></span><h2>Comptes</h2><span className="hc-link" aria-hidden="true"><Icon name="right" size={14} /></span></div>
+        <b className="bh-big bh-cta">Connecter ma banque</b>
+        <span className="bh-sub">Comptes, dépenses et reste à vivre, en lecture seule.</span>
       </a>
     );
   }
   const total = visible.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+  const until = new Date(ltl.until + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   return (
-    <a className="bank-cta" href={href('/comptes')}>
-      <span className="tile" style={{ background: 'linear-gradient(140deg,#E4DDD3,#FCCCDC)', color: '#1A1214' }}><Grain blend="multiply" /><span style={{ position: 'relative', display: 'flex' }}><Icon name={WALLET} size={22} /></span></span>
-      <span className="grow" style={{ minWidth: 0 }}>
-        <span className="muted small">Comptes · {money(total, 'EUR', true)}</span>
-        <b style={{ display: 'block' }}>{money(ltl.left, 'EUR', true)} de reste à vivre</b>
-        <span className="muted small">jusqu’au {new Date(ltl.until + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
-        {alerts?.over.length > 0 && <span className="small minus" style={{ display: 'block' }}>⚠ {alerts.over.map((o) => `${o.title} : +${money(o.over, 'EUR', true)}`).join(' · ')}</span>}
-      </span>
-      <Icon name="right" size={18} />
+    <a className="home-card bank-home" href={href('/comptes')}>
+      <div className="hc-head"><span className="hc-ico" aria-hidden="true"><Icon name={WALLET} size={16} /></span><h2>Comptes</h2><span className="hc-link" aria-hidden="true"><Icon name="right" size={14} /></span></div>
+      <span className="bh-sub muted" style={{ marginTop: 6 }}>Reste à vivre</span>
+      <b className="bh-big" style={{ marginTop: 0 }}>{money(ltl.left, 'EUR', true)}</b>
+      <span className="bh-sub">jusqu’au {until}</span>
+      <span className="bh-sub muted">Sur tes comptes : {money(total, 'EUR', true)}</span>
+      {alerts?.over.length > 0 && <span className="small minus bh-alert">⚠ {alerts.over.map((o) => `${o.title} : +${money(o.over, 'EUR', true)}`).join(' · ')}</span>}
     </a>
   );
 }
@@ -617,15 +613,15 @@ export default function Home({ query = {} }) {
           <p className="muted small hw-help">Glisse <b>≡</b> pour déplacer un widget, <b>½</b> pour sa largeur, l’œil pour le masquer. Touche une tuile pour sa couleur, <b>−</b> pour la retirer, <b>+</b> pour l’ajouter.</p>
         </>
       ) : (
-        <header className="between" style={{ alignItems: 'flex-end' }}>
-          <div>
-            {home.greeting !== false && <><p className="eyebrow">{cap(longDay(now))}</p>
-            <h1 style={{ fontSize: 34 }}>{greeting(now)}</h1></>}
+        <header className="home-head">
+          <div className="home-head-top">
+            <p className="eyebrow">{home.greeting !== false ? cap(longDay(now)) : ''}</p>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn sm hw-edit-btn" onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : widgets, tuiles"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>
+              <a className="icon-btn sm" href={href('/reglages')} aria-label="Réglages"><Icon name="gear" size={18} /></a>
+            </div>
           </div>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm hw-edit-btn" onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : widgets, tuiles"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={16} />Modifier</button>
-            <a className="icon-btn" href={href('/reglages')} aria-label="Réglages"><Icon name="gear" size={20} /></a>
-          </div>
+          {home.greeting !== false && <h1 className="home-greet">{greeting(now)}</h1>}
         </header>
       )}
 

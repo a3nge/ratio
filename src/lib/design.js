@@ -79,7 +79,7 @@ export function themeFrom(bg, inkOverride) {
   };
 }
 /** Halo d'une couleur sur fond sombre (version sombre et douce) */
-export function haloOf(hex) { const [, C, h] = toOklch(hex); return toHex(fit(0.4, Math.min(C, 0.18) * 0.7, h)); }
+export function haloOf(hex, light = false) { const [, C, h] = toOklch(hex); return toHex(fit(light ? 0.82 : 0.52, Math.min(C, 0.2) * (light ? 0.7 : 0.95), h)); }
 
 /* ---------- Noms de couleurs ---------- */
 const NOMS = [['Noir', '#111111'], ['Gris anthracite', '#3A3B3F'], ['Gris', '#8A8B8F'], ['Gris perle', '#C9CACD'], ['Blanc', '#F7F7F5'], ['Lin', '#E4DDD3'], ['Crème', '#F3E9DC'], ['Ivoire', '#F5F0E1'], ['Beige', '#E8D9BF'], ['Sable', '#D8C29B'], ['Taupe', '#8E7A6B'], ['Chocolat', '#5C3A24'], ['Brun', '#8B4513'], ['Caramel', '#C68A4E'], ['Moutarde', '#D4A72C'], ['Jaune', '#F6D13A'], ['Jaune pâle', '#F5EBA0'], ['Citron', '#E8F05A'], ['Ambre', '#E39B2D'], ['Orange', '#FF6A2B'], ['Abricot', '#F7B18A'], ['Pêche', '#FBC9AE'], ['Corail', '#F7786B'], ['Rouge', '#E02525'], ['Rouge vif', '#FF0000'], ['Bordeaux', '#702F3B'], ['Framboise', '#D33A6A'], ['Rose vif', '#FF00AA'], ['Rose', '#F59BB8'], ['Rose poudré', '#F2C9D4'], ['Prune', '#7B3B72'], ['Mauve', '#B48EC8'], ['Lavande', '#C3B2FF'], ['Violet', '#8B6CF0'], ['Indigo', '#4B47B0'], ['Bleu marine', '#1E2A55'], ['Bleu ardoise', '#363B6A'], ['Bleu nuit', '#1F3A5F'], ['Bleu', '#2D46E8'], ['Bleu ciel', '#7FC4F2'], ['Bleu glacier', '#CFE6F5'], ['Pétrole', '#1E5560'], ['Turquoise', '#2BB3A3'], ['Lagon', '#0CC3C3'], ['Menthe', '#7FD9B0'], ['Vert d’eau', '#BFE3D2'], ['Vert sauge', '#8DB051'], ['Vert pâle', '#DDEBDD'], ['Vert pomme', '#7DCB3A'], ['Vert fluo', '#00FF88'], ['Vert émeraude', '#109A6A'], ['Vert sapin', '#1F4D33'], ['Olive', '#7D7F2E'], ['Kaki', '#5F6B3A']];
@@ -137,7 +137,7 @@ export function applyPJ({ on, bg, ink, halo, button }) {
   set('--surface', t.glass); set('--surface-2', t.glass2); set('--line', t.stroke); set('--line-soft', t.line);
   set('--text', t.ink); set('--pj-ink', t.ink); set('--muted', t.muted); set('--faint', t.muted);
   set('--pj-glass', t.glass); set('--pj-glass2', t.glass2); set('--pj-stroke', t.stroke); set('--pj-shine', t.shine);
-  if (halo) set('--pj-halo', haloOf(halo)); else root.removeProperty('--pj-halo');
+  if (halo) set('--pj-halo', haloOf(halo, t.light)); else root.removeProperty('--pj-halo');
   // Bouton principal : la couleur de fond de l'onglet, ou blanc sur le noir et blanc
   const btn = button || (bg ? t.bg : '#F2F2F2');
   return { pink: btn, onPink: sameHueInk(btn), pinkText: t.ink, light: t.light };

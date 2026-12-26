@@ -12,7 +12,7 @@ html[data-design="pj"] .app { position: relative; isolation: isolate; min-height
 html[data-design="pj"] .app::before {
   content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
   background:
-    radial-gradient(140% 46% at 50% -12%, var(--pj-halo, transparent) 0%, transparent 72%),
+    radial-gradient(170% 62% at 50% -14%, var(--pj-halo) 0%, color-mix(in oklab, var(--pj-halo) 62%, transparent) 38%, color-mix(in oklab, var(--pj-halo) 22%, transparent) 62%, transparent 86%),
     radial-gradient(130% 70% at 0% -12%, var(--pj-glow) 0%, transparent 62%),
     radial-gradient(120% 70% at 100% 112%, var(--pj-deep) 0%, transparent 74%),
     var(--bg);
@@ -232,3 +232,88 @@ html[data-design="pj"] .tile[style*="--tile"]::after, html[data-design="pj"] .to
   background: radial-gradient(110% 60% at 20% -10%, rgba(255, 255, 255, .45), transparent 60%);
 }
 html[data-design="pj"] .tool-add .tile { background: var(--pj-glass); border: 1px dashed var(--pj-stroke); }
+
+/* ================= Agenda (Plein Jour) : cases carrées, comme sur l'aperçu ================= */
+html[data-design="pj"] .month {
+  margin: 0; padding: 10px 8px 8px; border-radius: 26px;
+  background: linear-gradient(155deg, var(--pj-shine) -50%, var(--pj-glass) 30%, var(--pj-glass) 75%, var(--pj-glass2) 140%);
+  -webkit-backdrop-filter: blur(var(--pj-blur)) saturate(1.7); backdrop-filter: blur(var(--pj-blur)) saturate(1.7);
+  border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0.5px var(--pj-shine), 0 12px 30px -16px rgba(0, 0, 0, .6);
+}
+html[data-design="pj"] .month .weekdays { margin-bottom: 6px; }
+html[data-design="pj"] .month-grid { gap: 4px; background: transparent; border: none; box-shadow: none; border-radius: 0; overflow: visible; padding: 0; }
+html[data-design="pj"] .month-grid .cell {
+  height: auto !important; aspect-ratio: 1; min-width: 0; padding: 5px 2px 4px; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  background: color-mix(in oklab, var(--text) 8%, transparent); border: none; box-shadow: none;
+}
+html[data-design="pj"] .month-grid .cell.out { background: transparent; opacity: .32; }
+html[data-design="pj"] .month-grid .cell .num { align-self: center; margin: 0; min-width: 24px; height: 24px; line-height: 24px; padding: 0; border-radius: 12px; font-size: 13px; font-weight: 700; }
+html[data-design="pj"] .month-grid .cell .num.today { background: var(--text); color: var(--bg); }
+html[data-design="pj"] .month-grid .cell.sel { box-shadow: inset 0 0 0 2px var(--text); }
+html[data-design="pj"] .pj-dots { display: flex; align-items: center; gap: 3px; margin-top: auto; height: 7px; }
+html[data-design="pj"] .pj-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); }
+html[data-design="pj"] .pj-dots b { font-size: 9px; line-height: 1; font-weight: 800; color: var(--muted); }
+/* Événement sur plusieurs jours : une bande arrondie qui relie les cases */
+html[data-design="pj"] .month-grid .cell.long { position: relative; z-index: 1; border-radius: 0; }
+html[data-design="pj"] .month-grid .cell.long.span-start { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+html[data-design="pj"] .month-grid .cell.long.span-end { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+html[data-design="pj"] .month-grid .cell.long:not(.span-end) { margin-right: -4px; }
+html[data-design="pj"] .month-grid .cell.long::after { border-radius: inherit; background-image: var(--grain), linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .1)); }
+html[data-design="pj"] .month-grid .cell.long .pj-dots i { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .6); }
+
+/* ================= Liste ouverte : titre classique, sans bloc ; lignes sans fond gris ================= */
+html[data-design="pj"] .pop.list-hero, html[data-design="pj"] .pop.list-hero[style*="--tile"] {
+  background: none !important; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  padding: 4px 2px 0; border-radius: 0; color: var(--text) !important; --ink: var(--text);
+}
+html[data-design="pj"] .list-hero .grain { display: none; }
+html[data-design="pj"] .list-hero .caps { color: var(--muted) !important; opacity: 1 !important; }
+html[data-design="pj"] .list-hero h1 { font-size: 40px; }
+html[data-design="pj"] .list-hero .list-ring { --ink: var(--text) !important; }
+/* Un bloc de verre ne contient pas d'autres blocs gris : les lignes et sous-étapes restent transparentes */
+html[data-design="pj"] :is(.card, .card-rows, .home-card, .subtasks) :is(.drag-row, .item-row, .check-row, .subtasks, .step-row) {
+  background: transparent !important; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-design="pj"] .card-rows > .drag-row + .drag-row, html[data-design="pj"] .subtasks .drag-row + .drag-row { border-top: 1px solid var(--line-soft); }
+
+/* ================= Accueil (Plein Jour) v2 : discret, aéré ================= */
+html[data-design="pj"] .home-greet { font-size: 58px !important; line-height: .95 !important; letter-spacing: -0.045em; margin-top: 2px; }
+html[data-design="pj"] .home-widgets { gap: 12px; }
+/* Cartes à peine marquées : un voile de verre, sans contour ni ombre portée */
+html[data-design="pj"] .home-card {
+  background: linear-gradient(160deg, color-mix(in oklab, var(--text) 7%, transparent), color-mix(in oklab, var(--text) 3.5%, transparent));
+  border: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 9%, transparent);
+  -webkit-backdrop-filter: blur(var(--pj-blur)) saturate(1.5); backdrop-filter: blur(var(--pj-blur)) saturate(1.5);
+  border-radius: 24px; padding: 14px 16px 8px;
+}
+html[data-design="pj"] .home-card .hc-ico { background: transparent; border: none; width: 22px; height: 22px; color: var(--muted); }
+html[data-design="pj"] .hc-head h2 { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+html[data-design="pj"] .hc-link { color: var(--muted); font-size: 12px; }
+html[data-design="pj"] .hc-rows > * + * { border-top-color: color-mix(in oklab, var(--text) 8%, transparent); }
+html[data-design="pj"] .hc-row .title { font-weight: 600; }
+/* Mes outils : pas de carte, juste les tuiles */
+html[data-design="pj"] .home-card.home-tools { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 4px 0 0; }
+html[data-design="pj"] .home-tools .tools { gap: 14px 6px; }
+html[data-design="pj"] .tool-wide[style*="--tile"] { height: 52px; border-radius: 18px; font-size: 15px; }
+html[data-design="pj"] .tool-wide[style*="--tile"] {
+  background: linear-gradient(155deg, color-mix(in oklab, var(--tile) 52%, white) -40%, color-mix(in oklab, var(--tile) 58%, transparent) 40%, color-mix(in oklab, var(--tile) 46%, transparent) 100%) !important;
+  color: var(--text) !important;
+}
+/* Compte à rebours et Journée en cours sur l'accueil : même voile discret */
+html[data-design="pj"] .home-widget :is(.hero, .now-card) {
+  background: linear-gradient(160deg, color-mix(in oklab, var(--text) 8%, transparent), color-mix(in oklab, var(--text) 3.5%, transparent)) !important;
+  border: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 9%, transparent);
+}
+html[data-design="pj"] .bh-big { font-weight: 800; letter-spacing: -0.035em; font-size: 32px; }
+html[data-design="pj"] .home-head-top .hw-edit-btn { height: 36px; }
+html[data-design="pj"] .group-card :is(.drag-row, .task-block, .check-row, .subtasks, .item-row2) {
+  background: transparent !important; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-design="pj"] .group-card > div > .drag-row + .drag-row { border-top: 1px solid color-mix(in oklab, var(--text) 9%, transparent); }
+html[data-design="pj"] .group-card {
+  background: linear-gradient(160deg, color-mix(in oklab, var(--text) 6%, transparent), color-mix(in oklab, var(--text) 3%, transparent));
+  border: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 9%, transparent);
+}
+html[data-design="pj"] .screen > .home-head > h1.home-greet { font-size: 58px !important; line-height: .95 !important; }
+html[data-design="pj"] .hc-head h2 { font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--muted); }

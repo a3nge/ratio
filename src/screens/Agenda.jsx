@@ -8,6 +8,8 @@ import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legs
 import { inkFor } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
 import AgendaDay from '../components/AgendaDay.jsx';
+import { usePrefs } from '../lib/prefs.js';
+import { isPJ } from '../lib/design.js';
 
 const FILTER_KEY = 'ratio-filtre-agenda';
 
@@ -89,6 +91,7 @@ function CalendarToggles({ calendars }) {
 }
 
 export default function Agenda({ query }) {
+  const pjDesign = isPJ(usePrefs());
   const events = useStore((s) => s.events);
   const categories = useStore((s) => s.categories);
   const calendars = useStore((s) => s.calendars);
@@ -195,6 +198,19 @@ export default function Agenda({ query }) {
                 const labels = longs.filter((e) => spanOf(e)[0] === key || d.getDay() === 1 || d.getDate() === 1);
                 const isSel = sameDay(d, sel);
                 const desc = [...longs.map((e) => e.title), ...timed.map((e) => `${hhmm(new Date(e.starts_at))} ${e.title}`)].join(', ');
+                if (pjDesign) {
+                  // Plein Jour : cases carrées, pastilles pour les événements, bande continue pour ceux de plusieurs jours
+                  const prev = addDays(d, -1), next = addDays(d, 1);
+                  const startsHere = !style || longs.some((e) => spanOf(e)[0] === key) || d.getDay() === 1 || !eventsOnDay(events, prev, lookup).longs.some((e) => longs.includes(e) || longs.some((x) => x.id === e.id));
+                  const endsHere = !style || longs.some((e) => spanOf(e)[1] === key) || d.getDay() === 0 || !eventsOnDay(events, next, lookup).longs.some((e) => longs.some((x) => x.id === e.id));
+                  return (
+                    <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style || undefined}
+                      aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d)}>
+                      <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
+                      {timed.length > 0 && <span className="pj-dots" aria-hidden="true">{timed.slice(0, 3).map((e) => <i key={e.id} style={{ '--c': lookup.color(e) }} />)}{timed.length > 3 && <b>+</b>}</span>}
+                    </button>
+                  );
+                }
                 return (
                   <button key={i} className={'cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (i % 7 >= 5 ? ' we' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style || undefined}
                     aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d)}>
