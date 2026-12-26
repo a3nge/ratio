@@ -122,7 +122,7 @@ export default function App() {
   const tabCfg = pjSet.tabs?.[tab] || {};
   const pjBg = pj ? (objColor && pjSet.listMode === 'complet' ? objColor : tabCfg.bg || null) : null;
   const pjInk = pj && !(objColor && pjSet.listMode === 'complet') ? tabCfg.ink || null : null;
-  const pjHalo = pj && objColor && pjSet.listMode === 'halo' ? objColor : null;
+  const pjHalo = pj ? ((objColor && pjSet.listMode === 'halo' ? objColor : null) || tabCfg.halo || null) : null;
   // Grain : intensité générale × niveau du type d'élément × niveau de la rubrique affichée (Plein Jour : léger, fixe)
   const grainK = pj ? 0.5 : (allPrefs.grain ?? GRAIN_DEFAULT);
   const grainKinds = pj ? '{}' : JSON.stringify(allPrefs.grainKinds || {});

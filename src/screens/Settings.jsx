@@ -219,15 +219,18 @@ function PleinJourAppearance() {
     <>
       <div className="stack" style={{ gap: 8 }}>
         <h2 className="caps">Onglets</h2>
-        <span className="muted small">Par défaut, tout est en noir et blanc. Donne une couleur de fond à un onglet : son texte, son verre et son bouton principal s’accordent tout seuls.</span>
+        <span className="muted small">Par défaut, tout est en noir et blanc. Donne une couleur de fond à un onglet (son texte, son verre et son bouton principal s’accordent tout seuls), et si tu veux un halo de couleur en haut de l’écran.</span>
         <div className="card-rows">
           {PJ_TABS.map((t) => {
             const c = pj.tabs?.[t.id] || {};
             return (
               <div key={t.id} className="pj-tab">
                 <b>{t.label}</b>
-                <ColorRow compact="Fond" label={`Fond · ${t.label}`} value={c.bg} onPick={(v) => setTab(t.id, { bg: v })} onReset={() => setTab(t.id, { bg: null, ink: null })} />
-                {c.bg ? <ColorRow compact="Texte" label={`Texte · ${t.label}`} value={c.ink} auto={sameHueInk(c.bg)} onPick={(v) => setTab(t.id, { ink: v })} onReset={() => setTab(t.id, { ink: null })} /> : <span />}
+                <div className="pj-picks">
+                  <ColorRow compact="Fond" label={`Fond · ${t.label}`} value={c.bg} onPick={(v) => setTab(t.id, { bg: v })} onReset={() => setTab(t.id, { bg: null, ink: null })} />
+                  {c.bg && <ColorRow compact="Texte" label={`Texte · ${t.label}`} value={c.ink} auto={sameHueInk(c.bg)} onPick={(v) => setTab(t.id, { ink: v })} onReset={() => setTab(t.id, { ink: null })} />}
+                  <ColorRow compact="Halo" label={`Halo · ${t.label}`} value={c.halo} onPick={(v) => setTab(t.id, { halo: v })} onReset={() => setTab(t.id, { halo: null })} />
+                </div>
               </div>
             );
           })}
