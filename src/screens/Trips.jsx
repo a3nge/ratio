@@ -69,7 +69,7 @@ export function TripForm({ trip, onDone }) {
       <div className="q-sec">
         {isNew && <h3 className="q-q">Où vas-tu ?</h3>}
         <div className="card-rows" style={{ background: 'var(--bg)' }}>
-          <PlaceInput label={isNew ? 'Lieu' : 'Destination'} value={destination} allowFreeText placeholder="Ville, pays"
+          <PlaceInput label="Lieu" value={destination} allowFreeText placeholder="Ville, pays"
             onPick={(p) => { setDestination(p); if (!nameTouched || !name.trim()) setName(p.name || p.label?.split(',')[0] || ''); }} onClear={() => setDestination(null)} />
         </div>
         <label className="field"><span className="q-lab">Nom du voyage</span>
@@ -86,10 +86,7 @@ export function TripForm({ trip, onDone }) {
       {isNew && <div className="q-sec"><h3 className="q-q">Quelques détails</h3><span className="q-why" style={{ textAlign: 'left' }}>Facultatif : tout se change plus tard depuis la page du voyage.</span></div>}
       <label className="field"><span className="q-lab">Budget total</span>
         <span className="price-input"><input className="input" type="number" inputMode="decimal" min="0" step="1" value={budget} placeholder="0" onChange={(e) => setBudget(e.target.value)} /><span aria-hidden="true">€</span></span></label>
-      <div className="q-sec">
-        <span className="q-lab">Couleur</span>
-        <Swatches value={color} onChange={setColor} />
-      </div>
+      <Swatches value={color} onChange={setColor} />
       <div className="q-group">
         <Fold icon="layers" label="Dans l’agenda" value={<><span className="dot" style={{ background: agendaCat?.color || agendaColor, width: 9, height: 9 }} />{agendaCat?.name || 'Voyages'}</>}>
           <div className="chips" role="radiogroup" aria-label="Catégorie dans l’agenda" style={{ flexWrap: 'wrap', marginRight: 0 }}>

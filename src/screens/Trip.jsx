@@ -48,7 +48,7 @@ function TripMenus({ trip }) {
     <section className="stack" style={{ gap: 10 }}>
       <div className="between">
         <p className="muted small" style={{ margin: 0, maxWidth: 240 }}>Les repas du voyage, aussi dans Menus. Les personnes du voyage les voient et les modifient.</p>
-        {tripMeals.length > 0 && <button className="icon-btn primary" aria-label="Envoyer les ingrédients du voyage vers les courses" onClick={() => sendToShopping(tripMeals)}><Icon name="cart" size={20} /></button>}
+        {tripMeals.length > 0 && <button className="ag-chip" onClick={() => sendToShopping(tripMeals)}><Icon name="cart" size={16} />Vers les courses</button>}
       </div>
       {days.map((d) => {
         const key = ymd(d);
@@ -70,7 +70,7 @@ function TripMenus({ trip }) {
                     ) : adding === k ? (
                       <form className="grow row" style={{ gap: 6 }} onSubmit={(e) => add(e, key, slot)}>
                         <input className="input" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Pique-nique, resto…" onBlur={() => !text.trim() && setAdding(null)} style={{ height: 36 }} />
-                        {text.trim() && <button className="btn sm primary">OK</button>}
+                        {text.trim() && <button className="btn sm primary">Ajouter</button>}
                       </form>
                     ) : (
                       <button className="link grow" style={{ textAlign: 'left', minHeight: 32, color: 'var(--muted)' }} onClick={() => { setAdding(k); setText(''); }}>+ Ajouter</button>
@@ -268,7 +268,7 @@ function BookingForm({ trip, booking, onDone }) {
       </div>
       <label className="field"><span className="field-label">{k.legs ? 'Titre (facultatif, sinon « départ → arrivée »)' : 'Titre'}</span>
         <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })}
-          placeholder={k.legs ? (autoTitle(mapLegs) || 'Aller-retour Lisbonne') : lodging ? 'Hôtel, appartement…' : 'Visite, location…'} /></label>
+          placeholder={k.legs ? (autoTitle(mapLegs) || `Paris → ${trip.destination?.split(',')[0] || trip.name}`) : lodging ? 'Hôtel, appartement…' : 'Visite, location…'} /></label>
 
       {k.legs ? (
         <>
@@ -277,8 +277,8 @@ function BookingForm({ trip, booking, onDone }) {
         </>
       ) : (
         <>
-          <div className="row" style={{ gap: 8 }}>
-            <label className="field grow"><span className="field-label">{lodging ? 'Arrivée le' : 'Date'}</span>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <label className="field grow" style={{ minWidth: 160 }}><span className="field-label">{lodging ? 'Arrivée le' : 'Date'}</span>
               <input className="input" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
             <div className="field"><span className="field-label">{lodging ? 'Check-in' : 'Heure'}</span>
               <TimeField compact allowEmpty label={lodging ? 'Check-in' : 'Heure'} value={f.time} onChange={(v) => set({ time: v })} /></div>
@@ -308,7 +308,8 @@ function BookingForm({ trip, booking, onDone }) {
       {f.amount !== '' && <Toggle label="Déjà payé" checked={f.paid} onChange={(v) => set({ paid: v })} />}
       {f.amount !== '' && splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={f.amount} onChange={setWho} />}
       {booking && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}
-      <div className="q-foot"><button className="btn primary q-main">{booking ? 'Enregistrer' : 'Ajouter la réservation'}</button></div>
+      <div className="q-foot"><button className={'btn primary q-main' + ((k.legs ? !f.title.trim() && !autoTitle(mapLegs) : !f.title.trim()) ? ' is-missing' : '')}>{booking ? 'Enregistrer' : 'Ajouter la réservation'}</button>
+        {(k.legs ? !f.title.trim() && !autoTitle(mapLegs) : !f.title.trim()) && <span className="q-why">{k.legs ? 'Donne un titre, ou indique d’où tu pars et où tu arrives.' : 'Donne un titre à la réservation.'}</span>}</div>
     </form>
     </Sheet>
   );
@@ -603,7 +604,7 @@ function Packing({ trip }) {
           <button className="btn" style={{ height: 36, fontSize: 13 }} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
             {hideDone ? `Afficher les objets prêts (${done})` : 'Masquer les objets prêts'}
           </button>
-          <button className="link" style={{ marginLeft: 'auto' }} onClick={async () => await ask(`Retirer les ${done} objets cochés de la valise ?`) && removeWhere('packing', (i) => i.trip_id === trip.id && i.done && (!bags || (i.owner || null) === bag))}>Retirer les cochés</button>
+          <button className="link" style={{ marginLeft: 'auto' }} onClick={async () => await ask(done > 1 ? `Retirer les ${done} objets cochés de la valise ?` : 'Retirer l’objet coché de la valise ?') && removeWhere('packing', (i) => i.trip_id === trip.id && i.done && (!bags || (i.owner || null) === bag))}>Retirer les cochés</button>
         </div>
       )}
       {sections.map((s) => {

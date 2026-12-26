@@ -2231,3 +2231,11 @@ a.none, .muted a, p a.link, .banner a { text-decoration: underline; text-underli
 }
 .mm-pair .mm-place .txt { display: none; }
 @media (max-width: 899px) { .day-header .day-tools { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .day-header .day-tools .icon-btn { margin-left: auto; } }
+
+/* Messages : toujours au-dessus des feuilles, en haut de l'écran quand une feuille est ouverte (le bouton du bas reste visible) */
+.toast { z-index: 120; }
+body:has(.overlay) .toast { top: calc(env(safe-area-inset-top) + 14px); bottom: auto; }
+/* Bas de feuille opaque : le contenu ne transparaît plus sous le bouton et le résumé */
+.bottom-sheet .q-foot { background: var(--surface); box-shadow: 0 -14px 14px -2px var(--surface); padding-top: 10px; }
+html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, var(--bg) 96%, transparent); box-shadow: 0 -14px 14px -2px color-mix(in oklab, var(--bg) 96%, transparent); }
+.stat-bars i[style*="width: 0%"] { display: none; }

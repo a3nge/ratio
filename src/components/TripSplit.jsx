@@ -104,10 +104,9 @@ export function TravelersSheet({ trip, people, onClose }) {
   return (
     <Sheet title="Voyageurs" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <div className="between">
-          <span />
-          <b>Voyageurs</b>
-          <button className="btn primary" style={{ height: 40 }} onClick={onClose}>OK</button>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Voyageurs</b><span />
         </div>
         <p className="muted small" style={{ margin: 0 }}>Les personnes invitées sur le voyage y sont déjà. Ajoute ici celles qui n’ont pas de compte Ratio, pour partager les dépenses avec elles.</p>
         <div className="card-rows">
@@ -178,10 +177,10 @@ export function Balance({ trip, lines, people, onTravelers }) {
                 <span className="grow" style={{ textAlign: 'left' }}>{p.short}</span>
                 <b className={b.net > 0.004 ? 'pos' : b.net < -0.004 ? 'neg' : ''}>{b.net > 0.004 ? '+' : ''}{eur(b.net)}</b>
               </span>
-              <span className="stat-bars" aria-hidden="true">
+              {max > 0 && <span className="stat-bars" aria-hidden="true">
                 <i className="paid" style={{ width: `${(b.spent / max) * 100}%` }} />
                 <i className="owed" style={{ width: `${(b.share / max) * 100}%` }} />
-              </span>
+              </span>}
               <span className="muted small" style={{ textAlign: 'left' }}>A payé {eur(b.spent)} · sa part {eur(b.share)}{Math.abs(b.net) > 0.004 ? (b.net > 0 ? (p.me ? ' · on te doit ' : ' · on lui doit ') + eur(b.net) : (p.me ? ' · tu dois ' : ' · doit ') + eur(-b.net)) : ' · quitte'}</span>
               {open === p.id && (
                 <span className="stat-cats">

@@ -53,7 +53,7 @@ export function DateTimeField({ value, onChange, min, label = 'Date et heure' })
     <span className="datetimefield">
       <input type="date" value={d || ''} min={min ? min.split('T')[0] : undefined} aria-label={`${label} : jour`}
         onChange={(e) => e.target.value && onChange(`${e.target.value}T${t || '09:00'}`)} />
-      <TimeField value={(t || '').slice(0, 5)} label={label} onChange={(nt) => onChange(`${d || new Date().toISOString().slice(0, 10)}T${nt}`)} />
+      <TimeField compact value={(t || '').slice(0, 5)} label={label} onChange={(nt) => onChange(`${d || new Date().toISOString().slice(0, 10)}T${nt}`)} />
     </span>
   );
 }

@@ -60,6 +60,7 @@ export function LuggagePanel({ items, label }) {
               <BagFace bag={b} size={36} />
               <span className="lg-bag-n">{b.name}</span>
               <span className="muted small">{litres(bagVolume(b))}{fill > 1 ? ' · trop petit' : ` · ${Math.round(fill * 100)} %`}</span>
+              {(() => { const inside = items.filter((i) => i.luggage_id === b.id); if (!inside.length) return null; const v = totals(inside).vol; return <span className="small" style={{ fontWeight: 700, color: v > bagUseful(b) ? '#F2A7B5' : undefined }}>{litres(v)} rangés{v > bagUseful(b) ? ' · trop plein' : ''}</span>; })()}
               {best.has(b.id) && <span className="lg-badge">Conseillé</span>}
             </button>
           );
@@ -273,7 +274,7 @@ export function PackEditSheet({ item, groups, onClose }) {
               <button type="button" aria-label="Un de plus" onClick={() => setQty(qty + 1)}><Icon name="plus" size={18} stroke={2.4} /></button>
             </span>
           </div>
-          <div className="q-sum"><b>{litres(unit * qty)}</b><span>{qty > 1 ? `${qty} × ${litres(unit)}` : 'volume estimé'}</span></div>
+          <div className="q-sum"><b>{litres(unit * qty)}</b><span>{qty > 1 ? `${qty} × ${litres(unit)}` : type ? `${catOf(type.cat)?.label || 'Petit objet'} · par unité` : 'volume estimé'}</span></div>
           <div className="q-group">
             <div className="q-fold-head" style={{ cursor: 'default' }}>
               <span className="q-ico"><Icon name="M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5zM8 8.5h.01" size={19} /></span>
