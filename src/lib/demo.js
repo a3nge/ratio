@@ -108,6 +108,13 @@ export function demoData() {
     pk('Carte d’identité', 'Documents', true), pk('Billets d’avion', 'Documents', true),
     pk('Manteau léger', 'Vêtements'), pk('Chaussures de marche', 'Vêtements', true), pk('Parapluie pliable', 'Vêtements'),
     pk('Chargeur et batterie', 'Divers'), pk('Trousse de toilette', 'Divers'),
+    { ...pk('T-shirt', 'Vêtements'), type_id: 'vetements.tshirt', qty: 4, volume: 1 }, { ...pk('Jean', 'Vêtements'), type_id: 'vetements.jean', qty: 2, volume: 3 },
+    { ...pk('Pull épais', 'Vêtements'), type_id: 'vetements.pull-epais', qty: 1, volume: 4 }, { ...pk('Chaussettes (paire)', 'Vêtements'), type_id: 'vetements.chaussettes', qty: 5, volume: 0.2 },
+  ];
+  const luggage = [
+    { id: id('lg1'), name: 'Valise cabine bleue', kind: 'cabine', length_cm: 55, width_cm: 40, height_cm: 20, color: '#7EC4EE', icon: 'mdi:bag-suitcase', position: 0, created_at: now },
+    { id: id('lg2'), name: 'Grande valise rose', kind: 'grande', length_cm: 76, width_cm: 52, height_cm: 31, color: '#F29CB8', icon: 'mdi:bag-suitcase-outline', position: 1, created_at: now },
+    { id: id('lg3'), name: 'Sac à dos', kind: 'sac-dos', length_cm: 48, width_cm: 30, height_cm: 18, color: '#8DB051', icon: 'mdi:bag-personal', position: 2, created_at: now },
   ];
   // Routines : produits (sans photo en démo) et deux routines
   const routine_products = [
@@ -208,7 +215,7 @@ export function demoData() {
   house_tasks.forEach((t) => { t.products = []; });
   house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];
   house_tasks.find((t) => t.id === id('ht11')).products = [id('hp1')];
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
+  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
     { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
     { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
     { id: id('py3'), user_id: 'demo', name: 'Moi', iban: 'FR7630004000031234567890143', bic: 'BNPAFRPP', bank: 'BNP Paribas', label: 'Compte courant', reference: null, amount: null, color: '#FCCCDC', icon: null, favorite: true, used_at: null, mine: true, created_at: now },

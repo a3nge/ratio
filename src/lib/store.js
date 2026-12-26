@@ -7,13 +7,14 @@ export const BANK_TABLES = ['bank_connections', 'bank_accounts', 'bank_transacti
 export const ROUTINE_TABLES = ['routine_products', 'routines', 'routine_logs'];
 export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
 export const PAYEE_TABLES = ['payees', 'bank_cards'];
+export const LUGGAGE_TABLES = ['luggage'];
 export const SPLIT_TABLES = ['split_groups', 'split_members', 'split_categories', 'split_expenses'];
 export const REIMB_TABLES = ['reimbursements'];
 export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'house_tasks', 'house_done', 'house_swaps', 'house_products'];
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES];
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
-const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES]);
-const DEMO_KEY = 'ratio-demo-v16';
+const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES]);
+const DEMO_KEY = 'ratio-demo-v17';
 
 let state = {
   ready: false,
@@ -36,6 +37,7 @@ let state = {
   bookings: [],
   expenses: [],
   packing: [],
+  luggage: [],
   households: [], house_members: [], house_rooms: [], house_tasks: [], house_done: [], house_swaps: [], house_products: [], payees: [], bank_cards: [], split_groups: [], split_members: [], split_categories: [], split_expenses: [], reimbursements: [],
 };
 const listeners = new Set();
@@ -298,7 +300,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true });
     remapNuancier();
     return;
   }
@@ -309,7 +311,7 @@ export async function loadAll() {
     set({ loadProgress: { done: 0, total, start: Date.now() } });
     const tick = (x) => { done += 1; if (done % 3 === 0 || done === TABLES.length) set({ loadProgress: { done, total, start: state.loadProgress.start } }); return x; };
     const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t)).then(tick)));
-    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null, payeesAvailable: results[TABLES.indexOf('payees')] !== null, cardsAvailable: results[TABLES.indexOf('bank_cards')] !== null, splitAvailable: results[TABLES.indexOf('split_expenses')] !== null, reimbAvailable: results[TABLES.indexOf('reimbursements')] !== null };
+    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null, payeesAvailable: results[TABLES.indexOf('payees')] !== null, cardsAvailable: results[TABLES.indexOf('bank_cards')] !== null, splitAvailable: results[TABLES.indexOf('split_expenses')] !== null, reimbAvailable: results[TABLES.indexOf('reimbursements')] !== null, luggageAvailable: results[TABLES.indexOf('luggage')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
     // Calendriers partagés : un événement déjà présent (le sien renvoyé par un autre, ou importé deux fois) n'apparaît qu'une fois
     const { kept, hidden } = dedupeEvents(patch.events);
@@ -329,6 +331,7 @@ export async function loadAll() {
     patch.dayCategoriesAvailable = patch.dayAvailable && !(await supabase.from('day_presets').select('kind,parent_id').limit(1)).error;
     patch.recurrenceAvailable = !(await supabase.from('events').select('recurrence').limit(1)).error;
     patch.splitShopAvailable = !(await supabase.from('split_expenses').select('shop').limit(1)).error;
+    patch.packVolumeAvailable = !(await supabase.from('packing').select('type_id,qty,volume,luggage_id').limit(1)).error;
     patch.icalHiddenAvailable = !(await supabase.from('events').select('ical_hidden').limit(1)).error;
     patch.listIconsAvailable = !(await supabase.from('lists').select('icon').limit(1)).error;
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;
