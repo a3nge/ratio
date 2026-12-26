@@ -207,7 +207,9 @@ export default function Agenda({ query }) {
                     <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style || undefined}
                       aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d)}>
                       <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
-                      {timed.length > 0 && <span className="pj-dots" aria-hidden="true">{timed.slice(0, 3).map((e) => <i key={e.id} style={{ '--c': lookup.color(e) }} />)}{timed.length > 3 && <b>+</b>}</span>}
+                      {labels.length > 0 && startsHere && (() => { const end = spanOf(labels[0])[1]; let n = 1; const t = new Date(d); while (t.getDay() !== 0 && n < 7) { t.setDate(t.getDate() + 1); if (ymd(t) > end || t.getMonth() !== d.getMonth()) break; n++; } return <span className="pj-long-t" lang="fr" style={{ '--span': n }}>{labels[0].title}</span>; })()}
+                      {timed.slice(0, 2).map((e) => { const c = lookup.color(e); return <span key={e.id} className="pj-lab" lang="fr" style={{ '--c': c, '--on-c': inkFor(c) }}>{e.title}</span>; })}
+                      {timed.length > 2 && <span className="pj-more">+{timed.length - 2}</span>}
                     </button>
                   );
                 }

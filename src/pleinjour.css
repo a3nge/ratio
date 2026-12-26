@@ -24,7 +24,7 @@ html[data-design="pj"] .app::after {
 }
 
 /* ---------- Liquid Glass ---------- */
-html[data-design="pj"] :where(.card, .card-rows, .segmented, .now-card, .mm-pair > .melimelo, .melimelo, .backlog, .event-row, .hero-glass, .banner, .mn-swap, .week-row, .item-row.card, .list-card:not([style*="--tile"])) {
+html[data-design="pj"] :where(.card, .card-rows, .segmented, .now-card, .mm-pair > .melimelo, .melimelo, .backlog, .event-row, .hero-glass, .banner, .mn-swap, .item-row.card, .list-card:not([style*="--tile"])) {
   background: linear-gradient(155deg, var(--pj-shine) -45%, var(--pj-glass) 32%, var(--pj-glass) 75%, var(--pj-glass2) 135%);
   -webkit-backdrop-filter: blur(var(--pj-blur)) saturate(1.7); backdrop-filter: blur(var(--pj-blur)) saturate(1.7);
   border: 1px solid var(--pj-stroke);
@@ -243,7 +243,7 @@ html[data-design="pj"] .month {
 html[data-design="pj"] .month .weekdays { margin-bottom: 6px; }
 html[data-design="pj"] .month-grid { gap: 4px; background: transparent; border: none; box-shadow: none; border-radius: 0; overflow: visible; padding: 0; }
 html[data-design="pj"] .month-grid .cell {
-  height: auto !important; aspect-ratio: 1; min-width: 0; padding: 5px 2px 4px; border-radius: 12px;
+  aspect-ratio: auto; min-width: 0; padding: 5px 2px 4px; border-radius: 12px;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   background: color-mix(in oklab, var(--text) 8%, transparent); border: none; box-shadow: none;
 }
@@ -258,7 +258,6 @@ html[data-design="pj"] .pj-dots b { font-size: 9px; line-height: 1; font-weight:
 html[data-design="pj"] .month-grid .cell.long { position: relative; z-index: 1; border-radius: 0; }
 html[data-design="pj"] .month-grid .cell.long.span-start { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
 html[data-design="pj"] .month-grid .cell.long.span-end { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
-html[data-design="pj"] .month-grid .cell.long:not(.span-end) { margin-right: -4px; }
 html[data-design="pj"] .month-grid .cell.long::after { border-radius: inherit; background-image: var(--grain), linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .1)); }
 html[data-design="pj"] .month-grid .cell.long .pj-dots i { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .6); }
 
@@ -317,3 +316,67 @@ html[data-design="pj"] .group-card {
 }
 html[data-design="pj"] .screen > .home-head > h1.home-greet { font-size: 58px !important; line-height: .95 !important; }
 html[data-design="pj"] .hc-head h2 { font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--muted); }
+
+
+/* ================= Retouches agenda, accueil, listes ================= */
+/* En-tête de l'agenda : titre qui se réduit, flèches à leur place, barre d'outils qui tient sur l'écran */
+html[data-design="pj"] .screen > header > .between > h1 { font-size: clamp(24px, 7.6vw, 38px) !important; white-space: normal !important; min-width: 0; flex: 1; line-height: 1.02 !important; }
+html[data-design="pj"] .screen > header > .row .icon-btn { width: 40px; height: 40px; }
+html[data-design="pj"] .screen > header > .row .segmented button { padding: 0 10px !important; }
+html[data-design="pj"] .screen > header > .row { gap: 5px !important; }
+/* Semaine : un seul bloc de verre, des jours séparés par un fin trait */
+html[data-design="pj"] .week-stack {
+  border-radius: 24px; overflow: hidden; border: 1px solid var(--pj-stroke); gap: 0 !important; background: none;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--text) 7%, transparent), color-mix(in oklab, var(--text) 3.5%, transparent));
+  -webkit-backdrop-filter: blur(var(--pj-blur)); backdrop-filter: blur(var(--pj-blur));
+}
+html[data-design="pj"] .week-stack .week-row { background: transparent !important; border: none; box-shadow: none; border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-design="pj"] .week-stack .week-row + .week-row { border-top: 1px solid color-mix(in oklab, var(--text) 9%, transparent); }
+/* Mois : bande continue sans décalage (le trait entre deux cases est comblé, pas élargi) */
+html[data-design="pj"] .month-grid { container-type: inline-size; }
+/* Hauteur tirée de la largeur de la grille, pas de la case : une case de bande élargie de 4px garde la même hauteur (plus de décalage) */
+html[data-design="pj"] .month-grid .cell { aspect-ratio: auto; height: calc((100cqw - 24px) / 7 * 1.1) !important; min-height: 0; overflow: visible; gap: 2px; padding: 4px 3px; }
+html[data-design="pj"] .month-grid .cell.long:not(.span-end) { margin-right: -4px; }
+html[data-design="pj"] .month-grid .cell.out { overflow: hidden; }
+html[data-design="pj"] .month-grid .cell .num { height: 20px; line-height: 20px; min-width: 20px; font-size: 12px; flex: none; }
+html[data-design="pj"] .pj-lab {
+  display: block; width: 100%; box-sizing: border-box; flex: none; padding: 0 3px; border-radius: 4px;
+  font-size: 9px; line-height: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
+  color: var(--on-c); background-color: var(--c); background-image: var(--grain), linear-gradient(160deg, rgba(255, 255, 255, .25), rgba(0, 0, 0, .08)); background-blend-mode: overlay, normal;
+}
+html[data-design="pj"] .pj-more { font-size: 9px; font-weight: 800; line-height: 11px; color: var(--muted); }
+html[data-design="pj"] .cell.long .pj-more { color: inherit; opacity: .8; }
+html[data-design="pj"] .pj-long-t { position: relative; z-index: 2; align-self: flex-start; max-width: calc(var(--span, 1) * (100cqw - 24px) / 7 + (var(--span, 1) - 1) * 4px - 8px); overflow: hidden; text-overflow: ellipsis; font-size: 9px; line-height: 12px; font-weight: 800; white-space: nowrap; padding-left: 2px; }
+html[data-design="pj"] .pj-dots { display: none; }
+
+/* Accueil : tuiles des modules dans le même verre que les autres blocs, icône à la couleur du module */
+html[data-design="pj"] .tool-wide[style*="--tile"] {
+  background: linear-gradient(160deg, color-mix(in oklab, var(--text) 8%, transparent), color-mix(in oklab, var(--text) 4%, transparent)) !important;
+  color: var(--text) !important; border: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 10%, transparent);
+  -webkit-backdrop-filter: blur(var(--pj-blur)); backdrop-filter: blur(var(--pj-blur));
+}
+html[data-design="pj"] .tool-wide[style*="--tile"]::after { display: none; }
+html[data-design="pj"] .tool-wide[style*="--tile"] .grain { display: none; }
+html[data-design="pj"] .tool-wide[style*="--tile"] .tool-wide-ico { color: var(--tile); }
+html[data-design="pj"] .tool .tile[style*="--tile"] {
+  background: linear-gradient(160deg, color-mix(in oklab, var(--text) 10%, transparent), color-mix(in oklab, var(--text) 4%, transparent)) !important;
+  color: var(--tile) !important; border: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 12%, transparent);
+}
+html[data-design="pj"] .tool .tile[style*="--tile"]::after, html[data-design="pj"] .tool .tile[style*="--tile"] .grain { display: none; }
+
+/* Listes : icône du titre à la couleur du texte, alignée sur la première ligne ; cases alignées en haut ; anneau lisible */
+html[data-design="pj"] .list-hero .list-title { align-items: flex-start; }
+html[data-design="pj"] .list-hero .list-title-icon { margin-top: .16em; }
+html[data-design="pj"] .check-row { align-items: flex-start; }
+html[data-design="pj"] .check-row > input[type="checkbox"], html[data-design="pj"] .check-row > label > input[type="checkbox"] { margin-top: 1px; }
+html[data-design="pj"] .list-hero .list-ring { background: conic-gradient(var(--text) calc(var(--p) * 1%), color-mix(in oklab, var(--text) 16%, transparent) 0) !important; }
+html[data-design="pj"] .list-hero .list-ring b { background: var(--bg) !important; color: var(--text) !important; text-shadow: none; }
+html[data-design="pj"] .bh-big.bh-cta { font-size: 19px; letter-spacing: -0.01em; line-height: 1.15; }
+/* Dans une bande, le titre de la bande garde sa ligne ; les événements du jour passent en pastilles dessous */
+html[data-design="pj"] .month-grid .cell.long { align-items: flex-start; }
+html[data-design="pj"] .month-grid .cell.long .num { align-self: center; }
+html[data-design="pj"] .month-grid .cell.long .pj-lab { width: 7px; height: 7px; padding: 0; font-size: 0; border-radius: 50%; align-self: center; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7); }
+html[data-design="pj"] .month-grid .cell.long:not(.span-start) .pj-lab:first-of-type,
+html[data-design="pj"] .month-grid .cell.long.span-start:not(:has(.pj-long-t)) .pj-lab:first-of-type { margin-top: 14px; }
+html[data-design="pj"] .month-grid .cell.long .pj-lab + .pj-lab { display: none; }
+html[data-design="pj"] .month-grid .cell.long.span-start { z-index: 2; }
