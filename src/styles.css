@@ -1912,3 +1912,46 @@ input[type="checkbox"]:not([role="switch"]):focus-visible { outline: 2px solid v
 .notif-example b { color: var(--text); }
 .time-input { width: 124px; height: 38px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 600 15px/1 inherit; text-align: center; padding: 0 8px; }
 @media (max-width: 560px) { .notif-body { padding-left: 14px; } }
+
+/* ---------- Agenda · vue Jour ---------- */
+.week-row button.day { border: none; background: none; color: inherit; font: inherit; padding: 0; text-align: inherit; cursor: pointer; }
+.aday { display: grid; gap: 10px; }
+.aday-opts { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.aday-opts .chips button { display: inline-flex; align-items: center; gap: 6px; }
+.aday-longs { display: grid; gap: 6px; }
+.aday-body { display: grid; gap: 14px; }
+@media (min-width: 900px) { .aday-body.with-todo { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } }
+.aday-scroll { max-height: calc(100dvh - 300px); min-height: 360px; overflow-y: auto; border-radius: 20px; background: var(--surface); padding: 10px 8px 10px 0; overscroll-behavior: contain; }
+.aday-grid { position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr); }
+.aday-grid.two { grid-template-columns: 50px minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 6px; }
+.aday-hours { position: relative; }
+.aday-hours span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.aday-col { position: relative; }
+.aday-col.tasks { border-left: 1px dashed var(--line); }
+.aday-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); opacity: .6; }
+.aday-empty { position: absolute; top: 12px; left: 8px; right: 8px; font-size: 12px; color: var(--faint); text-align: center; }
+.aday-ev, .aday-leg, .aday-task { position: absolute; display: flex; overflow: hidden; border-radius: 10px; text-decoration: none; color: var(--text); min-width: 0; }
+.aday-ev { flex-direction: column; gap: 1px; padding: 5px 8px; background: var(--grain-event), color-mix(in srgb, var(--c) 24%, var(--surface-2)); box-shadow: inset 3px 0 0 var(--c); }
+.aday-ev b { font-size: 13.5px; }
+.aday-ev .small { color: var(--muted); }
+.aday-leg { align-items: center; gap: 6px; padding: 0 8px; font-size: 11.5px; color: var(--muted); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 10%, transparent) 0 6px, transparent 6px 12px); border: 1.5px dashed color-mix(in srgb, var(--c) 70%, var(--line)); }
+.aday-leg svg { color: var(--c); flex: none; }
+.aday-leg b { color: var(--text); font-weight: 600; }
+.aday-task { align-items: center; gap: 6px; padding: 0 8px; font-size: 12.5px; background: var(--surface-2); }
+.aday-task.done { font-weight: 600; }
+.aday-now { position: absolute; left: -4px; right: 0; height: 2px; background: #E06C7F; border-radius: 1px; z-index: 3; }
+.aday-now::before { content: ''; position: absolute; left: -3px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #E06C7F; }
+.aday-todo { display: grid; gap: 8px; }
+.aday-todo .card-rows .form-row { gap: 10px; }
+.af-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.af-option { display: grid; gap: 4px; padding: 12px; border-radius: 14px; background: var(--surface); }
+.af-option.off { opacity: .6; }
+.af-option .caps { font-size: 11px; }
+.af-big { font-size: 26px; font-weight: 800; line-height: 1.1; }
+.af-big small { font-size: 14px; font-weight: 600; color: var(--muted); }
+.af-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.af-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.af-list { height: 36px; width: auto; max-width: 190px; padding: 0 10px; font-size: 14px; }
+.aday, .aday-body, .aday-body > *, .aday-scroll, .aday-opts { min-width: 0; max-width: 100%; }
+.aday-scroll { width: 100%; box-sizing: border-box; }
+.aday-todo .form-row > span { min-width: 0; }

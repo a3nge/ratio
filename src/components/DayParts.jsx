@@ -49,6 +49,7 @@ export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = ''
   useEffect(() => setFailed(false), [icon]);
   const local = !!icon && !BUNDLED[icon] && /^(ph|mdi):/.test(icon);
   useIconLib(local);
+  const remote = useRemoteSvg(icon);
   const svg = iconSvg(icon);
   if (svg) {
     return (
@@ -57,6 +58,11 @@ export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = ''
     );
   }
   if (local && !LIB && !failed) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
+  // Icône Iconify d'une seule couleur attendue : sa forme, remplie de la couleur demandée (même si le fichier a ses propres couleurs)
+  if (icon && !failed && !isEmojiIcon(icon) && remote !== 'failed') {
+    if (!remote || remote === 'loading') return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
+    return <span aria-hidden="true" className="painted-icon" style={{ width: size, height: size, background: color, WebkitMaskImage: remote, maskImage: remote }} />;
+  }
   if (icon && !failed) {
     const [set, name] = icon.split(':');
     const tint = color.startsWith('#') ? `?color=${encodeURIComponent(color)}` : '';
@@ -65,13 +71,16 @@ export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = ''
   return <span aria-hidden="true" style={{ width: size, height: size, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: size * 0.6, color, flexShrink: 0 }}>{(fallback || '•').slice(0, 1).toUpperCase()}</span>;
 }
 
+/** Émojis et icônes en plusieurs couleurs : montrés tels quels, jamais recolorés */
+export const isEmojiIcon = (icon) => /^(fluent-emoji|noto|twemoji|openmoji|emojione|fxemoji)/.test(icon || '') && !String(icon).endsWith('-high-contrast');
+
 /* Icônes Iconify (hors bibliothèque) : le SVG est récupéré une fois, pour servir de masque (une image d'un autre site
    ne sert pas toujours de masque, Safari la remplace alors par un carré plein) */
 const REMOTE = new Map();          // nom → data URI | 'loading' | 'failed'
 const remoteWaiters = new Map();
 function useRemoteSvg(icon) {
   const [, force] = useState(0);
-  const need = !!icon && !iconSvg(icon) && !(/^(ph|mdi):/.test(icon) && !LIB && !failed);
+  const need = !!icon && !iconSvg(icon) && !(/^(ph|mdi):/.test(icon) && !LIB);
   useEffect(() => {
     if (!need) return undefined;
     const st = REMOTE.get(icon);
@@ -106,7 +115,7 @@ export function PaintedIcon({ icon, color, texture, size = 24, fallback = '' }) 
   else if (remote && remote !== 'loading' && remote !== 'failed') mask = remote;
   if (!mask && (remote === 'loading' || (local && !LIB))) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
   // Émojis et icônes en plusieurs couleurs : montrées telles quelles, un peu éteintes tant que l'activité n'est pas faite
-  if (mask && icon && /^(fluent-emoji|noto|twemoji|openmoji|emojione|fxemoji)/.test(icon) && !icon.endsWith('-high-contrast')) {
+  if (mask && isEmojiIcon(icon)) {
     return <span aria-hidden="true" style={{ width: size, height: size, flexShrink: 0, filter: 'grayscale(.75)', opacity: 0.75, display: 'grid' }}><DayIcon icon={icon} size={size} /></span>;
   }
   if (mask) {
@@ -163,6 +172,9 @@ function variants(w) {
   for (const k of [w, base]) if (FR_EN[k]) FR_EN[k].split(' ').forEach((x) => out.add(x));
   return [...out];
 }
+// Collections d'icônes d'une seule couleur (recolorables) et d'émojis, pour la recherche élargie
+const MONO_SETS = ['material-symbols', 'mdi', 'tabler', 'lucide', 'solar', 'mingcute', 'ri', 'iconoir', 'carbon', 'fa6-solid', 'healthicons', 'game-icons', 'icon-park-solid', 'streamline', 'fluent', 'akar-icons', 'uil', 'bx', 'ic'];
+const EMOJI_SETS = ['fluent-emoji-flat', 'noto', 'twemoji', 'openmoji'];
 const SETS = [
   { id: 'ph', label: 'Pleines', suffix: '-fill' },
   { id: 'ph-line', label: 'Traits', prefix: 'ph', suffix: '-bold' },
@@ -200,12 +212,21 @@ export function IconPicker({ value, color, onPick, onClose }) {
       try {
         const prefix = set.prefix || set.id;
         const data = await (await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=160&prefixes=${prefix}`)).json();
-        let icons = data.icons || [];
+        const pal0 = data.collections || {};
+        let icons = (data.icons || []).filter((n) => set.id.includes('emoji') || !pal0[n.split(':')[0]]?.palette);
         if (set.suffix) { const keep = icons.filter((n) => n.endsWith(set.suffix)); icons = keep.length ? keep : icons; }
         let wider = false;
         if (!icons.length) {
-          const all = await (await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=60`)).json();
-          icons = all.icons || [];
+          // Autres collections : seulement des icônes d'une seule couleur (recolorables), sauf pour les émojis.
+          // Les icônes en plusieurs couleurs s'affichaient noires, bleues ou en carré une fois recolorées.
+          const emoji = set.id.includes('emoji');
+          const pool = emoji ? EMOJI_SETS : MONO_SETS;
+          const all = await (await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=120&prefixes=${pool.join(',')}`)).json();
+          const palette = all.collections || {};
+          icons = (all.icons || []).filter((n) => { const c = palette[n.split(':')[0]]; return emoji ? true : !(c && c.palette); });
+          // Une variante par icône (pas « -outline », « -duotone », « -twotone »… à côté de la pleine)
+          const seen = new Set();
+          icons = icons.filter((n) => { const k = n.replace(/-(outline|outlined|rounded|sharp|duotone|twotone|light|thin|bold|fill|filled|solid|line|regular|broken|linear)\b/g, ''); if (seen.has(k)) return false; seen.add(k); return true; });
           wider = icons.length > 0;
         }
         setRemote({ q: f, icons: icons.filter((n) => !iconSvg(n)).slice(0, 60), loading: false, error: '', wider });

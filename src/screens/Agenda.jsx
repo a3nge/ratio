@@ -7,6 +7,7 @@ import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, s
 import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf, getTripAgendaColor, isLong } from '../lib/events.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
+import AgendaDay from '../components/AgendaDay.jsx';
 
 const FILTER_KEY = 'ratio-filtre-agenda';
 
@@ -103,7 +104,7 @@ export default function Agenda({ query }) {
   const lookup = useMemo(() => makeLookup(categories, calendars, trips, filter), [categories, calendars, trips, filter]);
 
   const initial = query.jour ? parseYmd(query.jour) : new Date();
-  const [view, setView] = useState(query.vue === 'semaine' ? 'semaine' : 'mois');
+  const [view, setView] = useState(['semaine', 'jour'].includes(query.vue) ? query.vue : 'mois');
   const [sel, setSel] = useState(initial);
   const [cursor, setCursor] = useState({ y: initial.getFullYear(), m: initial.getMonth() });
   const [week, setWeek] = useState(mondayOf(initial));
@@ -115,6 +116,7 @@ export default function Agenda({ query }) {
     if (v === 'semaine') setWeek(mondayOf(sel));
     else setCursor({ y: sel.getFullYear(), m: sel.getMonth() });
   };
+  const shiftDay = (k) => { setDir(k > 0 ? 'slide-next' : 'slide-prev'); setSel((d) => addDays(d, k)); };
   const shiftWeek = (k) => { setDir(k > 0 ? 'slide-next' : 'slide-prev'); setWeek(addDays(week, 7 * k)); };
   const shiftMonth = (k) => setDir(k > 0 ? 'slide-next' : 'slide-prev') || setCursor(({ y, m }) => {
     const d = new Date(y, m + k, 1);
@@ -123,12 +125,13 @@ export default function Agenda({ query }) {
 
   const cells = useMemo(() => monthCells(cursor.y, cursor.m), [cursor]);
   const selInfo = eventsOnDay(events, sel, lookup);
-  const [dayPick, setDayPick] = useState(null);   // { d, list } : plusieurs événements ce jour-là
-  // Toucher une case : l'événement du jour s'ouvre ; s'il y en a plusieurs, on choisit ; sinon le jour est sélectionné
-  function openDay(d, list) {
+  const [dayPick, setDayPick] = useState(null);
+  // Toucher une case : la journée s'ouvre, heure par heure
+  function openDay(d) {
+    haptic();
     setSel(d);
-    if (list.length === 1) go('/evenement/' + list[0].id + (list[0].occurrence ? '?date=' + list[0].occurrence : ''));
-    else if (list.length > 1) setDayPick({ d, list });
+    setDir('');
+    setView('jour');
   }
   const selList = [...selInfo.longs, ...selInfo.timed];
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i));
@@ -136,6 +139,7 @@ export default function Agenda({ query }) {
 
   const heading = view === 'mois'
     ? `${cap(MOIS[cursor.m])} ${cursor.y}`
+    : view === 'jour' ? cap(longDay(sel))
     : `${week.getDate()}${week.getMonth() !== w6.getMonth() ? ' ' + MOIS_COURT[week.getMonth()] : ''} – ${w6.getDate()} ${MOIS_COURT[w6.getMonth()]}`;
 
   return (
@@ -144,7 +148,7 @@ export default function Agenda({ query }) {
       <header className="stack" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 6 }}>
           <div className="segmented light" role="tablist" aria-label="Vue" style={{ borderRadius: 22, padding: 3, marginRight: 'auto' }}>
-            {['mois', 'semaine'].map((v) => (
+            {['mois', 'semaine', 'jour'].map((v) => (
               <button key={v} role="tab" aria-selected={view === v} onClick={() => switchView(v)} style={{ borderRadius: 19, padding: '0 11px' }}>{cap(v)}</button>
             ))}
           </div>
@@ -160,18 +164,20 @@ export default function Agenda({ query }) {
           <a className="icon-btn primary" href={href('/evenement/nouveau?jour=' + ymd(sel))} aria-label="Nouvel événement"><Icon name="plus" size={20} stroke={2} /></a>
         </div>
         <div className="between">
-          <h1 style={{ fontSize: 28, whiteSpace: 'nowrap' }}>{heading}</h1>
+          <h1 style={{ fontSize: view === 'jour' ? 24 : 28, whiteSpace: 'nowrap' }}>{view === 'jour' && sameDay(sel, today) ? 'Aujourd’hui' : heading}</h1>
           <div className="row" style={{ gap: 4 }}>
-            <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois précédent' : 'Semaine précédente'}
-              onClick={() => (view === 'mois' ? shiftMonth(-1) : shiftWeek(-1))}><Icon name="left" /></button>
-            <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois suivant' : 'Semaine suivante'}
-              onClick={() => (view === 'mois' ? shiftMonth(1) : shiftWeek(1))}><Icon name="right" /></button>
+            <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois précédent' : view === 'jour' ? 'Jour précédent' : 'Semaine précédente'}
+              onClick={() => (view === 'mois' ? shiftMonth(-1) : view === 'jour' ? shiftDay(-1) : shiftWeek(-1))}><Icon name="left" /></button>
+            <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois suivant' : view === 'jour' ? 'Jour suivant' : 'Semaine suivante'}
+              onClick={() => (view === 'mois' ? shiftMonth(1) : view === 'jour' ? shiftDay(1) : shiftWeek(1))}><Icon name="right" /></button>
           </div>
         </div>
       </header>
       <CalendarToggles calendars={calendars} />
 
-      {view === 'mois' ? (
+      {view === 'jour' ? (
+        <div className={dir} key={ymd(sel)}><AgendaDay day={sel} lookup={lookup} /></div>
+      ) : view === 'mois' ? (
         <div className="agenda-layout">
           <section className="month" aria-label={heading}>
             <div className="weekdays" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span className="we">Sam</span><span className="we">Dim</span></div>
@@ -191,7 +197,7 @@ export default function Agenda({ query }) {
                 const desc = [...longs.map((e) => e.title), ...timed.map((e) => `${hhmm(new Date(e.starts_at))} ${e.title}`)].join(', ');
                 return (
                   <button key={i} className={'cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (i % 7 >= 5 ? ' we' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style || undefined}
-                    aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d, [...longs, ...timed])}>
+                    aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d)}>
                     {style && <Grain />}
                     <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
                     {labels.slice(0, 2).map((e) => (
@@ -249,7 +255,7 @@ export default function Agenda({ query }) {
             return (
               <div key={ymd(d)} className="week-row" style={style || undefined}>
                 {style && <Grain />}
-                <span className={'day' + (isToday ? ' today' : '')}><span>{JOURS_COURT[d.getDay()]}</span><b>{d.getDate()}</b></span>
+                <button type="button" className={'day' + (isToday ? ' today' : '')} onClick={() => openDay(d)} aria-label={`Voir la journée du ${longDay(d)}`}><span>{JOURS_COURT[d.getDay()]}</span><b>{d.getDate()}</b></button>
                 <span className="items">
                   {longs.map((e) => {
                     const [a, b] = spanOf(e);

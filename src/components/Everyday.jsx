@@ -48,42 +48,35 @@ export default function Everyday({ cur, ltl, accounts, items, plans, usual, savi
 
 /* ---------- Puis-je me le permettre ? ---------- */
 const PARTS = [1, 2, 3, 4, 10];
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
   const today = ymdOf(new Date());
+  const lists = useStore((s) => s.lists);
+  const listItems = useStore((s) => s.list_items);
   const [label, setLabel] = useState('');
   const [amount, setAmount] = useState('');
   const [when, setWhen] = useState(today);
   const [parts, setParts] = useState(1);
+  const buyLists = lists.filter((l) => l.kind === 'achats');
+  const [listId, setListId] = useState('');
   const X = num(amount);
   const part = Math.round((X / parts) * 100) / 100;
-  const horizon = addMonths(today, Math.max(1, parts));   // pour voir le solde le plus bas
+  const horizon = addMonths(today, Math.max(1, parts));
   const fc = useMemo(() => forecast({ accounts, items, plans, perDay: usual, until: horizon }), [accounts, items, plans, usual, horizon]);
 
   const r = useMemo(() => {
     if (!(X > 0)) return null;
-    // Ce qui pèse sur la période en cours : le premier versement s'il tombe avant la fin
     const end = cur ? cur.period.end : ltl.until;
-    const now = part * (when <= end ? 1 : 0);
-    let before, after, base, avail, days, what;
-    if (cur) {
-      const D = budget.D;
-      days = Math.max(1, D - (when === today ? 1 : 0));
-      // Sans cet achat, ce que tu n'as pas dépensé aujourd'hui se reporte sur les jours suivants
-      before = D > 1 ? Math.max(0, budget.available) / (D - 1) : budget.todayLeft;
-      avail = budget.available - now;
-      after = D > 1 ? Math.max(0, avail) / (D - 1) : budget.todayLeft - now;
-      base = budget.base;
-      what = 'plan';
-    } else {
-      days = ltl.days;
-      before = ltl.left / days;
-      avail = ltl.left - now;
-      after = avail / days;
-      base = usual;
-      what = 'habitude';
-    }
+    const now = when <= end ? part : 0;                       // ce qui pèse sur la période en cours
+    // Budget de départ : ce qui reste pour la vie courante et les jours restants (aujourd'hui compris)
+    const avail = cur ? budget.available + budget.spentToday : ltl.left;
+    const days = cur ? budget.D : Math.max(1, ltl.days);
+    const perDay = Math.max(0, avail) / days;                 // budget par jour sans l'achat
+    const base = cur ? budget.base : usual;                   // repère : le plan, ou les habitudes
+    const left = avail - now;                                 // ce qui reste après l'achat
+    const perDayAfter = Math.max(0, left) / days;             // option « dépenser moins chaque jour »
+    const zeroDays = perDay > 0 ? Math.ceil(now / perDay) : Infinity;   // option « ne rien dépenser pendant… »
     const inToday = cur && when === today && now <= Math.max(0, budget.todayLeft) + 0.005;
-    // Solde des comptes courants : le point le plus bas après l'achat (tous les versements comptés)
     let low = null;
     for (const p of fc.series) {
       let paid = 0;
@@ -92,9 +85,10 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
       if (low == null || v < low.value) low = { value: v, date: p.date };
     }
     const overdraft = low && low.value < 0;
-    const level = avail < 0 ? 'non' : (after < base * 0.75 || overdraft) ? 'serre' : 'ok';
+    const level = now === 0 ? 'ok' : left < 0 ? 'non' : inToday ? 'ok' : (perDayAfter < base * 0.75 || overdraft) ? 'serre' : 'ok';
     const margins = cur ? cur.alerts.rows.reduce((s, x) => s + x.margin, 0) : 0;
-    return { now, before, after, base, avail, level, inToday, low, overdraft, margins, what, end };
+    const zeroEnd = Number.isFinite(zeroDays) ? addDays(today, zeroDays - 1) : null;
+    return { end, now, avail, days, perDay, base, left, perDayAfter, zeroDays, zeroEnd, inToday, low, overdraft, level, margins };
   }, [X, part, parts, when, cur, budget, ltl, usual, fc, today]);
 
   async function plan() {
@@ -106,12 +100,26 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
     toast(parts > 1 ? `${parts} versements ajoutés aux dépenses prévues.` : 'Ajouté aux dépenses prévues : ta prévision en tient compte.');
     setAmount(''); setLabel('');
   }
+  async function toList() {
+    if (!(X > 0)) return;
+    haptic('success');
+    let id = listId || buyLists[0]?.id;
+    if (id === 'new' || !id) {
+      const l = await insert('lists', { name: 'Achats prévus', kind: 'achats', color: '#F5CF8B', position: lists.length });
+      id = l.id;
+    }
+    const pos = Math.max(0, ...listItems.filter((i) => i.list_id === id).map((i) => i.position)) + 1;
+    await insert('list_items', { list_id: id, text: label.trim() || 'Achat', price_min: X, price_max: X, price_approx: false, due_date: when !== today ? when : null, position: pos });
+    toast(`Ajouté à « ${lists.find((l) => l.id === id)?.name || 'Achats prévus'} ».`);
+    setAmount(''); setLabel('');
+  }
 
   const V = r && {
-    ok: { tone: 'ok', icon: 'M5 12l5 5L20 7', title: r.inToday ? 'Oui : c’est dans ton budget du jour' : 'Oui, tu peux te le permettre' },
-    serre: { tone: 'careful', icon: 'M12 8v5M12 16h.01', title: 'Oui, mais ce sera serré' },
+    ok: { tone: 'ok', icon: 'M5 12l5 5L20 7', title: r.now === 0 ? 'Oui : rien n’est pris sur cette période' : r.inToday ? 'Oui : c’est dans ton budget du jour' : 'Oui, tu peux te le permettre' },
+    serre: { tone: 'careful', icon: 'M12 8v5M12 16h.01', title: 'Oui, en faisant attention' },
     non: { tone: 'stop', icon: 'M6 6l12 12M18 6L6 18', title: when > r.end ? 'Pas sur la période qui vient' : 'Pas ce mois-ci' },
   }[r.level];
+  const canAbsorb = r && Number.isFinite(r.zeroDays) && r.zeroDays <= r.days;
 
   return (
     <section className="stack" style={{ gap: 10 }} aria-labelledby="afford-h">
@@ -123,11 +131,9 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
           <label className="field grow"><span className="field-label">Prix</span>
             <input className="input af-amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,\s]/g, ''))} placeholder="0 €" inputMode="decimal" aria-label="Prix" /></label>
         </div>
-        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <div className="chips" role="group" aria-label="Quand" style={{ marginRight: 0, flexWrap: 'wrap' }}>
-            {[[today, 'Aujourd’hui'], [addDays(today, 7), 'Dans 1 semaine']].map(([v, l]) => <button key={l} type="button" aria-pressed={when === v} onClick={() => setWhen(v)}>{l}</button>)}
-            <label className="af-date"><input type="date" value={when} min={today} onChange={(e) => setWhen(e.target.value || today)} aria-label="Date de l’achat" /></label>
-          </div>
+        <div className="chips" role="group" aria-label="Quand" style={{ marginRight: 0, flexWrap: 'wrap' }}>
+          {[[today, 'Aujourd’hui'], [addDays(today, 7), 'Dans 1 semaine']].map(([v, l]) => <button key={l} type="button" aria-pressed={when === v} onClick={() => setWhen(v)}>{l}</button>)}
+          <label className="af-date"><input type="date" value={when} min={today} onChange={(e) => setWhen(e.target.value || today)} aria-label="Date de l’achat" /></label>
         </div>
         <div className="chips" role="group" aria-label="Paiement" style={{ marginRight: 0, flexWrap: 'wrap' }}>
           {PARTS.map((n) => <button key={n} type="button" aria-pressed={parts === n} onClick={() => setParts(n)}>{n === 1 ? 'Comptant' : `En ${n} fois`}</button>)}
@@ -139,25 +145,54 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
               <span className="today-ico" aria-hidden="true"><Icon name={V.icon} size={18} stroke={2.6} /></span>
               <p className="today-title">{V.title}</p>
             </div>
-            <div className="today-facts">
-              <div><span className="muted small">{parts > 1 ? 'Par mois' : 'Prix'}</span><b>{eur(part)}</b></div>
-              <div><span className="muted small">Par jour ensuite</span><b>{eur(Math.max(0, r.before))} → {eur(Math.max(0, r.after))}</b></div>
-              <div><span className="muted small">{r.what === 'plan' ? 'Plan de base' : 'D’habitude'}</span><b>{eur(r.base)} / jour</b></div>
-            </div>
+
+            {r.now > 0 && r.level !== 'non' && !r.inToday && (
+              <div className="af-options">
+                <div className={'af-option' + (canAbsorb ? '' : ' off')}>
+                  <span className="caps">Option 1 · ne rien dépenser</span>
+                  {canAbsorb ? <>
+                    <b className="af-big">{plural(r.zeroDays, 'jour')}</b>
+                    <span className="small">sans aucune dépense courante{r.zeroDays > 1 ? `, jusqu’au ${short(r.zeroEnd)} inclus` : ' (aujourd’hui)'}, puis {eur(r.perDay)} par jour comme prévu.</span>
+                  </> : <>
+                    <b className="af-big">Impossible</b>
+                    <span className="small">il faudrait {Number.isFinite(r.zeroDays) ? plural(r.zeroDays, 'jour') : 'plus de jours'} sans dépense, il n’en reste que {r.days}.</span>
+                  </>}
+                </div>
+                <div className="af-option">
+                  <span className="caps">Option 2 · dépenser moins chaque jour</span>
+                  <b className="af-big">{eur(r.perDayAfter)} <small>par jour</small></b>
+                  <span className="small">au lieu de {eur(r.perDay)}, pendant {plural(r.days, 'jour')} (jusqu’au {short(r.end)}) : {eur(r.perDay - r.perDayAfter)} de moins chaque jour.</span>
+                </div>
+              </div>
+            )}
+
             <ul className="af-notes small">
-              {r.now === 0 && <li>Le premier versement tombe après le {short(r.end)} : rien n’est pris sur la période en cours.</li>}
-              {r.level === 'non' && <li>Il manquerait <b>{eur(-r.avail)}</b> sur ton reste à vivre d’ici le {short(r.end)}.</li>}
-              {r.level === 'serre' && !r.overdraft && <li>Ton budget par jour passerait sous {r.what === 'plan' ? 'ce que prévoit ton plan' : 'ce que tu dépenses d’habitude'}.</li>}
+              {parts > 1 && r.now > 0 && <li>Calcul fait sur le premier versement ({eur(part)}). Les suivants pèseront sur les mois d’après.</li>}
+              {r.now === 0 && <li>Le premier versement tombe après le {short(r.end)} : ton budget actuel ne change pas.</li>}
+              {r.inToday && <li>Il te restera {eur(Math.max(0, budget.todayLeft - r.now))} pour aujourd’hui.</li>}
+              {r.level === 'non' && <li>Il manque <b>{eur(-r.left)}</b> sur ton reste à vivre d’ici le {short(r.end)}.</li>}
+              {r.level === 'serre' && !r.overdraft && <li>{eur(r.perDayAfter)} par jour, c’est moins que {cur ? 'ce que prévoit ton plan' : 'ce que tu dépenses d’habitude'} ({eur(r.base)}).</li>}
               {r.overdraft && <li className="bad">Ton compte courant passerait à découvert vers le <b>{short(r.low.date)}</b> ({eur(r.low.value)}).</li>}
-              {r.level !== 'ok' && r.margins > 1 && <li>Les marges de tes blocs (<b>{eur(r.margins)}</b>) pourraient couvrir {r.margins >= -r.avail || r.level === 'serre' ? 'la différence' : 'une partie'}.</li>}
-              {r.level !== 'ok' && savings >= X && <li>Ton épargne ({eur(savings)}) le couvrirait sans toucher à ton budget.</li>}
+              {r.level === 'non' && r.margins > 1 && <li>Les marges de tes blocs ({eur(r.margins)}) pourraient couvrir {r.margins >= -r.left ? 'la différence' : 'une partie'}.</li>}
+              {r.level === 'non' && savings >= X && <li>Ton épargne ({eur(savings)}) le couvrirait sans toucher à ton budget.</li>}
               {r.level === 'non' && parts === 1 && X > 50 && <li>En 3 fois, ce serait {eur(X / 3)} par mois.</li>}
-              {r.level !== 'ok' && ltl.nextIncome && <li>Ou après ta prochaine paie, le {short(ltl.nextIncome.next)}.</li>}
+              {r.level === 'non' && ltl.nextIncome && <li>Ou après ta prochaine paie, le {short(ltl.nextIncome.next)}.</li>}
             </ul>
-            <button className="btn sm" onClick={plan}>Ajouter aux dépenses prévues</button>
           </div>
         )}
-        {!r && <p className="muted small" style={{ margin: 0 }}>Indique un prix : Ratio te dit ce que ça change pour ton budget du jour et ton solde, en tenant compte de tes charges à venir.</p>}
+        {r && (
+          <div className="af-actions">
+            <button className="btn sm" onClick={plan}><Icon name="M3 6h18v13H3zM3 10h18M8 3v4M16 3v4" size={15} />Ajouter aux dépenses prévues</button>
+            <div className="row" style={{ gap: 6 }}>
+              <select className="input af-list" value={listId || buyLists[0]?.id || 'new'} onChange={(e) => setListId(e.target.value)} aria-label="Liste d’achats">
+                {buyLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                <option value="new">Nouvelle liste « Achats prévus »</option>
+              </select>
+              <button className="btn sm" onClick={toList}><Icon name="M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0" size={15} />Ajouter à la liste</button>
+            </div>
+          </div>
+        )}
+        {!r && <p className="muted small" style={{ margin: 0 }}>Indique un prix : Ratio te dit combien de jours ne rien dépenser, ou combien dépenser par jour à la place, en tenant compte de tes charges à venir.</p>}
       </div>
     </section>
   );
