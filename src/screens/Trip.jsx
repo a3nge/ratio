@@ -20,7 +20,7 @@ import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legS
 import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines, syncTripEvent } from '../lib/trips.js';
 import { Icon, Grain, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
-import { LuggagePanel, PackAddSheet, PackEditSheet, itemVolume, litres } from '../components/Luggage.jsx';
+import { LuggagePanel, PackAddSheet, PackEditSheet, BagsBoard, itemVolume, litres } from '../components/Luggage.jsx';
 import { guessType } from '../lib/luggage.js';
 
 const TABS = ['Programme', 'Réservations', 'Menus', 'Budget', 'Valise'];
@@ -538,6 +538,8 @@ function Packing({ trip }) {
   const [sheet, setSheet] = useState(null); // 'new', un id, ou null
   const [templates, setTemplates] = useState(false);
   const [hideDone, setHideDone] = useState(false);
+  const [mode, setModeRaw] = useState(() => { try { return localStorage.getItem('ratio-valise-mode') || 'liste'; } catch { return 'liste'; } });
+  const setMode = (m) => { haptic(); setModeRaw(m); try { localStorage.setItem('ratio-valise-mode', m); } catch { /* */ } };
   const containers = useRef({});
   const items = all.filter((i) => i.trip_id === trip.id).sort((a, b) => a.position - b.position);
   const groups = [];
@@ -579,7 +581,11 @@ function Packing({ trip }) {
         </div>
       )}
       {bags && <p className="muted small" style={{ margin: '-4px 0 0' }}>{bag === null ? 'Ce qu’on emporte pour tout le monde : tente, trousse de secours, chargeurs…' : 'Chacun sa valise : ce qui est ici ne se mélange pas avec celle des autres.'}</p>}
-      <LuggagePanel items={items} label={bags ? (bag === null ? 'commune' : people.find((p) => p.id === bag)?.me ? 'ma valise' : people.find((p) => p.id === bag)?.short) : null} />
+      <div className="segmented pk-modes" role="tablist" aria-label="Affichage de la valise">
+        <button role="tab" aria-selected={mode === 'liste'} onClick={() => setMode('liste')}>Liste</button>
+        <button role="tab" aria-selected={mode === 'bagages'} onClick={() => setMode('bagages')}>Dans les bagages</button>
+      </div>
+      {mode === 'bagages' ? <BagsBoard items={items} onAddItem={() => setSheet('new')} /> : <>
       <div className="row" style={{ gap: 10 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{done} / {items.length} prêts</span>
         <span className="grow" style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
@@ -638,6 +644,7 @@ function Packing({ trip }) {
         </button>
       )}
       {items.length > 1 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un objet pour le modifier ou changer son groupe, fais-le glisser par ≡ pour le déplacer.</p>}
+      </>}
       {sheet === 'new' && <PackAddSheet trip={trip} bag={bags ? bag : null} onClose={() => setSheet(null)} />}
       {editing && <PackEditSheet key={editing.id} item={editing} groups={groups} onClose={() => setSheet(null)} />}
     </section>

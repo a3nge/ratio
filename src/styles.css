@@ -2239,3 +2239,24 @@ body:has(.overlay) .toast { top: calc(env(safe-area-inset-top) + 14px); bottom: 
 .bottom-sheet .q-foot { background: var(--surface); box-shadow: 0 -14px 14px -2px var(--surface); padding-top: 10px; }
 html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, var(--bg) 96%, transparent); box-shadow: 0 -14px 14px -2px color-mix(in oklab, var(--bg) 96%, transparent); }
 .stat-bars i[style*="width: 0%"] { display: none; }
+/* ===== Valise : vue Bagages ===== */
+.bv { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: center; }
+.bv-bag { position: relative; padding: 12px; border-radius: 22px; border: 3px solid var(--c); background: color-mix(in oklab, var(--c) 10%, transparent); margin-top: 14px; }
+.bv-handle { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); width: 42%; height: 18px; border: 3px solid var(--c); border-bottom: none; border-radius: 12px 12px 0 0; }
+.bv-grid { display: grid; gap: 3px; direction: ltr; }
+.bv-grid i { aspect-ratio: 1; border-radius: 3px; background: color-mix(in oklab, var(--text) 9%, transparent); transition: background .3s; }
+.bv-grid i.over { background: repeating-linear-gradient(45deg, #E5484D, #E5484D 3px, transparent 3px, transparent 6px); outline: 1px solid #E5484D; }
+.bv-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bv-legend { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 12px; }
+.bv-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.bv-legend i, .bv-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
+.bv-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px 6px 14px; border: none; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; width: 100%; cursor: pointer; }
+.bv-row + .bv-row { border-top: 1px solid var(--line); }
+.bv-row.done .bv-t { text-decoration: line-through; color: var(--muted); }
+.bv-row small { display: block; font-size: 12px; }
+.bv-act { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; flex: none; background: color-mix(in oklab, var(--text) 10%, transparent); }
+.bv-act.in { background: var(--pink); color: var(--on-pink); }
+.bv-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 18px; border-radius: 22px; border: 1px dashed var(--line); }
+.pk-modes { display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 380px) { .bv { grid-template-columns: 1fr; } }
+@media (min-width: 700px) { .bv { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 28px; } }

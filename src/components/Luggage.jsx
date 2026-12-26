@@ -314,3 +314,132 @@ export function PackEditSheet({ item, groups, onClose }) {
 }
 
 export { itemVolume, litres };
+
+/* ---------- Vue Bagages : choisir un bagage, y ranger les affaires, voir comment il se remplit ---------- */
+export const CAT_COLORS = { vetements: '#F29CB8', chaussures: '#C9A27E', toilette: '#7EC4EE', electronique: '#A99BE8', documents: '#F5C451', sante: '#F08A75', accessoires: '#7FD1B2', 'plein-air': '#5DB37E', bebe: '#FFB38A', nourriture: '#E8D07A', loisirs: '#B39DDB', taille: '#A8A29E', autre: '#8F8780' };
+const catKey = (i) => { const t = typeOf(i.type_id) || guessType(i.text); return t?.cat || 'autre'; };
+const catLabel = (k) => (k === 'autre' ? 'Autres' : catOf(k)?.label || 'Petits objets');
+const readSel = () => { try { return localStorage.getItem('ratio-bag-sel'); } catch { return null; } };
+
+/** Le bagage dessiné : sa capacité utile en petites cases, remplies par catégorie dans l'ordre */
+function BagVisual({ bag, inside }) {
+  const cap = bagUseful(bag);
+  const step = [0.25, 0.5, 1, 2, 3].find((s) => cap / s <= 96) || 4;
+  const cells = Math.max(1, Math.round(cap / step));
+  const byCat = {};
+  for (const i of inside) { const k = catKey(i); byCat[k] = (byCat[k] || 0) + itemVolume(i)[0]; }
+  const order = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  const fill = [];
+  let acc = 0;
+  for (const [k, v] of order) { const from = Math.round(acc / step); acc += v; const to = Math.round(acc / step); for (let n = from; n < to; n++) fill.push(k); }
+  const used = acc, over = Math.max(0, used - cap);
+  const cols = cells > 60 ? 10 : cells > 30 ? 8 : 6;
+  return (
+    <div className="bv">
+      <div className="bv-bag" style={{ '--c': bag.color }}>
+        <span className="bv-handle" aria-hidden="true" />
+        <div className="bv-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }} role="img"
+          aria-label={`${bag.name} : ${litres(used)} rangés sur ${litres(cap)} utiles`}>
+          {Array.from({ length: Math.max(cells, fill.length) }, (_, n) => {
+            const k = fill[n];
+            return <i key={n} className={n >= cells ? 'over' : k ? 'on' : ''} style={k && n < cells ? { background: CAT_COLORS[k] } : undefined} />;
+          })}
+        </div>
+      </div>
+      <div className="bv-side">
+        <b className="lg-big">{Math.round((used / (cap || 1)) * 100)} %</b>
+        <span className="small">{litres(used)} sur {litres(cap)} utiles</span>
+        {over > 0 ? <span className="small" style={{ color: '#F2A7B5', fontWeight: 700 }}>{litres(over)} de trop : déplace des affaires dans un autre bagage.</span>
+          : <span className="muted small">Il reste {litres(cap - used)}.</span>}
+        <span className="muted small">Une case = {litres(step)}</span>
+        <div className="bv-legend">{order.map(([k, v]) => <span key={k}><i style={{ background: CAT_COLORS[k] }} />{catLabel(k)} · {litres(v)}</span>)}</div>
+      </div>
+    </div>
+  );
+}
+
+function PackRow({ i, action, onAct, sub }) {
+  const [v] = itemVolume(i);
+  return (
+    <button type="button" className={'bv-row' + (i.done ? ' done' : '')} onClick={onAct}>
+      <i className="bv-dot" style={{ background: CAT_COLORS[catKey(i)] }} aria-hidden="true" />
+      <span className="grow"><span className="bv-t">{i.text}{Number(i.qty) > 1 ? ` ×${i.qty}` : ''}</span>{sub && <small className="muted">{sub}</small>}</span>
+      <span className="muted small">{litres(v)}</span>
+      <span className={'bv-act ' + action} aria-hidden="true"><Icon name={action === 'out' ? 'M5 12h14' : action === 'move' ? 'M5 12h14M13 6l6 6-6 6' : 'plus'} size={16} stroke={2.4} /></span>
+    </button>
+  );
+}
+
+export function BagsBoard({ items, onAddItem }) {
+  const bags = useStore((s) => s.luggage);
+  const ok = useStore((s) => s.luggageAvailable && s.packVolumeAvailable);
+  const sorted = useMemo(() => [...bags].sort((a, b) => bagVolume(a) - bagVolume(b)), [bags]);
+  const rec = recommend(totals(items).vol, sorted);
+  const [sel, setSelRaw] = useState(readSel);
+  const [sheet, setSheet] = useState(null);
+  const [showOthers, setShowOthers] = useState(false);
+  const bag = sorted.find((b) => b.id === sel) || (rec?.enough && rec.bags[0]) || sorted[0];
+  const setSel = (id) => { setSelRaw(id); try { localStorage.setItem('ratio-bag-sel', id); } catch { /* */ } };
+  if (!ok) return <p className="banner soft" style={{ margin: 0 }}>Pour ranger tes affaires dans tes bagages, lance la migration 037_valises.sql dans Supabase.</p>;
+  if (!sorted.length) {
+    return (
+      <div className="bv-empty">
+        <b>Ajoute tes bagages</b>
+        <span className="muted small">Valise cabine, sac à dos… avec leurs dimensions : tu pourras y ranger tes affaires et voir comment ils se remplissent.</span>
+        <button type="button" className="btn primary" onClick={() => setSheet('new')}><Icon name="plus" size={18} stroke={2.4} />Ajouter un bagage</button>
+        {sheet && <BagSheet bag={null} onClose={() => setSheet(null)} />}
+      </div>
+    );
+  }
+  const inside = items.filter((i) => i.luggage_id === bag.id);
+  const loose = items.filter((i) => !i.luggage_id || !sorted.some((b) => b.id === i.luggage_id));
+  const elsewhere = items.filter((i) => i.luggage_id && i.luggage_id !== bag.id && sorted.some((b) => b.id === i.luggage_id));
+  const put = (i, id) => { haptic(); update('packing', i.id, { luggage_id: id }); };
+  return (
+    <section className="stack" style={{ gap: 14 }}>
+      <div className="lg-bags" role="radiogroup" aria-label="Bagage">
+        {sorted.map((b) => {
+          const v = totals(items.filter((i) => i.luggage_id === b.id)).vol;
+          return (
+            <button key={b.id} type="button" role="radio" aria-checked={b.id === bag.id} className={'lg-bag' + (b.id === bag.id ? ' best' : '')} style={{ '--c': b.color }} onClick={() => setSel(b.id)}>
+              <BagFace bag={b} size={32} />
+              <span className="lg-bag-n">{b.name}</span>
+              <span className="muted small">{litres(v)} / {litres(bagUseful(b))}</span>
+              {rec?.enough && rec.bags.some((x) => x.id === b.id) && <span className="lg-badge">Conseillé</span>}
+            </button>
+          );
+        })}
+        <button type="button" className="lg-bag lg-add" onClick={() => setSheet('new')}><span className="lg-face"><Icon name="plus" size={20} stroke={2.4} /></span><span className="lg-bag-n">Ajouter un bagage</span></button>
+      </div>
+
+      <div className="between">
+        <h3 style={{ margin: 0, fontSize: 18 }}>{bag.name}</h3>
+        <button type="button" className="ag-chip" onClick={() => setSheet(bag)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>
+      </div>
+      <BagVisual bag={bag} inside={inside} />
+
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="between"><span className="q-lab">Dans ce bagage · {inside.length}</span>{inside.length > 0 && <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={() => inside.forEach((i) => put(i, null))}>Tout sortir</button>}</div>
+        {inside.length ? <div className="lg-results">{inside.map((i) => <PackRow key={i.id} i={i} action="out" onAct={() => put(i, null)} />)}</div>
+          : <p className="muted small" style={{ margin: 0 }}>Vide pour l’instant : touche une affaire ci-dessous pour la ranger ici.</p>}
+      </div>
+
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="between"><span className="q-lab">À ranger · {loose.length}</span>{loose.length > 0 && <button type="button" className="link" onClick={() => loose.forEach((i) => put(i, bag.id))}>Tout ranger ici</button>}</div>
+        {loose.length ? <div className="lg-results">{loose.map((i) => <PackRow key={i.id} i={i} action="in" onAct={() => put(i, bag.id)} />)}</div>
+          : <p className="muted small" style={{ margin: 0 }}>Tout est rangé.</p>}
+        <button type="button" className="ag-chip" style={{ alignSelf: 'flex-start' }} onClick={onAddItem}><Icon name="plus" size={15} stroke={2.4} />Ajouter une affaire</button>
+      </div>
+
+      {elsewhere.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          <button type="button" className="between link" style={{ color: 'var(--muted)', width: '100%' }} onClick={() => setShowOthers(!showOthers)} aria-expanded={showOthers}>
+            <span className="q-lab">Dans d’autres bagages · {elsewhere.length}</span><Icon name={showOthers ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'} size={16} />
+          </button>
+          {showOthers && <div className="lg-results">{elsewhere.map((i) => <PackRow key={i.id} i={i} action="move" sub={sorted.find((b) => b.id === i.luggage_id)?.name} onAct={() => put(i, bag.id)} />)}</div>}
+        </div>
+      )}
+      {sheet && <BagSheet bag={sheet === 'new' ? null : sheet} onClose={() => setSheet(null)} />}
+    </section>
+  );
+}
