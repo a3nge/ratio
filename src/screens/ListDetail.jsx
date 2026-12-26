@@ -433,7 +433,7 @@ export default function ListDetail({ id }) {
         </div>
       </header>
 
-      <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink }}>
+      <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink, '--tile': accent }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="list-hero-top">
           <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}{faces.length ? ' · partagée' : ''}</span>

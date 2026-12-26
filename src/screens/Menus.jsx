@@ -416,7 +416,7 @@ export default function Menus() {
           <div className="menu-pool">
             {shuffled(pool).map((m) => (
               <button key={m.id} className="menu-pool-card" onClick={() => setSheet({ type: 'place', meal: m })}
-                style={catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)) } : undefined}>
+                style={catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)), '--tile': catColor(m.category, cats) } : undefined}>
                 <Grain />
                 <b>{m.title}</b>
                 {mealMeta(m) && <span>{mealMeta(m)}</span>}
@@ -507,7 +507,7 @@ export default function Menus() {
               return (
                 <button key={s.id} className="pop" onClick={() => setEditing(s.id)}
                   style={{ border: 'none', borderRadius: 22, padding: '14px 16px', textAlign: 'left', width: '100%',
-                    ...(catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)) } : { background: s.bg, color: s.ink }) }}>
+                    ...(catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)), '--tile': catColor(m.category, cats) } : { background: s.bg, color: s.ink }) }}>
                   <Grain />
                   <span className="between" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                     <span>{s.label}{m.category ? <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}> · {m.category}</span> : null}</span>

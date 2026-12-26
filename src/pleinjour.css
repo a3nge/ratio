@@ -116,3 +116,59 @@ html[data-design="pj"][data-pj-light] .tabbar a.on { color: var(--text); }
 @media (prefers-reduced-transparency: reduce) {
   html[data-design="pj"] :where(.card, .card-rows, .segmented, .tabbar, .sheet, .list-card, .mn-room) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ================= Rafraîchissement complet ================= */
+/* Transitions fluides entre onglets : les couleurs du thème glissent au lieu de sauter */
+@property --bg { syntax: '<color>'; inherits: true; initial-value: #141213; }
+@property --text { syntax: '<color>'; inherits: true; initial-value: #F3EEE8; }
+@property --muted { syntax: '<color>'; inherits: true; initial-value: #A89F98; }
+@property --pink { syntax: '<color>'; inherits: true; initial-value: #FCCCDC; }
+@property --on-pink { syntax: '<color>'; inherits: true; initial-value: #1A1214; }
+@property --pj-glow { syntax: '<color>'; inherits: true; initial-value: #1d1d21; }
+@property --pj-deep { syntax: '<color>'; inherits: true; initial-value: #08080a; }
+@property --pj-halo { syntax: '<color>'; inherits: true; initial-value: transparent; }
+html[data-design="pj"] { transition: --bg .5s ease, --text .5s ease, --muted .5s ease, --pink .5s ease, --on-pink .5s ease, --pj-glow .6s ease, --pj-deep .6s ease, --pj-halo .6s ease; }
+@media (prefers-reduced-motion: reduce) { html[data-design="pj"] { transition: none; } }
+
+/* Titres de page : grands, serrés, comme sur les aperçus */
+html[data-design="pj"] h1, html[data-design="pj"] .display { font-weight: 800; letter-spacing: -0.035em; }
+html[data-design="pj"] .screen > :is(header, .between, .row, div) > h1,
+html[data-design="pj"] .screen > :is(header, .between, .row) > div > h1,
+html[data-design="pj"] .screen > h1 { font-size: 36px !important; line-height: 1.02 !important; }
+
+/* Cartes héros (budget, compte à rebours, routine du jour…) : verre neutre */
+html[data-design="pj"] :is(.pop, .hero, .menu-pool-card):not([style*="--tile"]) {
+  --ink: var(--text); --on-pink: var(--text);
+  background: linear-gradient(155deg, var(--pj-shine) -45%, var(--pj-glass) 30%, var(--pj-glass) 72%, var(--pj-glass2) 135%) !important;
+  -webkit-backdrop-filter: blur(var(--pj-blur)) saturate(1.7); backdrop-filter: blur(var(--pj-blur)) saturate(1.7);
+  color: var(--text) !important; border: 1px solid var(--pj-stroke);
+  box-shadow: inset 0 1px 0.5px var(--pj-shine), inset 0 -1px 1px rgba(0, 0, 0, .22), 0 12px 30px -14px rgba(0, 0, 0, .6);
+}
+html[data-design="pj"] :is(.pop, .hero):not([style*="--tile"]) :is(.caps, .eyebrow) { color: var(--muted) !important; }
+/* Cartes héros d'un objet coloré (liste, voyage, routine, compte, événement, pièce) : verre teinté */
+html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card)[style*="--tile"] {
+  background: linear-gradient(155deg, color-mix(in oklab, var(--tile) 70%, white) -30%, color-mix(in oklab, var(--tile) 86%, transparent) 40%, color-mix(in oklab, var(--tile) 76%, transparent) 100%) !important;
+  -webkit-backdrop-filter: blur(var(--pj-blur)) saturate(1.8); backdrop-filter: blur(var(--pj-blur)) saturate(1.8);
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .55), inset 0 -1.5px 1px rgba(0, 0, 0, .18), 0 12px 30px -14px rgba(0, 0, 0, .6);
+}
+html[data-design="pj"] .trip-hero[style*="--tile"], html[data-design="pj"] .mn-room-head[style*="--tile"] { border-top: 0; border-left: 0; border-right: 0; }
+
+/* Lignes à l'intérieur des blocs : pas de second fond, juste des filets */
+html[data-design="pj"] :is(.card-rows, .card) :is(.item-row, .check-row, .list-row) { background: transparent; }
+html[data-design="pj"] .item-row.card { background: inherit; }
+
+/* Tuiles d'appoint (chiffres, statistiques) */
+html[data-design="pj"] :is(.stat, .stat-tile, .kpi, .mini-card, .tile) { background: var(--pj-glass); border: 1px solid var(--pj-stroke); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+
+/* Liens et éléments d'accent : couleur du texte, pas de rose */
+html[data-design="pj"] .link { color: var(--text); }
+html[data-design="pj"] .badge { background: var(--text); color: var(--bg); }
+
+/* Cases à cocher natives : en verre */
+html[data-design="pj"] input[type="checkbox"]:not([role="switch"]):not(.mini-switch) { background-color: var(--pj-glass); border-color: var(--pj-stroke); }
+
+/* Appui : un léger enfoncement partout, comme sur le verre */
+html[data-design="pj"] :is(.card, .pop, .hero, .list-card, .mn-room, .event-row, .tl-pill):active { transform: scale(.985); transition: transform .12s ease; }
+/* Accueil : le grand titre du jour, comme sur l'aperçu */
+html[data-design="pj"] .screen > header .eyebrow + h1 { font-size: 56px !important; line-height: .95 !important; letter-spacing: -0.04em; }

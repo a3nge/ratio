@@ -66,7 +66,7 @@ export default function ItemView({ id }) {
       </header>
 
       <section className={'pop view-hero list-hero' + (item.cover ? ' has-cover ' + (ink === '#1A1214' ? 'ink-dark' : 'ink-light') : '')}
-        style={{ background: `linear-gradient(140deg, ${list.color}, ${list.color}E0)`, color: ink }}>
+        style={{ background: `linear-gradient(140deg, ${list.color}, ${list.color}E0)`, color: ink, '--tile': list.color }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         {item.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${item.cover})` }} />}
         <span className="caps" style={{ color: ink, opacity: 0.85 }}>

@@ -113,7 +113,7 @@ export default function Trips() {
     const ink = inkFor(t.color);
     return (
       <a key={t.id} className="pop" href={href('/voyage/' + t.id)}
-        style={{ display: 'block', borderRadius: 24, padding: '16px 18px', background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink }}>
+        style={{ display: 'block', borderRadius: 24, padding: '16px 18px', background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink, '--tile': t.color }}>
         <Grain />
         <span className="between" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{dateRange(t)}

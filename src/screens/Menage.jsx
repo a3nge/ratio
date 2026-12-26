@@ -624,7 +624,7 @@ export function MenageRoom({ id }) {
   });
   return (
     <main className="screen menage" style={{ gap: 14, paddingTop: 0 }}>
-      <div className="mn-room-head" style={{ background: paint(c, 'grain'), color: ink }}>
+      <div className="mn-room-head" style={{ background: paint(c, 'grain'), color: ink, '--tile': c }}>
         <div className="between">
           <button className="link" style={{ color: ink, fontWeight: 600, padding: '10px 0' }} onClick={() => back('/menage?vue=pieces')}>‹ Pièces</button>
           <button className="icon-btn" style={{ background: 'rgba(26,18,20,.12)', color: ink }} aria-label={whole ? 'Couleur de Toute la maison' : 'Modifier la pièce'} onClick={() => setSheet({ type: whole ? 'wholeColor' : 'room' })}><Icon name="M4 20h4L19 9l-4-4L4 16z" size={18} /></button>
@@ -1062,7 +1062,7 @@ export function MenageHouse() {
   return (
     <main className="screen menage" style={{ gap: 12 }}>
       <header className="row" style={{ gap: 8 }}><BackButton to="/menage" /><h1 style={{ fontSize: 26 }}>Le foyer</h1></header>
-      <div className="mn-house-card" style={{ background: paint(H.C.member(H.mine) || '#FCCCDC', 'grain'), color: inkFor(H.C.member(H.mine) || '#FCCCDC') }}>
+      <div className="mn-house-card" style={{ background: paint(H.C.member(H.mine) || '#FCCCDC', 'grain'), color: inkFor(H.C.member(H.mine) || '#FCCCDC'), '--tile': H.C.member(H.mine) || '#FCCCDC' }}>
         <input className="mn-house-name" value={H.house.name} onChange={(e) => update('households', H.house.id, { name: e.target.value })} aria-label="Nom du foyer" style={{ color: 'inherit' }} />
         <span style={{ fontSize: 13, fontWeight: 600 }}>{H.members.length} personne{H.members.length > 1 ? 's' : ''} · {H.tasks.length} tâche{H.tasks.length > 1 ? 's' : ''} · {H.rooms.length} pièce{H.rooms.length > 1 ? 's' : ''}</span>
       </div>

@@ -733,7 +733,7 @@ export default function Trip({ id, query }) {
   return (
     <main className="screen" style={{ paddingTop: 0, gap: 16, ...themed }}>
       <header className="pop trip-hero" style={{
-        background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${trip.color} 55%)`, color: ink }}>
+        background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${trip.color} 55%)`, color: ink, '--tile': trip.color }}>
         <Grain />
         <div className="between">
           <BackButton to="/voyages" />

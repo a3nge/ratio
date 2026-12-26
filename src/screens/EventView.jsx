@@ -138,7 +138,7 @@ export default function EventView({ id, query = {} }) {
         {tripEvent && trip && <a className="btn primary" href={href('/voyage/' + trip.id)}><Icon name="plane" size={18} />Ouvrir le voyage</a>}
       </header>
 
-      <section className="pop view-hero" style={{ background: `linear-gradient(140deg, ${color}, ${color}E0)`, color: ink }}>
+      <section className="pop view-hero" style={{ background: `linear-gradient(140deg, ${color}, ${color}E0)`, color: ink, '--tile': color }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="caps" style={{ color: ink, opacity: 0.85 }}>
           {tripEvent ? 'Voyage' : subscribed ? (subscribed.name || 'Calendrier abonné') : (category ? lookup.categoryName(category.id) : 'Sans catégorie')}
