@@ -172,3 +172,39 @@ html[data-design="pj"] input[type="checkbox"]:not([role="switch"]):not(.mini-swi
 html[data-design="pj"] :is(.card, .pop, .hero, .list-card, .mn-room, .event-row, .tl-pill):active { transform: scale(.985); transition: transform .12s ease; }
 /* Accueil : le grand titre du jour, comme sur l'aperçu */
 html[data-design="pj"] .screen > header .eyebrow + h1 { font-size: 56px !important; line-height: .95 !important; letter-spacing: -0.04em; }
+
+/* ================= Liquid Glass sur tous les blocs ================= */
+html[data-design="pj"] :where(
+  .view-card, .group-card, .drag-row, .place-results, .leg-card, .bank-cta, .upcoming-item, .account-card, .month-sums > span,
+  .stat, .delta, .plan-item, .plan-block, .routine-card, .product-card, .routine-step, .price-summary > *, .routine-cost, .dash-block,
+  .tl-cell, .preset, .menu-days button, .today-card, .today-facts > div, .ahead-lump, .mode-cards button, .move-row, .person-stat,
+  .progress-card, .font-card, .tabs-preview, .menu-week, .kpi, .forecast-parts, .trip-menu-day, .mn-swap-item, .mn-late, .mn-task-card,
+  .mn-products-link, .py-card, .today-link, .notif-example, .aday-scroll, .aday-task, .af-option, .cat-choice, .placed-row, .toggle,
+  .bank-total:not([style*="--tile"]), .widget, .home-tile, .tile-card, .list-row, .menu-card, .meal-card, .trip-day, .booking-card, .expense-row, .pack-row,
+  .split-row, .sp-row, .sp-cat, .reimb-card, .rib-card, .bank-card, .empty
+) {
+  background: linear-gradient(155deg, var(--pj-shine) -50%, var(--pj-glass) 30%, var(--pj-glass) 75%, var(--pj-glass2) 140%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid var(--pj-stroke);
+  box-shadow: inset 0 1px 0.5px var(--pj-shine), inset 0 -1px 1px rgba(0, 0, 0, .2), 0 8px 22px -14px rgba(0, 0, 0, .55);
+}
+html[data-design="pj"] .empty { border-style: dashed; }
+/* Petites pastilles et étiquettes : verre léger */
+html[data-design="pj"] :where(.meta-chip, .tl-chip, .person-chip, .unplaced-chip, .py-chip, .mn-prod-chip, .status-chip, .src-badge, .plan-tag, .cat-ico:not([style]), .step-num, .step-n, .settings-ico, .widget-ico, .view-icon, .simple-ico) {
+  background: var(--pj-glass2); border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0.5px var(--pj-shine);
+}
+/* Pistes de progression : creusées dans le verre */
+html[data-design="pj"] :where(.cat-bar-track, .env-track, .pace-track, .line-track, .progress-track, .routine-progress, .task-progress, .flow-bar, .plan-bar) {
+  background: color-mix(in oklab, var(--text) 12%, transparent);
+}
+
+/* ================= Barre d'onglets : onglet actif bien visible ================= */
+@media (max-width: 899px) {
+  html[data-design="pj"] .tabbar { gap: 4px; }
+  html[data-design="pj"] .tabbar a { flex: 1 1 0; min-width: 0; min-height: 54px; border-radius: 26px; transition: background .25s ease, color .25s ease; }
+  html[data-design="pj"] .tabbar a.on {
+    color: var(--text); font-weight: 700;
+    background: linear-gradient(160deg, var(--pj-shine) -40%, color-mix(in oklab, var(--text) 16%, transparent) 50%, color-mix(in oklab, var(--text) 10%, transparent));
+    box-shadow: inset 0 1px 0.5px var(--pj-shine), inset 0 0 0 1px var(--pj-stroke), 0 4px 12px -6px rgba(0, 0, 0, .4);
+  }
+}
