@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useState } from 'react';
 import { useStore, insert, update, remove, removeWhere, toast } from '../lib/store.js';
 import { inkFor, shadeOf } from '../lib/colors.js';
@@ -77,9 +78,9 @@ export default function Categories() {
     const subs = subsOf(c.id);
     if (c.parent_id) {
       const p = categories.find((x) => x.id === c.parent_id);
-      if (!window.confirm(`Supprimer la sous-catégorie « ${c.name} » ? Ses événements passeront dans « ${p?.name} ».`)) return;
+      if (!await ask(`Supprimer la sous-catégorie « ${c.name} » ? Ses événements passeront dans « ${p?.name} ».`)) return;
       await Promise.all(events.filter((e) => e.category_id === c.id).map((e) => update('events', e.id, { category_id: c.parent_id })));
-    } else if (!window.confirm(`Supprimer « ${c.name} »${subs.length ? ` et ses ${subs.length} sous-catégorie${subs.length > 1 ? 's' : ''}` : ''} ? Les événements resteront, sans catégorie.`)) return;
+    } else if (!await ask(`Supprimer « ${c.name} »${subs.length ? ` et ses ${subs.length} sous-catégorie${subs.length > 1 ? 's' : ''}` : ''} ? Les événements resteront, sans catégorie.`)) return;
     await removeWhere('categories', (x) => x.parent_id === c.id);
     await remove('categories', c.id);
     reset();

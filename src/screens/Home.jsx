@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, update, getState } from '../lib/store.js';
 import { isDemo } from '../lib/supabase.js';
@@ -141,7 +142,7 @@ function ToolsSheet({ prefs, onClose }) {
             </div>
           </section>
         )}
-        <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => { if (window.confirm('Remettre l’accueil d’origine (ordre, couleurs et modules) ?')) setPrefs({ home: {} }); }}>Rétablir l’accueil d’origine</button>
+        <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={async () => { if (await ask('Remettre l’accueil d’origine (ordre, couleurs et modules) ?')) setPrefs({ home: {} }); }}>Rétablir l’accueil d’origine</button>
       </div>
       {editing && <TileSheet t={editing} home={home} onClose={() => setColorOf(null)} />}
     </Sheet>
@@ -644,7 +645,7 @@ export default function Home({ query = {} }) {
                 <button type="button" className={'hw-btn' + (off ? ' on' : '')} onClick={() => put(w, { on: off })} aria-label={off ? `Afficher ${m.label}` : `Masquer ${m.label}`}>
                   <Icon name={off ? 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' : 'M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.6M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6a9.7 9.7 0 0 0 4.4-1'} size={15} />
                 </button>
-                {custom && <button type="button" className="hw-btn" onClick={() => window.confirm(`Supprimer le widget « ${m.label} » ?`) && saveWidgets(prefs, widgets.filter((x) => x.id !== w.id))} aria-label={`Supprimer ${m.label}`}><Icon name="trash" size={14} /></button>}
+                {custom && <button type="button" className="hw-btn" onClick={async () => await ask(`Supprimer le widget « ${m.label} » ?`) && saveWidgets(prefs, widgets.filter((x) => x.id !== w.id))} aria-label={`Supprimer ${m.label}`}><Icon name="trash" size={14} /></button>}
               </div>
               {!off && <div className={'hw-preview' + (w.type === 'outils' ? ' live' : '')}>{el || <p className="muted small hc-empty">Rien à afficher pour l’instant : il apparaîtra quand il y aura du contenu.</p>}</div>}
             </div>
@@ -652,7 +653,7 @@ export default function Home({ query = {} }) {
         })}
         {editing && <button type="button" className="hw-add" onClick={() => setAdding(true)}><Icon name="plus" size={18} />Ajouter un widget</button>}
       </div>
-      {editing && <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={() => { if (window.confirm('Remettre l’accueil d’origine (widgets, tuiles, couleurs) ?')) setPrefs({ home: {} }); }}>Rétablir l’accueil d’origine</button>}
+      {editing && <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={async () => { if (await ask('Remettre l’accueil d’origine (widgets, tuiles, couleurs) ?')) setPrefs({ home: {} }); }}>Rétablir l’accueil d’origine</button>}
       {toolsOpen && <ToolsSheet prefs={prefs} onClose={() => setToolsOpen(false)} />}
       {tileOf && <TileSheet t={tileOf} home={home} onClose={() => setTileOf(null)} />}
       {adding && <AddWidgetSheet prefs={prefs} onClose={() => setAdding(false)} onConfigure={(id) => setConf(id)} />}

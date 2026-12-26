@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
@@ -247,7 +248,7 @@ function BookingForm({ trip, booking, onDone }) {
     onDone();
   }
   async function del() {
-    if (!window.confirm(`Supprimer « ${booking.title} » ?`)) return;
+    if (!await ask(`Supprimer « ${booking.title} » ?`)) return;
     await remove('bookings', booking.id);
     onDone();
   }
@@ -643,7 +644,7 @@ function Packing({ trip }) {
           <button className="btn" style={{ height: 36, fontSize: 13 }} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
             {hideDone ? `Afficher les objets prêts (${done})` : 'Masquer les objets prêts'}
           </button>
-          <button className="link" style={{ marginLeft: 'auto' }} onClick={() => window.confirm(`Retirer les ${done} objets cochés de la valise ?`) && removeWhere('packing', (i) => i.trip_id === trip.id && i.done && (!bags || (i.owner || null) === bag))}>Retirer les cochés</button>
+          <button className="link" style={{ marginLeft: 'auto' }} onClick={async () => await ask(`Retirer les ${done} objets cochés de la valise ?`) && removeWhere('packing', (i) => i.trip_id === trip.id && i.done && (!bags || (i.owner || null) === bag))}>Retirer les cochés</button>
         </div>
       )}
       {sections.map((s) => {
@@ -724,7 +725,7 @@ export default function Trip({ id, query }) {
     setExporting(false);
   }
   async function delTrip() {
-    if (!window.confirm(`Supprimer le voyage « ${trip.name} » avec ses réservations, son budget et sa valise ? Les événements du programme restent dans l’agenda.`)) return;
+    if (!await ask(`Supprimer le voyage « ${trip.name} » avec ses réservations, son budget et sa valise ? Les événements du programme restent dans l’agenda.`)) return;
     await removeWhere('events', (e) => e.external_uid === 'trip:' + trip.id);
     await remove('trips', trip.id);
     go('/voyages');

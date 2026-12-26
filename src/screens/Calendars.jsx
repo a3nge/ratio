@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useState } from 'react';
 import { useStore, insert, update, remove, toast, callFunction, loadAll } from '../lib/store.js';
 import { isDemo, SUPABASE_URL } from '../lib/supabase.js';
@@ -71,7 +72,7 @@ export default function Calendars() {
   }
 
   async function del(c) {
-    if (!window.confirm(`Se désabonner de « ${c.name || 'ce calendrier'} » ? Ses événements disparaîtront de Ratio.`)) return;
+    if (!await ask(`Se désabonner de « ${c.name || 'ce calendrier'} » ? Ses événements disparaîtront de Ratio.`)) return;
     await remove('calendars', c.id);
   }
 

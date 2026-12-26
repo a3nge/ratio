@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import BankStats from '../components/BankStats.jsx';
@@ -384,7 +385,7 @@ function BanksSheet({ active, connections, onAdd, onRenew, onClose }) {
                 </span>
                 <button className="link" onClick={() => onRenew(c)}>Renouveler</button>
                 <button className="link" style={{ color: 'var(--muted)' }} onClick={async () => {
-                  if (!window.confirm(`Déconnecter ${c.aspsp_name} ? Ses comptes et opérations seront retirés de Ratio.`)) return;
+                  if (!await ask(`Déconnecter ${c.aspsp_name} ? Ses comptes et opérations seront retirés de Ratio.`)) return;
                   try { await disconnectBank(c); toast('Banque déconnectée.'); if (connections.length <= 1) go('/'); else onClose(); } catch (e) { toast(e.message); }
                 }}>Déconnecter</button>
               </div>

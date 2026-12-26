@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 /* Ratio — personnes avec qui on partage : visage (photo ou initiale sur sa couleur), nom, pronoms,
    et la feuille « Partager » commune aux listes, voyages et semaines de menus. */
 import { useState } from 'react';
@@ -117,9 +118,9 @@ export function ShareSheet({ title = 'Partager', what, intro, owner, ownerRef, p
             {!owner && ownerRef && <PersonRow id={ownerRef.id} email={ownerRef.email} note="a partagé" />}
             {others.map((m) => (
               <PersonRow key={m.key || m.id} id={m.id} email={m.email}
-                onRemove={owner ? () => { if (window.confirm(`Retirer ${m.email} ? Cette personne n’y aura plus accès.`)) onRemove(m); } : null} />
+                onRemove={owner ? async () => { if (await ask(`Retirer ${m.email} ? Cette personne n’y aura plus accès.`)) onRemove(m); } : null} />
             ))}
-            {!owner && onLeave && <button className="btn danger block" style={{ marginTop: 10 }} onClick={() => { if (window.confirm('Quitter ce partage ? Tu n’y auras plus accès, sauf nouvelle invitation.')) onLeave(); }}><Icon name="logout" size={18} />Quitter</button>}
+            {!owner && onLeave && <button className="btn danger block" style={{ marginTop: 10 }} onClick={async () => { if (await ask('Quitter ce partage ? Tu n’y auras plus accès, sauf nouvelle invitation.')) onLeave(); }}><Icon name="logout" size={18} />Quitter</button>}
           </div>
         )}
         {children}

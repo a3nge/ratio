@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { money, ymdOf, forecast } from '../lib/bank.js';
@@ -308,8 +309,8 @@ export function ReimbSheet({ item, prefill, txs = [], taken = new Set(), onClose
     else update('reimbursements', item.id, row);
     onClose();
   }
-  function del() {
-    if (!window.confirm(`Supprimer « ${item.title} » ?`)) return;
+  async function del() {
+    if (!await ask(`Supprimer « ${item.title} » ?`)) return;
     remove('reimbursements', item.id);
     onClose();
   }

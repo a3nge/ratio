@@ -8,6 +8,8 @@ import { Icon, Grain, Swatches } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { PEOPLE_ICON } from '../components/People.jsx';
 import ColorField from '../components/ColorField.jsx';
+import Sheet from '../components/Sheet.jsx';
+import { RangeCalendar, rangeText, Fold, Foot } from '../components/Quick.jsx';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { TRIP_AGENDA_DEFAULT } from '../lib/events.js';
 
@@ -44,7 +46,7 @@ export function TripForm({ trip, onDone }) {
   const subsOf = (id) => categories.filter((c) => c.parent_id === id).sort((a, b) => a.position - b.position);
 
   async function save(e) {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!name.trim()) { toast('Donne un nom au voyage.'); return; }
     if (end < start) { toast('Le retour doit être après le départ.'); return; }
     const row = { name: name.trim(), destination: destination?.label || null, start_date: start, end_date: end, budget: budget === '' ? null : Number(budget), color };
@@ -57,45 +59,84 @@ export function TripForm({ trip, onDone }) {
     onDone(saved);
   }
 
-  return (
-    <form className="sheet" onSubmit={save}>
-      <h2>{trip ? 'Modifier le voyage' : 'Nouveau voyage'}</h2>
-      <label className="field"><span className="field-label">Nom</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Lisbonne, Week-end à Lyon…" autoFocus={!trip} /></label>
-      <div className="card-rows" style={{ background: 'var(--bg)' }}>
-        <PlaceInput label="Où" value={destination} allowFreeText placeholder="Ville, pays (facultatif)"
-          onPick={setDestination} onClear={() => setDestination(null)} />
+  const isNew = !trip;
+  const [step, setStep] = useState(1);
+  const [nameTouched, setNameTouched] = useState(!!trip);
+  const r = rangeText(start, end);
+  const agendaCat = categories.find((c) => c.id === cat);
+  const stepOne = (
+    <>
+      <div className="q-sec">
+        {isNew && <h3 className="q-q">Où vas-tu ?</h3>}
+        <div className="card-rows" style={{ background: 'var(--bg)' }}>
+          <PlaceInput label={isNew ? 'Lieu' : 'Destination'} value={destination} allowFreeText placeholder="Ville, pays"
+            onPick={(p) => { setDestination(p); if (!nameTouched || !name.trim()) setName(p.name || p.label?.split(',')[0] || ''); }} onClear={() => setDestination(null)} />
+        </div>
+        <label className="field"><span className="q-lab">Nom du voyage</span>
+          <input className="input" value={name} onChange={(e) => { setName(e.target.value); setNameTouched(true); }} placeholder="Lisbonne, Week-end à Lyon…" /></label>
       </div>
-      <div className="row" style={{ gap: 8 }}>
-        <label className="field grow"><span className="field-label">Départ</span>
-          <input className="input" type="date" value={start} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>
-        <label className="field grow"><span className="field-label">Retour</span>
-          <input className="input" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
+      <div className="q-sec">
+        {isNew ? <h3 className="q-q">Quand ?</h3> : <span className="q-lab">Dates</span>}
+        <RangeCalendar start={start} end={end} onChange={({ start: a, end: b }) => { setStart(a); setEnd(b); }} />
       </div>
-      <label className="field"><span className="field-label">Budget total en € (facultatif)</span>
-        <input className="input" type="number" inputMode="decimal" min="0" step="1" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
-      <div className="field">
-        <span className="field-label">Couleur du voyage (page Voyages seulement)</span>
+    </>
+  );
+  const stepTwo = (
+    <>
+      {isNew && <div className="q-sec"><h3 className="q-q">Quelques détails</h3><span className="q-why" style={{ textAlign: 'left' }}>Facultatif : tout se change plus tard depuis la page du voyage.</span></div>}
+      <label className="field"><span className="q-lab">Budget total</span>
+        <span className="price-input"><input className="input" type="number" inputMode="decimal" min="0" step="1" value={budget} placeholder="0" onChange={(e) => setBudget(e.target.value)} /><span aria-hidden="true">€</span></span></label>
+      <div className="q-sec">
+        <span className="q-lab">Couleur</span>
         <Swatches value={color} onChange={setColor} />
       </div>
-      <div className="field">
-        <span className="field-label">Dans l’agenda</span>
-        <div className="chips" role="radiogroup" aria-label="Catégorie dans l’agenda" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-          <button type="button" role="radio" aria-checked={!cat} aria-pressed={!cat} onClick={() => setCat(null)}>
-            <span className="dot" style={{ background: agendaColor, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />Voyages
-          </button>
-          {tops.flatMap((c) => [c, ...subsOf(c.id)]).map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={cat === c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
-              <span className="dot" style={{ background: c.color, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />{c.parent_id ? '· ' : ''}{c.name}
+      <div className="q-group">
+        <Fold icon="layers" label="Dans l’agenda" value={<><span className="dot" style={{ background: agendaCat?.color || agendaColor, width: 9, height: 9 }} />{agendaCat?.name || 'Voyages'}</>}>
+          <div className="chips" role="radiogroup" aria-label="Catégorie dans l’agenda" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+            <button type="button" role="radio" aria-checked={!cat} aria-pressed={!cat} onClick={() => setCat(null)}>
+              <span className="dot" style={{ background: agendaColor, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />Voyages
             </button>
-          ))}
-        </div>
-        <span className="muted small">La couleur dans l’agenda ne dépend pas de celle du voyage ici : soit la couleur commune « Voyages », soit celle d’une catégorie.{' '}
-          <button type="button" className="link" style={{ minHeight: 0, fontSize: 'inherit' }} onClick={() => setPickAgenda((v) => !v)}>{pickAgenda ? 'Fermer' : 'Changer la couleur « Voyages »'}</button></span>
-        {pickAgenda && <ColorField label="Couleur des voyages dans l’agenda" value={agendaColor} onChange={(c) => setPrefs({ tripAgendaColor: c })} />}
+            {tops.flatMap((c) => [c, ...subsOf(c.id)]).map((c) => (
+              <button key={c.id} type="button" role="radio" aria-checked={cat === c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
+                <span className="dot" style={{ background: c.color, width: 10, height: 10, marginRight: 6 }} aria-hidden="true" />{c.parent_id ? '· ' : ''}{c.name}
+              </button>
+            ))}
+          </div>
+          <span className="muted small">La couleur dans l’agenda est soit la couleur commune « Voyages », soit celle d’une catégorie.{' '}
+            <button type="button" className="link" style={{ minHeight: 0, fontSize: 'inherit' }} onClick={() => setPickAgenda((v) => !v)}>{pickAgenda ? 'Fermer' : 'Changer la couleur « Voyages »'}</button></span>
+          {pickAgenda && <ColorField label="Couleur des voyages dans l’agenda" value={agendaColor} onChange={(c) => setPrefs({ tripAgendaColor: c })} />}
+        </Fold>
       </div>
-      <button className="btn primary block">{trip ? 'Enregistrer' : 'Créer le voyage'}</button>
-      <button type="button" className="link" style={{ color: 'var(--muted)', alignSelf: 'flex-start' }} onClick={() => onDone(null)}>Annuler</button>
+    </>
+  );
+  const onC = inkFor(color);
+  return (
+    <form className={isNew ? 'stack' : 'sheet'} style={{ gap: 18 }} onSubmit={(e) => { if (isNew && step === 1) { e.preventDefault(); if (!name.trim()) { toast('Choisis une destination ou donne un nom au voyage.'); return; } setStep(2); return; } save(e); }}>
+      {isNew ? (
+        <>
+          <div className="q-head">
+            <button type="button" className="q-x" aria-label={step === 2 ? 'Retour' : 'Fermer'} onClick={() => (step === 2 ? setStep(1) : onDone(null))}><Icon name={step === 2 ? 'back' : 'close'} size={18} /></button>
+            <b>{step === 2 && name.trim() ? name.trim() : 'Nouveau voyage'}</b><span />
+          </div>
+          <div className="q-steps"><i className="on" /><i className={step === 2 ? 'on' : ''} /><span style={{ marginLeft: 6 }}>Étape {step} sur 2{step === 2 ? ' · facultatif' : ''}</span></div>
+          {step === 1 ? stepOne : stepTwo}
+          {step === 1
+            ? <Foot label="Continuer" color={color} onColor={onC} missing={!name.trim() ? 'Choisis une destination pour continuer.' : null}>
+                <div className="q-sum"><b>{r.label}</b><span>{r.sub}</span></div>
+              </Foot>
+            : <Foot label="Créer le voyage" color={color} onColor={onC}>
+                <button type="button" className="link" style={{ alignSelf: 'center', color: 'var(--muted)', order: 3 }} onClick={(e) => save(e)}>Passer cette étape</button>
+              </Foot>}
+        </>
+      ) : (
+        <>
+          <h2>Modifier le voyage</h2>
+          {stepOne}
+          {stepTwo}
+          <button className="btn primary block">Enregistrer</button>
+          <button type="button" className="link" style={{ color: 'var(--muted)', alignSelf: 'flex-start' }} onClick={() => onDone(null)}>Annuler</button>
+        </>
+      )}
     </form>
   );
 }
@@ -130,11 +171,11 @@ export default function Trips() {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Voyages</h1>
-        <button className="btn primary" onClick={() => setCreating((v) => !v)} aria-expanded={creating}>
-          <Icon name={creating ? 'close' : 'plus'} size={18} stroke={2} />{creating ? 'Fermer' : 'Nouveau voyage'}
+        <button className="btn primary" onClick={() => setCreating(true)}>
+          <Icon name="plus" size={18} stroke={2} />Nouveau voyage
         </button>
       </header>
-      {creating && <TripForm onDone={(t) => { setCreating(false); if (t) go('/voyage/' + t.id); }} />}
+      {creating && <Sheet title="Nouveau voyage" onClose={() => setCreating(false)}><TripForm onDone={(t) => { setCreating(false); if (t) go('/voyage/' + t.id); }} /></Sheet>}
       <div className="trip-grid">{upcoming.map(card)}</div>
       {!upcoming.length && !creating && <p className="empty">Aucun voyage prévu. Crée-en un avec « Nouveau voyage ».</p>}
       {past.length > 0 && (

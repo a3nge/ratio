@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 /* Ratio — Journée : la frise des tâches du jour, avec l'heure qui avance. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
@@ -19,6 +20,7 @@ import { useDragSort } from '../lib/dragSort.js';
 import { BUNDLED } from '../lib/dayIcons.js';
 import { Icon, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
+import { DateChips, TimeRange, Fold, More, Foot } from '../components/Quick.jsx';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib, PaintedIcon, TaskBadge } from '../components/DayParts.jsx';
 
 const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
@@ -492,7 +494,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
 
   async function save() {
     const title = f.title.trim();
-    if (!title) { toast('Donne un nom à la tâche.'); return; }
+    if (!title) { toast('Donne un nom à l’activité.'); return; }
     const price = String(f.price ?? '').trim() ? Number(String(f.price).replace(/\s|€/g, '').replace(',', '.')) : null;
     if (price != null && !Number.isFinite(price)) { toast('Le prix n’est pas un nombre.'); return; }
     const dated = when === 'jour';
@@ -582,17 +584,28 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
       {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
     </Sheet>
   );
+  const mode = when !== 'jour' ? 'plus-tard' : f.start ? 'heure' : 'sans';
+  const setMode = (m) => {
+    haptic();
+    if (m === 'heure') { setWhen('jour'); set({ date: f.date || date, start: f.start || suggestStart(tasks, f.date || date) }); }
+    else if (m === 'sans') { setWhen('jour'); set({ date: f.date || date, start: null }); }
+    else setWhen(backlogOk ? 'semaine' : 'jour');
+  };
+  const dur = Math.min(1440, Math.max(1, Math.round(Number(f.duration)) || 30));
+  const linkCount = [f.meal_id, f.routine_id, f.list_id, f.event_id].filter(Boolean).length;
+  const hasMore = !!(f.subtasks?.length || f.price || f.notes || linkCount || (f.shared_with || []).length);
+  const [more, setMore] = useState(hasMore);
+  const peopleLabel = f.people.length ? people.filter((p) => f.people.includes(p.id)).map((p) => p.name).join(', ') : 'Moi seul·e';
   return (
-    <Sheet title={isNew ? 'Nouvelle tâche' : 'Modifier la tâche'} onClose={onClose}>
-      <form className="stack task-editor" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
-          <b>{isNew ? 'Nouvelle tâche' : 'Modifier'}</b>
-          <button type="submit" className="link" style={{ minHeight: 44, fontWeight: 700 }}>{isNew ? 'Ajouter' : 'OK'}</button>
+    <Sheet title={isNew ? 'Nouvelle activité' : 'Modifier l’activité'} onClose={onClose}>
+      <form className="stack task-editor" style={{ gap: 16 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{isNew ? 'Nouvelle activité' : 'Modifier l’activité'}</b><span />
         </div>
 
         {isNew && (
-          <div className="preset-row" role="list" aria-label="Actions par défaut">
+          <div className="preset-row" role="list" aria-label="Activités habituelles">
             {orderedPresets(presets).map((p) => (
               <button type="button" key={p.id} role="listitem" className={'preset' + (f.title === p.title ? ' on' : '') + (p.kind === 'categorie' ? ' is-cat' : '')} onClick={() => applyPreset(p)}>
                 <span className="preset-pill" style={{ background: paint(p.color, p.texture) }}><DayIcon icon={p.icon} color={inkFor(p.color)} size={20} fallback={p.title} /></span>
@@ -607,85 +620,96 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title || '+'} />
           </button>
-          <input className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de la tâche" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+          <input className="q-title grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de l’activité" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
         </div>
-        <button type="button" className="form-row" onClick={() => setPicker('color')}>
-          <span>Couleur</span>
-          <span className="row" style={{ gap: 8 }}><PaintDot color={f.color} texture={f.texture} size={22} /><Icon name="right" size={16} /></span>
-        </button>
 
-        {backlogOk && (
+        <section className="q-sec">
           <div className="segmented light when-seg" role="radiogroup" aria-label="Quand">
-            {[['jour', 'Un jour'], ['semaine', 'Cette semaine'], ['plus-tard', 'Plus tard']].map(([id, l]) => (
-              <button key={id} type="button" role="radio" aria-checked={when === id} onClick={() => { setWhen(id); if (id === 'jour' && !f.date) set({ date }); }}>{l}</button>
+            {[['heure', 'À une heure'], ['sans', 'Sans horaire'], ...(backlogOk ? [['plus-tard', 'Plus tard']] : [])].map(([id, l]) => (
+              <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => setMode(id)}>{l}</button>
             ))}
           </div>
-        )}
-        {when !== 'jour' ? (
-          <p className="muted small" style={{ margin: '-4px 0 0' }}>{when === 'semaine'
-            ? `Sans jour, pour la semaine du ${shortDay(mondayIso(f.backlog_week || f.date || date))} : tu la mettras sur un jour plus tard, depuis « À caser ».`
-            : 'Sans jour ni semaine : elle attend dans « À caser », onglet Plus tard.'}</p>
-        ) : (<>
-        <div className="card-rows">
-          <label className="form-row"><span>Jour</span><input type="date" className="date-input" value={f.date || date} onChange={(e) => set({ date: e.target.value || f.date })} /></label>
-          <div className="form-row">
-            <span>Début</span>
-            {f.start ? <TimeField label="Heure de début" value={f.start} onChange={(v) => set({ start: v || f.start })} /> : <span className="muted">méli-mélo</span>}
-          </div>
-          <div className="form-row">
-            <span>Fin</span>
-            {f.start ? (
-              <TimeField label="Heure de fin" value={fromMin((toMin(f.start) + (Number(f.duration) || 0)) % 1440)}
-                onChange={(v) => { if (!v) return; let d = toMin(v) - toMin(f.start); if (d <= 0) d += 1440; set({ duration: d }); }} />
-            ) : <span className="muted">—</span>}
-          </div>
-        </div>
-        <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => set({ start: f.start ? null : suggestStart(tasks, f.date) })}>
-          {f.start ? 'Sans horaire (dans le méli-mélo)' : 'Donner une heure'}
-        </button>
-        </>)}
+          {mode === 'plus-tard' ? (
+            <>
+              <div className="q-chips" role="radiogroup" aria-label="Plus tard">
+                {[['semaine', 'Cette semaine'], ['plus-tard', 'Un jour, plus tard']].map(([id, l]) => (
+                  <button key={id} type="button" role="radio" aria-checked={when === id} className={when === id ? 'on' : ''} onClick={() => setWhen(id)}>{l}</button>
+                ))}
+              </div>
+              <span className="q-why" style={{ textAlign: 'left' }}>{when === 'semaine'
+                ? `Elle attend dans « À caser » pour la semaine du ${shortDay(mondayIso(f.backlog_week || f.date || date))}.`
+                : 'Elle attend dans « À caser », onglet Plus tard.'}</span>
+            </>
+          ) : (
+            <>
+              <DateChips label="Jour" value={f.date || date} onChange={(d) => set({ date: d })} />
+              {mode === 'heure'
+                ? <TimeRange start={f.start} duration={dur} onChange={({ start, duration }) => set({ start, duration })} durations={[15, 30, 45, 60, 120]} />
+                : (
+                  <div className="q-sec" style={{ gap: 6 }}>
+                    <span className="q-lab">Durée · dans le méli-mélo</span>
+                    <div className="q-chips" role="radiogroup" aria-label="Durée">
+                      {[15, 30, 45, 60, 120].map((d) => <button type="button" key={d} role="radio" aria-checked={dur === d} className={dur === d ? 'on' : ''} onClick={() => set({ duration: d })}>{durLabel(d)}</button>)}
+                      <label className="dur-custom"><input type="number" inputMode="numeric" min="1" max="1440" step="1" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
+                    </div>
+                  </div>
+                )}
+            </>
+          )}
+          {mode === 'plus-tard' && (
+            <div className="q-chips" role="radiogroup" aria-label="Durée">
+              {[15, 30, 45, 60, 120].map((d) => <button type="button" key={d} role="radio" aria-checked={dur === d} className={dur === d ? 'on' : ''} onClick={() => set({ duration: d })}>{durLabel(d)}</button>)}
+            </div>
+          )}
+        </section>
 
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="field-label">Durée</span>
-          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-            {DURATIONS.map((d) => <button type="button" key={d} aria-pressed={Number(f.duration) === d} onClick={() => set({ duration: d })}>{durLabel(d)}</button>)}
-            <label className="dur-custom"><input type="number" inputMode="numeric" min="1" max="1440" step="1" value={f.duration} onChange={(e) => set({ duration: e.target.value })} aria-label="Durée en minutes" /> min</label>
+        <div className="q-group">
+          <button type="button" className="q-fold-head" onClick={() => setPicker('color')}>
+            <span className="q-ico"><PaintDot color={f.color} texture={f.texture} size={18} /></span>
+            <span className="q-fold-l">Couleur et icône</span><span className="q-fold-v" /><Icon name="right" size={15} />
+          </button>
+          {!foreign && (
+            <Fold icon={PEOPLE_ICON} label="Avec qui" value={peopleLabel}>
+              <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+                {people.map((p) => (
+                  <button type="button" key={p.id} aria-pressed={f.people.includes(p.id)}
+                    onClick={() => set({ people: f.people.includes(p.id) ? f.people.filter((x) => x !== p.id) : [...f.people, p.id] })}>
+                    <Avatar person={p} size={18} />{p.name}
+                  </button>
+                ))}
+                {newPerson == null
+                  ? <button type="button" onClick={() => setNewPerson('')}><Icon name="plus" size={14} stroke={2.2} />Personne</button>
+                  : <input className="input" style={{ width: 150, height: 36 }} autoFocus value={newPerson} placeholder="Prénom" aria-label="Prénom de la personne"
+                      onChange={(e) => setNewPerson(e.target.value)} onBlur={addPerson} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }} />}
+              </div>
+              {!people.length && <span className="muted small">Ajoute des personnes pour répartir les tâches faites à plusieurs.</span>}
+            </Fold>
+          )}
+          <div style={{ padding: '0 14px' }}>
+            <PlaceInput label="Lieu" value={f.place ? { label: f.place, name: f.place.split(',')[0], lat: f.place_lat ?? null, lon: f.place_lon ?? null } : null} allowFreeText
+              placeholder="Adresse, magasin, parc…" onPick={(p) => set({ place: p.label, place_lat: p.lat ?? null, place_lon: p.lon ?? null })} onClear={() => set({ place: '', place_lat: null, place_lon: null })} />
           </div>
         </div>
+        {f.place && <a className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} href={osmPlace(f.place, f.place_lat, f.place_lon)} target="_blank" rel="noopener">Voir sur OpenStreetMap</a>}
 
         {foreign && (
           <p className="banner soft" style={{ margin: 0 }}>Partagée avec toi : l’heure, le nom et les sous-tâches sont communs. La couleur et l’icône que tu choisis ne changent que chez toi.</p>
         )}
+
+        <More open={more} onToggle={() => setMore(!more)} hint={'sous-tâches, prix, lier à un repas ou une liste, notes' + (linkCount ? ` (${linkCount} lien${linkCount > 1 ? 's' : ''})` : '')} />
+        {more && <>
         {!foreign && linksOk && dayFriends.length > 0 && (
           <section className="stack" style={{ gap: 6 }}>
-            <span className="field-label">Partager cette activité avec</span>
+            <span className="q-lab">Partager cette activité avec</span>
             <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
               {dayFriends.map((x) => <FriendChip key={x.id} share={x} on={(f.shared_with || []).includes(x.user_id)}
                 onClick={() => { haptic(); set({ shared_with: (f.shared_with || []).includes(x.user_id) ? f.shared_with.filter((id) => id !== x.user_id) : [...(f.shared_with || []), x.user_id] }); }} />)}
             </div>
-            <span className="muted small">Pour que l’autre sache ce que tu fais, sans que ce soit dans son agenda. Elle la voit « pour info » et peut la masquer. Les autres activités restent privées.</span>
+            <span className="muted small">Elle la voit « pour info », sans que ce soit dans son agenda. Les autres activités restent privées.</span>
           </section>
         )}
-
-        {!foreign && <section className="stack" style={{ gap: 6 }}>
-          <span className="field-label">Avec qui</span>
-          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-            {people.map((p) => (
-              <button type="button" key={p.id} aria-pressed={f.people.includes(p.id)}
-                onClick={() => set({ people: f.people.includes(p.id) ? f.people.filter((x) => x !== p.id) : [...f.people, p.id] })}>
-                <Avatar person={p} size={18} />{p.name}
-              </button>
-            ))}
-            {newPerson == null
-              ? <button type="button" onClick={() => setNewPerson('')}><Icon name="plus" size={14} stroke={2.2} />Personne</button>
-              : <input className="input" style={{ width: 150, height: 36 }} autoFocus value={newPerson} placeholder="Prénom" aria-label="Prénom de la personne"
-                  onChange={(e) => setNewPerson(e.target.value)} onBlur={addPerson} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } }} />}
-          </div>
-          {!people.length && <span className="muted small">Ajoute des personnes pour répartir les tâches faites à plusieurs.</span>}
-        </section>}
-
         <section className="stack" style={{ gap: 8 }}>
-          <span className="field-label">Sous-tâches</span>
+          <span className="q-lab">Sous-tâches</span>
           {f.subtasks.map((s) => (
             <div key={s.id} className="sub-edit" style={{ '--c': f.color }}>
               <input type="checkbox" checked={!!s.done} onChange={() => setSub(s.id, { done: !s.done })} aria-label="Fait" />
@@ -701,23 +725,14 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
             </div>
           ))}
           <button type="button" className="btn" onClick={() => set({ subtasks: [...f.subtasks, { id: newSubId(), title: '', time: null, done: false, person: null }] })}>
-            <Icon name="plus" size={16} stroke={2} />Sous-tâche
+            <Icon name="plus" size={16} stroke={2} />Ajouter une sous-tâche
           </button>
         </section>
-
-        {/* Lieu : recherche OpenStreetMap (ou texte libre) */}
-        <div className="card-rows">
-          <PlaceInput label="Lieu" value={f.place ? { label: f.place, name: f.place.split(',')[0], lat: f.place_lat ?? null, lon: f.place_lon ?? null } : null} allowFreeText
-            placeholder="Adresse, magasin, parc…" onPick={(p) => set({ place: p.label, place_lat: p.lat ?? null, place_lon: p.lon ?? null })} onClear={() => set({ place: '', place_lat: null, place_lon: null })} />
-        </div>
-        {f.place && <a className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} href={osmPlace(f.place, f.place_lat, f.place_lon)} target="_blank" rel="noopener">Voir sur OpenStreetMap</a>}
-        <div className="field-pair">
-          <label className="field price-field"><span className="field-label">Prix</span><span className="price-input"><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" /><span aria-hidden="true">€</span></span></label>
-        </div>
-        {!foreign && <div className="card-rows">
+        <label className="field price-field"><span className="q-lab">Prix</span><span className="price-input"><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" /><span aria-hidden="true">€</span></span></label>
+        {!foreign && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Lier à</span><div className="card-rows">
           {linksOk && (
             <label className="form-row">
-              <span>Repas</span>
+              <span>Un repas</span>
               <select value={f.meal_id || ''} onChange={(e) => pickMeal(e.target.value)} aria-label="Repas des Menus lié">
                 <option value="">{dayMeals.length ? 'Aucun' : 'Aucun repas ce jour-là'}</option>
                 {dayMeals.map((m) => <option key={m.id} value={m.id}>{MEAL_SLOT[m.slot] || 'Repas'} · {m.title}</option>)}
@@ -727,7 +742,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           )}
           {linksOk && routinesOk && (
             <label className="form-row">
-              <span>Soin</span>
+              <span>Un soin</span>
               <select value={f.routine_id || ''} onChange={(e) => pickRoutine(e.target.value)} aria-label="Soin lié">
                 <option value="">Aucun</option>
                 {routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -735,33 +750,34 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
             </label>
           )}
           <label className="form-row">
-            <span>Liste</span>
+            <span>Une liste</span>
             <select value={f.list_id || ''} onChange={(e) => set({ list_id: e.target.value || null })} aria-label="Liste liée">
               <option value="">Aucune</option>
               {usableLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>
           <label className="form-row">
-            <span>Événement</span>
+            <span>Un événement</span>
             <select value={f.event_id || ''} onChange={(e) => pickEvent(e.target.value)} aria-label="Événement lié">
               <option value="">Aucun</option>
               {dayEvents.map((e) => <option key={e.id} value={e.id}>{e.title}{e.all_day ? '' : ' · ' + new Date(e.starts_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</option>)}
               {f.event_id && !dayEvents.some((e) => e.id === f.event_id) && <option value={f.event_id}>{events.find((e) => e.id === f.event_id)?.title || 'Événement'}</option>}
             </select>
           </label>
-        </div>}
-        <textarea className="input" rows={3} value={f.notes || ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Notes" aria-label="Notes" />
+        </div></div>}
+        <label className="field"><span className="q-lab">Notes</span><textarea className="input" rows={3} value={f.notes || ''} onChange={(e) => set({ notes: e.target.value })} aria-label="Notes" /></label>
+        </>}
 
-        <button type="submit" className="btn primary block">{isNew ? 'Ajouter à la journée' : 'Enregistrer'}</button>
         {foreign && (
           <button type="button" className="btn block" onClick={() => { const p = currentPrefs(); setPrefs({ dayHidden: [...(p.dayHidden || []), task.id] }); toast(`« ${task.title} » n’apparaît plus dans ta Journée.`); onClose(); }}>Retirer de ma Journée</button>
         )}
         {!isNew && !foreign && (
-          <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn grow" onClick={async () => { const { id, created_at, foreign: _f, ...rest } = task; await insert('day_tasks', { ...rest, done: false, done_at: null }); toast('Tâche dupliquée.'); onClose(); }}>Dupliquer</button>
-            <button type="button" className="btn grow danger" onClick={async () => { if (!window.confirm(`Supprimer « ${task.title} » ?`)) return; await remove('day_tasks', task.id); onClose(); }}>Supprimer</button>
+          <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+            <button type="button" className="btn" onClick={async () => { const { id, created_at, foreign: _f, ...rest } = task; await insert('day_tasks', { ...rest, done: false, done_at: null }); toast('Activité dupliquée.'); onClose(); }}>Dupliquer</button>
+            <button type="button" className="q-danger" onClick={async () => { if (!await ask(`Supprimer « ${task.title} » ?`)) return; await remove('day_tasks', task.id); onClose(); }}><Icon name="trash" size={17} />Supprimer</button>
           </div>
         )}
+        <Foot label={isNew ? 'Ajouter à la journée' : 'Enregistrer'} missing={!f.title.trim() ? 'Donne un nom à l’activité pour l’ajouter.' : null} />
       </form>
       {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
       {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}

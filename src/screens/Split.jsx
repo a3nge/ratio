@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast, splitInvite } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
@@ -195,8 +196,8 @@ function GroupScreen({ id, query, single, onNew }) {
   const setView = (v) => { haptic(); go(`/partage/${id}${v === 'depenses' ? '' : '?vue=' + v}`, { replace: true }); };
   if (!G.group) return null;
   const myMoves = sum.moves.filter((m) => !G.mine || m.from === G.mine.id || m.to === G.mine.id);
-  function settle(m) {
-    if (!window.confirm(`Enregistrer que ${G.name(m.from) === 'Toi' ? 'tu as versé' : G.name(m.from) + ' a versé'} ${eur(m.amount)} à ${G.name(m.to) === 'Toi' ? 'toi' : G.name(m.to)} ?`)) return;
+  async function settle(m) {
+    if (!await ask(`Enregistrer que ${G.name(m.from) === 'Toi' ? 'tu as versé' : G.name(m.from) + ' a versé'} ${eur(m.amount)} à ${G.name(m.to) === 'Toi' ? 'toi' : G.name(m.to)} ?`)) return;
     haptic('success');
     insert('split_expenses', { group_id: id, title: 'Remboursement', amount: m.amount, spent_on: ymdOf(new Date()), paid_by: m.from, to_member: m.to, kind: 'remboursement', category_id: null, split: null });
     toast('Remboursement enregistré : vous êtes à l’équilibre.');
@@ -413,8 +414,8 @@ function ExpenseSheet({ G, item, onClose }) {
     else update('split_expenses', item.id, row);
     onClose();
   }
-  function del() {
-    if (!window.confirm(`Supprimer « ${item.title} » ?`)) return;
+  async function del() {
+    if (!await ask(`Supprimer « ${item.title} » ?`)) return;
     remove('split_expenses', item.id);
     onClose();
   }
@@ -503,8 +504,8 @@ function CategorySheet({ G, item, onClose }) {
     else update('split_categories', item.id, row);
     onClose();
   }
-  function del() {
-    if (!window.confirm(used ? `Supprimer « ${item.name} » ? Ses ${used} dépense${used > 1 ? 's' : ''} passeront sans catégorie.` : `Supprimer « ${item.name} » ?`)) return;
+  async function del() {
+    if (!await ask(used ? `Supprimer « ${item.name} » ? Ses ${used} dépense${used > 1 ? 's' : ''} passeront sans catégorie.` : `Supprimer « ${item.name} » ?`)) return;
     remove('split_categories', item.id);
     onClose();
   }
@@ -573,13 +574,13 @@ function GroupSettings({ G, onCat }) {
     setDraft((d) => ({ ...d }));
     setGuest('');
   }
-  function removeMember(m) {
+  async function removeMember(m) {
     const n = G.expenses.filter((e) => e.paid_by === m.id || e.to_member === m.id).length;
-    if (!window.confirm(n ? `Retirer ${m.name} ? Ses ${n} dépense${n > 1 ? 's' : ''} seront supprimées aussi.` : `Retirer ${m.name} du groupe ?`)) return;
+    if (!await ask(n ? `Retirer ${m.name} ? Ses ${n} dépense${n > 1 ? 's' : ''} seront supprimées aussi.` : `Retirer ${m.name} du groupe ?`)) return;
     remove('split_members', m.id);
   }
-  function delGroup() {
-    if (!window.confirm(`Supprimer « ${G.group.name} » et toutes ses dépenses ?`)) return;
+  async function delGroup() {
+    if (!await ask(`Supprimer « ${G.group.name} » et toutes ses dépenses ?`)) return;
     remove('split_groups', G.group.id);
     go('/partage', { replace: true });
   }

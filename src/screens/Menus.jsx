@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useMemo, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { haptic } from '../lib/haptics.js';
@@ -50,8 +51,8 @@ function MealCategories({ onClose, startNew = false, onCreated }) {
     if (edit === 'new' && onCreated) { onCreated(n); onClose(); return; }
     setEdit(null);
   }
-  function del() {
-    if (!window.confirm(`Supprimer la catégorie « ${cats[edit].name} » ? Les repas la gardent comme simple étiquette.`)) return;
+  async function del() {
+    if (!await ask(`Supprimer la catégorie « ${cats[edit].name} » ? Les repas la gardent comme simple étiquette.`)) return;
     setPrefs({ mealCategories: cats.filter((_, i) => i !== edit) });
     setEdit(null);
   }
@@ -117,7 +118,7 @@ function WeekSheet({ wk, saved, meals, onClose, onSaved }) {
     const from = ymd(wk.start);
     const days = Array.from({ length: 7 }, (_, i) => ymd(addDays(parseYmd(start), i)));
     const placed = meals.filter((m) => m.slot !== POOL && days.includes(m.date));
-    if (mode === 'libres' && placed.length && !window.confirm(`${placed.length} plat${placed.length > 1 ? 's sont' : ' est'} déjà prévu${placed.length > 1 ? 's' : ''} sur un jour de cette semaine. ${placed.length > 1 ? 'Les' : 'Le'} remettre dans les menus libres ?`)) return;
+    if (mode === 'libres' && placed.length && !await ask(`${placed.length} plat${placed.length > 1 ? 's sont' : ' est'} déjà prévu${placed.length > 1 ? 's' : ''} sur un jour de cette semaine. ${placed.length > 1 ? 'Les' : 'Le'} remettre dans les menus libres ?`)) return;
     haptic();
     // Les plats sans jour suivent la nouvelle date de début
     if (start !== from) for (const m of meals.filter((x) => x.slot === POOL && x.date === from)) await update('meals', m.id, { date: start });
@@ -252,7 +253,7 @@ function PlaceMeal({ meal, days, get, onClose, onEdit }) {
   const [day, setDay] = useState(null);
   async function place(d, slot) {
     const taken = get(d, slot);
-    if (taken && !window.confirm(`« ${taken.title} » est déjà prévu ce ${SLOTS.find((s) => s.id === slot).label.toLowerCase()}. Le remettre dans les menus de la semaine ?`)) return;
+    if (taken && !await ask(`« ${taken.title} » est déjà prévu ce ${SLOTS.find((s) => s.id === slot).label.toLowerCase()}. Le remettre dans les menus de la semaine ?`)) return;
     haptic();
     if (taken) await update('meals', taken.id, { date: ymd(days[0]), slot: POOL });
     await update('meals', meal.id, { date: ymd(d), slot });

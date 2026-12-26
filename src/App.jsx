@@ -1,3 +1,4 @@
+import AskHost from './components/AskHost.jsx';
 import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
@@ -158,6 +159,7 @@ export default function App() {
       </div>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {inApp && <SavingBadge />}
+      <AskHost />
     </>
   );
 }

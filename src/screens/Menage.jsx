@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 // Ratio — Ménage : le foyer, ses pièces, ses tâches récurrentes, qui les fait, et les échanges pour garder l'équilibre.
 import { useMemo, useState, useRef } from 'react';
 import { useStore, insert, update, remove, removeWhere, toast, houseInvite, setPrefs, getState, readLocalPrefs } from '../lib/store.js';
@@ -583,8 +584,8 @@ function RoomSheet({ H, room, onClose }) {
     } else insert('house_rooms', { household_id: H.house.id, name: name.trim(), icon, color, position: H.rooms.length });
     onClose();
   }
-  function del() {
-    if (!window.confirm(`Supprimer la pièce « ${room.name} » ? Ses tâches restent, sans pièce.`)) return;
+  async function del() {
+    if (!await ask(`Supprimer la pièce « ${room.name} » ? Ses tâches restent, sans pièce.`)) return;
     remove('house_rooms', room.id);
     back('/menage?vue=pieces');
     onClose();
@@ -716,8 +717,8 @@ function TaskSheet({ H, task, roomId, noRoom, onClose }) {
     }
     onClose();
   }
-  function del() {
-    if (!window.confirm(`Supprimer « ${task.title} » et son historique ?`)) return;
+  async function del() {
+    if (!await ask(`Supprimer « ${task.title} » et son historique ?`)) return;
     removeWhere('house_done', (x) => x.task_id === task.id);
     remove('house_tasks', task.id);
     onClose();
@@ -866,8 +867,8 @@ function ProductSheet({ H, product, onClose, onCreated }) {
     }
     onClose();
   }
-  function del() {
-    if (!window.confirm(`Supprimer « ${product.name} » ?`)) return;
+  async function del() {
+    if (!await ask(`Supprimer « ${product.name} » ?`)) return;
     for (const t of H.tasks) if ((t.products || []).includes(product.id)) update('house_tasks', t.id, { products: t.products.filter((x) => x !== product.id) });
     remove('house_products', product.id);
     onClose();
@@ -999,7 +1000,7 @@ export function MenageColors() {
       <div className="card-rows">{H.products.map((p) => <Row key={p.id} kind="product" id={p.id} label={p.name} color={H.C.product(p)} />)}</div></>}
       <span className="caps">Tâches</span>
       <div className="card-rows">{H.tasks.slice().sort((a, b) => a.title.localeCompare(b.title)).map((t) => <Row key={t.id} kind="task" id={t.id} label={t.title} color={H.C.task(t)} />)}</div>
-      <button className="btn block" onClick={() => { if (window.confirm('Revenir aux couleurs d’origine ?')) setPrefs({ menage: {} }); }}>Revenir aux couleurs d’origine</button>
+      <button className="btn block" onClick={async () => { if (await ask('Revenir aux couleurs d’origine ?')) setPrefs({ menage: {} }); }}>Revenir aux couleurs d’origine</button>
       {edit && (
         <Sheet title={edit.label} onClose={() => setEdit(null)}>
           <div className="stack" style={{ gap: 14 }}>
@@ -1050,8 +1051,8 @@ export function MenageHouse() {
     insert('house_members', { household_id: H.house.id, user_id: null, name: guest.trim(), color: '#E4DDD3', prefs: [], position: H.members.length });
     setGuest('');
   }
-  function removeMember(m) {
-    if (!window.confirm(m.user_id ? `Retirer ${m.name} du foyer ?` : `Supprimer ${m.name} ?`)) return;
+  async function removeMember(m) {
+    if (!await ask(m.user_id ? `Retirer ${m.name} du foyer ?` : `Supprimer ${m.name} ?`)) return;
     remove('house_members', m.id);
   }
   const balance = (m) => {

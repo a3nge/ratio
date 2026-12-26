@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useRef, useState } from 'react';
 import { useStore, update, remove, toast } from '../lib/store.js';
 import { go, back } from '../lib/router.js';
@@ -65,7 +66,7 @@ export default function RoutineEditor({ id }) {
     back('/routine/' + routine.id);
   }
   async function del() {
-    if (!window.confirm(`Supprimer la routine « ${routine.name} » ? Les produits restent dans ta bibliothèque.`)) return;
+    if (!await ask(`Supprimer la routine « ${routine.name} » ? Les produits restent dans ta bibliothèque.`)) return;
     await remove('routines', routine.id);
     go('/routines');
   }

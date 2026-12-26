@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, updateProfile, callFunction, signOut, resetDemo, toast, getState, setCollaborator } from '../lib/store.js';
 import { Face, personOf } from '../components/People.jsx';
@@ -53,7 +54,7 @@ function Widgets() {
   ];
 
   async function newToken() {
-    if (!window.confirm('Créer un nouveau lien secret ? Les widgets déjà installés cesseront de fonctionner jusqu’à ce que tu recopies le script.')) return;
+    if (!await ask('Créer un nouveau lien secret ? Les widgets déjà installés cesseront de fonctionner jusqu’à ce que tu recopies le script.')) return;
     const bytes = crypto.getRandomValues(new Uint8Array(18));
     await updateProfile({ widget_token: Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') });
     toast('Nouveau lien créé : recopie le script dans Scriptable.');
@@ -408,13 +409,13 @@ export default function Settings({ sub = '', query = {} }) {
         {sub === 'compte' && (
           <section className="stack">
             {isDemo ? (
-              <button className="btn block" onClick={() => { if (window.confirm('Remettre les données de démonstration à zéro ?')) resetDemo(); }}>
+              <button className="btn block" onClick={async () => { if (await ask('Remettre les données de démonstration à zéro ?')) resetDemo(); }}>
                 <Icon name="sync" size={18} />Réinitialiser la démo
               </button>
             ) : (
               <div className="card row">
                 <span className="grow ellipsis">{email}</span>
-                <button className="btn" onClick={() => { if (window.confirm('Se déconnecter de Ratio ?')) signOut(); }}><Icon name="logout" size={18} />Se déconnecter</button>
+                <button className="btn" onClick={async () => { if (await ask('Se déconnecter de Ratio ?')) signOut(); }}><Icon name="logout" size={18} />Se déconnecter</button>
               </div>
             )}
           </section>

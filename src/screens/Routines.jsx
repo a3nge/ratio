@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useRef, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
@@ -85,7 +86,7 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
         {usedIn.length > 0 && <p className="muted small" style={{ margin: 0 }}>Utilisé dans : {usedIn.map((r) => r.name).join(', ')}</p>}
         {product && (
           <button type="button" className="btn danger block" onClick={async () => {
-            if (!window.confirm(`Supprimer « ${product.name} » ?${usedIn.length ? ' Les étapes qui l’utilisent garderont leur nom.' : ''}`)) return;
+            if (!await ask(`Supprimer « ${product.name} » ?${usedIn.length ? ' Les étapes qui l’utilisent garderont leur nom.' : ''}`)) return;
             await remove('routine_products', product.id); onClose();
           }}><Icon name="trash" size={18} />Supprimer le produit</button>
         )}

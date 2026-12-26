@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { isPJ } from '../lib/design.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
@@ -124,21 +125,31 @@ function rememberAisle(text, section) {
   setPrefs({ aisleMemory: mem });
 }
 
-/** Ajout d'éléments : la feuille reste ouverte pour en ajouter plusieurs d'affilée */
+/** « Œufs x12 » → texte « Œufs », quantité « ×12 » (listes de courses) */
+export function splitQty(text) {
+  const m = /^(.*\S)\s*[x×*]\s?(\d+(?:[.,]\d+)?\s?(?:g|kg|l|cl|ml)?)$/i.exec(text.trim());
+  return m ? { text: m[1], qty: '×' + m[2].replace(/\s/g, ' ') } : null;
+}
+
+/** Ajout d'éléments en série : le champ se vide, le clavier reste ouvert, les ajouts s'affichent au-dessus */
 export function AddSheet({ list, items, groups, parent = null, onClose }) {
   const [f, setF] = useState(EMPTY);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(items.at(-1)?.section || '');
   const [manual, setManual] = useState(false);
-  const [added, setAdded] = useState(0);
+  const [added, setAdded] = useState([]);
+  const [extra, setExtra] = useState({}); // champs facultatifs dépliés
+  const [pickGroup, setPickGroup] = useState(false);
   const inputRef = useRef(null);
+  const k = kindOf(list.kind);
+  const courses = list.kind === 'courses';
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 350); }, []);
 
   function setText(p) {
     set(p);
-    if (list.kind === 'courses' && !manual && p.text != null) {
+    if (courses && !manual && p.text != null) {
       const st = getState();
-      const g = guessAisle(p.text, aisleContext(st, { ...readLocalPrefs(), ...(st.profile?.prefs || {}) }, list.id));
+      const g = guessAisle(splitQty(p.text)?.text || p.text, aisleContext(st, { ...readLocalPrefs(), ...(st.profile?.prefs || {}) }, list.id));
       if (g) setSection(g);
     }
   }
@@ -146,30 +157,74 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
     e?.preventDefault();
     if (!f.text.trim()) { inputRef.current?.focus(); return; }
     if (normalizeLink(f.link) === false) { toast('Vérifie le lien : site web ou adresse e-mail.'); return; }
+    const q = courses && !f.detail.trim() ? splitQty(f.text) : null;
+    const ff = q ? { ...f, text: q.text, detail: q.qty } : f;
     const all = getState().list_items.filter((i) => i.list_id === list.id);
-    const row = { ...toRow(list, f), list_id: list.id, section: (parent ? parent.section : section) || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 };
+    const row = { ...toRow(list, ff), list_id: list.id, section: (parent ? parent.section : section) || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 };
     if (parent) {
       row.parent_id = parent.id; // colonne de 012_sous_taches.sql
       if (parent.done) await update('list_items', parent.id, { done: false });
     }
     await insert('list_items', row);
-    if (list.kind === 'courses' && manual && row.section) rememberAisle(row.text, row.section);
+    if (courses && manual && row.section) rememberAisle(row.text, row.section);
     haptic();
-    setAdded((n) => n + 1);
+    setAdded((a) => [...a, row.text + (row.detail && courses ? ' ' + row.detail : '')]);
     setF({ ...EMPTY, due: f.due }); // la date limite reste pour la tâche suivante
     setManual(false);
     inputRef.current?.focus();
   }
+  const ex = (id, label, icon) => (
+    <button type="button" aria-pressed={!!extra[id]} onClick={() => setExtra((x) => ({ ...x, [id]: !x[id] }))}><Icon name={icon} size={14} />{label}</button>
+  );
+  const placeholder = list.kind === 'chansons' ? 'Titre de la chanson' : courses ? 'Lait, pommes x6, farine…' : list.kind === 'todo' ? 'Appeler le plombier…' : 'Nouvel élément';
   return (
     <Sheet title={parent ? 'Ajouter une sous-tâche' : 'Ajouter à la liste'} onClose={onClose}>
-      <form className="stack" style={{ gap: 14 }} onSubmit={add}>
+      <form className="stack q-add" style={{ gap: 12 }} onSubmit={add}>
         <div className="between">
-          <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>{added ? 'Terminé' : 'Annuler'}</button>
-          <b>{added ? `${added} ajouté${added > 1 ? 's' : ''}` : parent ? 'Sous-tâche' : 'Ajouter'}</b>
-          <button className="btn primary" style={{ height: 40, background: list.color, color: inkFor(list.color) }}>Ajouter</button>
+          <span className="q-lab">{parent ? `Sous-tâche de « ${parent.text} »` : `Ajouter à « ${list.name} »`}</span>
+          {added.length > 0 && <span className="small" style={{ fontWeight: 700, color: list.color }}>{added.length} ajouté{added.length > 1 ? 's' : ''}</span>}
         </div>
-        <ItemFields list={list} groups={groups} f={f} set={setText} section={section} inputRef={inputRef} parent={parent}
-          onSection={(g) => { setSection(g); setManual(true); }} />
+        {added.length > 0 && <div className="q-added" aria-live="polite">{added.slice(-6).map((t, i) => <span key={i}><Icon name="check" size={13} stroke={2.6} />{t}</span>)}</div>}
+        <div className="q-addrow">
+          <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done" aria-label={list.kind === 'chansons' ? 'Titre' : list.kind === 'todo' ? 'Tâche' : 'Élément'}
+            onChange={(e) => setText({ text: e.target.value })} placeholder={placeholder} autoComplete="off" />
+          {!parent && courses && section && (
+            <button type="button" className="q-auto" onClick={() => setPickGroup(!pickGroup)} aria-label={`Rayon : ${section}. Changer`}>{section}{!manual && <small> · auto</small>}</button>
+          )}
+        </div>
+        {courses && !parent && <span className="q-why" style={{ textAlign: 'left' }}>Écris « x6 » pour la quantité. Le rayon est choisi pour toi : touche-le pour le changer.</span>}
+        {(pickGroup || (!courses && !parent && extra.group)) && (
+          <GroupPicker groups={groups} value={section} label={k.section} accent={list.color} onChange={(g) => { setSection(g); setManual(true); setPickGroup(false); }} />
+        )}
+        <div className="q-extras">
+          {!hasPrices(list.kind) && !courses && ex('detail', k.detail, 'M5 4h14v16H5zM8.5 9h7M8.5 13h7')}
+          {courses && ex('detail', 'Quantité', 'M5 4h14v16H5zM8.5 9h7M8.5 13h7')}
+          {hasPrices(list.kind) && ex('price', 'Prix', 'M17 6.5A7 7 0 1 0 17 17.5M4 10.5h9M4 13.5h9')}
+          {hasTasks(list.kind) && ex('when', 'Durée et échéance', 'timer')}
+          {ex('link', 'Lien', LINK_ICON)}
+          {ex('cover', 'Photo', 'M3.5 6.5h17v13h-17zM9 11a1.7 1.7 0 1 0 0 .01M20 16l-5-5-8 8.5')}
+          {!courses && !parent && groups.length > 0 && ex('group', k.section + (section ? ' · ' + section : ''), 'layers')}
+        </div>
+        {extra.detail && (hasPrices(list.kind) ? null : <label className="field"><span className="field-label">{courses ? 'Quantité' : k.detail}</span><input className="input" value={f.detail} onChange={(e) => set({ detail: e.target.value })} placeholder={courses ? '×2, 500 g…' : ''} /></label>)}
+        {extra.price && <PriceField value={f.price} onChange={(price) => set({ price })} />}
+        {extra.when && <><DurationField value={f.duration} onChange={(duration) => set({ duration })} /><DueField value={f.due} onChange={(due) => set({ due })} /></>}
+        {extra.link && (
+          <label className="field"><span className="field-label">Lien : site web ou adresse e-mail</span>
+            <span className="link-input">
+              <Icon name={/@/.test(f.link) && !/\//.test(f.link) ? MAIL_ICON : LINK_ICON} size={17} />
+              <input className="input" value={f.link} onChange={(e) => set({ link: e.target.value })} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                placeholder="exemple.fr ou prenom@mail.fr" aria-invalid={normalizeLink(f.link) === false} />
+            </span>
+            {normalizeLink(f.link) === false && <span className="small" style={{ color: '#F2A7B5' }}>Ce n’est ni une adresse web ni une adresse e-mail valide.</span>}
+          </label>
+        )}
+        {extra.cover && <CoverField value={f.cover} onChange={(cover) => set({ cover })} />}
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn" style={{ height: 50, borderRadius: 25, padding: '0 18px' }} onClick={onClose}>{added.length ? 'Terminé' : 'Fermer'}</button>
+          <button className="btn primary grow" style={{ height: 50, borderRadius: 25, fontWeight: 800, background: list.color, color: inkFor(list.color), opacity: f.text.trim() ? 1 : 0.5 }}>
+            <Icon name="plus" size={18} stroke={2.4} />{parent ? 'Ajouter la sous-tâche' : 'Ajouter'}
+          </button>
+        </div>
       </form>
     </Sheet>
   );
@@ -200,7 +255,7 @@ export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDele
     onClose();
   }
   async function del() {
-    if (kids.length && !window.confirm(`Supprimer « ${item.text} » et ses ${kids.length} sous-tâche${kids.length > 1 ? 's' : ''} ?`)) return;
+    if (kids.length && !await ask(`Supprimer « ${item.text} » et ses ${kids.length} sous-tâche${kids.length > 1 ? 's' : ''} ?`)) return;
     await removeWhere('list_items', (i) => i.parent_id === item.id);
     await remove('list_items', item.id);
     (onDeleted || onClose)();
@@ -396,7 +451,7 @@ export default function ListDetail({ id }) {
 
   async function clearDone() {
     if (!done) return;
-    if (!window.confirm(`Retirer les ${done} élément${done > 1 ? 's' : ''} coché${done > 1 ? 's' : ''} ?`)) return;
+    if (!await ask(`Retirer les ${done} élément${done > 1 ? 's' : ''} coché${done > 1 ? 's' : ''} ?`)) return;
     const gone = new Set(top.filter((i) => i.done).map((i) => i.id));
     await removeWhere('list_items', (i) => i.list_id === id && (gone.has(i.id) || gone.has(i.parent_id) || (i.parent_id && i.done)));
   }
@@ -408,7 +463,7 @@ export default function ListDetail({ id }) {
     update('lists', id, { color: c });
   }
   async function delList() {
-    if (!window.confirm(`Supprimer la liste « ${list.name} » et son contenu ?`)) return;
+    if (!await ask(`Supprimer la liste « ${list.name} » et son contenu ?`)) return;
     await remove('lists', id);
     go('/listes');
   }

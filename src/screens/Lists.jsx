@@ -9,6 +9,7 @@ import { inkFor } from '../lib/colors.js';
 import { KINDS, kindOf, summary } from '../lib/lists.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { Foot } from '../components/Quick.jsx';
 
 export default function Lists({ query }) {
   const rawLists = useStore((s) => s.lists);
@@ -132,27 +133,13 @@ export default function Lists({ query }) {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Listes</h1>
-        <button className="btn primary" onClick={() => setCreating((v) => !v)} aria-expanded={creating}>
-          <Icon name={creating ? 'close' : 'plus'} size={18} stroke={2} />{creating ? 'Fermer' : 'Nouvelle liste'}
+        <button className="btn primary" onClick={() => setCreating(true)}>
+          <Icon name="plus" size={18} stroke={2} />Nouvelle liste
         </button>
       </header>
 
       {creating && (
-        <form className="sheet" onSubmit={create}>
-          <h2>Nouvelle liste</h2>
-          <label className="field">
-            <span className="field-label">Nom</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Courses de la semaine, Bricolage…" autoFocus />
-          </label>
-          <div className="field">
-            <span className="field-label">Type</span>
-            <div className="chips" role="group" aria-label="Type de liste" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-              {KINDS.map((k) => <button type="button" key={k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}
-            </div>
-          </div>
-          <Swatches value={color} onChange={setColor} />
-          <button className="btn primary block">Créer la liste</button>
-        </form>
+        <NewListSheet name={name} setName={setName} kind={kind} setKind={setKind} color={color} setColor={setColor} onSubmit={create} onClose={() => setCreating(false)} />
       )}
 
       {inFolder ? (
@@ -227,5 +214,51 @@ export default function Lists({ query }) {
       )}
       {!shown.length && <p className="empty">Aucune liste ici. Crée-en une avec « Nouvelle liste ».</p>}
     </main>
+  );
+}
+
+const KIND_INFO = {
+  todo: ['M4 12.5l5 5L20 6.5', 'Tâches, avec durée et date limite'],
+  courses: ['M3 4h2l2.4 11h10.6l2-8H6.2M9 19.5h.01M17 19.5h.01', 'Rangée par rayon, quantités'],
+  achats: ['M5 8h14l-1 12H6L5 8zM9 8V6.5a3 3 0 0 1 6 0V8', 'Idées, prix et liens'],
+  chansons: ['M9 18V5l11-2v13M6.5 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM17.5 13.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z', 'Titres et artistes'],
+  autre: ['M5 6h14M5 12h14M5 18h9', 'Une liste simple'],
+};
+const SUGGESTED = ['#FCCCDC', '#8DB051', '#702F3B', '#2D46E8', '#FF6A2B', '#8B6CF0'];
+
+/** Nouvelle liste : nom en grand, types expliqués, 6 couleurs et « Autre… », bouton en bas */
+function NewListSheet({ name, setName, kind, setKind, color, setColor, onSubmit, onClose }) {
+  const [more, setMore] = useState(!SUGGESTED.includes(color));
+  return (
+    <Sheet title="Nouvelle liste" onClose={onClose}>
+      <form className="stack" style={{ gap: 16 }} onSubmit={onSubmit}>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>Nouvelle liste</b><span />
+        </div>
+        <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom de la liste" aria-label="Nom de la liste" autoFocus enterKeyHint="done"
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+        <div className="q-sec">
+          <span className="q-lab">Type de liste</span>
+          <div className="q-types" role="radiogroup" aria-label="Type de liste">
+            {KINDS.map((k) => (
+              <button type="button" key={k.id} role="radio" aria-checked={kind === k.id} className="q-type" onClick={() => setKind(k.id)}>
+                <b><Icon name={KIND_INFO[k.id]?.[0] || 'list'} size={16} />{k.label}</b>
+                <span>{KIND_INFO[k.id]?.[1]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="q-sec">
+          <span className="q-lab">Couleur</span>
+          <div className="q-swatches" role="radiogroup" aria-label="Couleur">
+            {SUGGESTED.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} style={{ background: c }} onClick={() => { setColor(c); setMore(false); }} />)}
+            <button type="button" className="q-sw-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Moins' : 'Autre…'}</button>
+          </div>
+          {more && <Swatches value={color} onChange={setColor} />}
+        </div>
+        <Foot label="Créer la liste" color={color} onColor={inkFor(color)} missing={!name.trim() ? 'Donne un nom à la liste pour la créer.' : null} />
+      </form>
+    </Sheet>
   );
 }

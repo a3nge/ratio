@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 /* Ratio — réglages de la Journée : actions par défaut (durée, couleur, icône) et personnes. */
 import { useRef, useState } from 'react';
 import { useStore, insert, insertMany, update, remove, removeWhere, toast } from '../lib/store.js';
@@ -100,7 +101,7 @@ function PersonSheet({ person, onClose }) {
         <ColorField label="Couleur" value={color} onChange={setColor} />
         {person && (
           <button type="button" className="btn block danger" onClick={async () => {
-            if (!window.confirm(`Retirer ${person.name} ? Ses tâches restent, sans attribution.`)) return;
+            if (!await ask(`Retirer ${person.name} ? Ses tâches restent, sans attribution.`)) return;
             await remove('day_people', person.id);
             onClose();
           }}>Retirer {person.name}</button>
@@ -198,7 +199,7 @@ export default function DaySettings() {
         ))}
         {!presets[0]?.builtin && (
           <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={async () => {
-            if (!window.confirm('Remettre les actions livrées avec Ratio ? Tes actions personnalisées seront remplacées.')) return;
+            if (!await ask('Remettre les actions livrées avec Ratio ? Tes actions personnalisées seront remplacées.')) return;
             await removeWhere('day_presets', () => true);
             toast('Actions par défaut rétablies.');
           }}>Rétablir les actions d’origine</button>

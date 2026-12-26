@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { money, monthOf, shiftMonth, SPENDING, ymdOf, isSavings, accountName, regularItems } from '../lib/bank.js';
@@ -284,8 +285,8 @@ function BlockSheet({ block, color: autoColor, colorOnly = false, onSave, onDele
           </div>
           <span className="muted small">Les dépenses de ces catégories qui ne correspondent à aucune ligne du plan seront comptées dans ce bloc.</span>
         </div>}
-        {!colorOnly && <button type="button" className="btn danger block" onClick={() => {
-          if (block.items.length && !window.confirm(`Supprimer « ${block.title} » et ses ${block.items.length} ligne${block.items.length > 1 ? 's' : ''} ?`)) return;
+        {!colorOnly && <button type="button" className="btn danger block" onClick={async () => {
+          if (block.items.length && !await ask(`Supprimer « ${block.title} » et ses ${block.items.length} ligne${block.items.length > 1 ? 's' : ''} ?`)) return;
           onDelete(); onClose();
         }}><Icon name="trash" size={18} />Supprimer le bloc</button>}
       </form>
@@ -600,7 +601,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
               <button className="btn primary block" onClick={() => setSheet({ type: 'validate' })}>
                 <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />Valider le plan…
               </button>
-              <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={() => { if (window.confirm('Supprimer ce brouillon ?')) remove('bank_month_plans', plan.id); }}>Supprimer le brouillon</button>
+              <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={async () => { if (await ask('Supprimer ce brouillon ?')) remove('bank_month_plans', plan.id); }}>Supprimer le brouillon</button>
             </div>
           ) : (
             <div className="stack" style={{ gap: 8 }}>

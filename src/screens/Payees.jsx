@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask.js';
 // Ratio — Bénéficiaires : les RIB à portée de main, pour les virements quand la banque ne garde pas les bénéficiaires.
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
@@ -185,11 +186,11 @@ function PayeeSheet({ payee, mine, onClose }) {
     if (g && (!f.bank || Object.values(FR_BANKS).includes(f.bank))) patch.bank = g;
     set(patch);
   }
-  function save(e) {
+  async function save(e) {
     e?.preventDefault();
     if (!f.name.trim()) { toast('Indique le nom du titulaire.'); return; }
     if (!iban) { toast('Indique l’IBAN.'); return; }
-    if (!valid && !window.confirm('Cet IBAN ne passe pas le contrôle de validité : une erreur de frappe ? Enregistrer quand même ?')) return;
+    if (!valid && !await ask('Cet IBAN ne passe pas le contrôle de validité : une erreur de frappe ? Enregistrer quand même ?')) return;
     haptic('success');
     const row = {
       name: f.name.trim(), iban, bic: cleanIban(f.bic) || null, bank: f.bank?.trim() || null, label: f.label?.trim() || null,
@@ -200,8 +201,8 @@ function PayeeSheet({ payee, mine, onClose }) {
     else update('payees', payee.id, row);
     onClose();
   }
-  function del() {
-    if (!window.confirm(`Supprimer le RIB de ${payee.name} ?`)) return;
+  async function del() {
+    if (!await ask(`Supprimer le RIB de ${payee.name} ?`)) return;
     remove('payees', payee.id);
     onClose();
   }
@@ -374,8 +375,8 @@ function CardSheet({ card, accounts, count, onClose }) {
     else update('bank_cards', card.id, row);
     onClose();
   }
-  function del() {
-    if (!window.confirm(`Supprimer la carte « ${card.label} » ?`)) return;
+  async function del() {
+    if (!await ask(`Supprimer la carte « ${card.label} » ?`)) return;
     remove('bank_cards', card.id);
     onClose();
   }

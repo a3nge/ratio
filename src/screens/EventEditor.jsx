@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { ask } from '../lib/ask.js';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast, getState, readLocalPrefs } from '../lib/store.js';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
 import { go, back, href } from '../lib/router.js';
@@ -8,6 +9,7 @@ import LegsEditor, { legToForm, legFromForm, legsError } from '../components/Leg
 import { inkFor } from '../lib/colors.js';
 import { Icon, Toggle } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
+import { DateChips, TimeRange, Fold, More, Foot, useDraft, frDate } from '../components/Quick.jsx';
 import { lazy, Suspense } from 'react';
 const LazyMap = lazy(() => import('../components/RouteMap.jsx'));
 const RouteMap = (props) => <Suspense fallback={<div className="map" aria-hidden="true" />}><LazyMap {...props} /></Suspense>;
@@ -129,6 +131,15 @@ export default function EventEditor({ id, query }) {
   const cal = ev?.calendar_id ? calendars.find((c) => c.id === ev.calendar_id) : null;
 
   const mapLegs = useMemo(() => f.legs.map(legFromForm), [f.legs]);
+  const hasMore = !!(f.trip_id || f.recurrence?.freq || f.countdown || f.ical_hidden || f.legs.length || f.notes);
+  const [more, setMore] = useState(hasMore);
+  const isNew = !ev;
+  const draft = useDraft('event', isNew && !query.jour && !query.voyage);
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const d = draft.read();
+    if (d?.title) { setF((x) => ({ ...x, ...d })); setRestored(true); }
+  }, []);
 
   if (id && id !== 'nouveau' && !ev) {
     return (
@@ -148,7 +159,7 @@ export default function EventEditor({ id, query }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!f.title.trim()) { toast('Donne un titre à l’événement.'); return; }
+    if (!f.title.trim()) { toast('Donne un nom à l’événement.'); document.querySelector('.q-title')?.focus(); return; }
     const row = {
       title: f.title.trim(),
       category_id: f.category_id || null,
@@ -203,18 +214,18 @@ export default function EventEditor({ id, query }) {
     const multi = legs.length > 1 || legs.some((l) => l.direction === 'retour');
     if (multi || (legs.length && ev?.legs) || ev?.legs?.length) row.legs = legs.length ? legs : null; // 010_trajets_etapes.sql
     if (ev) await update('events', ev.id, row);
-    else await insert('events', row);
+    else { await insert('events', row); try { localStorage.removeItem('ratio-draft-event'); } catch { /* */ } }
     back('/agenda');
   }
 
   async function del() {
-    if (!window.confirm(ev.recurrence?.freq ? `Supprimer toute la série « ${ev.title} » ?` : `Supprimer « ${ev.title} » ?`)) return;
+    if (!await ask(ev.recurrence?.freq ? `Supprimer toute la série « ${ev.title} » ?` : `Supprimer « ${ev.title} » ?`)) return;
     await remove('events', ev.id);
     go('/agenda');
   }
   // Une seule occurrence d'une série : elle rejoint les dates exclues
   async function delOne() {
-    if (!window.confirm(`Supprimer « ${ev.title} » du ${query.date.split('-').reverse().join('/')} seulement ?`)) return;
+    if (!await ask(`Supprimer « ${ev.title} » du ${query.date.split('-').reverse().join('/')} seulement ?`)) return;
     await update('events', ev.id, { exdates: [...(ev.exdates || []), query.date] });
     go('/agenda');
   }
@@ -225,12 +236,33 @@ export default function EventEditor({ id, query }) {
   const tops = categories.filter((c) => !c.parent_id).sort((x, y) => x.position - y.position);
   const subs = topId ? categories.filter((c) => c.parent_id === topId).sort((x, y) => x.position - y.position) : [];
 
+  // Horaire : jour + début + durée (la fin suit le début)
+  const sDate = f.start.slice(0, 10), sTime = f.start.slice(11, 16);
+  const durMin = Math.max(0, Math.round((new Date(f.end) - new Date(f.start)) / 60000)) || 60;
+  const setRange = ({ start, duration }) => {
+    const s0 = new Date(`${sDate}T${start}`);
+    set({ start: `${sDate}T${start}`, end: toLocalInput(new Date(s0.getTime() + duration * 60000)) });
+  };
+  const setDay = (d) => {
+    if (f.all_day) { set({ startDate: d, endDate: d > f.endDate ? d : f.endDate < f.startDate ? d : f.endDate === f.startDate ? d : f.endDate }); return; }
+    const s0 = new Date(`${d}T${sTime}`);
+    set({ start: `${d}T${sTime}`, end: toLocalInput(new Date(s0.getTime() + durMin * 60000)), startDate: d, endDate: d });
+  };
+  const multiTimed = !f.all_day && durMin >= 1440;
+  const reminderLabel = REMINDERS.find((r) => r.v === f.reminder)?.l || 'Aucun';
+  function close() {
+    if (isNew && !readOnly && f.title.trim()) { draft.save(f); toast('Brouillon gardé : il sera repris au prochain événement.'); }
+    back('/agenda');
+  }
+  const repeatLabel = !f.recurrence?.freq ? null : { daily: 'Chaque jour', weekly: f.recurrence.interval === 2 ? 'Toutes les 2 semaines' : 'Chaque semaine', monthly: 'Chaque mois', yearly: 'Chaque année' }[f.recurrence.freq];
+  const moreHint = ['répéter', 'voyage', 'transport', 'compte à rebours', 'notes'].join(', ');
+
   return (
-    <form className="screen no-tabs" onSubmit={save} style={{ gap: 14 }}>
-      <header className="between">
-        <button type="button" className="link" style={{ color: 'var(--muted)', fontSize: 15, minHeight: 44 }} onClick={() => back('/agenda')}>{readOnly ? 'Retour' : 'Annuler'}</button>
-        <span style={{ fontWeight: 600 }}>{ev ? 'Événement' : 'Nouvel événement'}</span>
-        {readOnly ? <span style={{ width: 60 }} /> : <button className="btn primary" style={{ height: 40 }}>Enregistrer</button>}
+    <form className="screen no-tabs q-screen" onSubmit={save} style={{ gap: 18 }}>
+      <header className="q-head">
+        <button type="button" className="q-x" aria-label={readOnly ? 'Retour' : 'Fermer'} onClick={close}><Icon name={readOnly ? 'back' : 'close'} size={18} /></button>
+        <b>{ev ? (readOnly ? 'Événement' : 'Modifier l’événement') : 'Nouvel événement'}</b>
+        <span />
       </header>
 
       {readOnly && !tripEvent && (
@@ -239,16 +271,40 @@ export default function EventEditor({ id, query }) {
       {tripEvent && (
         <p className="banner">Ce voyage s’affiche automatiquement dans l’agenda : modifie-le depuis <a className="link" href={href('/voyage/' + ev.trip_id)}>la page du voyage</a>.</p>
       )}
+      {restored && (
+        <div className="q-draft"><span>Brouillon repris.</span><button type="button" className="link" onClick={() => { draft.clear(); setF(initialForm(null, query, categories)); setRestored(false); }}>Effacer</button></div>
+      )}
 
       <label>
         <span className="sr-only">Titre</span>
-        <input className="title-input" value={f.title} placeholder="Titre" readOnly={readOnly} onChange={(e) => set({ title: e.target.value })} autoFocus={!ev} />
+        <input className="q-title" value={f.title} placeholder="Nom de l’événement" readOnly={readOnly} onChange={(e) => set({ title: e.target.value })} autoFocus={!ev} enterKeyHint="done"
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
       </label>
+      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
+        <section className="q-sec">
+          <div className="between"><span className="q-lab">Quand</span><Toggle label="Toute la journée" checked={f.all_day} onChange={(v) => set({ all_day: v, ...(v ? { startDate: sDate, endDate: multiTimed ? f.end.slice(0, 10) : sDate } : {}) })} /></div>
+          <DateChips label="Jour" value={f.all_day ? f.startDate : sDate} onChange={setDay} />
+          {f.all_day ? (
+            <div className="q-group">
+              <Fold icon="calendar" label="Jusqu’au" value={f.endDate === f.startDate ? 'Même jour' : frDate(f.endDate)} defaultOpen={f.endDate !== f.startDate}>
+                <input type="date" className="input" value={f.endDate} min={f.startDate} onChange={(e) => e.target.value && set({ endDate: e.target.value })} aria-label="Dernier jour" />
+              </Fold>
+            </div>
+          ) : multiTimed ? (
+            <div className="card-rows">
+              <div className="form-row"><span>Début</span><DateTimeField label="Début" value={f.start} onChange={changeStart} /></div>
+              <div className="form-row"><span>Fin</span><DateTimeField label="Fin" value={f.end} min={f.start} onChange={(v) => set({ end: v })} /></div>
+            </div>
+          ) : (
+            <TimeRange start={sTime} duration={durMin} onChange={setRange} durations={[30, 60, 90, 120, 180]} />
+          )}
+          {!f.all_day && !multiTimed && (
+            <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => set({ end: toLocalInput(new Date(new Date(f.start).getTime() + 1440 * 60000)) })}>Se termine un autre jour</button>
+          )}
+        </section>
 
-      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-        <div className="card-rows">
-          <div className="field" style={{ padding: '12px 0' }}>
-            <span className="field-label">Catégorie</span>
+        <div className="q-group">
+          <Fold icon="layers" label="Catégorie" value={category ? <><span className="dot" style={{ width: 9, height: 9, background: category.color }} />{category.name}</> : 'Aucune'}>
             <div className="chips" role="radiogroup" aria-label="Catégorie" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
               <button type="button" role="radio" aria-checked={!f.category_id} aria-pressed={!f.category_id} onClick={() => set({ category_id: '' })}>Aucune</button>
               {tops.map((c) => {
@@ -263,7 +319,7 @@ export default function EventEditor({ id, query }) {
               })}
             </div>
             {subs.length > 0 && (
-              <div className="sub-chips chips" role="radiogroup" aria-label={`Sous-catégorie de ${categories.find((c) => c.id === topId)?.name}`} style={{ marginRight: 0, paddingRight: 0 }}>
+              <div className="sub-chips chips" role="radiogroup" aria-label={`Sous-catégorie de ${categories.find((c) => c.id === topId)?.name}`} style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
                 <button type="button" role="radio" aria-checked={f.category_id === topId} aria-pressed={f.category_id === topId} onClick={() => set({ category_id: topId })}>Aucune</button>
                 {subs.map((c) => {
                   const on = f.category_id === c.id;
@@ -277,7 +333,22 @@ export default function EventEditor({ id, query }) {
                 })}
               </div>
             )}
+          </Fold>
+          <div style={{ padding: '0 14px' }}>
+            <PlaceInput label="Lieu" value={f.place} allowFreeText placeholder="Adresse, lieu, ou un simple texte"
+              onPick={(p) => set({ place: p })} onClear={() => set({ place: null })} />
           </div>
+          <Fold icon="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" label="Rappel" value={reminderLabel}>
+            <div className="q-chips" role="radiogroup" aria-label="Rappel">
+              {REMINDERS.map((r) => <button key={r.v} type="button" role="radio" aria-checked={f.reminder === r.v} className={f.reminder === r.v ? 'on' : ''} onClick={() => set({ reminder: r.v })}>{r.l}</button>)}
+            </div>
+          </Fold>
+        </div>
+        {f.place?.lat != null && !f.legs.length && <div className="rounded-map"><RouteMap from={null} to={f.place} /></div>}
+
+        <More open={more} onToggle={() => setMore(!more)} hint={moreHint} />
+        {more && <>
+        <div className="card-rows">
           {(trips.length > 0 || f.trip_id) && (
             <div className="form-row">
               <span>Voyage</span>
@@ -287,28 +358,7 @@ export default function EventEditor({ id, query }) {
               </select>
             </div>
           )}
-          <Toggle label="Toute la journée" checked={f.all_day} onChange={(v) => set({ all_day: v })} />
-          {f.all_day ? (
-            <>
-              <label className="form-row"><span>Début</span>
-                <input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value, endDate: e.target.value > f.endDate ? e.target.value : f.endDate })} /></label>
-              <label className="form-row"><span>Fin</span>
-                <input type="date" value={f.endDate} min={f.startDate} onChange={(e) => set({ endDate: e.target.value })} /></label>
-            </>
-          ) : (
-            <>
-              <div className="form-row"><span>Début</span>
-                <DateTimeField label="Début" value={f.start} onChange={changeStart} /></div>
-              <div className="form-row"><span>Fin</span>
-                <DateTimeField label="Fin" value={f.end} min={f.start} onChange={(v) => set({ end: v })} /></div>
-            </>
-          )}
           <RepeatField value={f.recurrence} start={f.all_day ? f.startDate : f.start.slice(0, 10)} onChange={(r) => set({ recurrence: r })} />
-          <label className="form-row"><span>Rappel</span>
-            <select value={f.reminder} onChange={(e) => set({ reminder: e.target.value })}>
-              {REMINDERS.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
-            </select>
-          </label>
           <Toggle label="Compte à rebours sur l’accueil" checked={f.countdown} onChange={(v) => set({ countdown: v })} />
           <Toggle label="Masquer du lien iCal partagé" checked={!!f.ical_hidden} onChange={(v) => set({ ical_hidden: v ? 'masque' : null })} />
           {f.ical_hidden && (
@@ -324,30 +374,24 @@ export default function EventEditor({ id, query }) {
             </div>
           )}
         </div>
-
         <LegsEditor legs={f.legs} onChange={(legs) => set({ legs })} />
         {mapLegs.some((l) => l.from?.lat != null || l.to?.lat != null) && (
           <div className="rounded-map"><RouteMap legs={mapLegs} /></div>
         )}
-
-        <div className="card-rows">
-          <PlaceInput label="Lieu" value={f.place} allowFreeText placeholder="Adresse, lieu, ou un simple texte"
-            onPick={(p) => set({ place: p })} onClear={() => set({ place: null })} />
-          {f.place?.lat != null && !f.legs.length && <div style={{ margin: '0 -14px' }}><RouteMap from={null} to={f.place} /></div>}
-          <label style={{ display: 'block', padding: '10px 0' }}>
-            <span className="sr-only">Notes</span>
-            <textarea value={f.notes} placeholder="Notes" rows={3} onChange={(e) => set({ notes: e.target.value })}
-              style={{ width: '100%', border: 'none', background: 'transparent', outline: 'none', resize: 'vertical', fontSize: 15 }} />
-          </label>
-        </div>
+        <label className="field"><span className="q-lab">Notes</span>
+          <textarea className="input" value={f.notes} placeholder="Code d’entrée, choses à apporter…" rows={3} onChange={(e) => set({ notes: e.target.value })} />
+        </label>
+        </>}
+        {!more && repeatLabel && <p className="muted small" style={{ margin: '-10px 0 0', textAlign: 'center' }}>Se répète : {repeatLabel.toLowerCase()}</p>}
       </fieldset>
 
       {ev && !readOnly && ev.recurrence?.freq && query.date && query.date !== (ev.all_day ? ev.start_date : ymd(new Date(ev.starts_at))) && (
-        <button type="button" className="btn danger block" onClick={delOne}><Icon name="trash" size={18} />Supprimer cette date seulement</button>
+        <button type="button" className="q-danger" onClick={delOne}><Icon name="trash" size={18} />Supprimer cette date seulement</button>
       )}
       {ev && !readOnly && (
-        <button type="button" className="btn danger block" onClick={del}><Icon name="trash" size={18} />{ev.recurrence?.freq ? 'Supprimer toute la série' : 'Supprimer l’événement'}</button>
+        <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={18} />{ev.recurrence?.freq ? 'Supprimer toute la série' : 'Supprimer l’événement'}</button>
       )}
+      {!readOnly && <Foot label={ev ? 'Enregistrer les modifications' : 'Ajouter l’événement'} missing={!f.title.trim() ? 'Donne un nom à l’événement pour l’ajouter.' : null} />}
     </form>
   );
 }
