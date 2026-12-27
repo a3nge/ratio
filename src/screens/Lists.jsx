@@ -338,7 +338,6 @@ const KIND_INFO = {
   chansons: ['M9 18V5l11-2v13M6.5 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM17.5 13.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z', 'Titres et artistes'],
   autre: ['M5 6h14M5 12h14M5 18h9', 'Une liste simple'],
 };
-const SUGGESTED = ['#FCCCDC', '#8DB051', '#702F3B', '#2D46E8', '#FF6A2B', '#8B6CF0'];
 
 /** Nouvelle liste : nom en grand, types expliqués, 6 couleurs et « Autre… », bouton en bas */
 /** Type deviné depuis le nom (valeur par défaut intelligente, tant qu'on n'a pas choisi soi-même) */
@@ -353,7 +352,6 @@ function guessKind(name) {
   return null;
 }
 function NewListSheet({ types, typed, name, setName, kind, setKind, color, setColor, onSubmit, onClose }) {
-  const [more, setMore] = useState(!SUGGESTED.includes(color));
   const [picked, setPicked] = useState(false);
   const touchedColor = useRef(false);
   const onName = (v) => { setName(v); if (!picked) { const g = guessKind(v); if (g && (typed || ['todo', 'achats', 'courses', 'chansons', 'autre'].includes(g))) setKind(g); } };
@@ -388,14 +386,7 @@ function NewListSheet({ types, typed, name, setName, kind, setKind, color, setCo
             ))}
           </div>
         </div>
-        <div className="q-sec">
-          <span className="q-lab">Couleur</span>
-          <div className="q-swatches" role="radiogroup" aria-label="Couleur">
-            {SUGGESTED.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} style={{ background: c }} onClick={() => { setColor(c); setMore(false); touchedColor.current = true; }} />)}
-            <button type="button" className="q-sw-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Moins' : 'Autre…'}</button>
-          </div>
-          {more && <Swatches value={color} onChange={(c) => { setColor(c); touchedColor.current = true; }} />}
-        </div>
+        <Swatches value={color} onChange={(c) => { setColor(c); touchedColor.current = true; }} />
         <Foot label="Créer la liste" color={color} onColor={inkFor(color)} missing={!name.trim() ? 'Donne un nom à la liste pour la créer.' : null} />
       </form>
     </Sheet>

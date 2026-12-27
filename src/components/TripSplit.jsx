@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import ColorButton from './ColorButton.jsx';
 /* Ratio — voyages à plusieurs : voyageurs, « payé par / pour qui », équilibre et remboursements. */
 import { useMemo, useState } from 'react';
 import Sheet from './Sheet.jsx';
@@ -114,6 +115,7 @@ export function TravelersSheet({ trip, people, onClose }) {
             <div key={p.id} className="item-row">
               <Face person={p} size={30} />
               <span className="grow">{p.short}{p.guest ? <span className="muted small"> · sans compte</span> : null}</span>
+              {p.guest && <ColorButton size={28} label={`Couleur de ${p.name}`} value={p.color} onChange={(c) => update('trips', trip.id, { travelers: guests.map((g) => (g.id === p.id ? { ...g, color: c } : g)) })} />}
               {p.guest && <button className="icon-btn ghost" aria-label={`Retirer ${p.name}`} onClick={async () => await ask(`Retirer ${p.name} du voyage ? Ses parts de dépenses seront réparties entre les autres.`) && update('trips', trip.id, { travelers: guests.filter((g) => g.id !== p.id) })}><Icon name="close" size={18} /></button>}
             </div>
           ))}

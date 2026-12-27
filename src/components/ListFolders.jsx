@@ -298,11 +298,7 @@ export function SmartSheet({ smart, onClose, onSaved }) {
             {folders.map((f) => <button key={f.id} type="button" aria-pressed={scope.folder_id === f.id} onClick={() => setScope({ folder_id: f.id })} style={{ gap: 6 }}><Icon name={FOLDER_ICON} size={14} />{f.name}</button>)}
           </div>
         </div>
-        <div className="field"><span className="field-label">Couleur</span>
-          <div className="q-swatches" role="radiogroup" aria-label="Couleur">
-            {['#FF8C9A', '#7EC4EE', '#C9A2F0', '#9BD46A', '#E8C26B', '#FF9F6B'].map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} style={{ background: c }} onClick={() => setColor(c)} />)}
-          </div>
-        </div>
+        <Swatches value={color} onChange={setColor} />
         <div className="smart-preview" aria-live="polite"><b>{preview.length}</b> élément{preview.length > 1 ? 's' : ''} correspond{preview.length > 1 ? 'ent' : ''}{preview.length ? ' : ' + [...new Set(preview.map((p) => p.list.name))].slice(0, 3).join(', ') + (new Set(preview.map((p) => p.list.name)).size > 3 ? '…' : '') : ''}</div>
         <Foot label={smart && !smart.builtin ? 'Enregistrer' : 'Créer la liste intelligente'} missing={!name.trim() ? 'Donne un nom à la liste intelligente.' : !rules.some(complete) ? 'Complète au moins une règle.' : null} />
       </form>

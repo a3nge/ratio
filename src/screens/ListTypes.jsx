@@ -1,5 +1,6 @@
 /* Types de listes : la liste des types, la modification d'un type (champs renommables, statuts) et les étiquettes. */
 import { useRef, useState } from 'react';
+import ColorButton from '../components/ColorButton.jsx';
 import { TypeIcon } from '../components/ListFields.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { useStore, toast, getState } from '../lib/store.js';
@@ -122,6 +123,7 @@ export function TypeEditor({ typeRef }) {
         <div className="grow" style={{ minWidth: 0 }}>
           <input className="type-name" defaultValue={t.name} key={t.name} aria-label="Nom du type"
             onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) save({ name: v }); }} />
+          <div className="row" style={{ gap: 8, marginTop: 4 }}><ColorButton size={22} label="Couleur du type" value={t.color} onChange={(c) => save({ color: c })} /><span className="muted small">Couleur du type</span></div>
           <div className="muted small">{n ? `${n} liste${n > 1 ? 's' : ''} utilise${n > 1 ? 'nt' : ''} ce type` : 'Aucune liste ne l’utilise encore'}{t.builtin ? ' · type intégré' : ''}</div>
         </div>
       </div>
@@ -237,7 +239,7 @@ function FieldSheet({ t, field, onClose, save, onLine }) {
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               {options.map((o, i) => (
                 <span key={o.id} className="choice-edit" style={{ '--c': o.color }}>
-                  <button type="button" className="sw" aria-label={`Changer la couleur de ${o.label}`} onClick={() => setOptions(options.map((x, j) => (j === i ? { ...x, color: PALETTE[(PALETTE.indexOf(x.color) + 1) % PALETTE.length] } : x)))} />
+                  <ColorButton size={24} label={`Couleur de « ${o.label} »`} value={o.color} onChange={(c) => setOptions(options.map((x, j) => (j === i ? { ...x, color: c } : x)))} />
                   <input value={o.label} aria-label="Nom du choix" onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} size={Math.max(4, o.label.length)} />
                   <button type="button" aria-label={`Retirer ${o.label}`} onClick={() => setOptions(options.filter((_, j) => j !== i))}><Icon name="close" size={12} stroke={2.6} /></button>
                 </span>
@@ -286,8 +288,7 @@ function StatusSheet({ t, onClose, save }) {
         <div className="group-card">
           {list.map((s, i) => (
             <div key={s.id} className="status-edit">
-              <button type="button" className="sw" style={{ background: s.color }} aria-label={`Changer la couleur de ${s.label}`}
-                onClick={() => setList(list.map((x, j) => (j === i ? { ...x, color: PALETTE[(PALETTE.indexOf(x.color) + 1) % PALETTE.length] } : x)))} />
+              <ColorButton size={32} label={`Couleur de « ${s.label} »`} value={s.color} onChange={(c) => setList(list.map((x, j) => (j === i ? { ...x, color: c } : x)))} />
               <input className="input grow" value={s.label} aria-label={`Nom de l’étape ${i + 1}`} onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
               {i === list.length - 1 && <span className="fin">Fait</span>}
               <button type="button" className="icon-btn" aria-label="Monter" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="M6 15l6-6 6 6" size={16} /></button>

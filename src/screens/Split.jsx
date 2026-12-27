@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import ColorButton from '../components/ColorButton.jsx';
 import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast, splitInvite } from '../lib/store.js';
@@ -616,7 +617,7 @@ function GroupSettings({ G, onCat }) {
               </span>
             </span>
             <span className="row" style={{ gap: 6 }}>
-              <input type="color" className="sp-color" value={m.color} onChange={(e) => update('split_members', m.id, { color: e.target.value })} aria-label={`Couleur de ${m.name}`} />
+              <ColorButton size={32} label={`Couleur de ${m.name}`} value={m.color} onChange={(c) => update('split_members', m.id, { color: c })} />
               {m.id !== G.mine?.id && <button className="icon-btn sm ghost" aria-label={`Retirer ${m.name}`} onClick={() => removeMember(m)}><Icon name="close" size={16} /></button>}
             </span>
           </div>
