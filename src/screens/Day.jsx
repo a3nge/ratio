@@ -290,10 +290,10 @@ function Branches({ c, date, now, today, people, lists, onOpen }) {
    Chaque capsule a exactement la hauteur de sa durée et commence à son heure ; les heures pleines sont marquées.
    Seuls les longs temps libres (plus de 2 h) sont raccourcis, avec une coupure bien visible et leur durée écrite.
    Les textes ne déforment jamais l'échelle : s'ils se chevauchent, ils se décalent avec un petit trait de rappel. */
-const PPM = 1.5;          // pixels par minute : 1 h = 90 px
-const GAP_CAP = 120;      // un temps libre plus long que 2 h est raccourci…
-const GAP_PX = 96;        // … et dessiné sur cette hauteur
-const LABEL_H = 42;       // place d'un texte (horaire + titre)
+const GAP_CAP = 90;       // un temps libre plus long que 1 h 30 est raccourci…
+const GAP_PX = 100;       // … et dessiné sur cette hauteur
+const LABEL_H = 38;       // place d'un texte (horaire + titre)
+const META_H = 22;        // ligne d'infos en plus (sous-tâches, lieu…)
 function Timeline({ tasks, date, now, people, lists, onOpen }) {
   const ref = useRef(null);
   const width = useWidth(ref);
@@ -301,6 +301,10 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
   const nm = nowMin(now);
   const cs = clusters(tasks);
   if (!cs.length) return null;
+  // L'échelle s'adapte à la journée : la plus courte activité (10 min au moins) a juste la place de son texte,
+  // ainsi chaque texte reste en face de sa capsule et les durées restent comparables entre elles.
+  const minDur = Math.max(10, Math.min(...tasks.filter((t) => t.start != null).map((t) => Number(t.duration) || 30)));
+  const PPM = Math.min(4, Math.max(1.5, (LABEL_H + 2) / minDur));
   // Échelle par morceaux : linéaire partout, sauf les longs temps libres
   const segs = []; // { from, to, y, k, cut? }
   let y = 14;
@@ -336,12 +340,12 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
         const top = Y(toMin(t.start));
         const h = Math.max(4, Y(endOf(t)) - top);
         const ly = Math.max(top, prevBottom + 4, k === 0 && n === 1 ? labelsBottom + 4 : -1);
-        prevBottom = ly + LABEL_H + (t.subtasks?.length || t.place || t.list_id || t.house_task_ids?.length ? 18 : 0);
+        prevBottom = ly + (n > 1 ? LABEL_H + 18 : LABEL_H + (t.subtasks?.length || t.place || t.list_id || t.house_task_ids?.length || t.price != null || t.people?.length ? META_H : 0));
         if (n === 1) labelsBottom = prevBottom;
         items.push({ t, top, h, ly, x: X_RAIL + k * laneW, laneW, n, person: l.person });
       });
     });
-    if (n > 1) labelsBottom = Math.max(labelsBottom, ...items.filter((it) => it.n > 1).map((it) => it.ly + LABEL_H));
+    if (n > 1) labelsBottom = Math.max(labelsBottom, ...items.filter((it) => it.n > 1).map((it) => it.ly + LABEL_H + 18));
   }
   const H = Math.max(total, ...items.map((it) => it.ly + LABEL_H + 22)) + 10;
   const nowY = today && nm >= cs[0].start - 60 && nm <= cs[cs.length - 1].end + 60 ? Y(nm) : null;
@@ -361,7 +365,8 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
       ))}
       {gaps.map((g) => {
         const top = Y(g.from), bottom = Y(g.to), mid = (top + bottom) / 2;
-        if (bottom - top < 22) return null;
+        if (bottom - top < 24) return null;
+        if (items.some((it) => it.n === 1 && it.ly < mid + 12 && it.ly + LABEL_H > mid - 12)) return null;
         return (
           <div key={'g' + g.from} className="tlx-gap" style={{ top: mid - 11, left: X_RAIL + 52 }}>
             <Icon name={g.inGap ? 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z' : 'M5 12h14'} size={14} />
@@ -380,7 +385,7 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
               <Pill t={t} tm={tm} width={pw} onClick={() => onOpen(t)} />
             </span>
             {ly > top + 2 && <span className="tlx-leader" style={{ top: top + Math.min(h, 12) / 2, left: x + pw + 2, height: ly - top + 8 - Math.min(h, 12) / 2 }} aria-hidden="true" />}
-            <div className={'tlx-label' + (n > 1 ? ' lane' : '')} style={{ top: ly, left: x + pw + 10, width: laneW - pw - 14 }} onClick={() => onOpen(t)} role="button" tabIndex={0}
+            <div lang="fr" className={'tlx-label' + (n > 1 ? ' lane' : '')} style={{ top: ly, left: x + pw + 10, width: laneW - pw - 14 }} onClick={() => onOpen(t)} role="button" tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter') onOpen(t); }}>
               <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{p && <Avatar person={p} size={14} />}<span className="ellipsis">{n > 1 ? `${t.start} · ${durLabel(t.duration)}` : timeText(t, tm)}</span></span>
               <b className="tl-title">{t.title}</b>

@@ -2264,7 +2264,8 @@ html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, v
 /* ===== Journée : frise à l'échelle ===== */
 .tlx { position: relative; margin: 4px 0 8px; }
 .tlx-tick { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid color-mix(in oklab, var(--text) 7%, transparent); }
-.tlx-tick span { position: absolute; left: 0; top: -8px; width: 46px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; background: var(--bg); padding-right: 4px; }
+.tlx-tick { left: 52px !important; }
+.tlx-tick span { position: absolute; left: -52px; top: -8px; width: 46px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tlx-spine { position: absolute; width: 2px; background: color-mix(in oklab, var(--text) 14%, transparent); border-radius: 1px; }
 .tlx-cut { position: absolute; left: 50px; right: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; pointer-events: none; }
 .tlx-cut i { display: block; height: 8px; margin-left: 4px; width: 46px; background: linear-gradient(135deg, transparent 33%, color-mix(in oklab, var(--text) 30%, transparent) 33% 50%, transparent 50% 83%, color-mix(in oklab, var(--text) 30%, transparent) 83%) 0 0 / 8px 8px; opacity: .8; }
@@ -2282,8 +2283,13 @@ html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, v
 .tlx-item.foreign .tl-pill { opacity: .55; outline: 1.5px dashed color-mix(in srgb, var(--text) 35%, transparent); outline-offset: 2px; }
 .tlx-now { position: absolute; left: 50px; right: 0; height: 0; border-top: 2px solid #F06A6A; z-index: 3; pointer-events: none; }
 .tlx-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: #F06A6A; }
-.tlx-now b { position: absolute; left: -54px; top: -9px; width: 46px; text-align: right; font-size: 12px; color: #F06A6A; background: var(--bg); }
+.tlx-now b { position: absolute; left: -54px; top: -9px; width: 46px; text-align: right; font-size: 12px; font-weight: 800; color: #F06A6A; }
 .tlx-label .tl-time { white-space: nowrap; overflow: hidden; max-width: 100%; }
 .tlx-label .tl-time .ellipsis { overflow: hidden; text-overflow: ellipsis; }
 .tlx-label.lane { padding-right: 36px; }
 .tlx-label.lane .tl-title { font-size: 14px; }
+.tlx-label.lane .tl-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.15; }
+.tlx-label.lane .tl-time { font-size: 11.5px; }
+.tlx-label { gap: 0; } .tlx-label .tl-time { line-height: 16px; } .tlx-label .tl-title { line-height: 20px; }
+.tlx-check .tl-check { width: 36px; height: 36px; }
+.tlx-label.lane .tl-title { overflow-wrap: normal; word-break: normal; -webkit-hyphens: auto; hyphens: auto; }
