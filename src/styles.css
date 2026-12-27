@@ -2240,23 +2240,7 @@ body:has(.overlay) .toast { top: calc(env(safe-area-inset-top) + 14px); bottom: 
 html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, var(--bg) 96%, transparent); box-shadow: 0 -14px 14px -2px color-mix(in oklab, var(--bg) 96%, transparent); }
 .stat-bars i[style*="width: 0%"] { display: none; }
 /* ===== Valise : vue Bagages ===== */
-.bv { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: center; }
-.bv-bag { position: relative; padding: 12px; border-radius: 22px; border: 3px solid var(--c); background: color-mix(in oklab, var(--c) 10%, transparent); margin-top: 14px; }
-.bv-handle { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); width: 42%; height: 18px; border: 3px solid var(--c); border-bottom: none; border-radius: 12px 12px 0 0; }
-.bv-grid { display: grid; gap: 3px; direction: ltr; }
-.bv-grid i { aspect-ratio: 1; border-radius: 3px; background: color-mix(in oklab, var(--text) 9%, transparent); transition: background .3s; }
-.bv-grid i.over { background: repeating-linear-gradient(45deg, #E5484D, #E5484D 3px, transparent 3px, transparent 6px); outline: 1px solid #E5484D; }
-.bv-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.bv-legend { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 12px; }
-.bv-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.bv-legend i, .bv-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
-.bv-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px 6px 14px; border: none; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; width: 100%; cursor: pointer; }
-.bv-row + .bv-row { border-top: 1px solid var(--line); }
-.bv-row.done .bv-t { text-decoration: line-through; color: var(--muted); }
-.bv-row small { display: block; font-size: 12px; }
-.bv-act { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; flex: none; background: color-mix(in oklab, var(--text) 10%, transparent); }
-.bv-act.in { background: var(--pink); color: var(--on-pink); }
-.bv-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 18px; border-radius: 22px; border: 1px dashed var(--line); }
+.bv-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
 .pk-modes { display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; }
 @media (max-width: 380px) { .bv { grid-template-columns: 1fr; } }
 @media (min-width: 700px) { .bv { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 28px; } }
@@ -2296,6 +2280,7 @@ html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, v
 
 /* ===== Transition « onglet glissant » ===== */
 .segmented { position: relative; isolation: isolate; }
+.segmented.bank-tabs { position: sticky; } /* sinon « top » décale les onglets vers le bas (relative) au lieu de les coller en haut */
 .tabbar { isolation: isolate; }
 :is(.segmented, .tabbar)[data-ind]::before {
   content: ""; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
@@ -2451,3 +2436,38 @@ button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius
 .status-summary .link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, var(--text) 45%, transparent); }
 .color-btn { width: var(--sz, 30px); height: var(--sz, 30px); border-radius: 50%; border: 0; flex: none; position: relative; box-shadow: inset 0 0 0 2px rgba(0,0,0,.22), 0 0 0 2px color-mix(in oklab, var(--text) 18%, transparent); cursor: pointer; }
 .color-btn::before { content: ""; position: absolute; inset: min(-7px, calc((var(--sz, 30px) - 44px) / 2)); }
+
+/* ---------- Valise › Rangement : contenants imbriqués ---------- */
+.bx { display: flex; flex-direction: column; gap: 12px; padding-bottom: 80px; }
+.bx-tray { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; border-radius: 22px; border: 1.5px dashed color-mix(in oklab, var(--text) 28%, transparent); transition: background .2s, outline-color .2s; }
+.bx-box { --c: #A8A29E; display: flex; flex-direction: column; padding: 6px 10px 10px; border-radius: 22px; background: color-mix(in oklab, var(--c) 13%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--c) 60%, transparent); transition: outline-color .2s, box-shadow .2s; }
+.bx-box .bx-box { margin-top: 6px; border-radius: 18px; background: color-mix(in oklab, var(--c) 16%, var(--surface)); }
+.bx-head { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.bx-title { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.bx-title b { font-size: 16px; line-height: 1.2; }
+.bx-title small { font-size: 13px; color: var(--muted); }
+.bx-body { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; margin-left: 16px; border-left: 2px solid color-mix(in oklab, var(--c) 55%, transparent); }
+.bx-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-left: 12px; border-radius: 14px; background: color-mix(in oklab, var(--text) 6%, var(--surface)); }
+.bx-row.picked { outline: 2px solid var(--pink); outline-offset: -2px; }
+.bx-main { flex: 1; min-width: 0; min-height: 44px; text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; }
+.bx-done { text-decoration: line-through; color: var(--muted); }
+.bx-empty { margin: 2px 0; font-size: 13px; color: var(--muted); padding: 8px 2px; }
+.bx-adds { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.bx-add { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px dashed color-mix(in oklab, var(--c, var(--text)) 70%, transparent); background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
+.bx-new { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 56px; padding: 10px 18px; border-radius: 22px; border: 1.5px dashed color-mix(in oklab, var(--text) 30%, transparent); background: none; color: var(--text); font: inherit; font-weight: 700; text-align: left; }
+.bx-new small { font-weight: 500; font-size: 13px; }
+.bx-sel { width: 24px; height: 24px; border-radius: 12px; flex: none; display: grid; place-items: center; border: 2px solid color-mix(in oklab, var(--text) 40%, transparent); }
+.bx-row.picked .bx-sel, .bx-sel.on { background: var(--pink); border-color: var(--pink); color: var(--on-pink); }
+.bx-head .bx-sel { margin-right: 10px; }
+.bx-drop { outline: 3px solid var(--pink); outline-offset: 2px; box-shadow: 0 0 0 8px color-mix(in oklab, var(--pink) 18%, transparent); }
+.bx-tray.bx-drop { background: color-mix(in oklab, var(--pink) 10%, transparent); }
+.bx-lifted { opacity: .35; }
+.bx-ghost { position: fixed !important; z-index: 1000; margin: 0 !important; pointer-events: none; box-shadow: 0 16px 36px rgba(0, 0, 0, .45); transform: scale(1.03) rotate(-1.5deg); opacity: .96; max-height: 160px; overflow: hidden; }
+.bp { display: flex; flex-direction: column; gap: 4px; }
+.bp-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 4px 12px 4px calc(10px + var(--d, 0) * 26px); border-radius: 14px; border: 1.5px solid transparent; background: color-mix(in oklab, var(--text) 6%, var(--surface)); color: var(--text); font: inherit; text-align: left; }
+.bp-row[style*="--d: 1"]::before, .bp-row[style*="--d: 2"]::before, .bp-row[style*="--d: 3"]::before, .bp-row[style*="--d: 4"]::before { content: ""; position: absolute; left: calc(var(--d) * 26px - 8px); top: 6px; bottom: 50%; width: 10px; border-left: 2px solid color-mix(in oklab, var(--c) 70%, transparent); border-bottom: 2px solid color-mix(in oklab, var(--c) 70%, transparent); border-bottom-left-radius: 6px; }
+.bp-row[aria-checked="true"] { border-color: var(--pink); background: color-mix(in oklab, var(--pink) 14%, var(--surface)); }
+.bp-row:disabled { opacity: .4; }
+.bp-none { background: none !important; border: 1.5px dashed color-mix(in oklab, var(--text) 35%, transparent); }
+.pk-in { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; font-weight: 600; color: var(--text); }
+.pk-in i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }

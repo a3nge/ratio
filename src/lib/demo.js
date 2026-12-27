@@ -123,10 +123,15 @@ export function demoData() {
   const packing = [
     pk('Carte d’identité', 'Documents', true), pk('Billets d’avion', 'Documents', true),
     pk('Manteau léger', 'Vêtements'), pk('Chaussures de marche', 'Vêtements', true), pk('Parapluie pliable', 'Vêtements'),
-    pk('Chargeur et batterie', 'Divers'), pk('Trousse de toilette', 'Divers'),
+    pk('Chargeur et batterie', 'Divers'), pk('Brosse à dents', 'Toilette'), pk('Dentifrice', 'Toilette'), pk('Crème solaire', 'Toilette'),
     { ...pk('T-shirt', 'Vêtements'), type_id: 'vetements.tshirt', qty: 4, volume: 1 }, { ...pk('Jean', 'Vêtements'), type_id: 'vetements.jean', qty: 2, volume: 3 },
     { ...pk('Pull épais', 'Vêtements'), type_id: 'vetements.pull-epais', qty: 1, volume: 4 }, { ...pk('Chaussettes (paire)', 'Vêtements'), type_id: 'vetements.chaussettes', qty: 5, volume: 0.2 },
   ];
+  // Contenants : la valise cabine, avec la trousse de toilette dedans ; le sac à dos
+  const box = (bid, text, color, icon, parent = null, luggage_id = null) => ({ id: id(bid), trip_id: t1, text, section: null, done: false, position: ++q, created_at: now, is_box: true, color, icon, parent_id: parent ? id(parent) : null, luggage_id: luggage_id ? id(luggage_id) : null });
+  packing.push(box('bx1', 'Valise cabine bleue', '#7EC4EE', 'mdi:bag-suitcase', null, 'lg1'), box('bx2', 'Trousse de toilette', '#9FD3E8', 'mdi:toothbrush-paste', 'bx1'), box('bx3', 'Sac à dos', '#8DB051', 'mdi:bag-personal', null, 'lg3'));
+  const inBox = { 'Brosse à dents': 'bx2', Dentifrice: 'bx2', 'T-shirt': 'bx1', Jean: 'bx1', 'Chaussettes (paire)': 'bx1', 'Billets d’avion': 'bx3', 'Chargeur et batterie': 'bx3' };
+  packing.forEach((p) => { if (inBox[p.text]) p.parent_id = id(inBox[p.text]); });
   const luggage = [
     { id: id('lg1'), name: 'Valise cabine bleue', kind: 'cabine', length_cm: 55, width_cm: 40, height_cm: 20, color: '#7EC4EE', icon: 'mdi:bag-suitcase', position: 0, created_at: now },
     { id: id('lg2'), name: 'Grande valise rose', kind: 'grande', length_cm: 76, width_cm: 52, height_cm: 31, color: '#F29CB8', icon: 'mdi:bag-suitcase-outline', position: 1, created_at: now },

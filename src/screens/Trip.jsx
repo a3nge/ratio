@@ -21,7 +21,8 @@ import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legS
 import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines, syncTripEvent } from '../lib/trips.js';
 import { Icon, Grain, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
-import { LuggagePanel, PackAddSheet, PackEditSheet, BagsBoard, itemVolume, litres } from '../components/Luggage.jsx';
+import { PackAddSheet, PackEditSheet, itemVolume, litres } from '../components/Luggage.jsx';
+import { BoxesBoard, BoxSheet, BoxFace, parentOf, countIn, affaires } from '../components/Boxes.jsx';
 import { guessType } from '../lib/luggage.js';
 
 const TABS = ['Programme', 'Réservations', 'Menus', 'Budget', 'Valise'];
@@ -537,18 +538,23 @@ function Packing({ trip }) {
   const everything = useStore((s) => s.packing);
   const all = bags ? everything.filter((i) => (i.owner || null) === bag) : everything;
   const [sheet, setSheet] = useState(null); // 'new', un id, ou null
+  const [addIn, setAddIn] = useState(null); // contenant où ajouter
+  const [boxEdit, setBoxEdit] = useState(null);
   const [templates, setTemplates] = useState(false);
   const [hideDone, setHideDone] = useState(false);
-  const [mode, setModeRaw] = useState(() => { try { return localStorage.getItem('ratio-valise-mode') || 'liste'; } catch { return 'liste'; } });
+  const [mode, setModeRaw] = useState(() => { try { return (localStorage.getItem('ratio-valise-mode') === 'liste' ? 'liste' : localStorage.getItem('ratio-valise-mode') ? 'rangement' : 'liste'); } catch { return 'liste'; } });
   const setMode = (m) => { haptic(); setModeRaw(m); try { localStorage.setItem('ratio-valise-mode', m); } catch { /* */ } };
   const containers = useRef({});
-  const items = all.filter((i) => i.trip_id === trip.id).sort((a, b) => a.position - b.position);
+  const tripAll = all.filter((i) => i.trip_id === trip.id).sort((a, b) => a.position - b.position);
+  const boxList = tripAll.filter((i) => i.is_box);
+  const boxIds = new Set(boxList.map((b) => b.id));
+  const items = tripAll.filter((i) => !i.is_box);
   const groups = [];
   items.forEach((i) => { if (i.section && !groups.includes(i.section)) groups.push(i.section); });
   const done = items.filter((i) => i.done).length;
   const visible = hideDone ? items.filter((i) => !i.done) : items;
   const sections = [...(visible.some((i) => !i.section) ? [''] : []), ...groups.filter((g) => visible.some((i) => i.section === g))];
-  const editing = sheet && sheet !== 'new' ? items.find((i) => i.id === sheet) : null;
+  const editing = sheet && sheet !== 'new' ? tripAll.find((i) => i.id === sheet) : null;
 
   const dnd = useDragSort((ids) => {
     const current = getState().packing.filter((i) => i.trip_id === trip.id).sort((a, b) => a.position - b.position);
@@ -567,7 +573,7 @@ function Packing({ trip }) {
     setTemplates(false);
   }
 
-  const bagCount = (id) => everything.filter((i) => i.trip_id === trip.id && (i.owner || null) === id && !i.done).length;
+  const bagCount = (id) => everything.filter((i) => i.trip_id === trip.id && (i.owner || null) === id && !i.done && !i.is_box).length;
   return (
     <section className="stack" style={{ gap: 12 }}>
       {bags && (
@@ -584,9 +590,9 @@ function Packing({ trip }) {
       {bags && <p className="muted small" style={{ margin: '-4px 0 0' }}>{bag === null ? 'Ce qu’on emporte pour tout le monde : tente, trousse de secours, chargeurs…' : 'Chacun sa valise : ce qui est ici ne se mélange pas avec celle des autres.'}</p>}
       <div className="segmented pk-modes" role="tablist" aria-label="Affichage de la valise">
         <button role="tab" aria-selected={mode === 'liste'} onClick={() => setMode('liste')}>Liste</button>
-        <button role="tab" aria-selected={mode === 'bagages'} onClick={() => setMode('bagages')}>Dans les bagages</button>
+        <button role="tab" aria-selected={mode === 'rangement'} onClick={() => setMode('rangement')}>Rangement</button>
       </div>
-      {mode === 'bagages' ? <BagsBoard items={items} onAddItem={() => setSheet('new')} /> : <>
+      {mode === 'rangement' ? <BoxesBoard trip={trip} owner={bags ? bag : null} items={tripAll} onAddItem={(p) => { setAddIn(p); setSheet('new'); }} onEditItem={(id) => setSheet(id)} /> : <>
       <div className="row" style={{ gap: 10 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{done} / {items.length} prêts</span>
         <span className="grow" style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
@@ -594,7 +600,7 @@ function Packing({ trip }) {
         </span>
         <button className="ag-chip" onClick={() => setTemplates((v) => !v)} aria-expanded={templates}>Modèles</button>
       </div>
-      <button className="q-fab" onClick={() => { haptic(); setSheet('new'); }}><Icon name="plus" size={20} stroke={2.4} />Objet</button>
+      <button className="q-fab" onClick={() => { haptic(); setAddIn(null); setSheet('new'); }}><Icon name="plus" size={20} stroke={2.4} />Objet</button>
       {templates && (
         <Sheet title="Partir d’un modèle" onClose={() => setTemplates(false)}>
           <div className="stack" style={{ gap: 14 }}>
@@ -611,8 +617,26 @@ function Packing({ trip }) {
           <button className="btn" style={{ height: 36, fontSize: 13 }} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
             {hideDone ? `Afficher les objets prêts (${done})` : 'Masquer les objets prêts'}
           </button>
-          <button className="link" style={{ marginLeft: 'auto' }} onClick={async () => await ask(done > 1 ? `Retirer les ${done} objets cochés de la valise ?` : 'Retirer l’objet coché de la valise ?') && removeWhere('packing', (i) => i.trip_id === trip.id && i.done && (!bags || (i.owner || null) === bag))}>Retirer les cochés</button>
+          <button className="link" style={{ marginLeft: 'auto' }} onClick={async () => await ask(done > 1 ? `Retirer les ${done} objets cochés de la valise ?` : 'Retirer l’objet coché de la valise ?') && removeWhere('packing', (i) => i.trip_id === trip.id && i.done && !i.is_box && (!bags || (i.owner || null) === bag))}>Retirer les cochés</button>
         </div>
+      )}
+      {boxList.length > 0 && (
+        <section className="group-card">
+          <header className="group-head">
+            <span className="dot" style={{ width: 8, height: 8, background: 'var(--pink)' }} aria-hidden="true" />
+            <h2 style={{ color: 'var(--pink-text)' }}>Contenants</h2>
+            <button type="button" className="link" style={{ marginLeft: 'auto', fontSize: 14 }} onClick={() => setMode('rangement')}>Voir le rangement</button>
+          </header>
+          {boxList.filter((b) => !hideDone || !b.done).map((b) => (
+            <div key={b.id} className={'check-row item-row2' + (b.done ? ' done' : '')}>
+              <input type="checkbox" checked={b.done} aria-label={`${b.done ? 'Décocher' : 'Cocher'} ${b.text}`} onChange={() => { haptic(); update('packing', b.id, { done: !b.done }); }} style={{ accentColor: 'var(--pink)' }} />
+              <button className="item-main" onClick={() => setBoxEdit(b)} aria-label={`Modifier ${b.text}`}>
+                <span className="txt row" style={{ gap: 8 }}><BoxFace box={b} size={24} />{b.text}</span>
+                <span className="pk-vol">{affaires(countIn(tripAll, b.id))}{parentOf(b, boxIds) ? ` · dans ${boxList.find((x) => x.id === b.parent_id)?.text}` : ''}</span>
+              </button>
+            </div>
+          ))}
+        </section>
       )}
       {sections.map((s) => {
         const its = visible.filter((i) => (i.section || '') === s);
@@ -630,7 +654,7 @@ function Packing({ trip }) {
                 <div key={i.id} data-id={i.id} className={'drag-row check-row item-row2' + (i.done ? ' done' : '')}>
                   <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
                     onChange={() => { haptic(); update('packing', i.id, { done: !i.done }); }} style={{ accentColor: 'var(--pink)' }} />
-                  <button className="item-main" onClick={() => setSheet(i.id)} aria-label={`Modifier ${i.text}`}><span className="txt">{i.text}{Number(i.qty) > 1 ? <b className="pk-qty"> ×{i.qty}</b> : null}</span><span className="pk-vol">{litres(itemVolume(i)[0])}{itemVolume(i)[1] ? ' estimé' : ''}</span></button>
+                  <button className="item-main" onClick={() => setSheet(i.id)} aria-label={`Modifier ${i.text}`}><span className="txt">{i.text}{Number(i.qty) > 1 ? <b className="pk-qty"> ×{i.qty}</b> : null}</span><span className="pk-vol">{parentOf(i, boxIds) && <span className="pk-in"><i style={{ background: boxList.find((b) => b.id === i.parent_id)?.color || '#A8A29E' }} />{boxList.find((b) => b.id === i.parent_id)?.text}</span>}{litres(itemVolume(i)[0])}{itemVolume(i)[1] ? ' estimé' : ''}</span></button>
                   <DragHandle dnd={dnd} id={i.id} box={() => containers.current[s]} label={`${i.text}`} />
                 </div>
               ))}
@@ -646,7 +670,8 @@ function Packing({ trip }) {
       )}
       {items.length > 1 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un objet pour le modifier ou changer son groupe, fais-le glisser par ≡ pour le déplacer.</p>}
       </>}
-      {sheet === 'new' && <PackAddSheet trip={trip} bag={bags ? bag : null} onClose={() => setSheet(null)} />}
+      {sheet === 'new' && <PackAddSheet trip={trip} bag={bags ? bag : null} parent={addIn} onClose={() => { setSheet(null); setAddIn(null); }} />}
+      {boxEdit && <BoxSheet trip={trip} owner={bags ? bag : null} box={boxEdit} onClose={() => setBoxEdit(null)} />}
       {editing && <PackEditSheet key={editing.id} item={editing} groups={groups} onClose={() => setSheet(null)} />}
     </section>
   );
