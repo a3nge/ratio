@@ -50,6 +50,10 @@ const OutilsHome = lazy(() => import('./screens/Outils.jsx').then((m) => ({ defa
 const OutilsSettings = lazy(() => import('./screens/Outils.jsx').then((m) => ({ default: m.OutilsSettings })));
 const Gate = lazy(() => import('./screens/Outils.jsx').then((m) => ({ default: m.Gate })));
 const People = lazy(() => import('./screens/People.jsx'));
+const TrancherList = lazy(() => import('./screens/Trancher.jsx').then((m) => ({ default: m.TrancherList })));
+const TrancherDetail = lazy(() => import('./screens/Trancher.jsx').then((m) => ({ default: m.TrancherDetail })));
+const SimulationsScreen = lazy(() => import('./screens/Simulations.jsx').then((m) => ({ default: m.SimulationsScreen })));
+const RulesScreen = lazy(() => import('./screens/Simulations.jsx').then((m) => ({ default: m.RulesScreen })));
 const Person = lazy(() => import('./screens/Person.jsx'));
 const Loading = () => <LoadScreen route={window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]} />;
 
@@ -115,8 +119,9 @@ export default function App() {
         tabs = !parts[1];
         break;
       case 'outils':
-        content = <Suspense fallback={<Loading />}><Gate>{parts[1] === 'personnes' ? <People key={query.vue || ''} query={query} /> : parts[1] === 'reglages' ? <OutilsSettings /> : <OutilsHome />}</Gate></Suspense>;
-        if (parts[1] === 'reglages') tabs = false;
+        content = <Suspense fallback={<Loading />}><Gate>{parts[1] === 'personnes' ? <People key={query.vue || ''} query={query} /> : parts[1] === 'reglages' ? <OutilsSettings />
+          : parts[1] === 'trancher' ? (parts[2] ? <TrancherDetail key={parts[2]} id={parts[2]} /> : <TrancherList />) : parts[1] === 'simulations' ? <SimulationsScreen /> : parts[1] === 'regles' ? <RulesScreen /> : <OutilsHome />}</Gate></Suspense>;
+        if (parts[1] === 'reglages' || parts[1] === 'regles') tabs = false;
         break;
       case 'personne':
         content = <Suspense fallback={<Loading />}><Gate><Person key={parts[1] + (parts[2] || '')} id={parts[1]} sub={parts[2]} query={query} /></Gate></Suspense>;

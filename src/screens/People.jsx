@@ -10,6 +10,7 @@ import { v, RELATIONS, CARD_OPTIONS } from '../lib/people.js';
 import { avatarUri, FACE_BOX, IMG_SIZE } from '../lib/avatars.js';
 import { PersonCard, PersonFace, avatarStyleOf } from '../components/PeopleParts.jsx';
 import { PersonWizard } from '../components/PersonWizard.jsx';
+import { PeopleMap, PeopleStats } from '../components/PeopleViz.jsx';
 
 const searchText = (p) => [p.name, ...CARD_OPTIONS.map((o) => o.get(p)), v(p, 'ville'), v(p, 'metier')].filter(Boolean).join(' ');
 
@@ -67,7 +68,7 @@ export default function People({ query }) {
   const [q, setQ] = useState('');
   const [rel, setRel] = useState(null);
   const [wizard, setWizard] = useState(false);
-  const view = query?.vue === 'tailles' ? 'tailles' : 'fiches';
+  const view = ['tailles', 'carte', 'stats'].includes(query?.vue) ? query.vue : 'fiches';
   const setView = (x) => go('/outils/personnes' + (x === 'fiches' ? '' : '?vue=' + x), { replace: true });
   const others = people.filter((p) => !p.is_me);
   const me = people.find((p) => p.is_me);
@@ -79,9 +80,11 @@ export default function People({ query }) {
       <h1 style={{ fontSize: 32 }}>Personnes</h1>
       <div className="segmented light" role="tablist" aria-label="Affichage">
         <button type="button" role="tab" aria-selected={view === 'fiches'} onClick={() => setView('fiches')}>Fiches</button>
+        <button type="button" role="tab" aria-selected={view === 'carte'} onClick={() => setView('carte')}>Carte</button>
         <button type="button" role="tab" aria-selected={view === 'tailles'} onClick={() => setView('tailles')}>Tailles</button>
+        <button type="button" role="tab" aria-selected={view === 'stats'} onClick={() => setView('stats')}>Stats</button>
       </div>
-      {view === 'tailles' ? <Sizes people={people} /> : <>
+      {view === 'tailles' ? <Sizes people={people} /> : view === 'carte' ? <PeopleMap /> : view === 'stats' ? <PeopleStats /> : <>
         {others.length > 3 && (
           <label className="lg-search"><Icon name="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" size={18} />
             <input className="input big-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher : nom, type, ville…" aria-label="Chercher une personne" /></label>

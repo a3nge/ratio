@@ -2588,3 +2588,47 @@ button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius
 .pp-wprev { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
 .pp-wprev b, .pp-wprev small { display: block; }
 .pp-wlink { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.pp-map { color: var(--text); background: color-mix(in oklab, var(--text) 4%, transparent); border-radius: 24px; padding: 4px; }
+.pp-map svg { display: block; }
+.pp-fact { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 11px 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; min-height: 52px; }
+.pp-fact + .pp-fact { border-top: 1px solid var(--line-soft); }
+.pp-fact b { font-size: 14.5px; }
+.pp-fact small { font-size: 12.5px; color: var(--muted); }
+.pp-fact[aria-pressed="true"] b { text-decoration: underline; text-underline-offset: 3px; }
+.pp-bars { display: flex; flex-direction: column; gap: 6px; }
+.pp-bar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr 34px; align-items: center; gap: 8px; font-size: 13.5px; }
+.pp-bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-bar-t { height: 10px; border-radius: 5px; background: color-mix(in oklab, var(--text) 8%, transparent); overflow: hidden; }
+.pp-bar-t i { display: block; height: 100%; border-radius: 5px; }
+.pp-bar b { text-align: right; font-size: 13px; }
+.pp-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pp-kpis div { padding: 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+.pp-kpis b { display: block; font-size: 24px; letter-spacing: -.02em; }
+.pp-kpis small { font-size: 12px; color: var(--muted); }
+.pp-obs { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
+.pp-obs-lab { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pp-obs-q { font-size: 16px; font-weight: 700; line-height: 1.4; }
+.pp-ans { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pp-ans button { min-height: 48px; border-radius: 15px; border: 1.5px solid var(--line); background: color-mix(in oklab, var(--text) 5%, var(--surface)); color: var(--text); font: inherit; font-weight: 800; font-size: 14px; padding: 4px 8px; }
+.pp-ans button.pri { background: var(--text); color: var(--bg); border-color: var(--text); }
+.pp-hyprow { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 14px; }
+.pp-hyprow + .pp-hyprow { border-top: 1px solid var(--line-soft); }
+.pp-hyprow b { font-size: 18px; width: 58px; letter-spacing: -.01em; }
+.pp-pct { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--faint, var(--muted)); }
+.pp-hyp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px !important; }
+.pp-hyp small { font-size: 10px; font-weight: 800; }
+.pp-hyp.l3 { background: color-mix(in oklab, #9BD46A 30%, var(--surface)) !important; border-color: #9BD46A !important; }
+.pp-hyp.l2 { background: color-mix(in oklab, #E8C26B 26%, var(--surface)) !important; border-color: #E8C26B !important; }
+.pp-hyp.l1 { background: color-mix(in oklab, #F08A75 20%, var(--surface)) !important; border-color: #F08A75 !important; }
+.pp-verdict { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); }
+.pp-verdict-kw { font-size: 30px; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; }
+.pp-verdict .pp-pct { margin-left: 0; }
+.pp-why { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; }
+.pp-why + .pp-why, .card-rows > div + div > .pp-why { border-top: 1px solid var(--line-soft); }
+.pp-why-s { width: 24px; height: 24px; border-radius: 12px; flex: none; display: grid; place-items: center; font-weight: 900; font-size: 15px; background: color-mix(in oklab, var(--c) 24%, transparent); color: color-mix(in oklab, var(--c) 70%, var(--text)); }
+.pp-why b { display: block; font-size: 14px; }
+.pp-why small { display: block; font-size: 13px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.pp-rulerow { padding: 4px 0 8px; }
+.pp-rulerow + .pp-rulerow { border-top: 1px solid var(--line-soft); }
+.pp-rulerow small { display: block; margin-top: -4px; font-size: 12px; }
+.pp-rulecond { display: flex; flex-direction: column; gap: 8px; }

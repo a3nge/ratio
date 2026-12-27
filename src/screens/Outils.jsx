@@ -118,6 +118,7 @@ export function Gate({ children }) {
 /* ---------- Accueil des outils ---------- */
 export function OutilsHome() {
   const people = useStore((s) => s.people);
+  const inquiries = useStore((s) => s.people_inquiries || []);
   const [wizard, setWizard] = useState(false);
   const me = people.find((p) => p.is_me);
   const others = people.filter((p) => !p.is_me);
@@ -148,7 +149,21 @@ export function OutilsHome() {
           <Icon name="right" size={16} />
         </button>
       )}
-      <p className="muted small" style={{ margin: 0 }}>Bientôt ici : Trancher un type, Simulations, Carte relationnelle.</p>
+      <a className="pp-tool" href={href('/outils/trancher')} style={{ '--c': '#F5C451' }}>
+        <span className="pp-tool-ic"><Icon name="M12 3v18M5 8l7-5 7 5M5 8l-2 6a4 4 0 0 0 6 0zM19 8l-2 6a4 4 0 0 0 6 0z" size={24} /></span>
+        <span className="grow"><b>Trancher un type</b><small>{inquiries.length ? `${inquiries.filter((x) => x.status !== 'done').length} enquête${inquiries.filter((x) => x.status !== 'done').length > 1 ? 's' : ''} en cours` : 'Hypothèses, doutes, observations précises'}</small></span>
+        <Icon name="right" size={16} />
+      </a>
+      <a className="pp-tool" href={href('/outils/simulations')} style={{ '--c': '#9BD46A' }}>
+        <span className="pp-tool-ic"><Icon name="M4 19l5-6 4 4 7-9" size={24} /></span>
+        <span className="grow"><b>Simulations</b><small>Compatibilité à deux ou en groupe, expliquée</small></span>
+        <Icon name="right" size={16} />
+      </a>
+      <a className="pp-tool" href={href('/outils/personnes?vue=carte')} style={{ '--c': '#7EC4EE' }}>
+        <span className="pp-tool-ic"><Icon name="M6 6a2 2 0 1 0 0 .01M18 6a2 2 0 1 0 0 .01M12 18a2 2 0 1 0 0 .01M7.5 7.5l3.5 9M16.5 7.5l-3.5 9M8 6h8" size={24} /></span>
+        <span className="grow"><b>Carte relationnelle</b><small>Groupes, ponts et tensions</small></span>
+        <Icon name="right" size={16} />
+      </a>
       {recent.length > 0 && <>
         <span className="q-lab" style={{ marginTop: 4 }}>Récemment</span>
         <div className="row pp-recent">{recent.map((p) => <a key={p.id} href={href('/personne/' + p.id)} aria-label={p.name}><PersonFace person={p} size={52} /><small>{p.name}</small></a>)}</div>
