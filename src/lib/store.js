@@ -9,13 +9,14 @@ export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
 export const PAYEE_TABLES = ['payees', 'bank_cards'];
 export const LUGGAGE_TABLES = ['luggage'];
 export const LIST_TABLES = ['list_types', 'list_tags', 'list_folders', 'smart_lists']; // 039_listes_refonte.sql
+export const PEOPLE_TABLES = ['people', 'people_links', 'people_vault']; // 041_outils_autiste.sql
 export const SPLIT_TABLES = ['split_groups', 'split_members', 'split_categories', 'split_expenses'];
 export const REIMB_TABLES = ['reimbursements'];
 export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'house_tasks', 'house_done', 'house_swaps', 'house_products'];
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES];
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
-const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES]);
-const DEMO_KEY = 'ratio-demo-v19';
+const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES]);
+const DEMO_KEY = 'ratio-demo-v20';
 
 let state = {
   ready: false,
@@ -302,7 +303,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
+    set({ ...data, ready: true, peopleAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
     remapNuancier();
     return;
   }
@@ -341,6 +342,7 @@ export async function loadAll() {
     patch.listIconsAvailable = !(await supabase.from('lists').select('icon').limit(1)).error;
     // Refonte des listes (039_listes_refonte.sql)
     patch.listTypesAvailable = results[TABLES.indexOf('list_types')] !== null && !(await supabase.from('list_items').select('fields,status,tags').limit(1)).error && !(await supabase.from('lists').select('type_ref,group_by').limit(1)).error;
+    patch.peopleAvailable = results[TABLES.indexOf('people')] !== null && results[TABLES.indexOf('people_vault')] !== null;
     patch.listFoldersAvailable = results[TABLES.indexOf('list_folders')] !== null && !(await supabase.from('lists').select('folder_id').limit(1)).error;
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;
     patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;
@@ -483,6 +485,7 @@ export async function remove(table, id) {
   if (table === 'lists') patch.list_items = state.list_items.filter((i) => i.list_id !== id);
   if (table === 'list_items') patch.list_items = patch.list_items.filter((i) => i.parent_id !== id); // sous-tâches
   if (table === 'calendars') patch.events = state.events.filter((e) => e.calendar_id !== id);
+  if (table === 'people') patch.people_links = state.people_links.filter((l) => l.a !== id && l.b !== id);
   if (table === 'trips') {
     patch.bookings = state.bookings.filter((x) => x.trip_id !== id);
     patch.expenses = state.expenses.filter((x) => x.trip_id !== id);

@@ -8,6 +8,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@dicebear/collection": "^9.4.3",
+    "@dicebear/core": "^9.4.3",
     "@supabase/supabase-js": "^2.120.0",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",

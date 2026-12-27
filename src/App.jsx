@@ -46,6 +46,11 @@ const MenageRoom = lazy(() => import('./screens/Menage.jsx').then((m) => ({ defa
 const MenageHouse = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageHouse })));
 const MenageColors = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageColors })));
 const MenageProducts = lazy(() => import('./screens/Menage.jsx').then((m) => ({ default: m.MenageProducts })));
+const OutilsHome = lazy(() => import('./screens/Outils.jsx').then((m) => ({ default: m.OutilsHome })));
+const OutilsSettings = lazy(() => import('./screens/Outils.jsx').then((m) => ({ default: m.OutilsSettings })));
+const Gate = lazy(() => import('./screens/Outils.jsx').then((m) => ({ default: m.Gate })));
+const People = lazy(() => import('./screens/People.jsx'));
+const Person = lazy(() => import('./screens/Person.jsx'));
 const Loading = () => <LoadScreen route={window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]} />;
 
 export default function App() {
@@ -108,6 +113,14 @@ export default function App() {
       case 'menage':
         content = <Suspense fallback={<Loading />}>{parts[1] === 'piece' ? <MenageRoom key={parts[2]} id={parts[2]} /> : parts[1] === 'foyer' ? <MenageHouse /> : parts[1] === 'couleurs' ? <MenageColors /> : parts[1] === 'produits' ? <MenageProducts /> : <Menage key={query.vue || ''} query={query} />}</Suspense>;
         tabs = !parts[1];
+        break;
+      case 'outils':
+        content = <Suspense fallback={<Loading />}><Gate>{parts[1] === 'personnes' ? <People key={query.vue || ''} query={query} /> : parts[1] === 'reglages' ? <OutilsSettings /> : <OutilsHome />}</Gate></Suspense>;
+        if (parts[1] === 'reglages') tabs = false;
+        break;
+      case 'personne':
+        content = <Suspense fallback={<Loading />}><Gate><Person key={parts[1] + (parts[2] || '')} id={parts[1]} sub={parts[2]} query={query} /></Gate></Suspense>;
+        if (parts[2] === 'image') tabs = false;
         break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;

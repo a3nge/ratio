@@ -103,6 +103,7 @@ export const GRAIN_SECTIONS = [
   { id: 'partage', label: 'Partage', routes: ['partage'] },
   { id: 'routines', label: 'Routines', routes: ['routines', 'routine'] },
   { id: 'menage', label: 'Ménage', routes: ['menage'] },
+  { id: 'outils', label: 'Outils d’autiste', routes: ['outils', 'personne'] },
   { id: 'reglages', label: 'Réglages', routes: ['reglages'] },
 ];
 export const grainSectionOf = (route) => GRAIN_SECTIONS.find((x) => x.routes.includes(route || ''))?.id || null;

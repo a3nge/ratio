@@ -132,6 +132,25 @@ export function demoData() {
   packing.push(box('bx1', 'Valise cabine bleue', '#7EC4EE', 'mdi:bag-suitcase', null, 'lg1'), box('bx2', 'Trousse de toilette', '#9FD3E8', 'mdi:toothbrush-paste', 'bx1'), box('bx3', 'Sac à dos', '#8DB051', 'mdi:bag-personal', null, 'lg3'));
   const inBox = { 'Brosse à dents': 'bx2', Dentifrice: 'bx2', 'T-shirt': 'bx1', Jean: 'bx1', 'Chaussettes (paire)': 'bx1', 'Billets d’avion': 'bx3', 'Chargeur et batterie': 'bx3' };
   packing.forEach((p) => { if (inBox[p.text]) p.parent_id = id(inBox[p.text]); });
+  // Outils d'autiste : quelques personnes (le coffre se crée à la première ouverture)
+  const pat = d(-20);
+  const pv = (v, src = 'dit', extra = {}) => ({ v, src, at: pat, ...extra });
+  const person = (pid, name, avatar, data) => ({ id: id(pid), name, is_me: false, avatar, data, photo: null, use_photo: false, secret: null, position: 0, created_at: now, updated_at: now });
+  const people = [
+    person('pe1', 'Camille', { top: 'straight01', hairColor: '#3B2A20', skinColor: '#EDB98A', clothing: 'collarAndSweater', clothesColor: '#C9A2F0', eyes: 'default', eyebrows: 'defaultNatural', mouth: 'smile', facialHair: 'none', accessories: 'none' },
+      { pronoms: pv('elle'), relation: pv('Ami·e'), naissance: pv('1997-02-12'), ville: pv('Lyon'), taille: pv('168', 'obs'), mbti: pv('INFJ', 'obs', { status: 'sure', hyp: [] }), ennea: pv({ type: 4, wing: 5, sub: 'sx' }, 'sup'), parler: pv('Écrire avant d’appeler ; aller droit au but'), aime: pv('Photo argentique, Miyazaki, randonnée', 'obs'), eviter: pv('Parler de son ex, les surprises en public'), sensoriel: pv('Le bruit fort la fatigue vite', 'sup'), derniere: pv(d(-3), 'obs') }),
+    person('pe2', 'Noé', { top: 'shortCurly', hairColor: '#2C1B18', skinColor: '#AE5D29', clothing: 'shirtCrewNeck', clothesColor: '#7EC4EE', eyes: 'default', eyebrows: 'defaultNatural', mouth: 'smile', facialHair: 'none', accessories: 'round', accessoriesColor: '#262E33' },
+      { pronoms: pv('il'), relation: pv('Collègue'), taille: pv('175', 'sup'), mbti: { v: '', status: 'hyp', hyp: ['INTP', 'INTJ'], src: 'sup', at: pat }, ennea: pv({ type: 5, wing: 6, sub: 'sp' }, 'sup'), derniere: pv(d(-1), 'obs') }),
+    person('pe3', 'Inès', { top: 'curly', hairColor: '#C93305', skinColor: '#FFDBB4', clothing: 'shirtScoopNeck', clothesColor: '#F29CB8', eyes: 'happy', eyebrows: 'defaultNatural', mouth: 'smile', facialHair: 'none', accessories: 'none' },
+      { pronoms: pv('elle'), relation: pv('Famille'), naissance: pv('1999-01-20'), taille: pv('159'), mbti: pv('ENFP', 'dit', { status: 'sure', hyp: [] }) }),
+    person('pe4', 'Sam', { top: 'shortFlat', hairColor: '#2C1B18', skinColor: '#614335', clothing: 'hoodie', clothesColor: '#8DB051', eyes: 'default', eyebrows: 'defaultNatural', mouth: 'smile', facialHair: 'beardMedium', facialHairColor: '#2C1B18', accessories: 'none' },
+      { pronoms: pv('il'), relation: pv('Ami·e'), taille: pv('186', 'obs'), mbti: pv('ISTP', 'sup', { status: 'sure', hyp: [] }), ville: pv('Paris') }),
+  ];
+  const people_links = [
+    { id: id('pl1'), a: id('pe1'), b: id('pe2'), kind: 'tension', intensity: 2, note: null, created_at: now },
+    { id: id('pl2'), a: id('pe1'), b: id('pe3'), kind: 'ami', intensity: 3, note: null, created_at: now },
+    { id: id('pl3'), a: id('pe2'), b: id('pe4'), kind: 'ami', intensity: 2, note: null, created_at: now },
+  ];
   const luggage = [
     { id: id('lg1'), name: 'Valise cabine bleue', kind: 'cabine', length_cm: 55, width_cm: 40, height_cm: 20, color: '#7EC4EE', icon: 'mdi:bag-suitcase', position: 0, created_at: now },
     { id: id('lg2'), name: 'Grande valise rose', kind: 'grande', length_cm: 76, width_cm: 52, height_cm: 31, color: '#F29CB8', icon: 'mdi:bag-suitcase-outline', position: 1, created_at: now },
@@ -236,7 +255,7 @@ export function demoData() {
   house_tasks.forEach((t) => { t.products = []; });
   house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];
   house_tasks.find((t) => t.id === id('ht11')).products = [id('hp1')];
-  return { categories, calendars, events, lists, list_items, list_types: [], list_tags, list_folders: [{ id: id('fo1'), name: 'Courses', color: '#8DB051', icon: null, parent_id: null, share_emails: [], position: 0, created_at: now }], smart_lists: [], meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
+  return { people, people_links, people_vault: [], categories, calendars, events, lists, list_items, list_types: [], list_tags, list_folders: [{ id: id('fo1'), name: 'Courses', color: '#8DB051', icon: null, parent_id: null, share_emails: [], position: 0, created_at: now }], smart_lists: [], meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
     { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
     { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
     { id: id('py3'), user_id: 'demo', name: 'Moi', iban: 'FR7630004000031234567890143', bic: 'BNPAFRPP', bank: 'BNP Paribas', label: 'Compte courant', reference: null, amount: null, color: '#FCCCDC', icon: null, favorite: true, used_at: null, mine: true, created_at: now },

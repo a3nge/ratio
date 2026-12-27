@@ -96,13 +96,13 @@ export function colorLabel(hex) {
 export const PJ_TABS = [
   { id: 'accueil', label: 'Accueil' }, { id: 'agenda', label: 'Agenda' }, { id: 'listes', label: 'Listes' }, { id: 'comptes', label: 'Comptes' },
   { id: 'voyages', label: 'Voyages' }, { id: 'journee', label: 'Journée' }, { id: 'menus', label: 'Menus' }, { id: 'partage', label: 'Partage' },
-  { id: 'menage', label: 'Ménage' }, { id: 'routines', label: 'Routines' }, { id: 'reglages', label: 'Réglages' },
+  { id: 'menage', label: 'Ménage' }, { id: 'routines', label: 'Routines' }, { id: 'outils', label: 'Outils d’autiste' }, { id: 'reglages', label: 'Réglages' },
 ];
 const ROUTE_TAB = {
   '': 'accueil', agenda: 'agenda', evenement: 'agenda', categories: 'agenda', calendriers: 'agenda',
   listes: 'listes', liste: 'listes', element: 'listes', comptes: 'comptes', compte: 'comptes', operation: 'comptes', beneficiaires: 'comptes',
   voyages: 'voyages', voyage: 'voyages', journee: 'journee', menus: 'menus', partage: 'partage', menage: 'menage',
-  routines: 'routines', routine: 'routines', reglages: 'reglages',
+  routines: 'routines', routine: 'routines', reglages: 'reglages', outils: 'outils', personne: 'outils',
 };
 export const tabOfRoute = (parts) => ROUTE_TAB[parts[0] || ''] || 'accueil';
 

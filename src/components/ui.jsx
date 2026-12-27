@@ -93,6 +93,7 @@ export const TAB_CATALOG = [
   { id: 'partage', to: '/partage', label: 'Partage', icon: 'M9 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 6a6 6 0 1 1 0 12M9 9.5v5M7.5 11h3', match: (p) => p[0] === 'partage' },
   { id: 'menage', to: '/menage', label: 'Ménage', icon: 'M20 3l-7.2 7.2M9.5 9.2l5.3 5.3M9.5 9.2c-2.6-.4-5 1.2-6.5 4.3l7.5 7.5c3.1-1.5 4.7-3.9 4.3-6.5M5.8 16.2l2.4 2.4M7.9 13.9l2.2 2.2', match: (p) => p[0] === 'menage' },
   { id: 'routines', to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', match: (p) => ['routines', 'routine'].includes(p[0]) },
+  { id: 'outils', to: '/outils', label: 'Outils', icon: 'M12 3a4 4 0 0 1 4 4c0 1.5-.8 2.4-1.5 3.2-.6.7-1 1.3-1 2.3h-3c0-1-.4-1.6-1-2.3C8.8 9.4 8 8.5 8 7a4 4 0 0 1 4-4zM10 16h4M10.5 19h3', match: (p) => ['outils', 'personne'].includes(p[0]) },
   { id: 'reglages', to: '/reglages', label: 'Réglages', icon: 'gear', match: (p) => p[0] === 'reglages' },
 ];
 /** Onglets choisis : [{ id, icon? }] ; par défaut « Comptes » remplace « Menus » dès qu'une banque est reliée */
