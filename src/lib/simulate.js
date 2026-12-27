@@ -2,6 +2,11 @@
    instincts, liens, valeurs…), règles ajoutées par soi, et observations qui confirment ou contredisent. */
 import { stackOf, ENNEA } from './typology.js';
 import { v, val, linksOf, otherOf, ageOf } from './people.js';
+import { VALUES, VALUE_OPPOSITES, OPPRESSIONS, SCHEMAS, DISORDERS } from './peopleLists.js';
+const sv = (P, id) => P.sec?.[id]?.v ?? null;
+const arr = (x) => (Array.isArray(x) ? x : []);
+const lab = (list, id) => list.find((x) => x.id === id)?.label || id;
+const schemasOf = (P) => { const x = sv(P, 'schemas'); return x ? [x.central, ...(x.secondary || [])].filter(Boolean) : []; };
 
 export const MODES = [{ id: 'amitie', label: 'Amitié' }, { id: 'couple', label: 'Couple' }, { id: 'travail', label: 'Travail' }, { id: 'groupe', label: 'Groupe' }];
 const ROLE = ['héros', 'parent', 'enfant éternel', 'inférieure', 'opposant', 'senex', 'trickster', 'démon'];
@@ -81,20 +86,63 @@ export const BUILTIN_RULES = [
     test: (A, B, c) => c.link?.kind === 'ex' && { w: W(-3, -8, -2), why: 'Ce sont d’anciens partenaires : l’histoire pèse sur la relation.' } },
   { id: 'amis-communs', title: 'Amis en commun', src: 'Liens',
     test: (A, B, c) => c.common > 0 && { w: W(Math.min(6, 2 * c.common), Math.min(4, c.common), Math.min(4, c.common)), why: `${c.common} ami${c.common > 1 ? 's' : ''} en commun : leur entourage les rapproche souvent.` } },
-  { id: 'politique', title: 'Conscience politique', src: 'Valeurs',
+  { id: 'valeurs-communes', title: 'Valeurs communes', src: 'Valeurs',
     test: (A, B) => {
-      const a = POLITICS.indexOf(v(A.p, 'politique')), b = POLITICS.indexOf(v(B.p, 'politique'));
-      if (a < 0 || b < 0) return null;
-      const d = Math.abs(a - b);
-      if (d >= 4) return { w: W(-8, -9, -3), why: `Opinions politiques éloignées (${v(A.p, 'politique')} et ${v(B.p, 'politique')}) : sujets sensibles à éviter.` };
-      if (d === 0) return { w: W(3, 4, 1), why: 'Mêmes opinions politiques : des valeurs communes.' };
+      const a = arr(v(A.p, 'politique')), b = arr(v(B.p, 'politique'));
+      const common = a.filter((x) => b.includes(x));
+      return common.length >= 2 ? { w: W(Math.min(9, 3 * common.length), Math.min(9, 3 * common.length), Math.min(4, common.length)), why: `Valeurs en commun : ${common.slice(0, 3).map((x) => lab(VALUES, x).toLowerCase()).join(', ')}.` } : null;
+    } },
+  { id: 'valeurs-opposees', title: 'Valeurs opposées', src: 'Valeurs',
+    test: (A, B) => {
+      const a = arr(v(A.p, 'politique')), b = arr(v(B.p, 'politique'));
+      const opp = VALUE_OPPOSITES.filter(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)));
+      return opp.length ? { w: W(-5 * Math.min(2, opp.length), -6 * Math.min(2, opp.length), -2 * Math.min(2, opp.length)), why: `Valeurs opposées : ${opp.slice(0, 2).map(([x, y]) => `${lab(VALUES, x).toLowerCase()} contre ${lab(VALUES, y).toLowerCase()}`).join(', ')}.` } : null;
+    } },
+  { id: 'luttes-communes', title: 'Luttes communes', src: 'Engagements',
+    test: (A, B) => {
+      const sys = (P) => OPPRESSIONS.map((o) => o.id).filter((id) => arr(v(P.p, 'causes')).includes(id));
+      const common = sys(A).filter((x) => sys(B).includes(x));
+      return common.length ? { w: W(Math.min(8, 3 * common.length), Math.min(6, 2 * common.length), Math.min(4, common.length)), why: `Mêmes luttes : ${common.slice(0, 3).map((x) => lab(OPPRESSIONS, x).toLowerCase()).join(', ')}.` } : null;
+    } },
+  { id: 'luttes-approches', title: 'Même lutte, approches différentes', src: 'Engagements',
+    test: (A, B) => {
+      const a = arr(v(A.p, 'causes')).filter((k) => k.split('.').length === 3), b = arr(v(B.p, 'causes')).filter((k) => k.split('.').length === 3);
+      const scope = (k) => k.split('.').slice(0, 2).join('.');
+      const clash = a.filter((k) => b.some((x) => scope(x) === scope(k)) && !b.includes(k) && !b.some((x) => a.includes(x) && scope(x) === scope(k)));
+      return clash.length ? { w: W(-3, -3, -2), why: 'Ils combattent les mêmes choses mais pas de la même manière : débats possibles sur les méthodes.' } : null;
+    } },
+  { id: 'autisme-deux', title: 'Autisme chez les deux', src: 'Double empathie (Milton)',
+    test: (A, B) => arr(sv(A, 'troubles')).includes('tsa') && arr(sv(B, 'troubles')).includes('tsa') && { w: W(6, 5, 3), why: 'Autisme chez les deux : même façon de communiquer, moins de malentendus (problème de la double empathie).' } },
+  { id: 'schema-chimie', title: 'Chimie des schémas', src: 'Thérapie des schémas (Young)',
+    test: (A, B) => {
+      const a = schemasOf(A), b = schemasOf(B);
+      const pairs = [[['abandon', 'carence'], ['inhibition', 'mefiance'], 'L’un craint d’être abandonné ou délaissé, l’autre se montre distant : une attirance qui ravive la blessure.'],
+        [['assujettissement', 'abnegation'], ['droits'], 'L’un s’efface, l’autre se sent dû : un déséquilibre qui s’installe facilement.'],
+        [['imperfection'], ['punition', 'exigences'], 'L’un se sent indigne, l’autre juge sévèrement : la critique blesse plus qu’elle n’aide.'],
+        [['mefiance'], ['mefiance'], 'Méfiance des deux côtés : la confiance met longtemps à s’installer.']];
+      for (const [x, y, why] of pairs) {
+        if ((x.some((s2) => a.includes(s2)) && y.some((s2) => b.includes(s2))) || (x.some((s2) => b.includes(s2)) && y.some((s2) => a.includes(s2)))) return { w: W(-4, -8, -4), why };
+      }
       return null;
     } },
-  { id: 'interets', title: 'Centres d’intérêt communs', src: 'Fiches',
+  { id: 'schema-exigences', title: 'Deux exigences élevées', src: 'Thérapie des schémas (Young)',
+    test: (A, B) => schemasOf(A).includes('exigences') && schemasOf(B).includes('exigences') && { w: W(-1, -3, 3), why: 'Exigences élevées des deux côtés : très efficaces ensemble, mais critiques et peu reposants.' } },
+  { id: 'ma-relation', title: 'Ce que tu vis avec cette personne', src: 'Toi',
     test: (A, B) => {
-      const a = words(`${v(A.p, 'interets') || ''} ${v(A.p, 'aime') || ''}`), b = words(`${v(B.p, 'interets') || ''} ${v(B.p, 'aime') || ''}`);
+      const other = A.p.is_me ? B : B.p.is_me ? A : null;
+      if (!other) return null;
+      const t = arr(v(other.p, 'relation_note'));
+      const plus = ['confiance', 'naturel', 'ressource', 'soutien', 'complicite', 'direct', 'equilibre'].filter((x) => t.includes(x)).length;
+      const minus = ['masque', 'fatigue', 'malentendus', 'conflits', 'fragile', 'en_froid'].filter((x) => t.includes(x)).length;
+      if (!plus && !minus) return null;
+      const n = (plus - minus) * 4;
+      return { w: W(n, n, n / 2), why: `D’après ce que tu as noté de votre relation : ${plus} point${plus > 1 ? 's' : ''} positif${plus > 1 ? 's' : ''}, ${minus} point${minus > 1 ? 's' : ''} difficile${minus > 1 ? 's' : ''}.`, strong: true };
+    } },
+  { id: 'interets', title: 'Goûts communs', src: 'Fiches',
+    test: (A, B) => {
+      const a = words(v(A.p, 'aime')), b = words(v(B.p, 'aime'));
       const common = [...a].filter((x) => b.has(x));
-      return common.length ? { w: W(Math.min(8, 4 * common.length), Math.min(6, 3 * common.length), Math.min(4, 2 * common.length)), why: `Intérêts en commun : ${common.slice(0, 3).join(', ')}.` } : null;
+      return common.length ? { w: W(Math.min(8, 4 * common.length), Math.min(6, 3 * common.length), Math.min(4, 2 * common.length)), why: `Goûts en commun : ${common.slice(0, 3).join(', ')}.` } : null;
     } },
   { id: 'orientation', title: 'Orientations', src: 'Fiches', modes: ['couple'],
     test: (A, B) => {
@@ -124,8 +172,8 @@ export const CUSTOM_FIELDS = [
   { id: 'mbti', label: 'Type MBTI' },
   { id: 'heros', label: 'Fonction héros' }, { id: 'parent', label: 'Fonction parent' }, { id: 'inferieure', label: 'Fonction inférieure' }, { id: 'demon', label: 'Fonction démon' },
   { id: 'ennea', label: 'Type d’ennéagramme' }, { id: 'instinct', label: 'Sous-type instinctif' },
-  { id: 'relation', label: 'Ce qu’elle ou il est pour moi' }, { id: 'genre', label: 'Genre' }, { id: 'politique', label: 'Conscience politique' },
-  { id: 'interets', label: 'Centres d’intérêt (contient)' }, { id: 'any', label: 'N’importe qui' },
+  { id: 'relation', label: 'Ce qu’elle ou il est pour moi' }, { id: 'genre', label: 'Genre' }, { id: 'politique', label: 'Valeur (cochée)' },
+  { id: 'causes', label: 'Lutte (cochée)' }, { id: 'aime', label: 'Ce qui lui plaît (contient)' }, { id: 'any', label: 'N’importe qui' },
 ];
 function fieldValue(P, f) {
   const st = P.st;
@@ -137,6 +185,7 @@ function fieldValue(P, f) {
     case 'demon': return st[7] || '';
     case 'ennea': return String(v(P.p, 'ennea')?.type || '');
     case 'instinct': return v(P.p, 'ennea')?.sub || '';
+    case 'politique': case 'causes': return arr(v(P.p, f)).join(' ');
     default: return String(v(P.p, f) || '');
   }
 }
@@ -144,7 +193,8 @@ const condOk = (P, c) => {
   if (!c || c.field === 'any') return true;
   const x = fieldValue(P, c.field).toLowerCase(), y = String(c.value || '').toLowerCase().trim();
   if (!y) return false;
-  return c.field === 'interets' ? x.includes(y) : x === y;
+  if (c.field === 'politique' || c.field === 'causes') return x.split(' ').includes(y);
+  return c.field === 'aime' ? x.includes(y) : x === y;
 };
 function customRule(r) {
   return {
@@ -196,7 +246,7 @@ export function pairScore(pa, pb, mode, ctx) {
     const combos = typed ? ta.flatMap((x) => tb.map((y) => [x, y])) : [[ta[0], tb[0]]];
     for (const [x, y] of combos) {
       if (typed && (!x.st.length || !y.st.length)) continue;
-      const A = { p: pa, n: pa.name, t: x.t, st: x.st }, B = { p: pb, n: pb.name, t: y.t, st: y.st };
+      const A = { p: pa, n: pa.name, t: x.t, st: x.st, sec: ctx.secrets?.[pa.id] }, B = { p: pb, n: pb.name, t: y.t, st: y.st, sec: ctx.secrets?.[pb.id] };
       const res = r.test(A, B, c);
       if (!res) continue;
       const share = typed ? (x.w * y.w) / tw : 1;

@@ -9,7 +9,7 @@ import Sheet from '../components/Sheet.jsx';
 import { Foot } from '../components/Quick.jsx';
 import { MBTI_TYPES, stackOf } from '../lib/typology.js';
 import { setValue, today, shortDate, v, val } from '../lib/people.js';
-import { posterior, rankLabel, nextObservations, contrastOf, obsById, obsText, ANSWERS, LEVELS, LETTERS, FNS, FN_POS, certText, TEST_LABEL } from '../lib/inquiry.js';
+import { posterior, rankLabel, nextObservations, contrastOf, obsById, obsText, optText, OTHER_ANSWERS, answerLabel, countAnswered, LEVELS, LETTERS, FNS, FN_POS, certText, TEST_LABEL } from '../lib/inquiry.js';
 import { PersonFace } from '../components/PeopleParts.jsx';
 
 const Banner = () => <p className="banner soft">Pour utiliser cet outil, lance la migration 042_outils_trancher_simulations.sql dans Supabase.</p>;
@@ -62,7 +62,7 @@ export function TrancherList() {
           return (
             <a key={x.id} className="pp-tool" href={href('/outils/trancher/' + x.id)}>
               <PersonFace person={p} size={48} />
-              <span className="grow"><b>{p.name}{p.is_me ? ' (moi)' : ''}</b><small>{post[0]?.t} · {lab.label} · {(x.answers || []).filter((a) => a.ans !== 'unseen').length} observation{(x.answers || []).length > 1 ? 's' : ''}{x.status === 'done' ? ' · tranché' : ''}</small></span>
+              <span className="grow"><b>{p.name}{p.is_me ? ' (moi)' : ''}</b><small>{post[0]?.t} · {lab.label} · {countAnswered(x)} observation{countAnswered(x) > 1 ? 's' : ''}{x.status === 'done' ? ' · tranché' : ''}</small></span>
               <Icon name="right" size={16} />
             </a>
           );
@@ -140,17 +140,24 @@ function DoubtSheet({ inq, onClose }) {
     </Sheet>
   );
 }
-function ObsCard({ o, inq, person, onAnswer, compact }) {
+function ObsCard({ o, inq, person, onAnswer, current }) {
   const [note, setNote] = useState('');
   const [noting, setNoting] = useState(false);
   return (
     <div className="pp-obs">
-      <span className="pp-obs-lab">À observer · {contrastOf(o, inq) || `${o.fn} ${TEST_LABEL[o.test]}`}</span>
+      <span className="pp-obs-lab">{TEST_LABEL[o.test]} · {contrastOf(o, inq)}</span>
       <span className="pp-obs-q">{obsText(o, person)}</span>
-      {!compact && <><span className="pp-obs-lab">Ne compte pas si</span><span className="muted small">{o.not}</span></>}
-      {noting ? <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce que tu as vu (facultatif)" aria-label="Note" autoFocus />
-        : <button type="button" className="link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => setNoting(true)}>Ajouter une note</button>}
-      <div className="pp-ans">{ANSWERS.map((a, i) => <button key={a.id} type="button" className={i === 0 ? 'pri' : ''} onClick={() => onAnswer(o, a.id, note)}>{a.label}</button>)}</div>
+      <div className="stack" style={{ gap: 6 }} role="radiogroup" aria-label="Réaction la plus proche">
+        {o.opts.map((x, i) => (
+          <button key={i} type="button" role="radio" aria-checked={current === i} className="pp-scn" onClick={() => onAnswer(o, i, note)}>
+            <span className="pp-scn-l" aria-hidden="true">{String.fromCharCode(65 + i)}</span><span>{optText(x, person)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{OTHER_ANSWERS.map((a) => <button key={a.id} type="button" className="ag-chip" onClick={() => onAnswer(o, a.id, note)}>{a.label}</button>)}</div>
+      <span className="pp-obs-lab">Ne compte pas si</span><span className="muted small">{o.not}</span>
+      {noting ? <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce que tu as vu, avant de choisir (facultatif)" aria-label="Note" autoFocus />
+        : <button type="button" className="link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => setNoting(true)}>Ajouter une note avant de choisir</button>}
     </div>
   );
 }
@@ -159,7 +166,7 @@ function AnswerSheet({ o, inq, person, onAnswer, onClose }) {
     <Sheet title="Observation" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Observation</b><span /></div>
-        <ObsCard o={o} inq={inq} person={person} onAnswer={(...x) => { onAnswer(...x); onClose(); }} />
+        <ObsCard o={o} inq={inq} person={person} current={(inq.answers || []).find((a) => a.obs === o.id)?.ans} onAnswer={(...x) => { onAnswer(...x); onClose(); }} />
       </div>
     </Sheet>
   );
@@ -174,12 +181,13 @@ export function TrancherDetail({ id }) {
   const alive = post.filter((r) => !r.ruled);
   const next = nextObservations(inq, 4);
   const answered = (inq.answers || []).filter((a) => obsById(a.obs));
+  const nAns = countAnswered(inq);
   const top = alive[0];
   const save = (patch) => update('people_inquiries', inq.id, { ...patch, updated_at: new Date().toISOString() });
   function answer(o, ans, note) {
     const rest = (inq.answers || []).filter((a) => a.obs !== o.id);
     save({ answers: [...rest, { obs: o.id, ans, note: note?.trim() || null, at: today() }] });
-    haptic(ans === 'unseen' ? 'light' : 'success');
+    haptic(typeof ans === 'number' ? 'success' : 'light');
   }
   async function apply() {
     await setValue(person, 'mbti', { v: top.t, status: 'sure', hyp: [], src: 'obs', at: today() });
@@ -190,7 +198,7 @@ export function TrancherDetail({ id }) {
   return (
     <main className="screen" style={{ gap: 14 }}>
       <header className="between"><button className="icon-btn ghost back-btn" aria-label="Retour" onClick={() => back('/outils/trancher')}><Icon name="back" /></button></header>
-      <div className="row" style={{ gap: 12 }}><PersonFace person={person} size={52} /><div><h1 style={{ fontSize: 26 }}>{person.name}{person.is_me ? ' (moi)' : ''}</h1><span className="muted small">{answered.filter((a) => a.ans !== 'unseen').length} observations · depuis le {shortDate(String(inq.created_at).slice(0, 10))}</span></div></div>
+      <div className="row" style={{ gap: 12 }}><PersonFace person={person} size={52} /><div><h1 style={{ fontSize: 26 }}>{person.name}{person.is_me ? ' (moi)' : ''}</h1><span className="muted small">{nAns} observations · depuis le {shortDate(String(inq.created_at).slice(0, 10))}</span></div></div>
 
       <section className="pp-block">
         <div className="between"><span className="q-lab">Hypothèses</span><button type="button" className="link" style={{ fontSize: 14 }} onClick={() => setSheet('hyp')}>{hasCand ? 'Modifier' : 'Choisir'}</button></div>
@@ -200,8 +208,8 @@ export function TrancherDetail({ id }) {
           ); })}
         </div>
         {!hasCand && <p className="muted small" style={{ margin: 0 }}>Sans hypothèse, les 16 types sont envisagés : voici les 5 premiers.</p>}
-        {top && top.p >= 0.8 && answered.filter((a) => a.ans !== 'unseen').length < 5 && <p className="muted small" style={{ margin: 0 }}>{top.t} se détache. Encore {5 - answered.filter((a) => a.ans !== 'unseen').length} observation{5 - answered.filter((a) => a.ans !== 'unseen').length > 1 ? 's' : ''} pour pouvoir l’inscrire sur la fiche.</p>}
-        {top && top.p >= 0.8 && answered.filter((a) => a.ans !== 'unseen').length >= 5 && v(person, 'mbti') !== top.t && <button type="button" className="btn primary pp-big" onClick={apply}>Inscrire {top.t} sur la fiche</button>}
+        {top && top.p >= 0.8 && nAns < 5 && <p className="muted small" style={{ margin: 0 }}>{top.t} se détache. Encore {5 - nAns} observation{5 - nAns > 1 ? 's' : ''} pour pouvoir l’inscrire sur la fiche.</p>}
+        {top && top.p >= 0.8 && nAns >= 5 && v(person, 'mbti') !== top.t && <button type="button" className="btn primary pp-big" onClick={apply}>Inscrire {top.t} sur la fiche</button>}
         {inq.status === 'done' && v(person, 'mbti') === top?.t && <p className="muted small" style={{ margin: 0 }}>Tranché : {top.t} est inscrit sur la fiche. Tu peux continuer à observer.</p>}
       </section>
 
@@ -216,21 +224,21 @@ export function TrancherDetail({ id }) {
       </section>
 
       {next.length > 0 ? <>
-        <span className="q-lab" style={{ marginTop: 6 }}>L’observation la plus utile maintenant</span>
+        <span className="q-lab" style={{ marginTop: 6 }}>La situation la plus utile à observer maintenant</span>
         <ObsCard key={next[0].o.id} o={next[0].o} inq={inq} person={person} onAnswer={answer} />
         {next.length > 1 && <>
-          <span className="q-lab">Autres observations utiles</span>
-          <div className="card-rows">{next.slice(1).map(({ o }) => <button key={o.id} type="button" className="pp-fact" onClick={() => setSheet({ obs: o })}><b>{o.fn} {TEST_LABEL[o.test]}</b><small>{obsText(o, person).slice(0, 110)}…</small></button>)}</div>
+          <span className="q-lab">Autres situations utiles</span>
+          <div className="card-rows">{next.slice(1).map(({ o }) => <button key={o.id} type="button" className="pp-fact" onClick={() => setSheet({ obs: o })}><b>{obsText(o, person)}</b><small>{TEST_LABEL[o.test]}</small></button>)}</div>
         </>}
       </> : <p className="muted">{alive.length <= 1 ? 'Il ne reste qu’un type possible.' : 'Toutes les observations utiles ont reçu une réponse.'}</p>}
 
       {answered.length > 0 && <>
         <span className="q-lab" style={{ marginTop: 6 }}>Déjà observé</span>
         <div className="card-rows">{[...answered].reverse().map((a) => { const o = obsById(a.obs); return (
-          <button key={a.obs} type="button" className="pp-fact" onClick={() => setSheet({ obs: o })}><b>{ANSWERS.find((x) => x.id === a.ans)?.label} · {o.fn} {TEST_LABEL[o.test]}</b><small>{a.note ? `« ${a.note} » · ` : ''}{shortDate(a.at)}</small></button>
+          <button key={a.obs} type="button" className="pp-fact" onClick={() => setSheet({ obs: o })}><b>{obsText(o, person)}</b><small>{answerLabel(o, a)}{a.note ? ` · « ${a.note} »` : ''} · {shortDate(a.at)}</small></button>
         ); })}</div>
       </>}
-      <p className="muted small" style={{ margin: 0 }}>Observations rédigées d’après le modèle à 8 fonctions de J. Beebe. Chaque réponse ajuste la probabilité de chaque type ; une seule observation compte peu, plusieurs concordantes comptent beaucoup.</p>
+      <p className="muted small" style={{ margin: 0 }}>Chaque réaction correspond à une fonction ; selon sa place dans la pile de Beebe de chaque type, la réponse ajuste la probabilité des types. Une seule observation compte peu, plusieurs concordantes comptent beaucoup.</p>
       <button type="button" className="q-danger" onClick={async () => { if (await ask('Supprimer cette enquête et ses observations ?')) { remove('people_inquiries', inq.id); go('/outils/trancher'); } }}><Icon name="trash" size={17} />Supprimer l’enquête</button>
       {sheet === 'hyp' && <HypSheet inq={inq} onClose={() => setSheet(null)} />}
       {sheet === 'cert' && <CertSheet inq={inq} onClose={() => setSheet(null)} />}

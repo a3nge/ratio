@@ -16,7 +16,7 @@ export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'hou
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES]);
-const DEMO_KEY = 'ratio-demo-v21';
+const DEMO_KEY = 'ratio-demo-v22';
 
 let state = {
   ready: false,
@@ -303,7 +303,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
+    set({ ...data, ready: true, peopleAccountAvailable: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
     remapNuancier();
     return;
   }
@@ -343,6 +343,7 @@ export async function loadAll() {
     // Refonte des listes (039_listes_refonte.sql)
     patch.listTypesAvailable = results[TABLES.indexOf('list_types')] !== null && !(await supabase.from('list_items').select('fields,status,tags').limit(1)).error && !(await supabase.from('lists').select('type_ref,group_by').limit(1)).error;
     patch.peopleAvailable = results[TABLES.indexOf('people')] !== null && results[TABLES.indexOf('people_vault')] !== null;
+    patch.peopleAccountAvailable = patch.peopleAvailable && !(await supabase.from('people').select('account_email').limit(1)).error;
     patch.peopleToolsAvailable = results[TABLES.indexOf('people_inquiries')] !== null && results[TABLES.indexOf('people_notes')] !== null;
     patch.listFoldersAvailable = results[TABLES.indexOf('list_folders')] !== null && !(await supabase.from('lists').select('folder_id').limit(1)).error;
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;

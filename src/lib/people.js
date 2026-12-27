@@ -3,6 +3,7 @@
 import { getState, insert, update, remove, useStore, readLocalPrefs } from './store.js';
 import { usePrefs, setPrefs } from './prefs.js';
 import { enneaLabel } from './typology.js';
+import { LIST_OF, SCHEMAS, OPPRESSIONS } from './peopleLists.js';
 
 export const SECTIONS = [
   { id: 'essentiel', label: 'Essentiel' },
@@ -41,23 +42,14 @@ export const BASE_FIELDS = [
   { id: 'langues', section: 'identite', label: 'Langues', kind: 'text' },
   { id: 'mbti', section: 'personnalite', label: 'MBTI', kind: 'mbti' },
   { id: 'ennea', section: 'personnalite', label: 'Ennéagramme', kind: 'ennea' },
-  { id: 'politique', section: 'personnalite', label: 'Conscience politique', kind: 'choice', options: ['Extrême gauche', 'Gauche', 'Centre gauche', 'Centre', 'Centre droit', 'Droite', 'Extrême droite', 'Apolitique'] },
-  { id: 'causes', section: 'personnalite', label: 'Causes et engagements', kind: 'long' },
-  { id: 'valeurs', section: 'personnalite', label: 'Valeurs', kind: 'long' },
-  { id: 'interets', section: 'personnalite', label: 'Centres d’intérêt', kind: 'long' },
-  { id: 'humour', section: 'personnalite', label: 'Humour', kind: 'text' },
-  { id: 'troubles', section: 'sante', label: 'Troubles et neurodivergences', kind: 'long' },
-  { id: 'traitements', section: 'sante', label: 'Traitements', kind: 'long' },
-  { id: 'schemas', section: 'sante', label: 'Schémas et blessures', kind: 'long' },
-  { id: 'declencheurs', section: 'sante', label: 'Déclencheurs', kind: 'long' },
-  { id: 'crise', section: 'sante', label: 'Ce qui l’aide en crise', kind: 'long' },
-  { id: 'relation', section: 'social', label: 'Ce qu’elle ou il est pour moi', kind: 'choice', options: RELATIONS },
-  { id: 'relation_note', section: 'social', label: 'Notre relation', kind: 'long' },
-  { id: 'rencontre', section: 'social', label: 'Comment on s’est rencontrés', kind: 'text' },
-  { id: 'derniere', section: 'social', label: 'Dernière rencontre', kind: 'date' },
-  { id: 'contact', section: 'social', label: 'Comment la ou le joindre', kind: 'text' },
+  { id: 'politique', section: 'personnalite', label: 'Conscience politique', kind: 'multi', list: 'values' },
+  { id: 'causes', section: 'personnalite', label: 'Causes et engagements', kind: 'causes' },
+  { id: 'troubles', section: 'sante', label: 'Troubles et neurodivergences', kind: 'multi', list: 'disorders' },
+  { id: 'schemas', section: 'sante', label: 'Schémas (thérapie des schémas)', kind: 'schemas' },
+  { id: 'relation', section: 'social', label: 'Ce qu’{pr} est pour moi', kind: 'choice', options: RELATIONS },
+  { id: 'relation_note', section: 'social', label: 'Notre relation', kind: 'multi', list: 'relationTraits' },
 ];
-export const FIELD_KINDS = [['text', 'Texte court'], ['long', 'Texte long'], ['number', 'Nombre'], ['date', 'Date'], ['choice', 'Choix']];
+export const FIELD_KINDS = [['text', 'Texte court'], ['long', 'Texte long'], ['number', 'Nombre'], ['date', 'Date'], ['choice', 'Choix'], ['multi', 'Choix multiple']];
 
 /** Champs effectifs : ceux de base (renommés, masqués) + ceux ajoutés, d'après les réglages */
 export function fieldsOf(prefs) {
@@ -131,11 +123,52 @@ export function sinceText(ymd) {
   if (days < 730) return `il y a ${Math.round(days / 30)} mois`;
   return `il y a ${Math.round(days / 365)} ans`;
 }
+/** Options d'un champ à choix multiple : listes de Ratio ou choix saisis dans les réglages */
+export function optionsOf(f) {
+  if (f.list && LIST_OF[f.list]) return LIST_OF[f.list];
+  return (f.options || []).map((x) => (typeof x === 'string' ? { id: x, label: x } : x));
+}
+/* ---------- Accords selon les pronoms ---------- */
+const FEM = { 'inquiet': 'inquiète', 'Ami': 'Amie' };
+/** Accorde « persuadé·e », « émotif·ve », « Ami·e », « {pr} »… selon les pronoms de la personne */
+export function agree(text, pr) {
+  if (!text) return text;
+  let t = String(text);
+  const p = pr === 'elle' || pr === 'il' || pr === 'iel' ? pr : null;
+  t = t.replace(/(qu|Qu)’\{pr\}/g, (m, q) => `${q}’${p || 'elle ou il'}`).replace(/\{pr\}/g, p || 'elle ou il');
+  t = t.replace(/(qu|Qu)’elle ou il/g, (m, q) => (p ? `${q}’${p}` : m)).replace(/elle ou il/g, (m) => p || m).replace(/la ou le /g, (m) => (p === 'elle' ? 'la ' : p === 'il' ? 'le ' : m));
+  if (!p || p === 'iel') return t;
+  return t.replace(/([A-Za-zÀ-ÿœ’']+)·([a-zœ]+)/g, (m, word, suf) => {
+    if (p === 'il') return word;
+    if (FEM[word]) return FEM[word];
+    if (suf === 've' && word.endsWith('f')) return word.slice(0, -1) + 've';
+    if (suf === 'se' && word.endsWith('x')) return word.slice(0, -1) + 'se';
+    if (suf === 'e') return word + 'e';
+    return word + suf;
+  });
+}
+export const labelOf = (f, p) => agree(f.label, p?.data?.pronoms?.v);
 /** Texte affiché d'une valeur */
 export function valueText(f, val) {
   if (!val || isEmpty(val.v)) return '';
   const v = val.v;
   if (f.kind === 'mbti') return v + (val.status === 'hyp' ? ' ?' : '');
+  if (f.kind === 'multi') {
+    if (!Array.isArray(v)) return String(v);
+    const opts = optionsOf(f);
+    const labels = v.map((id) => opts.find((x) => x.id === id)?.label || id);
+    return labels.join(', ');
+  }
+  if (f.kind === 'causes') {
+    if (!Array.isArray(v)) return String(v);
+    const sys = OPPRESSIONS.filter((x) => v.includes(x.id) || v.some((k) => k.startsWith(x.id + '.')));
+    return sys.map((x) => x.label).join(', ');
+  }
+  if (f.kind === 'schemas') {
+    const c = SCHEMAS.find((x) => x.id === v.central);
+    const n = (v.secondary || []).length;
+    return c ? `${c.label}${n ? ` · ${n} secondaire${n > 1 ? 's' : ''}` : ''}` : n ? `${n} schéma${n > 1 ? 's' : ''} secondaire${n > 1 ? 's' : ''}` : '';
+  }
   if (f.kind === 'ennea') return enneaLabel(v);
   if (f.kind === 'date') {
     if (f.id === 'naissance') { const a = ageOf(v); return `${shortDate(v)}${a != null ? ` · ${a} ans` : ''}`; }
@@ -151,13 +184,12 @@ export const v = (p, id) => p?.data?.[id]?.v ?? null;
 /* ---------- Carte d'une personne dans la bibliothèque ---------- */
 export const CARD_OPTIONS = [
   { id: 'pronoms', label: 'Pronoms', get: (p) => v(p, 'pronoms') },
-  { id: 'relation', label: 'Lien avec moi', get: (p) => v(p, 'relation') },
+  { id: 'relation', label: 'Lien avec moi', get: (p) => agree(v(p, 'relation'), v(p, 'pronoms')) },
   { id: 'mbti', label: 'MBTI', chip: true, get: (p) => (v(p, 'mbti') ? v(p, 'mbti') + (val(p, 'mbti')?.status === 'hyp' ? ' ?' : '') : val(p, 'mbti')?.hyp?.length ? val(p, 'mbti').hyp.join(' / ') + ' ?' : null) },
   { id: 'ennea', label: 'Ennéagramme', chip: true, get: (p) => enneaLabel(v(p, 'ennea')) || null },
   { id: 'anniversaire', label: 'Prochain anniversaire', get: (p) => { const n = daysToBirthday(v(p, 'naissance')); return n == null ? null : n === 0 ? 'Anniversaire aujourd’hui' : `Anniv. dans ${n} j`; } },
   { id: 'age', label: 'Âge', get: (p) => { const a = ageOf(v(p, 'naissance')); return a == null ? null : `${a} ans`; } },
   { id: 'ville', label: 'Ville', get: (p) => v(p, 'ville') },
-  { id: 'derniere', label: 'Dernière rencontre', get: (p) => (v(p, 'derniere') ? `Vu·e ${sinceText(v(p, 'derniere'))}` : null) },
   { id: 'taille', label: 'Taille', get: (p) => (v(p, 'taille') ? `${v(p, 'taille')} cm` : null) },
   { id: 'metier', label: 'Métier', get: (p) => v(p, 'metier') },
 ];

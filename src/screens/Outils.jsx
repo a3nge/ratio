@@ -225,8 +225,8 @@ function FieldSheet({ field, section, onClose }) {
     e.preventDefault();
     if (!label.trim()) return;
     const opts = options.split(',').map((x) => x.trim()).filter(Boolean);
-    if (!field) addCustomField({ section, label: label.trim(), kind, ...(kind === 'choice' ? { options: opts } : {}) });
-    else setFieldCfg(field.id, { label: label.trim(), ...(field.custom ? { kind, ...(kind === 'choice' ? { options: opts } : {}) } : {}) });
+    if (!field) addCustomField({ section, label: label.trim(), kind, ...(kind === 'choice' || kind === 'multi' ? { options: opts } : {}) });
+    else setFieldCfg(field.id, { label: label.trim(), ...(field.custom ? { kind, ...(kind === 'choice' || kind === 'multi' ? { options: opts } : {}) } : {}) });
     haptic();
     onClose();
   }
@@ -240,7 +240,7 @@ function FieldSheet({ field, section, onClose }) {
         {(!field || field.custom) && <>
           <span className="q-lab">Genre de champ</span>
           <div className="q-chips">{FIELD_KINDS.map(([k, l]) => <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
-          {kind === 'choice' && <><label className="q-lab" htmlFor="pp-fo">Choix proposés, séparés par des virgules</label><input id="pp-fo" className="input" value={options} onChange={(e) => setOptions(e.target.value)} placeholder="Oui, Non, Parfois" /></>}
+          {(kind === 'choice' || kind === 'multi') && <><label className="q-lab" htmlFor="pp-fo">Choix proposés, séparés par des virgules</label><input id="pp-fo" className="input" value={options} onChange={(e) => setOptions(e.target.value)} placeholder="Oui, Non, Parfois" /></>}
         </>}
         {field?.custom && <button type="button" className="q-danger" onClick={async () => { if (await ask(`Supprimer le champ « ${field.label} » ? Les valeurs déjà saisies ne s’afficheront plus.`)) { removeCustomField(field.id); onClose(); } }}><Icon name="trash" size={17} />Supprimer le champ</button>}
         <Foot label={field ? 'Enregistrer' : 'Ajouter le champ'} missing={!label.trim() ? 'Donne un nom au champ.' : null} />

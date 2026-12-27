@@ -11,17 +11,19 @@ import { Foot } from '../components/Quick.jsx';
 import { MODES, pairScore, groupScore, verdict, BUILTIN_RULES, CUSTOM_FIELDS, ruleStats } from '../lib/simulate.js';
 import { MBTI_TYPES, ENNEA } from '../lib/typology.js';
 import { RELATIONS, BASE_FIELDS, today, shortDate } from '../lib/people.js';
-import { PersonFace } from '../components/PeopleParts.jsx';
+import { PersonFace, useSecrets } from '../components/PeopleParts.jsx';
+import { VALUES, OPPRESSIONS } from '../lib/peopleLists.js';
 
 const Banner = () => <p className="banner soft">Pour utiliser les Simulations, lance la migration 042_outils_trancher_simulations.sql dans Supabase.</p>;
 const statText = (st) => (st ? `confirmée ${st.hit} fois, contredite ${st.miss} fois` : 'pas encore observée');
 
-function useCtx() {
+function useCtx(sel = []) {
   const links = useStore((s) => s.people_links);
   const notes = useStore((s) => s.people_notes);
   const custom = useStore((s) => s.people_rules);
   const prefs = usePrefs();
-  return useMemo(() => ({ links, notes, custom, disabled: prefs.simDisabled || [] }), [links, notes, custom, prefs.simDisabled]);
+  const secrets = useSecrets(sel);
+  return useMemo(() => ({ links, notes, custom, secrets, disabled: prefs.simDisabled || [] }), [links, notes, custom, secrets, prefs.simDisabled]);
 }
 
 function Reason({ r }) {
@@ -64,8 +66,8 @@ function NoteSheet({ people, mode, reasons, onClose }) {
 export function SimulationsScreen() {
   const ok = useStore((s) => s.peopleToolsAvailable);
   const people = useStore((s) => s.people);
-  const ctx = useCtx();
   const [picked, setPicked] = useState(() => people.filter((p) => !p.is_me).slice(0, 2).map((p) => p.id));
+  const ctx = useCtx(people.filter((p) => picked.includes(p.id)));
   const [mode, setMode] = useState('amitie');
   const [all, setAll] = useState(false);
   const [noting, setNoting] = useState(false);
@@ -132,6 +134,8 @@ export function SimulationsScreen() {
 
 /* ---------- Règles ---------- */
 const optionsFor = (field) => {
+  if (field === 'politique') return VALUES.map((x) => [x.id, x.label]);
+  if (field === 'causes') return OPPRESSIONS.map((x) => [x.id, x.label]);
   if (field === 'mbti') return MBTI_TYPES;
   if (['heros', 'parent', 'inferieure', 'demon'].includes(field)) return ['Ni', 'Ne', 'Si', 'Se', 'Ti', 'Te', 'Fi', 'Fe'];
   if (field === 'ennea') return ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -147,7 +151,7 @@ function CondPicker({ label, value, onChange }) {
       <span className="q-lab">{label}</span>
       <div className="q-chips">{CUSTOM_FIELDS.map((f) => <button key={f.id} type="button" aria-pressed={value.field === f.id} className={value.field === f.id ? 'on' : ''} onClick={() => onChange({ field: f.id, value: '' })}>{f.label}</button>)}</div>
       {value.field && value.field !== 'any' && (opts ? (
-        <div className="q-chips">{opts.map((o) => <button key={o} type="button" aria-pressed={String(value.value) === o} className={String(value.value) === o ? 'on' : ''} onClick={() => onChange({ ...value, value: o })}>{value.field === 'ennea' ? `${o} · ${ENNEA[o].name}` : o}</button>)}</div>
+        <div className="q-chips">{opts.map((o0) => { const [o, l] = Array.isArray(o0) ? o0 : [o0, o0]; return <button key={o} type="button" aria-pressed={String(value.value) === o} className={String(value.value) === o ? 'on' : ''} onClick={() => onChange({ ...value, value: o })}>{value.field === 'ennea' ? `${o} · ${ENNEA[o].name}` : l}</button>; })}</div>
       ) : <input className="input" value={value.value} onChange={(e) => onChange({ ...value, value: e.target.value })} placeholder="Valeur" aria-label={`${label} : valeur`} />)}
     </div>
   );
@@ -199,7 +203,7 @@ export function RulesScreen() {
   const [sheet, setSheet] = useState(null);
   const disabled = prefs.simDisabled || [];
   const stats = ruleStats(notes);
-  const cond = (c) => (c.field === 'any' ? 'n’importe qui' : `${CUSTOM_FIELDS.find((f) => f.id === c.field)?.label} = ${c.value}`);
+  const cond = (c) => (c.field === 'any' ? 'n’importe qui' : `${CUSTOM_FIELDS.find((f) => f.id === c.field)?.label} = ${(optionsFor(c.field) || []).find((o) => Array.isArray(o) && o[0] === c.value)?.[1] || c.value}`);
   return (
     <main className="screen no-tabs" style={{ gap: 14 }}>
       <nav className="crumb" aria-label="Chemin"><a href={href('/outils/simulations')}><Icon name="left" size={18} />Simulations</a></nav>

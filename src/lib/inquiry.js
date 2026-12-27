@@ -2,66 +2,129 @@
    Chaque observation teste une fonction dans une position ; chaque réponse met à jour la probabilité de chaque
    type (règle de Bayes), et Ratio propose l'observation qui départage le mieux les types restants. */
 import { MBTI_TYPES, stackOf } from './typology.js';
+import { agree } from './people.js';
 
-/* Probabilité de répondre « oui » selon le rôle de la fonction (0 = héros … 7 = démon) */
+/* Affinité d'une réaction avec une fonction selon son rôle (0 = héros … 7 = démon) */
 const LIK = {
   hero: [0.85, 0.45, 0.3, 0.15, 0.3, 0.15, 0.12, 0.08],
   top2: [0.8, 0.75, 0.4, 0.2, 0.3, 0.2, 0.15, 0.1],
   grip: [0.1, 0.15, 0.25, 0.8, 0.15, 0.2, 0.3, 0.35],
   avoid: [0.05, 0.15, 0.3, 0.6, 0.2, 0.4, 0.45, 0.75],
 };
-export const TEST_LABEL = { hero: 'en héros', top2: 'dans les deux premières', grip: 'en inférieure, sous stress', avoid: 'faible ou d’ombre' };
+export const TEST_LABEL = { hero: 'ce qui vient spontanément', top2: 'façon habituelle', grip: 'sous gros stress', avoid: 'ce qui coûte' };
 
-const O = (id, fn, test, q, q1, not) => ({ id, fn, test, q, q1, not });
+/* Scénarios : une situation, et une réaction typique par fonction. On choisit la réaction la plus proche. */
+const S = (id, test, q, q1, opts, not) => ({ id, test, q, q1, opts: opts.map(([fn, t]) => ({ fn, t })), not });
 export const OBSERVATIONS = [
-  O('ni-1', 'Ni', 'hero', 'Quand {n} explique une intuition, est-ce qu’elle aboutit à une seule lecture, sans pouvoir retracer les étapes (« je le sentais »), maintenue même quand on propose d’autres pistes ?', 'Quand j’explique une intuition, est-ce que j’aboutis à une seule lecture, sans pouvoir retracer les étapes, et que je la maintiens même quand on me propose d’autres pistes ?', 'Une certitude anxieuse (prédire le pire) ne compte pas.'),
-  O('ni-2', 'Ni', 'top2', 'Dans une discussion sur l’avenir (un projet, une relation), est-ce {que} décrit une trajectoire unique et précise (« ça va finir par… ») plutôt que plusieurs scénarios ?', 'Quand je parle de l’avenir, est-ce que je décris une trajectoire unique et précise plutôt que plusieurs scénarios ?', 'Si c’est une planification concrète (dates, étapes), ça ne compte pas.'),
-  O('ni-3', 'Ni', 'grip', 'Sous un gros stress, est-ce {que} se met à imaginer des scénarios sombres et lointains, persuadé·e que tout va mal finir, alors que ce n’est pas son genre ?', 'Sous un gros stress, est-ce que je me mets à imaginer des scénarios sombres et lointains, alors que ce n’est pas mon genre ?', 'Une anxiété habituelle, présente tout le temps, ne compte pas.'),
-  O('ni-4', 'Ni', 'avoid', 'Est-ce {que} s’agace ou décroche quand on parle de sens caché, de symboles ou de « ce que ça veut dire au fond » ?', 'Est-ce que je m’agace ou décroche quand on parle de sens caché, de symboles ou de « ce que ça veut dire au fond » ?', 'Si c’est seulement de la fatigue ce jour-là, ça ne compte pas.'),
-  O('ne-1', 'Ne', 'hero', 'Quand {n} réfléchit à voix haute, est-ce que les idées partent en embranchements (« ou alors… », « ça me fait penser à… ») et que les alternatives l’enthousiasment au lieu de la gêner ?', 'Quand je réfléchis à voix haute, est-ce que mes idées partent en embranchements et que les alternatives m’enthousiasment ?', 'Une distraction subie (TDAH) ne compte pas : regarde si les liens sont choisis et joyeux.'),
-  O('ne-2', 'Ne', 'top2', 'Face à un problème, est-ce {que} propose spontanément plusieurs pistes nouvelles, quitte à ne pas en choisir une tout de suite ?', 'Face à un problème, est-ce que je propose spontanément plusieurs pistes nouvelles, quitte à ne pas choisir tout de suite ?', 'Si ce sont des solutions déjà connues, ça ne compte pas.'),
-  O('ne-3', 'Ne', 'grip', 'Sous un gros stress, est-ce {que} imagine soudain une cascade de catastrophes possibles (« et si ceci, et si cela… ») qu’on ne lui connaît pas d’habitude ?', 'Sous un gros stress, est-ce que j’imagine soudain une cascade de catastrophes possibles, ce qui ne me ressemble pas ?', 'Une anxiété généralisée permanente ne compte pas.'),
-  O('ne-4', 'Ne', 'avoid', 'Est-ce {que} trouve épuisant qu’on change de plan au dernier moment ou qu’on lance des idées dans tous les sens ?', 'Est-ce que je trouve épuisant qu’on change de plan au dernier moment ou qu’on lance des idées dans tous les sens ?', 'Le besoin de prévisibilité lié à l’autisme ne compte pas à lui seul.'),
-  O('si-1', 'Si', 'hero', 'Pour juger une situation nouvelle, est-ce {que} la compare d’abord à quelque chose de vécu (« la dernière fois que… », « chez moi on faisait… ») ?', 'Pour juger une situation nouvelle, est-ce que je la compare d’abord à quelque chose que j’ai vécu ?', 'Une simple anecdote pour faire la conversation ne compte pas.'),
-  O('si-2', 'Si', 'top2', 'Est-ce {que} décrit précisément ses sensations internes (fatigue, faim, froid, inconfort) et y ajuste son programme ?', 'Est-ce que je décris précisément mes sensations internes et que j’y ajuste mon programme ?', 'Une hypersensibilité sensorielle liée à l’autisme ne compte pas à elle seule.'),
-  O('si-3', 'Si', 'grip', 'Après une période intense, est-ce {que} tombe dans une fixation inhabituelle sur son corps (un symptôme, la santé) ou s’enferme dans des détails, très inquiet·e ?', 'Après une période intense, est-ce que je tombe dans une fixation inhabituelle sur mon corps ou dans des détails ?', 'Une inquiétude de santé justifiée ne compte pas.'),
-  O('si-4', 'Si', 'avoid', 'Est-ce {que} oublie régulièrement les routines, les rendez-vous de santé ou ce qui a marché la dernière fois, sans que ça l’intéresse ?', 'Est-ce que j’oublie régulièrement les routines, les rendez-vous de santé ou ce qui a marché la dernière fois ?', 'Un trouble des fonctions exécutives (TDAH) ne compte pas à lui seul.'),
-  O('se-1', 'Se', 'hero', 'Est-ce {que} remarque tout de suite les détails concrets qui changent (une coiffure, un bruit, un objet déplacé) et réagit vite à ce qui se passe ?', 'Est-ce que je remarque tout de suite les détails concrets qui changent et que je réagis vite à ce qui se passe ?', 'L’hypervigilance liée à un trauma ne compte pas.'),
-  O('se-2', 'Se', 'top2', 'Face à un imprévu concret (une panne, un accident, un jeu), est-ce {que} agit immédiatement et avec aisance, sans besoin de plan ?', 'Face à un imprévu concret, est-ce que j’agis immédiatement et avec aisance, sans besoin de plan ?', 'Si c’est un savoir-faire de métier (secouriste, cuisinier…), ça compte moins.'),
-  O('se-3', 'Se', 'grip', 'Sous un gros stress, est-ce {que} bascule dans des excès sensoriels inhabituels (manger, acheter, ranger frénétiquement, séries en boucle) ou se fixe sur des détails concrets ?', 'Sous un gros stress, est-ce que je bascule dans des excès sensoriels inhabituels ou que je me fixe sur des détails concrets ?', 'Un trouble alimentaire ou une addiction ne compte pas comme indice de type.'),
-  O('se-4', 'Se', 'avoid', 'Est-ce {que} se sent vite maladroit·e ou dépassé·e dans les activités physiques improvisées ou très rapides (sport de réaction, jeu de ballon, danse libre) ?', 'Est-ce que je me sens vite maladroit·e ou dépassé·e dans les activités physiques improvisées ou très rapides ?', 'Une dyspraxie ou une surcharge sensorielle liée à l’autisme ne compte pas.'),
-  O('ti-1', 'Ti', 'hero', 'Quand on conteste un de ses raisonnements, est-ce {que} commence par redéfinir les termes et vérifier la cohérence interne (« ça dépend de ce qu’on appelle… ») avant de parler du résultat ?', 'Quand on conteste un de mes raisonnements, est-ce que je commence par redéfinir les termes et vérifier la cohérence avant de parler du résultat ?', 'Une rigueur seulement apprise (école, métier scientifique) ne compte pas.'),
-  O('ti-2', 'Ti', 'top2', 'Est-ce {que} refuse un argument d’autorité (« c’est comme ça », « l’expert l’a dit ») tant que le raisonnement n’est pas compris par soi-même ?', 'Est-ce que je refuse un argument d’autorité tant que je n’ai pas compris le raisonnement par moi-même ?', 'Une méfiance générale envers les gens ne compte pas.'),
-  O('ti-3', 'Ti', 'grip', 'Sous un gros stress, est-ce {que} devient soudain froid·e, critique et pointilleux·se sur la logique des autres, de façon blessante et inhabituelle ?', 'Sous un gros stress, est-ce que je deviens soudain froid·e et pointilleux·se sur la logique des autres, de façon inhabituelle ?', 'Une colère ordinaire ne compte pas : regarde si c’est la logique qui est visée.'),
-  O('ti-4', 'Ti', 'avoid', 'Est-ce {que} s’impatiente devant les débats de définitions ou les distinctions fines (« peu importe le mot, tu vois ce que je veux dire ») ?', 'Est-ce que je m’impatiente devant les débats de définitions ou les distinctions fines ?', 'Si c’est seulement le manque de temps, ça ne compte pas.'),
-  O('te-1', 'Te', 'hero', 'Pour défendre un avis, est-ce {que} s’appuie surtout sur des faits extérieurs, des chiffres ou des résultats (« dans les faits, ça marche ») plutôt que sur la cohérence du raisonnement ?', 'Pour défendre un avis, est-ce que je m’appuie surtout sur des faits, des chiffres ou des résultats plutôt que sur la cohérence du raisonnement ?', 'Une habitude professionnelle (rapports chiffrés) compte moins.'),
-  O('te-2', 'Te', 'top2', 'Est-ce {que} organise spontanément les choses pour les autres (planning, répartition des tâches, objectifs), quitte à trancher vite ?', 'Est-ce que j’organise spontanément les choses pour les autres, quitte à trancher vite ?', 'Un rôle imposé (chef d’équipe) compte moins que l’élan spontané.'),
-  O('te-3', 'Te', 'grip', 'Sous un gros stress, est-ce {que} devient soudain dur·e, autoritaire et obsédé·e par l’efficacité ou le contrôle, en critiquant sèchement les autres ?', 'Sous un gros stress, est-ce que je deviens soudain dur·e, autoritaire et obsédé·e par l’efficacité ?', 'Un perfectionnisme anxieux permanent ne compte pas.'),
-  O('te-4', 'Te', 'avoid', 'Est-ce {que} se sent bloqué·e face aux tâches administratives, aux tableaux, aux objectifs chiffrés ou aux délais imposés ?', 'Est-ce que je me sens bloqué·e face aux tâches administratives, aux tableaux, aux objectifs chiffrés ou aux délais ?', 'Un trouble des fonctions exécutives (TDAH, autisme) ne compte pas à lui seul.'),
-  O('fi-1', 'Fi', 'hero', 'Quand on lui demande quelque chose qui heurte ses valeurs, est-ce {que} refuse calmement mais fermement (« ça ne me correspond pas »), même si tout le monde le fait ?', 'Quand on me demande quelque chose qui heurte mes valeurs, est-ce que je refuse calmement mais fermement, même si tout le monde le fait ?', 'Le sens de la justice très marqué de beaucoup d’autistes ne compte pas à lui seul.'),
-  O('fi-2', 'Fi', 'top2', 'Est-ce {que} se méfie des émotions affichées ou « de convenance », et exprime les siennes surtout par écrit, en tête-à-tête ou par l’art ?', 'Est-ce que je me méfie des émotions affichées et que j’exprime les miennes surtout par écrit, en tête-à-tête ou par l’art ?', 'Une timidité ou une anxiété sociale ne compte pas à elle seule.'),
-  O('fi-3', 'Fi', 'grip', 'Sous un gros stress, est-ce {que} est submergé·e par des émotions intenses qu’on ne lui connaît pas, et se sent incompris·e de façon disproportionnée ?', 'Sous un gros stress, est-ce que je suis submergé·e par des émotions intenses qui ne me ressemblent pas ?', 'Une crise autistique (meltdown) ne compte pas comme indice de type.'),
-  O('fi-4', 'Fi', 'avoid', 'Est-ce {que} a du mal à dire ce qui est ressenti, et s’agace quand on demande « mais toi, qu’est-ce que tu ressens ? » ?', 'Est-ce que j’ai du mal à dire ce que je ressens, et que je m’agace quand on me demande ce que je ressens ?', 'L’alexithymie (fréquente avec l’autisme) ne compte pas.'),
-  O('fe-1', 'Fe', 'hero', 'Dans un groupe, est-ce {que} sent et nomme l’ambiance (« tu as l’air contrarié ») et ajuste son ton à chacun pour que tout le monde soit à l’aise ?', 'Dans un groupe, est-ce que je sens et nomme l’ambiance, et que j’ajuste mon ton à chacun ?', 'Le masquage social appris (camouflage) ne compte pas : regarde si ça coûte de l’énergie.'),
-  O('fe-2', 'Fe', 'top2', 'Quand il y a un conflit non résolu dans son entourage, est-ce {que} s’en occupe activement (médiation, messages, réconciliation) ?', 'Quand il y a un conflit non résolu autour de moi, est-ce que je m’en occupe activement ?', 'La peur du conflit liée à un trauma ne compte pas.'),
-  O('fe-3', 'Fe', 'grip', 'Sous un gros stress, est-ce {que} devient soudain très émotif·ve en public, se sent rejeté·e par le groupe ou cherche désespérément l’approbation ?', 'Sous un gros stress, est-ce que je deviens soudain très émotif·ve en public ou que je cherche désespérément l’approbation ?', 'Une crise autistique (meltdown) ne compte pas comme indice de type.'),
-  O('fe-4', 'Fe', 'avoid', 'Est-ce {que} trouve pénibles les règles de politesse, les conventions sociales ou le « small talk », et les vit comme hypocrites ?', 'Est-ce que je trouve pénibles les règles de politesse, les conventions sociales ou le « small talk » ?', 'Si c’est seulement lié à l’autisme (codes implicites difficiles), ça ne compte pas.'),
+  S('lieu', 'top2', 'En arrivant dans un lieu inconnu (une fête, une ville), que fait {n} en premier ?', 'En arrivant dans un lieu inconnu (une fête, une ville), qu’est-ce que je fais en premier ?', [
+    ['Se', 'Se plonger dans l’ambiance concrète : sons, lumières, mouvements, ce qui se passe maintenant'],
+    ['Si', 'Comparer à des lieux déjà connus et repérer ce qui est familier ou inconfortable pour son corps'],
+    ['Ne', 'Imaginer tout ce qu’on pourrait y faire, faire des liens inattendus avec autre chose'],
+    ['Ni', 'Se faire vite une impression d’ensemble de ce que le lieu « dit » ou de la façon dont ça va tourner'],
+  ], 'Une surcharge sensorielle liée à l’autisme ne dit rien du type : regarde ce qui attire l’attention quand tout va bien.'),
+  S('voyage', 'top2', 'Pour préparer un voyage, {n}…', 'Pour préparer un voyage, je…', [
+    ['Si', 'Reprend ce qui a marché les fois précédentes : liste précise, habitudes, valeurs sûres'],
+    ['Se', 'Part avec peu de plan et improvise sur place selon les occasions'],
+    ['Ne', 'Explore plein de destinations et d’options, change d’idée plusieurs fois'],
+    ['Ni', 'A une idée claire de l’expérience recherchée et organise tout autour de ce but'],
+  ], 'Une contrainte extérieure (budget, travail) ne compte pas.'),
+  S('film', 'top2', 'Quand {n} raconte un film qui l’a marqué, {n} parle surtout…', 'Quand je raconte un film qui m’a marqué, je parle surtout…', [
+    ['Ne', 'Des théories, des liens avec d’autres œuvres, de ce qui aurait pu se passer autrement'],
+    ['Ni', 'Du message profond, des symboles, de ce que le film « veut dire »'],
+    ['Se', 'Des scènes fortes, des images, de l’action, de l’intensité ressentie'],
+    ['Si', 'Des détails précis et du souvenir personnel que le film a réveillé'],
+  ], 'Une passion pour le cinéma (savoir technique) compte moins que la manière d’en parler.'),
+  S('apprendre', 'top2', 'Pour apprendre quelque chose de nouveau, {n} préfère…', 'Pour apprendre quelque chose de nouveau, je préfère…', [
+    ['Se', 'Essayer tout de suite, en pratiquant directement'],
+    ['Si', 'Suivre une méthode éprouvée, étape par étape, et répéter'],
+    ['Ne', 'Survoler, relier à plein d’autres domaines, picorer'],
+    ['Ni', 'Saisir d’abord le principe caché dont tout le reste découle'],
+  ], 'Une habitude scolaire imposée ne compte pas.'),
+  S('decision', 'top2', 'Quand un groupe doit choisir (un restaurant, une sortie), {n}…', 'Quand un groupe doit choisir (un restaurant, une sortie), je…', [
+    ['Te', 'Tranche vite selon des critères pratiques (prix, distance, horaires) et organise'],
+    ['Ti', 'Veut un choix logiquement cohérent et questionne les critères proposés'],
+    ['Fe', 'Veille à ce que tout le monde soit content et cherche le consensus'],
+    ['Fi', 'Dit simplement ce qui lui correspond ou non, sans se forcer'],
+  ], 'La peur du conflit liée à un trauma ne compte pas.'),
+  S('desaccord', 'top2', 'Dans un désaccord, {n} défend son avis…', 'Dans un désaccord, je défends mon avis…', [
+    ['Ti', 'En redéfinissant les termes et en vérifiant la cohérence du raisonnement'],
+    ['Te', 'Avec des faits, des chiffres, des sources ou des résultats concrets'],
+    ['Fi', 'En restant ferme sur ce qui lui semble juste, sans forcément argumenter'],
+    ['Fe', 'En faisant attention à ne blesser personne et en cherchant un terrain d’entente'],
+  ], 'Une rigueur seulement apprise (métier scientifique) compte moins.'),
+  S('conseil', 'top2', 'Une amie a fait une erreur et demande conseil. {n}…', 'Une amie a fait une erreur et me demande conseil. Je…', [
+    ['Te', 'Propose un plan d’action concret pour réparer'],
+    ['Ti', 'Analyse pourquoi l’erreur s’est produite, comprend le mécanisme'],
+    ['Fe', 'Rassure, apaise, aide à présenter les choses aux autres'],
+    ['Fi', 'Aide à démêler ce qu’elle ressent et ce qui compte vraiment pour elle'],
+  ], 'Un rôle professionnel (thérapeute, manager) compte moins.'),
+  S('ranger', 'top2', 'Pour organiser un espace (bureau, chambre), {n}…', 'Pour organiser un espace (bureau, chambre), je…', [
+    ['Te', 'Met en place un système efficace : étiquettes, objectifs, procédures'],
+    ['Ti', 'Crée son propre classement logique, précis, même s’il est peu pratique pour les autres'],
+    ['Fi', 'Range selon ce qui a du sens pour soi, garde ce qui est chargé affectivement'],
+    ['Fe', 'Pense à ce qui sera agréable et pratique pour les gens qui passent'],
+  ], 'Un trouble des fonctions exécutives (TDAH) ne compte pas.'),
+  S('stress_p', 'grip', 'Sous un très gros stress, de façon inhabituelle, {n}…', 'Sous un très gros stress, de façon inhabituelle, je…', [
+    ['Se', 'Bascule dans des excès sensoriels (manger, acheter, ranger frénétiquement, séries en boucle)'],
+    ['Si', 'Se fixe sur son corps, sur un symptôme ou sur des détails, avec beaucoup d’inquiétude'],
+    ['Ne', 'Imagine une cascade de catastrophes possibles, « et si ceci, et si cela »'],
+    ['Ni', 'A de sombres pressentiments et voit partout un sens caché inquiétant'],
+  ], 'Une anxiété habituelle, présente tout le temps, ne compte pas.'),
+  S('stress_j', 'grip', 'Sous un très gros stress, de façon inhabituelle, {n} devient…', 'Sous un très gros stress, de façon inhabituelle, je deviens…', [
+    ['Te', 'Dur·e et autoritaire, obsédé·e par l’efficacité et le contrôle'],
+    ['Ti', 'Froid·e et pointilleux·se sur la logique des autres, de façon blessante'],
+    ['Fe', 'Très émotif·ve en public, en quête désespérée d’approbation'],
+    ['Fi', 'Submergé·e par des émotions personnelles, persuadé·e d’être incompris·e'],
+  ], 'Une crise autistique (meltdown ou shutdown) ne compte pas comme indice de type.'),
+  S('energie_p', 'hero', 'Quand rien ne l’oblige, ce qui donne le plus d’énergie à {n}, c’est…', 'Quand rien ne m’oblige, ce qui me donne le plus d’énergie, c’est…', [
+    ['Ne', 'Explorer des idées nouvelles et des possibilités'],
+    ['Ni', 'Réfléchir longuement à une vision, à ce qui va arriver'],
+    ['Se', 'Vivre des expériences intenses, bouger, agir'],
+    ['Si', 'Retrouver ses rituels, ses lieux, ses sensations familières'],
+  ], 'Un intérêt spécifique autistique peut prendre toute la place : regarde la manière, pas le sujet.'),
+  S('energie_j', 'hero', 'Ce qui rend {n} le plus fier·e, c’est…', 'Ce qui me rend le plus fier·e, c’est…', [
+    ['Te', 'Avoir obtenu des résultats concrets et fait avancer les choses'],
+    ['Ti', 'Avoir compris à fond comment quelque chose fonctionne'],
+    ['Fe', 'Avoir aidé les gens à se sentir bien ensemble'],
+    ['Fi', 'Être resté·e fidèle à soi-même et à ses valeurs'],
+  ], 'Une fierté apprise pour plaire aux autres compte moins.'),
+  S('epuise_p', 'avoid', 'Ce qui épuise le plus {n}, c’est…', 'Ce qui m’épuise le plus, c’est…', [
+    ['Se', 'Devoir réagir vite à beaucoup de stimulations concrètes, improviser physiquement'],
+    ['Si', 'Gérer les routines, les détails pratiques, le suivi de son corps'],
+    ['Ne', 'Les changements de plan, les idées lancées dans tous les sens'],
+    ['Ni', 'Les discussions abstraites sur le sens profond ou l’avenir lointain'],
+  ], 'Une surcharge sensorielle liée à l’autisme ne compte pas à elle seule.'),
+  S('epuise_j', 'avoid', 'Ce qui coûte le plus à {n}, c’est…', 'Ce qui me coûte le plus, c’est…', [
+    ['Te', 'Les tâches administratives, les tableaux, les objectifs chiffrés et les délais'],
+    ['Ti', 'Les débats de définitions et les distinctions logiques fines'],
+    ['Fe', 'Les règles de politesse, les conventions sociales, le « small talk »'],
+    ['Fi', 'Dire ce qui est ressenti, mettre des mots sur ses émotions'],
+  ], 'L’alexithymie ou les codes sociaux difficiles liés à l’autisme ne comptent pas à eux seuls.'),
+  S('regle', 'top2', 'Face à une règle qui lui semble absurde, {n}…', 'Face à une règle qui me semble absurde, je…', [
+    ['Ti', 'Démonte sa logique pour montrer qu’elle ne tient pas'],
+    ['Fi', 'Refuse de la suivre si elle heurte ses valeurs'],
+    ['Fe', 'La suit si ça évite des tensions dans le groupe'],
+    ['Si', 'La suit parce que c’est l’usage, ou cite comment on faisait avant'],
+  ], 'La peur de l’autorité liée à un trauma ne compte pas.'),
+  S('groupe', 'top2', 'Dans une conversation à plusieurs, le rôle typique de {n} est de…', 'Dans une conversation à plusieurs, mon rôle typique est de…', [
+    ['Fe', 'Inclure tout le monde et entretenir une bonne ambiance'],
+    ['Te', 'Recentrer la discussion et faire avancer vers une conclusion'],
+    ['Ne', 'Lancer des idées et ouvrir de nouvelles pistes'],
+    ['Ti', 'Corriger les imprécisions et affiner les raisonnements'],
+  ], 'Un rôle imposé par la situation (animateur, chef) compte moins.'),
 ];
 export const obsById = (id) => OBSERVATIONS.find((o) => o.id === id);
 const vowel = /^[aeiouyàâäéèêëîïôöùûüœhAEIOUYÀÂÉÈÊÎÔÛŒH]/;
-/** Texte de l'observation pour une personne (ou à la première personne pour soi) */
+const name = (person) => person?.name || 'cette personne';
+/** Texte du scénario pour une personne (ou à la première personne pour soi), accordé selon ses pronoms */
 export function obsText(o, person) {
-  if (person?.is_me) return o.q1;
-  const n = person?.name || 'cette personne';
-  return o.q.replace(/\{que\}/g, vowel.test(n) ? `qu’${n}` : `que ${n}`).replace(/\{n\}/g, n);
+  if (person?.is_me) return agree(o.q1, person?.data?.pronoms?.v);
+  const n = name(person);
+  return agree(o.q.replace(/\{que\}/g, vowel.test(n) ? `qu’${n}` : `que ${n}`).replace(/^\{n\}/, n).replace(/\{n\}/g, n), person?.data?.pronoms?.v);
 }
-
-export const ANSWERS = [
-  { id: 'yes', label: 'Oui, c’est ça' },
-  { id: 'no', label: 'Plutôt l’inverse' },
-  { id: 'depends', label: 'Ça dépend' },
-  { id: 'unseen', label: 'Pas encore vu' },
-];
+export const optText = (opt, person) => agree(opt.t, person?.data?.pronoms?.v);
+export const OTHER_ANSWERS = [{ id: 'none', label: 'Aucune ne correspond' }, { id: 'unseen', label: 'Pas encore observé' }];
+export const answerLabel = (o, a) => (typeof a.ans === 'number' ? `${String.fromCharCode(65 + a.ans)} · ${o.opts[a.ans]?.t || ''}` : OTHER_ANSWERS.find((x) => x.id === a.ans)?.label || '');
 export const LEVELS = [{ id: 3, label: 'Probable' }, { id: 2, label: 'Possible' }, { id: 1, label: 'Peu probable' }];
 
 /* ---------- Certitudes ---------- */
@@ -79,14 +142,17 @@ function fits(type, c) {
 export const certText = (c) => (c.k === 'letter' ? `${LETTERS.find(([l]) => l === c.v)?.[1] || c.v} (${c.v})` : `${c.v} ${FN_POS.find(([p]) => p === c.pos)?.[1] || ''}`);
 
 /* ---------- Classement ---------- */
-// Une observation isolée ne doit pas trancher à elle seule : on rapproche les probabilités de 50 %
+// Une observation isolée ne doit pas trancher à elle seule : on mêle la prédiction à une répartition uniforme
 const SOFT = 0.5;
+function optProbs(type, o) {
+  const st = stackOf(type);
+  const raw = o.opts.map((x) => LIK[o.test][st.indexOf(x.fn)]);
+  const sum = raw.reduce((s2, x) => s2 + x, 0) || 1;
+  return raw.map((x) => SOFT * (x / sum) + (1 - SOFT) / raw.length);
+}
 function likelihood(type, o, ans) {
-  const p = 0.5 + (LIK[o.test][stackOf(type).indexOf(o.fn)] - 0.5) * SOFT;
-  if (ans === 'yes') return p;
-  if (ans === 'no') return 1 - p;
-  if (ans === 'depends') return 0.5 + (p - 0.5) * 0.3;
-  return 1;
+  if (typeof ans !== 'number') return 1;
+  return optProbs(type, o)[ans] || 1;
 }
 /** Probabilité de chaque type encore possible */
 export function posterior(inq) {
@@ -99,42 +165,45 @@ export function posterior(inq) {
     for (const a of inq.answers || []) { const o = obsById(a.obs); if (o) x *= likelihood(t, o, a.ans); }
     w[t] = x;
   }
-  const sum = Object.values(w).reduce((s, x) => s + x, 0) || 1;
-  const out = Object.entries(w).map(([t, x]) => ({ t, p: x / sum })).sort((a, b) => b.p - a.p);
+  const sum = Object.values(w).reduce((s2, x) => s2 + x, 0) || 1;
+  const out = Object.entries(w).map(([t, x]) => ({ t, p: x / sum })).sort((p1, p2) => p2.p - p1.p);
   const ruled = Object.keys(cand).filter((t) => !types.includes(t)).map((t) => ({ t, p: 0, ruled: true }));
   return [...out, ...ruled];
 }
+export const countAnswered = (inq) => (inq.answers || []).filter((a) => typeof a.ans === 'number' && obsById(a.obs)).length;
 export function rankLabel(r, i, list) {
   if (r.ruled || r.p < 0.04) return { label: 'Écarté', color: '#8D8D93' };
   if (i === 0 && r.p >= 0.5 && r.p >= (list[1]?.p || 0) * 2) return { label: r.p >= 0.8 ? 'Presque sûr' : 'En tête', color: '#9BD46A' };
   if (r.p >= 0.15) return { label: 'Possible', color: '#E8C26B' };
   return { label: 'Peu probable', color: '#F08A75' };
 }
-const H = (ps) => -ps.reduce((s, p) => s + (p > 0 ? p * Math.log2(p) : 0), 0);
-/** Observations à faire, de la plus utile à la moins utile */
+const H = (ps) => -ps.reduce((s2, p) => s2 + (p > 0 ? p * Math.log2(p) : 0), 0);
+/** Scénarios à proposer, du plus utile au moins utile */
 export function nextObservations(inq, limit = 4) {
   const post = posterior(inq).filter((r) => !r.ruled && r.p > 0.001);
   if (post.length < 2) return [];
   const done = new Set((inq.answers || []).filter((a) => a.ans !== 'unseen').map((a) => a.obs));
   const doubt = new Set((inq.doubts || []).flatMap((d) => d.fns || []));
   const h0 = H(post.map((r) => r.p));
-  const scored = OBSERVATIONS.filter((o) => !done.has(o.id)).map((o) => {
-    const py = post.reduce((s, r) => s + r.p * likelihood(r.t, o, 'yes'), 0);
-    const postY = post.map((r) => (r.p * likelihood(r.t, o, 'yes')) / (py || 1));
-    const postN = post.map((r) => (r.p * likelihood(r.t, o, 'no')) / (1 - py || 1));
-    let gain = h0 - (py * H(postY) + (1 - py) * H(postN));
-    if (doubt.has(o.fn)) gain *= 1.15;
-    // Les types qui la départagent
-    const top = post.slice(0, 3).map((r) => r.t);
-    return { o, gain, about: top };
-  }).filter((x) => x.gain > 0.002).sort((a, b) => b.gain - a.gain);
-  return scored.slice(0, limit);
+  return OBSERVATIONS.filter((o) => !done.has(o.id)).map((o) => {
+    const probs = post.map((r) => optProbs(r.t, o));
+    let after = 0;
+    for (let i = 0; i < o.opts.length; i++) {
+      const pi = post.reduce((s2, r, k) => s2 + r.p * probs[k][i], 0);
+      if (pi <= 0) continue;
+      after += pi * H(post.map((r, k) => (r.p * probs[k][i]) / pi));
+    }
+    let gain = h0 - after;
+    if (o.opts.some((x) => doubt.has(x.fn))) gain *= 1.15;
+    return { o, gain };
+  }).filter((x) => x.gain > 0.002).sort((x, y) => y.gain - x.gain).slice(0, limit);
 }
-/** Ce qui départage les deux premiers types : la fonction et ses positions */
+/** Ce qui départage les deux premiers types dans ce scénario */
 export function contrastOf(o, inq) {
   const post = posterior(inq).filter((r) => !r.ruled);
   const [a, b] = post;
-  if (!a || !b) return '';
-  const role = (t) => ['héros', 'parent', 'enfant', 'inférieure', 'opposant', 'senex', 'trickster', 'démon'][stackOf(t).indexOf(o.fn)];
-  return `${o.fn} : ${role(a.t)} chez ${a.t}, ${role(b.t)} chez ${b.t}`;
+  if (!a || !b) return TEST_LABEL[o.test];
+  const best = (t) => o.opts.map((x, i) => [i, LIK[o.test][stackOf(t).indexOf(x.fn)]]).sort((x, y) => y[1] - x[1])[0][0];
+  const ia = best(a.t), ib = best(b.t);
+  return ia === ib ? TEST_LABEL[o.test] : `${a.t} plutôt ${String.fromCharCode(65 + ia)}, ${b.t} plutôt ${String.fromCharCode(65 + ib)}`;
 }

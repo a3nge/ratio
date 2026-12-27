@@ -77,7 +77,7 @@ export function PersonWizard({ me = false, onClose, onCreated }) {
           <FieldInput f={{ id: 'pronoms', label: 'Pronoms', kind: 'choice', options: ['elle', 'il', 'iel'] }} value={f.pronoms} onChange={(x) => set({ pronoms: x })} />
           {!me && <>
             <span className="q-lab">Ce que cette personne est pour moi</span>
-            <FieldInput f={{ id: 'relation', label: 'Relation', kind: 'choice', options: RELATIONS }} value={f.relation} onChange={(x) => set({ relation: x })} />
+            <FieldInput pr={f.pronoms} f={{ id: 'relation', label: 'Relation', kind: 'choice', options: RELATIONS }} value={f.relation} onChange={(x) => set({ relation: x })} />
           </>}
           <div className="pp-wprev"><PersonFace person={preview} size={58} /><span><b>{preview.name}</b><small className="muted">{[f.pronoms, f.relation].filter(Boolean).join(' · ') || 'Aperçu'}</small><small className="muted">Avatar ou photo : à personnaliser depuis la fiche.</small></span></div>
         </>}

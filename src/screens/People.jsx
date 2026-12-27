@@ -21,17 +21,11 @@ function Silhouette({ p, x, H, base, style }) {
   const body = `M${X(-0.11)} ${Y(0.17)} Q${X(-0.135)} ${Y(0.17)} ${X(-0.13)} ${Y(0.21)} L${X(-0.14)} ${Y(0.47)} L${X(-0.105)} ${Y(0.47)} L${X(-0.098)} ${Y(0.27)} L${X(-0.09)} ${Y(0.52)} L${X(0.09)} ${Y(0.52)} L${X(0.098)} ${Y(0.27)} L${X(0.105)} ${Y(0.47)} L${X(0.14)} ${Y(0.47)} L${X(0.13)} ${Y(0.21)} Q${X(0.135)} ${Y(0.17)} ${X(0.11)} ${Y(0.17)} Q0 ${Y(0.14)} ${X(-0.11)} ${Y(0.17)}z`;
   const legs = `M${X(-0.09)} ${Y(0.5)} L${X(-0.085)} ${Y(1)} L${X(-0.02)} ${Y(1)} L${X(-0.004)} ${Y(0.58)} L${X(0.004)} ${Y(0.58)} L${X(0.02)} ${Y(1)} L${X(0.085)} ${Y(1)} L${X(0.09)} ${Y(0.5)}z`;
   const r = 0.062 * H;
-  const photo = p.use_photo && p.photo;
   const S = IMG_SIZE[style] || 280;
   return (
     <g transform={`translate(${x},${base - H})`}>
       <path d={legs} fill="#3A3A44" /><path d={body} fill={shirt} />
-      {photo ? <>
-        <clipPath id={'cl' + p.id}><circle cx="0" cy={r * 1.05} r={r * 1.15} /></clipPath>
-        <image href={p.photo} x={-r * 1.15} y={r * 1.05 - r * 1.15} width={r * 2.3} height={r * 2.3} clipPath={`url(#cl${p.id})`} preserveAspectRatio="xMidYMid slice" />
-      </> : (
-        <svg x={-r * 1.6} y={-r * 0.55} width={r * 3.2} height={r * 3.2} viewBox={FACE_BOX[style] || FACE_BOX.avataaars}><image href={avatarUri({ ...p, use_photo: false }, style)} width={S} height={S} /></svg>
-      )}
+      <svg x={-r * 1.6} y={-r * 0.55} width={r * 3.2} height={r * 3.2} viewBox={FACE_BOX[style] || FACE_BOX.avataaars}><image href={avatarUri({ ...p, use_photo: false }, style)} width={S} height={S} /></svg>
       <text x="0" y={H + 18} textAnchor="middle" fontSize="12" fontWeight="800" fill="currentColor">{p.name}</text>
       <text x="0" y={H + 33} textAnchor="middle" fontSize="11" fill="var(--muted)">{v(p, 'taille')} cm</text>
     </g>

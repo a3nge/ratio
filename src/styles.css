@@ -2597,7 +2597,7 @@ button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius
 .pp-fact[aria-pressed="true"] b { text-decoration: underline; text-underline-offset: 3px; }
 .pp-bars { display: flex; flex-direction: column; gap: 6px; }
 .pp-bar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr 34px; align-items: center; gap: 8px; font-size: 13.5px; }
-.pp-bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-bar-l { line-height: 1.25; }
 .pp-bar-t { height: 10px; border-radius: 5px; background: color-mix(in oklab, var(--text) 8%, transparent); overflow: hidden; }
 .pp-bar-t i { display: block; height: 100%; border-radius: 5px; }
 .pp-bar b { text-align: right; font-size: 13px; }
@@ -2632,3 +2632,18 @@ button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius
 .pp-rulerow + .pp-rulerow { border-top: 1px solid var(--line-soft); }
 .pp-rulerow small { display: block; margin-top: -4px; font-size: 12px; }
 .pp-rulecond { display: flex; flex-direction: column; gap: 8px; }
+.pp-check { display: flex; gap: 12px; align-items: flex-start; width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; }
+.pp-check b { display: block; font-size: 15px; }
+.pp-check small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.pp-check[aria-checked="true"] { border-color: var(--text); background: color-mix(in oklab, var(--text) 7%, var(--surface)); }
+.pp-check:disabled { opacity: .45; }
+.pp-check.lv1, .pp-lv1 { margin-left: 22px; width: calc(100% - 22px); }
+.pp-check.lv2 { margin-left: 44px; width: calc(100% - 44px); }
+.pp-box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid color-mix(in oklab, var(--text) 40%, transparent); flex: none; display: grid; place-items: center; margin-top: 1px; }
+.pp-box.round { border-radius: 50%; }
+.pp-check[aria-checked="true"] .pp-box { background: var(--text); border-color: var(--text); color: var(--bg); }
+.pp-row-chips { grid-area: v; display: flex; flex-wrap: wrap; gap: 5px; }
+.pp-scn { display: flex; gap: 10px; align-items: flex-start; width: 100%; min-height: 50px; padding: 10px 12px; border-radius: 15px; border: 1.5px solid var(--line); background: color-mix(in oklab, var(--text) 4%, var(--surface)); color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; }
+.pp-scn-l { width: 26px; height: 26px; border-radius: 9px; flex: none; display: grid; place-items: center; font-weight: 900; font-size: 13px; background: color-mix(in oklab, var(--text) 12%, transparent); }
+.pp-scn[aria-checked="true"] { border-color: var(--text); }
+.pp-scn[aria-checked="true"] .pp-scn-l { background: var(--text); color: var(--bg); }

@@ -47,23 +47,92 @@ export function defaultAvatar(name, pronoun) {
 }
 const hex = (c) => String(c || '').replace('#', '').toLowerCase();
 
+/* ---------- Options propres à chaque style (éditables) et correspondances depuis le style Classique ---------- */
+const N = (prefix, n, pad = 2, keyPrefix = 'variant') => Array.from({ length: n }, (_, i) => [`${keyPrefix}${String(i + 1).padStart(pad, '0')}`, `${prefix} ${i + 1}`]);
+const NONE = ['none', 'Aucun'];
+const LONG = /straight|curly|curvy|longBut|bigHair|^dreads$|dreads02|frida|miaWallace/;
+export const STYLE_OPTS = {
+  toonHead: {
+    hair: [NONE, ['sideComed', 'Raie de côté'], ['undercut', 'Undercut'], ['spiky', 'Ébouriffé'], ['bun', 'Chignon']],
+    rearHair: [NONE, ['longStraight', 'Long raide'], ['longWavy', 'Long ondulé'], ['shoulderHigh', 'Aux épaules'], ['neckHigh', 'Nuque']],
+    eyes: [['happy', 'Joyeux'], ['wide', 'Grands ouverts'], ['bow', 'Fermés'], ['humble', 'Doux'], ['wink', 'Clin d’œil']],
+    eyebrows: [['neutral', 'Neutres'], ['happy', 'Joyeux'], ['raised', 'Levés'], ['sad', 'Tristes'], ['angry', 'Froncés']],
+    mouth: [['smile', 'Sourire'], ['laugh', 'Rire'], ['agape', 'Bouche ouverte'], ['sad', 'Triste'], ['angry', 'Fâché']],
+    beard: [NONE, ['chin', 'Collier'], ['chinMoustache', 'Bouc'], ['fullBeard', 'Barbe pleine'], ['longBeard', 'Barbe longue'], ['moustacheTwirl', 'Moustache']],
+    clothes: [['tShirt', 'T-shirt'], ['shirt', 'Chemise'], ['turtleNeck', 'Col roulé'], ['openJacket', 'Veste ouverte'], ['dress', 'Robe']],
+  },
+  lorelei: {
+    hair: N('Coupe', 48), head: N('Visage', 4), eyes: N('Yeux', 24), eyebrows: N('Sourcils', 13), nose: N('Nez', 6),
+    mouth: [...Array.from({ length: 18 }, (_, i) => [`happy${String(i + 1).padStart(2, '0')}`, `Sourire ${i + 1}`]), ...Array.from({ length: 9 }, (_, i) => [`sad${String(i + 1).padStart(2, '0')}`, `Triste ${i + 1}`])],
+    glasses: [NONE, ...N('Lunettes', 5)], beard: [NONE, ...N('Barbe', 2)], earrings: [NONE, ...N('Boucles', 3)], freckles: [NONE, ['variant01', 'Taches de rousseur']],
+  },
+  micah: {
+    hair: [NONE, ['full', 'Long'], ['pixie', 'Pixie'], ['dougFunny', 'Court'], ['fonze', 'Banane'], ['dannyPhantom', 'Mèche'], ['mrT', 'Crête'], ['mrClean', 'Rasé'], ['turban', 'Turban']],
+    eyes: [['eyes', 'Normaux'], ['round', 'Ronds'], ['smiling', 'Souriants'], ['eyesShadow', 'Maquillés'], ['smilingShadow', 'Souriants maquillés']],
+    eyebrows: [['up', 'Levés'], ['down', 'Baissés'], ['eyelashesUp', 'Cils, levés'], ['eyelashesDown', 'Cils, baissés']],
+    mouth: [['smile', 'Sourire'], ['laughing', 'Rire'], ['smirk', 'En coin'], ['surprised', 'Surpris'], ['nervous', 'Nerveux'], ['pucker', 'Bisou'], ['sad', 'Triste'], ['frown', 'Moue']],
+    nose: [['curve', 'Courbe'], ['pointed', 'Pointu'], ['tound', 'Rond']], ears: [['attached', 'Collées'], ['detached', 'Décollées']],
+    facialHair: [NONE, ['scruff', 'Barbe de 3 jours'], ['beard', 'Barbe']], glasses: [NONE, ['round', 'Rondes'], ['square', 'Carrées']],
+    earrings: [NONE, ['hoop', 'Créoles'], ['stud', 'Puces']], shirt: [['crew', 'Col rond'], ['collared', 'Col chemise'], ['open', 'Ouvert']],
+  },
+};
+/* Valeur de départ d'une option d'un style, déduite des choix du style Classique */
+function mapped(style, key, a, seed) {
+  const top = a.top || '', long = LONG.test(top), beard = a.facialHair && a.facialHair !== 'none', glasses = a.accessories && a.accessories !== 'none';
+  const h = Math.abs([...(top + seed)].reduce((x, c) => (x * 31 + c.charCodeAt(0)) | 0, 0));
+  if (style === 'toonHead') {
+    if (key === 'hair') return top === 'bun' ? 'bun' : top === 'none' || top === 'shavedSides' ? 'undercut' : /shortCurly|frizzle|fro|shaggy/.test(top) ? 'spiky' : long ? 'sideComed' : 'sideComed';
+    if (key === 'rearHair') return /curly|curvy|bigHair/.test(top) ? 'longWavy' : /bob|miaWallace/.test(top) ? 'shoulderHigh' : long ? 'longStraight' : 'none';
+    if (key === 'beard') return beard ? (/Majestic/.test(a.facialHair) ? 'longBeard' : /moustache/.test(a.facialHair) ? 'moustacheTwirl' : 'fullBeard') : 'none';
+    if (key === 'clothes') return a.clothing === 'shirtCrewNeck' || a.clothing === 'graphicShirt' ? 'tShirt' : /blazer/.test(a.clothing) ? 'openJacket' : a.clothing === 'collarAndSweater' ? 'turtleNeck' : 'shirt';
+    if (key === 'eyes') return a.eyes === 'wink' ? 'wink' : a.eyes === 'closed' ? 'bow' : 'happy';
+    if (key === 'mouth') return a.mouth === 'sad' ? 'sad' : a.mouth === 'twinkle' ? 'laugh' : 'smile';
+    if (key === 'eyebrows') return 'happy';
+  }
+  if (style === 'micah') {
+    if (key === 'hair') return top === 'none' ? 'mrClean' : /hijab|turban/.test(top) ? 'turban' : /bob|miaWallace/.test(top) ? 'pixie' : long ? 'full' : /fro|shortCurly|frizzle/.test(top) ? 'fonze' : 'dougFunny';
+    if (key === 'facialHair') return beard ? (/Light/.test(a.facialHair) ? 'scruff' : 'beard') : 'none';
+    if (key === 'glasses') return glasses ? (/round|kurt/.test(a.accessories) ? 'round' : 'square') : 'none';
+    if (key === 'mouth') return a.mouth === 'sad' ? 'sad' : 'smile';
+    if (key === 'earrings') return 'none';
+  }
+  if (style === 'lorelei') {
+    if (key === 'hair') return top === 'none' ? 'variant01' : `variant${String((h % 48) + 1).padStart(2, '0')}`;
+    if (key === 'glasses') return glasses ? 'variant01' : 'none';
+    if (key === 'beard') return beard ? 'variant01' : 'none';
+    if (key === 'mouth') return a.mouth === 'sad' ? 'sad01' : 'happy02';
+    if (key === 'earrings' || key === 'freckles') return 'none';
+  }
+  return STYLE_OPTS[style]?.[key]?.[0]?.[0];
+}
+/** Valeur effective d'une option dans un style */
+export const optValue = (a, style, key, seed) => (style === 'avataaars' ? a[key] : a.s?.[style]?.[key] ?? mapped(style, key, a, seed));
+/** Nouvel avatar avec une option changée dans un style */
+export const withOpt = (a, style, key, val) => (style === 'avataaars' ? { ...a, [key]: val } : { ...a, s: { ...(a.s || {}), [style]: { ...(a.s?.[style] || {}), [key]: val } } });
+
 const cache = new Map();
+const opt = (val, key) => (val === 'none' ? { [key + 'Probability']: 0 } : { [key]: [val], [key + 'Probability']: 100 });
 /** Image (data URI) de l'avatar d'une personne, dans le style choisi */
 export function avatarUri(person, style = 'avataaars') {
   const a = { ...defaultAvatar(person?.name, person?.data?.pronoms?.v), ...(person?.avatar || {}) };
-  const k = style + JSON.stringify(a) + (person?.name || '');
+  const seed = person?.name || 'x';
+  const k = style + JSON.stringify(a) + seed;
   if (cache.has(k)) return cache.get(k);
+  const g = (key) => optValue(a, style, key, seed);
   let svg;
   if (style === 'toonHead') {
-    svg = createAvatar(toonHead, { seed: person?.name || 'x', skinColor: [hex(a.skinColor)], hairColor: [hex(a.hairColor)], clothesColor: [hex(a.clothesColor)],
-      beardProbability: a.facialHair && a.facialHair !== 'none' ? 100 : 0, eyes: ['happy'], mouth: ['smile'], eyebrows: ['happy'],
-      rearHairProbability: /straight|curly|curvy|long|bigHair|dreads$|bob|miaWallace|frida/.test(a.top) ? 100 : 0 });
+    const hair = g('hair'), rear = g('rearHair'), beard = g('beard');
+    svg = createAvatar(toonHead, { seed, skinColor: [hex(a.skinColor)], hairColor: [hex(a.hairColor)], clothesColor: [hex(a.clothesColor)],
+      ...(hair === 'none' ? { hairProbability: 0 } : { hair: [hair], hairProbability: 100 }), ...(rear === 'none' ? { rearHairProbability: 0 } : { rearHair: [rear], rearHairProbability: 100 }),
+      ...(beard === 'none' ? { beardProbability: 0 } : { beard: [beard], beardProbability: 100 }), eyes: [g('eyes')], eyebrows: [g('eyebrows')], mouth: [g('mouth')], clothes: [g('clothes')] });
   } else if (style === 'lorelei') {
-    svg = createAvatar(lorelei, { seed: person?.name || 'x', skinColor: [hex(a.skinColor)], hairColor: [hex(a.hairColor)], mouth: ['happy02'],
-      glassesProbability: a.accessories && a.accessories !== 'none' ? 100 : 0, beardProbability: a.facialHair && a.facialHair !== 'none' ? 100 : 0 });
+    svg = createAvatar(lorelei, { seed, skinColor: [hex(a.skinColor)], hairColor: [hex(a.hairColor)], hair: [g('hair')], head: [g('head')], eyes: [g('eyes')], eyebrows: [g('eyebrows')], nose: [g('nose')], mouth: [g('mouth')],
+      ...opt(g('glasses'), 'glasses'), ...opt(g('beard'), 'beard'), ...opt(g('earrings'), 'earrings'), ...opt(g('freckles'), 'freckles'), glassesColor: [hex(a.accessoriesColor)] });
   } else if (style === 'micah') {
-    svg = createAvatar(micah, { seed: person?.name || 'x', baseColor: [hex(a.skinColor)], hairColor: [hex(a.hairColor)], shirtColor: [hex(a.clothesColor)], mouth: ['smile'],
-      glassesProbability: a.accessories && a.accessories !== 'none' ? 100 : 0, facialHairProbability: a.facialHair && a.facialHair !== 'none' ? 100 : 0, earringsProbability: 0 });
+    const hair = g('hair');
+    svg = createAvatar(micah, { seed, baseColor: [hex(a.skinColor)], hairColor: [hex(a.hairColor)], facialHairColor: [hex(a.hairColor)], shirtColor: [hex(a.clothesColor)],
+      ...(hair === 'none' ? { hairProbability: 0 } : { hair: [hair], hairProbability: 100 }), eyes: [g('eyes')], eyebrows: [g('eyebrows')], mouth: [g('mouth')], nose: [g('nose')], ears: [g('ears')], shirt: [g('shirt')],
+      ...opt(g('facialHair'), 'facialHair'), ...opt(g('glasses'), 'glasses'), ...opt(g('earrings'), 'earrings'), glassesColor: [hex(a.accessoriesColor)] });
   } else {
     const o = { topProbability: a.top === 'none' ? 0 : 100, skinColor: [hex(a.skinColor)], hairColor: [hex(a.hairColor)], clothing: [a.clothing], clothesColor: [hex(a.clothesColor)],
       eyes: [a.eyes], eyebrows: [a.eyebrows], mouth: [a.mouth], hatColor: [hex(a.hatColor)],
@@ -74,7 +143,7 @@ export function avatarUri(person, style = 'avataaars') {
     svg = createAvatar(avataaars, o);
   }
   const uri = svg.toDataUri();
-  if (cache.size > 400) cache.clear();
+  if (cache.size > 600) cache.clear();
   cache.set(k, uri);
   return uri;
 }

@@ -1,6 +1,6 @@
 /* Ratio — Outils d'autiste : fiche d'une personne, par sections, chaque information avec sa source */
 import { useEffect, useState } from 'react';
-import { useStore, update, remove, insert } from '../lib/store.js';
+import { useStore, update, remove, insert, toast } from '../lib/store.js';
 import { href, go, back } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { ask } from '../lib/ask.js';
@@ -8,11 +8,14 @@ import { Icon } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { Foot } from '../components/Quick.jsx';
 import { fuzzyFilter } from '../lib/fuzzy.js';
-import { SECTIONS, useFields, sectionFields, valueText, setValue, today, isEmpty, v, val, ageOf, deletePerson, LINK_KINDS, linkKind, linksOf, otherOf, addLink, SOURCES } from '../lib/people.js';
+import { SECTIONS, useFields, sectionFields, valueText, setValue, today, isEmpty, v, val, ageOf, deletePerson, LINK_KINDS, linkKind, linksOf, otherOf, addLink, SOURCES, labelOf, agree, optionsOf } from '../lib/people.js';
+import { oppressionLabel } from '../lib/peopleLists.js';
 import { encryptJson, decryptJson, useUnlocked } from '../lib/vault.js';
 import { MBTI_TYPES, stackOf, ROLES, FUNCTIONS, FN_COLORS, ENNEA, INSTINCTS, INSTINCT_TEXT, STACKS, wingsOf, WING_TEXT, enneaLabel } from '../lib/typology.js';
 import { PersonFace, SourcePill, SourcePicker, FieldInput, LockIcon } from '../components/PeopleParts.jsx';
 import { AvatarEditor } from '../components/AvatarEditor.jsx';
+import { useLiveError, FieldError, checkEmail } from '../components/LiveError.jsx';
+import { supabase, isDemo } from '../lib/supabase.js';
 
 /* ---------- Partie Santé chiffrée ---------- */
 function useSecret(person) {
@@ -37,21 +40,23 @@ function useSecret(person) {
 }
 
 /* ---------- Modifier une valeur ---------- */
-function ValueSheet({ field, value, onSave, onClose }) {
-  const [x, setX] = useState(value?.v ?? '');
+function ValueSheet({ field, value, onSave, onClose, person }) {
+  const [x, setX] = useState(value?.v ?? (['multi', 'causes'].includes(field.kind) ? [] : field.kind === 'schemas' ? { central: null, secondary: [] } : ''));
+  const title = labelOf(field, person);
   const [src, setSrc] = useState(value?.src || null);
   const [at, setAt] = useState(value?.at || today());
   function save(e) {
     e.preventDefault();
-    onSave({ v: typeof x === 'string' ? x.trim() : x, src, at: at || today() });
+    const empty = field.kind === 'schemas' && x && !x.central && !(x.secondary || []).length;
+    onSave({ v: empty ? '' : typeof x === 'string' ? x.trim() : x, src, at: at || today() });
     haptic();
     onClose();
   }
   return (
-    <Sheet title={field.label} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={save}>
-        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{field.label}</b><span /></div>
-        <FieldInput f={field} value={x} onChange={setX} autoFocus={['text', 'long', 'number'].includes(field.kind)} />
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span /></div>
+        <FieldInput pr={person?.data?.pronoms?.v} f={{ ...field, label: title }} value={x} onChange={setX} autoFocus={['text', 'long', 'number'].includes(field.kind)} />
         <span className="q-lab">D’où vient cette information ?</span>
         <SourcePicker value={src} onChange={setSrc} />
         <label className="q-lab" htmlFor="pp-at">Notée le</label>
@@ -63,13 +68,18 @@ function ValueSheet({ field, value, onSave, onClose }) {
   );
 }
 
-function FieldRow({ f, value, onOpen }) {
-  const text = valueText(f, value);
+function FieldRow({ f, value, onOpen, person }) {
+  const pr = person?.data?.pronoms?.v;
+  const text = agree(valueText(f, value), pr);
+  let chips = null;
+  if (Array.isArray(value?.v) && value.v.length && f.kind === 'multi') { const opts = optionsOf(f); chips = value.v.map((id) => opts.find((x) => x.id === id)?.label || id); }
+  if (Array.isArray(value?.v) && value.v.length && f.kind === 'causes') chips = value.v.filter((k) => k.split('.').length > 1).map(oppressionLabel).concat(value.v.filter((k) => !k.includes('.') && !value.v.some((x) => x.startsWith(k + '.'))).map(oppressionLabel));
   return (
     <button type="button" className="pp-row" onClick={onOpen}>
-      <span className="pp-row-k">{f.label}</span>
+      <span className="pp-row-k">{labelOf(f, person)}</span>
       {value?.src && <SourcePill val={value} />}
-      <span className={'pp-row-v' + (text ? '' : ' pp-add')}>{text || 'Ajouter'}</span>
+      {chips ? <span className="pp-row-chips">{chips.map((c) => <span key={c} className="pp-chip">{c}</span>)}</span>
+        : <span className={'pp-row-v' + (text ? '' : ' pp-add')}>{text || 'Ajouter'}</span>}
     </button>
   );
 }
@@ -289,6 +299,70 @@ function LinksBlock({ person }) {
   );
 }
 
+/* ---------- Compte Ratio relié ---------- */
+function sharedWith(email, st) {
+  if (!email) return [];
+  const e = email.toLowerCase();
+  const out = [];
+  const lists = (st.list_members || []).filter((m) => [m.email, m.owner_email].some((x) => x?.toLowerCase() === e)).length;
+  if (lists) out.push(`${lists} liste${lists > 1 ? 's' : ''}`);
+  const sh = (st.shares || []).filter((x) => [x.email, x.owner_email].some((y) => y?.toLowerCase() === e));
+  const trips = sh.filter((x) => x.kind === 'trip').length, other = sh.length - trips;
+  if (trips) out.push(`${trips} voyage${trips > 1 ? 's' : ''}`);
+  if (other) out.push(`${other} autre${other > 1 ? 's' : ''} partage${other > 1 ? 's' : ''}`);
+  const groups = new Set((st.split_members || []).filter((m) => m.email?.toLowerCase() === e).map((m) => m.group_id)).size;
+  if (groups) out.push(`${groups} groupe${groups > 1 ? 's' : ''} de dépenses`);
+  return out;
+}
+function AccountSheet({ person, onClose }) {
+  const [email, setEmail] = useState(person.account_email || '');
+  const [busy, setBusy] = useState(false);
+  const err = useLiveError(email, (x) => (x.trim() ? checkEmail(x) : ''));
+  async function save(e) {
+    e.preventDefault();
+    const x = email.trim().toLowerCase();
+    if (x && checkEmail(x)) return;
+    if (x && !isDemo) {
+      setBusy(true);
+      const { data, error } = await supabase.rpc('ratio_account_exists', { p_email: x });
+      setBusy(false);
+      if (!error && data === false) { toast('Aucun compte Ratio avec cette adresse. Vérifie l’orthographe.'); return; }
+    }
+    update('people', person.id, { account_email: x || null });
+    haptic('success'); onClose();
+  }
+  return (
+    <Sheet title="Compte Ratio" onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Compte Ratio</b><span /></div>
+        <p className="muted small" style={{ margin: 0 }}>Relie cette fiche au compte Ratio de {person.name} : Ratio retrouve ce que vous partagez (listes, voyages, dépenses). La fiche reste privée : {person.name} ne la voit jamais.</p>
+        <label className="q-lab" htmlFor="ac-e">Adresse e-mail de son compte</label>
+        <input id="ac-e" className="input" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="prenom@exemple.fr" />
+        <FieldError msg={err} />
+        {person.account_email && <button type="button" className="q-danger" onClick={() => { update('people', person.id, { account_email: null }); onClose(); }}><Icon name="trash" size={17} />Ne plus relier</button>}
+        <Foot label={busy ? 'Vérification…' : 'Relier le compte'} missing={!email.trim() ? 'Indique l’adresse e-mail de son compte.' : null} />
+      </form>
+    </Sheet>
+  );
+}
+function AccountBlock({ person }) {
+  const ok = useStore((s) => s.peopleAccountAvailable);
+  const st = useStore((s) => s);
+  const [sheet, setSheet] = useState(false);
+  if (!ok) return null;
+  const shared = sharedWith(person.account_email, st);
+  return (
+    <section className="pp-block">
+      <span className="q-lab">Compte Ratio</span>
+      <button type="button" className="pp-mbti-head" onClick={() => setSheet(true)}>
+        <span className="grow" style={{ textAlign: 'left' }}>{person.account_email ? <><b style={{ fontSize: 15, display: 'block' }}>{person.account_email}</b><small className="muted">{shared.length ? `En commun : ${shared.join(', ')}` : 'Rien en commun pour l’instant'}</small></> : <span className="muted">Relier à son compte Ratio</span>}</span>
+        <Icon name="right" size={16} />
+      </button>
+      {sheet && <AccountSheet person={person} onClose={() => setSheet(false)} />}
+    </section>
+  );
+}
+
 /* ---------- Écran ---------- */
 function RenameSheet({ person, onClose }) {
   const [name, setName] = useState(person.name);
@@ -342,12 +416,12 @@ export default function Person({ id, sub, query }) {
       {tab === 'personnalite' && <><MbtiBlock person={person} /><EnneaBlock person={person} /></>}
       {isSecret && <p className="muted small" style={{ margin: 0, display: 'flex', gap: 6, alignItems: 'center' }}><LockIcon size={14} />Chiffré sur ton téléphone : personne d’autre ne peut lire cette partie.</p>}
       {isSecret && secret.error === 'illisible' ? <p className="banner soft">Cette partie n’a pas pu être déchiffrée avec la clé actuelle.</p> : (
-        <div className="card-rows pp-rows">{list.map((f) => <FieldRow key={f.id} f={f} value={getVal(f)} onOpen={() => setEdit(f)} />)}</div>
+        <div className="card-rows pp-rows">{list.map((f) => <FieldRow key={f.id} f={f} value={getVal(f)} onOpen={() => setEdit(f)} person={person} />)}</div>
       )}
+      {tab === 'social' && !person.is_me && <AccountBlock person={person} />}
       {tab === 'social' && <LinksBlock person={person} />}
-      {tab === 'essentiel' && v(person, 'derniere') && <p className="muted small" style={{ margin: 0 }}>Dernière rencontre : {valueText({ kind: 'date', id: 'derniere' }, val(person, 'derniere'))}</p>}
       <button type="button" className="q-danger" style={{ marginTop: 18 }} onClick={del}><Icon name="trash" size={17} />Supprimer la fiche</button>
-      {edit && <ValueSheet field={edit} value={getVal(edit)} onSave={(patch) => save(edit, patch)} onClose={() => setEdit(null)} />}
+      {edit && <ValueSheet person={person} field={edit} value={getVal(edit)} onSave={(patch) => save(edit, patch)} onClose={() => setEdit(null)} />}
       {rename && <RenameSheet person={person} onClose={() => setRename(false)} />}
     </main>
   );

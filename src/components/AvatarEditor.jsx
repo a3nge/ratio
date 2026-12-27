@@ -6,10 +6,9 @@ import { href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { Icon } from './ui.jsx';
 import ColorButton from './ColorButton.jsx';
-import { avatarUri, defaultAvatar, TOPS, HATS, EYES, BROWS, MOUTHS, BEARDS, CLOTHES, GLASSES, SKINS, HAIR_COLORS } from '../lib/avatars.js';
+import { avatarUri, defaultAvatar, TOPS, HATS, EYES, BROWS, MOUTHS, BEARDS, CLOTHES, GLASSES, SKINS, HAIR_COLORS, STYLE_OPTS, optValue, withOpt } from '../lib/avatars.js';
 import { avatarStyleOf } from './PeopleParts.jsx';
 
-const TABS = [['coiffure', 'Coiffure'], ['visage', 'Visage'], ['peau', 'Peau'], ['tenue', 'Tenue'], ['accessoires', 'Accessoires']];
 
 function Swatch({ colors, value, onChange, label }) {
   return (
@@ -20,18 +19,52 @@ function Swatch({ colors, value, onChange, label }) {
   );
 }
 
-/** Grille de vignettes : chaque option dessinée sur l'avatar lui-même */
+/** Grille de vignettes : chaque option dessinée sur l'avatar lui-même, dans le style choisi */
 function Options({ person, a, k, list, onPick, style }) {
+  const cur = optValue(a, style, k, person.name);
   return (
     <div className="pp-opts" role="radiogroup">
       {list.map(([id, label]) => (
-        <button key={id} type="button" role="radio" aria-checked={a[k] === id} aria-label={label} className={a[k] === id ? 'on' : ''} onClick={() => onPick(id)}>
-          <img src={avatarUri({ ...person, avatar: { ...a, [k]: id } }, style)} alt="" width="64" height="64" loading="lazy" />
+        <button key={id} type="button" role="radio" aria-checked={cur === id} aria-label={label} className={cur === id ? 'on' : ''} onClick={() => onPick(id)}>
+          <img src={avatarUri({ ...person, use_photo: false, avatar: withOpt(a, style, k, id) }, style)} alt="" width="64" height="64" loading="lazy" style={style === 'lorelei' ? { background: '#EDE6F7' } : undefined} />
           <small>{label}</small>
         </button>
       ))}
     </div>
   );
+}
+const PAL = { hair: HAIR_COLORS.slice(0, 8), skin: SKINS, clothes: ['#262E33', '#5199E4', '#65C9FF', '#FF5C5C', '#FF488E', '#C9A2F0', '#8DB051', '#F5C451', '#E6E6E6'], acc: ['#262E33', '#5199E4', '#FF5C5C', '#F5C451', '#E6E6E6'] };
+const C = (key, label, pal) => ({ color: key, label, pal });
+const O = (key, label, list) => ({ key, label, list });
+/** Onglets de l'éditeur selon le style */
+function tabsFor(style, a) {
+  const T = STYLE_OPTS[style] || {};
+  if (style === 'toonHead') return [
+    ['coiffure', 'Coiffure', [O('hair', 'Devant', T.hair), O('rearHair', 'Longueur', T.rearHair), C('hairColor', 'Couleur des cheveux', PAL.hair)]],
+    ['visage', 'Visage', [O('eyes', 'Yeux', T.eyes), O('eyebrows', 'Sourcils', T.eyebrows), O('mouth', 'Bouche', T.mouth), O('beard', 'Barbe', T.beard)]],
+    ['peau', 'Peau', [C('skinColor', 'Couleur de peau', PAL.skin)]],
+    ['tenue', 'Tenue', [O('clothes', 'Tenue', T.clothes), C('clothesColor', 'Couleur de la tenue', PAL.clothes)]],
+  ];
+  if (style === 'lorelei') return [
+    ['coiffure', 'Coiffure', [O('hair', 'Coiffure', T.hair), C('hairColor', 'Couleur des cheveux', PAL.hair)]],
+    ['visage', 'Visage', [O('head', 'Forme', T.head), O('eyes', 'Yeux', T.eyes), O('eyebrows', 'Sourcils', T.eyebrows), O('nose', 'Nez', T.nose), O('mouth', 'Bouche', T.mouth), O('freckles', 'Taches de rousseur', T.freckles), O('beard', 'Barbe', T.beard)]],
+    ['peau', 'Peau', [C('skinColor', 'Couleur de peau', PAL.skin)]],
+    ['accessoires', 'Accessoires', [O('glasses', 'Lunettes', T.glasses), C('accessoriesColor', 'Couleur des lunettes', PAL.acc), O('earrings', 'Boucles d’oreilles', T.earrings)]],
+  ];
+  if (style === 'micah') return [
+    ['coiffure', 'Coiffure', [O('hair', 'Coiffure', T.hair), C('hairColor', 'Couleur des cheveux', PAL.hair)]],
+    ['visage', 'Visage', [O('eyes', 'Yeux', T.eyes), O('eyebrows', 'Sourcils', T.eyebrows), O('nose', 'Nez', T.nose), O('mouth', 'Bouche', T.mouth), O('ears', 'Oreilles', T.ears), O('facialHair', 'Barbe', T.facialHair)]],
+    ['peau', 'Peau', [C('skinColor', 'Couleur de peau', PAL.skin)]],
+    ['tenue', 'Tenue', [O('shirt', 'Haut', T.shirt), C('clothesColor', 'Couleur du haut', PAL.clothes)]],
+    ['accessoires', 'Accessoires', [O('glasses', 'Lunettes', T.glasses), C('accessoriesColor', 'Couleur des lunettes', PAL.acc), O('earrings', 'Boucles d’oreilles', T.earrings)]],
+  ];
+  return [
+    ['coiffure', 'Coiffure', [O('top', '', TOPS), HATS.includes(a.top) ? C('hatColor', 'Couleur du tissu', ['#262E33', '#5199E4', '#FF5C5C', '#F5C451', '#8DB051', '#E6E6E6', '#C9A2F0']) : C('hairColor', 'Couleur des cheveux', PAL.hair)]],
+    ['visage', 'Visage', [O('eyes', 'Yeux', EYES), O('eyebrows', 'Sourcils', BROWS), O('mouth', 'Bouche', MOUTHS), O('facialHair', 'Barbe', BEARDS)]],
+    ['peau', 'Peau', [C('skinColor', 'Couleur de peau', PAL.skin)]],
+    ['tenue', 'Tenue', [O('clothing', '', CLOTHES), C('clothesColor', 'Couleur de la tenue', PAL.clothes)]],
+    ['accessoires', 'Accessoires', [O('accessories', 'Lunettes', GLASSES), ...(a.accessories !== 'none' ? [C('accessoriesColor', 'Couleur des lunettes', PAL.acc)] : [])]],
+  ];
 }
 
 /* ---------- Photo ---------- */
@@ -109,6 +142,7 @@ export function AvatarEditor({ person, onDone }) {
   const [tab, setTab] = useState('coiffure');
   const set = (p) => setA((x) => ({ ...x, ...p }));
   const preview = { ...person, avatar: a, use_photo: false };
+  const tabs = tabsFor(style, a);
   function save() {
     update('people', person.id, { avatar: a, use_photo: false, updated_at: new Date().toISOString() });
     haptic('success');
@@ -126,32 +160,13 @@ export function AvatarEditor({ person, onDone }) {
         <button type="button" role="tab" aria-selected={mode === 'photo'} onClick={() => setMode('photo')}>Photo</button>
       </div>
       {mode === 'photo' ? <PhotoPane person={person} onSaved={onDone} /> : <>
-        <div className="pp-preview"><img src={avatarUri(preview, style)} alt={`Avatar de ${person.name}`} width="150" height="150" /></div>
-        {style !== 'avataaars' && <p className="muted small" style={{ margin: 0 }}>Avec le style choisi, seules les couleurs (peau, cheveux, tenue) et la barbe ou les lunettes sont reprises. Le style Classique permet tout le reste.</p>}
-        <div className="ag-tools" role="tablist" aria-label="Partie de l’avatar">{TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'ag-chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}</div>
-        {tab === 'coiffure' && <>
-          <Options person={person} a={a} k="top" list={TOPS} onPick={(top) => set({ top })} style="avataaars" />
-          <span className="q-lab">{HATS.includes(a.top) ? 'Couleur du tissu' : 'Couleur des cheveux'}</span>
-          {HATS.includes(a.top) ? <Swatch colors={['#262E33', '#5199E4', '#FF5C5C', '#F5C451', '#8DB051', '#E6E6E6', '#C9A2F0']} value={a.hatColor} onChange={(hatColor) => set({ hatColor })} label="Couleur du tissu" />
-            : <Swatch colors={HAIR_COLORS.slice(0, 8)} value={a.hairColor} onChange={(hairColor) => set({ hairColor, facialHairColor: hairColor })} label="Couleur des cheveux" />}
-        </>}
-        {tab === 'visage' && <>
-          <span className="q-lab">Yeux</span><Options person={person} a={a} k="eyes" list={EYES} onPick={(eyes) => set({ eyes })} style="avataaars" />
-          <span className="q-lab">Sourcils</span><Options person={person} a={a} k="eyebrows" list={BROWS} onPick={(eyebrows) => set({ eyebrows })} style="avataaars" />
-          <span className="q-lab">Bouche</span><Options person={person} a={a} k="mouth" list={MOUTHS} onPick={(mouth) => set({ mouth })} style="avataaars" />
-          <span className="q-lab">Barbe</span><Options person={person} a={a} k="facialHair" list={BEARDS} onPick={(facialHair) => set({ facialHair })} style="avataaars" />
-        </>}
-        {tab === 'peau' && <><span className="q-lab">Couleur de peau</span><Swatch colors={SKINS} value={a.skinColor} onChange={(skinColor) => set({ skinColor })} label="Couleur de peau" /></>}
-        {tab === 'tenue' && <>
-          <Options person={person} a={a} k="clothing" list={CLOTHES} onPick={(clothing) => set({ clothing })} style="avataaars" />
-          <span className="q-lab">Couleur de la tenue</span>
-          <Swatch colors={['#262E33', '#5199E4', '#65C9FF', '#FF5C5C', '#FF488E', '#C9A2F0', '#8DB051', '#F5C451', '#E6E6E6']} value={a.clothesColor} onChange={(clothesColor) => set({ clothesColor })} label="Couleur de la tenue" />
-        </>}
-        {tab === 'accessoires' && <>
-          <span className="q-lab">Lunettes</span>
-          <Options person={person} a={a} k="accessories" list={GLASSES} onPick={(accessories) => set({ accessories })} style="avataaars" />
-          {a.accessories !== 'none' && <><span className="q-lab">Couleur des lunettes</span><Swatch colors={['#262E33', '#5199E4', '#FF5C5C', '#F5C451', '#E6E6E6']} value={a.accessoriesColor} onChange={(accessoriesColor) => set({ accessoriesColor })} label="Couleur des lunettes" /></>}
-        </>}
+        <div className="pp-preview"><img style={style === 'lorelei' ? { background: '#EDE6F7' } : undefined} src={avatarUri(preview, style)} alt={`Avatar de ${person.name}`} width="150" height="150" /></div>
+        <div className="ag-tools" role="tablist" aria-label="Partie de l’avatar">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'ag-chip' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}</div>
+        {(tabs.find(([k]) => k === tab) || tabs[0])[2].map((it) => (it.color ? (
+          <div key={it.color} className="stack" style={{ gap: 8 }}><span className="q-lab">{it.label}</span><Swatch colors={it.pal} value={a[it.color]} onChange={(c) => set({ [it.color]: c, ...(it.color === 'hairColor' ? { facialHairColor: c } : {}) })} label={it.label} /></div>
+        ) : (
+          <div key={it.key} className="stack" style={{ gap: 8 }}>{it.label && <span className="q-lab">{it.label}</span>}<Options person={person} a={a} k={it.key} list={it.list} onPick={(id) => setA((x) => withOpt(x, style, it.key, id))} style={style} /></div>
+        )))}
         <div className="q-foot"><button type="button" className="btn primary q-main" onClick={save}>Enregistrer l’avatar</button></div>
       </>}
     </main>

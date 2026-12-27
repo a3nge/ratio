@@ -10,7 +10,8 @@ import { Foot } from './Quick.jsx';
 import { buildGraph, groupsOf, layout, insights } from '../lib/graph.js';
 import { LINK_KINDS, linkKind, v, val, ageOf, daysToBirthday, useFields, SOURCES, RELATIONS, isEmpty } from '../lib/people.js';
 import { MBTI_TYPES, stackOf, FN_COLORS, ENNEA } from '../lib/typology.js';
-import { PersonFace } from './PeopleParts.jsx';
+import { PersonFace, useSecrets } from './PeopleParts.jsx';
+import { VALUES, OPPRESSIONS, DISORDERS, SCHEMAS, RELATION_TRAITS } from '../lib/peopleLists.js';
 
 /* ---------- Carte ---------- */
 function GroupNameSheet({ group, onClose }) {
@@ -128,7 +129,16 @@ export function PeopleStats() {
   const people = useStore((s) => s.people);
   const fields = useFields();
   const others = people.filter((p) => !p.is_me);
+  const secrets = useSecrets(others);
   if (!others.length) return <p className="muted">Ajoute des personnes pour voir les statistiques.</p>;
+  const countIn = (list, get) => list.map((x) => ({ label: x.label, n: others.filter((p) => (get(p) || []).includes(x.id)).length })).filter((r) => r.n).sort((a, b) => b.n - a.n);
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const valuesRows = countIn(VALUES, (p) => arr(v(p, 'politique'))).slice(0, 10);
+  const causesRows = countIn(OPPRESSIONS, (p) => arr(v(p, 'causes')));
+  const traitsRows = countIn(RELATION_TRAITS, (p) => arr(v(p, 'relation_note'))).slice(0, 10);
+  const disordersRows = countIn(DISORDERS, (p) => arr(secrets[p.id]?.troubles?.v)).slice(0, 10);
+  const centralRows = countIn(SCHEMAS, (p) => [secrets[p.id]?.schemas?.v?.central].filter(Boolean));
+  const anySchemaRows = countIn(SCHEMAS, (p) => { const x = secrets[p.id]?.schemas?.v; return x ? [x.central, ...(x.secondary || [])] : []; }).slice(0, 8);
   const ages = others.map((p) => ageOf(v(p, 'naissance'))).filter((a) => a != null);
   const decades = [...new Set(ages.map((a) => Math.floor(a / 10) * 10))].sort((a, b) => a - b).map((d) => ({ label: `${d}–${d + 9} ans`, n: ages.filter((a) => Math.floor(a / 10) * 10 === d).length }));
   const types = MBTI_TYPES.map((t) => ({ label: t, n: others.filter((p) => v(p, 'mbti') === t).length })).filter((r) => r.n).sort((a, b) => b.n - a.n);
@@ -156,6 +166,13 @@ export function PeopleStats() {
       {doms.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Fonctions héros</span><Bars rows={doms} /></div>}
       {ennea.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Ennéagramme</span><Bars rows={ennea} color="#F5C451" /></div>}
       {decades.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Âges</span><Bars rows={decades} color="#7EC4EE" /></div>}
+      {valuesRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Valeurs les plus présentes</span><Bars rows={valuesRows} color="#7FD1B2" /></div>}
+      {causesRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Luttes actives</span><Bars rows={causesRows} color="#F08A75" /></div>}
+      {traitsRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Tes relations</span><Bars rows={traitsRows} color="#E8C9A0" /></div>}
+      {(disordersRows.length > 0 || anySchemaRows.length > 0) && <p className="muted small" style={{ margin: '4px 0 -10px', display: 'flex', gap: 6, alignItems: 'center' }}>Santé : déchiffrée sur ton téléphone pour ces statistiques.</p>}
+      {disordersRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Troubles et neurodivergences</span><Bars rows={disordersRows} color="#A99BE8" /></div>}
+      {centralRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Schémas centraux</span><Bars rows={centralRows} color="#C9A2F0" /></div>}
+      {anySchemaRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Schémas (centraux et secondaires)</span><Bars rows={anySchemaRows} color="#C9A2F0" /></div>}
       <div className="stack" style={{ gap: 6 }}><span className="q-lab">Fiches à compléter</span><div className="card-rows">{completeness.slice(0, 5).map(({ p, pct }) => <button key={p.id} type="button" className="item-row pp-row-btn" style={{ minHeight: 52 }} onClick={() => go('/personne/' + p.id)}><PersonFace person={p} size={32} /><span className="grow">{p.name}</span><span className="muted small">{pct} % rempli</span></button>)}</div></div>
     </section>
   );
