@@ -1,5 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TypeIcon } from '../components/ListFields.jsx';
+import { FolderCard, FolderSheet, FolderShareSheet, MoveSheet, CreateChooser, SmartStrip, SmartSheet, FOLDER_ICON } from '../components/ListFolders.jsx';
+import { childFolders, folderPath, moveList, createFolder } from '../lib/folders.js';
+import { useSmart, hideBuiltin } from '../lib/smartLists.js';
 import { useStore, insert, update, toast } from '../lib/store.js';
 import { usePrefs, listColorOf, setPrefs } from '../lib/prefs.js';
 import Sheet from '../components/Sheet.jsx';
@@ -43,6 +46,29 @@ export default function Lists({ query }) {
   const types = useAllTypes();
   const typed = useStore((s) => s.listTypesAvailable);
   const [color, setColor] = useState('#FCCCDC');
+  const fOk = useStore((s) => s.listFoldersAvailable);
+  const folders = useStore((s) => s.list_folders);
+  const cur = fOk && query.dossier && folders.some((f) => f.id === query.dossier) ? query.dossier : null;
+  const curFolder = cur ? folders.find((f) => f.id === cur) : null;
+  const smart = useSmart();
+  const [chooser, setChooser] = useState(false);
+  const [folderSheet, setFolderSheet] = useState(null); // 'new' | dossier
+  const [shareFolderOpen, setShareFolderOpen] = useState(false);
+  const [moveFolderOpen, setMoveFolderOpen] = useState(false);
+  const [smartNew, setSmartNew] = useState(false);
+  const [dropFolder, setDropFolder] = useState(null);
+
+  // Une seule fois : le dossier automatique « Courses » devient un vrai dossier
+  useEffect(() => {
+    if (!fOk || prefsC.coursesFolderMoved) return;
+    const mineCourses = rawLists.filter((l) => l.kind === 'courses' && !l.folder_id && (!me || !l.user_id || l.user_id === me));
+    setPrefs({ coursesFolderMoved: true });
+    if (!mineCourses.length) return;
+    (async () => {
+      const f = folders.find((x) => x.name === 'Courses' && !x.parent_id) || await createFolder({ name: 'Courses', color: prefsC.coursesFolder?.color || '#8DB051', icon: prefsC.coursesFolder?.icon || null });
+      if (f?.id) for (const l of mineCourses) await moveList(l, f.id);
+    })();
+  }, [fOk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [arranging, setArranging] = useState(false);
   const [order, setOrder] = useState(null); // ids pendant un glisser-déposer
@@ -51,10 +77,13 @@ export default function Lists({ query }) {
 
   const sorted = [...lists].sort((a, b) => a.position - b.position);
   // Les listes de courses vont toutes seules dans un dossier « Courses » (plus d'onglet en haut)
-  const courses = sorted.filter((l) => l.kind === 'courses');
-  const inFolder = filter === 'courses';
-  const filtered = sorted.filter((l) => (inFolder ? l.kind === 'courses' : (filter === 'toutes' ? l.kind !== 'courses' : typeRefOf(l) === filter)));
+  const courses = fOk ? [] : sorted.filter((l) => l.kind === 'courses');
+  const inFolder = !fOk && filter === 'courses';
+  const filtered = fOk
+    ? sorted.filter((l) => (filter === 'toutes' ? (l.folder_id && folders.some((f) => f.id === l.folder_id) ? l.folder_id : null) === cur : typeRefOf(l) === filter))
+    : sorted.filter((l) => (inFolder ? l.kind === 'courses' : (filter === 'toutes' ? l.kind !== 'courses' : typeRefOf(l) === filter)));
   const folderAt = filter === 'toutes' && courses.length ? Math.max(0, sorted.filter((l) => l.kind !== 'courses' && l.position < courses[0].position).length) : -1;
+  const subFolders = fOk && filter === 'toutes' ? childFolders(folders, cur) : [];
   const shown = order ? order.map((id) => filtered.find((l) => l.id === id)).filter(Boolean) : filtered;
 
   // Carte-dossier des listes de courses
@@ -105,6 +134,13 @@ export default function Lists({ query }) {
     if (!d) return;
     d.x = e.clientX; d.y = e.clientY;
     place();
+    const fold = [...grid.current.querySelectorAll(':scope > [data-folder]')].find((c) => {
+      const r = c.getBoundingClientRect();
+      return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+    });
+    const fid = fold?.dataset.folder || null;
+    if (fid !== d.folder) { d.folder = fid; setDropFolder(fid); if (fid) haptic(); }
+    if (fid) return;
     const cards = [...grid.current.querySelectorAll(':scope > .list-card[data-id]')];
     const over = cards.find((c) => {
       if (c === d.el) return false;
@@ -129,6 +165,13 @@ export default function Lists({ query }) {
     drag.current = null;
     d.el.classList.remove('dragging');
     d.el.style.transform = '';
+    if (d.folder) {
+      const l = lists.find((x) => x.id === d.id);
+      const f = folders.find((x) => x.id === d.folder);
+      setDropFolder(null); setOrder(null);
+      if (l && f) { moveList(l, f.id); toast(`« ${l.name} » rangée dans « ${f.name} ».`); }
+      return;
+    }
     // Les listes masquées par le filtre gardent leur place : on ne permute que les emplacements visibles
     const ids = order || [];
     const slots = sorted.map((l, n) => (ids.includes(l.id) ? n : -1)).filter((n) => n >= 0);
@@ -146,7 +189,9 @@ export default function Lists({ query }) {
     const row = { name: name.trim(), kind: cols.kind, color, position: lists.length };
     if (typed && cols.type_ref) row.type_ref = cols.type_ref;
     if (typed && t.key === 'bucket') row.group_by = 'field:categorie';
+    if (cur) row.folder_id = cur;
     const l = await insert('lists', row);
+    if (cur && l?.id) await moveList(l, cur);
     setCreating(false);
     setName('');
     go('/liste/' + l.id);
@@ -154,11 +199,20 @@ export default function Lists({ query }) {
 
   return (
     <main className="screen" style={{ gap: 16 }}>
+      {curFolder && (
+        <nav className="crumb" aria-label="Chemin">
+          <a href={href('/listes')}><Icon name="left" size={18} />Listes</a>
+          {folderPath(folders, cur).slice(0, -1).map((f) => <span key={f.id}><span aria-hidden="true">›</span><a href={href('/listes?dossier=' + f.id)}>{f.name}</a></span>)}
+        </nav>
+      )}
       <header className="between">
-        <h1 style={{ fontSize: 34 }}>Listes</h1>
+        {curFolder
+          ? <h1 style={{ fontSize: 30, display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}><span style={{ color: curFolder.color || 'var(--muted)', display: 'flex', flex: 'none' }}><Icon name={FOLDER_ICON} size={26} /></span><span className="ellipsis">{curFolder.name}</span></h1>
+          : <h1 style={{ fontSize: 34 }}>Listes</h1>}
         <div className="row" style={{ gap: 8 }}>
-        <button className="ag-chip" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} />Réglages</button>
-        {shown.length > 1 && !inFolder && (
+        {curFolder && <button className="ag-chip" onClick={() => setFolderSheet(curFolder)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>}
+        {!curFolder && <button className="ag-chip" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} />Réglages</button>}
+        {shown.length + subFolders.length > 1 && !inFolder && !curFolder && (
           <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging}
             onClick={() => { haptic(); setArranging((v) => !v); }}>
             <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
@@ -174,11 +228,21 @@ export default function Lists({ query }) {
               <a className="item-row" href={href('/listes/types')}><span className="settings-ico"><Icon name="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v7H4zM13 14h7v7h-7z" size={18} /></span><span className="grow"><b style={{ display: 'block' }}>Types de listes</b><span className="muted small">Champs, noms des champs, statuts</span></span><Icon name="right" size={16} /></a>
               <a className="item-row" href={href('/listes/etiquettes')}><span className="settings-ico"><Icon name="M4 4h7l9 9-7 7-9-9zM8 8h.01" size={18} /></span><span className="grow"><b style={{ display: 'block' }}>Étiquettes</b><span className="muted small">Communes à toutes les listes</span></span><Icon name="right" size={16} /></a>
             </div>
-            {!typed && <p className="muted small" style={{ margin: 0 }}>Pour enregistrer tes types, champs et étiquettes, lance la migration 039_listes_refonte.sql dans Supabase.</p>}
+            {smart.some((x) => x.hidden) && (
+              <div className="field"><span className="field-label">Listes intelligentes masquées</span>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{smart.filter((x) => x.hidden).map((x) => <button key={x.id} type="button" className="ag-chip" onClick={() => hideBuiltin(x, false)}><Icon name="plus" size={14} stroke={2.4} />{x.name}</button>)}</div>
+              </div>
+            )}
+            {!typed && <p className="muted small" style={{ margin: 0 }}>Pour enregistrer tes types, champs, étiquettes, dossiers et listes intelligentes, lance la migration 039_listes_refonte.sql dans Supabase.</p>}
           </div>
         </Sheet>
       )}
-      <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Liste</button>
+      <button className="q-fab" onClick={() => (fOk ? setChooser(true) : setCreating(true))}><Icon name="plus" size={20} stroke={2.4} />{fOk ? 'Créer' : 'Liste'}</button>
+      {chooser && <CreateChooser inFolder={!!cur} onClose={() => setChooser(false)} onPick={(k) => { setChooser(false); if (k === 'liste') setCreating(true); if (k === 'dossier') setFolderSheet('new'); if (k === 'intelligente') setSmartNew(true); }} />}
+      {folderSheet && <FolderSheet folder={folderSheet === 'new' ? null : folderSheet} parentId={cur} onClose={(gone) => { setFolderSheet(null); if (gone === true) go(curFolder?.parent_id ? '/listes?dossier=' + curFolder.parent_id : '/listes'); }} />}
+      {shareFolderOpen && curFolder && <FolderShareSheet folder={curFolder} onClose={() => setShareFolderOpen(false)} />}
+      {moveFolderOpen && curFolder && <MoveSheet folder={curFolder} onClose={() => setMoveFolderOpen(false)} />}
+      {smartNew && <SmartSheet onClose={() => setSmartNew(false)} onSaved={(r) => r?.id && go('/listes/intelligente/' + r.id)} />}
 
       {creating && (
         <NewListSheet types={types} typed={typed} name={name} setName={setName} kind={kind} setKind={setKind} color={color} setColor={setColor} onSubmit={create} onClose={() => setCreating(false)} />
@@ -191,16 +255,29 @@ export default function Lists({ query }) {
           <button className="icon-btn" aria-label="Couleur et icône du dossier" onClick={() => setFolderEdit(true)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
         </div>
       ) : null}
-      <div className="row" style={{ gap: 8, alignItems: 'center', display: inFolder ? 'none' : undefined }}>
+      {curFolder && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className={'ag-chip' + ((curFolder.share_emails || []).length ? ' on' : '')} onClick={() => setShareFolderOpen(true)}><Icon name="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5" size={15} />{(curFolder.share_emails || []).length ? `Partagé · ${curFolder.share_emails.length}` : 'Partager le dossier'}</button>
+          <button className="ag-chip" onClick={() => setMoveFolderOpen(true)}><Icon name={FOLDER_ICON} size={15} />Déplacer</button>
+          {shown.length > 1 && (
+            <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging} onClick={() => { haptic(); setArranging((v) => !v); }}>
+              <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
+            </button>
+          )}
+        </div>
+      )}
+      {fOk && !cur && filter === 'toutes' && <SmartStrip smart={smart} onOpen={(x) => go('/listes/intelligente/' + x.id)} />}
+      <div className="row" style={{ gap: 8, alignItems: 'center', display: inFolder || curFolder ? 'none' : undefined }}>
       <div className="chips grow" role="group" aria-label="Filtrer les listes" style={{ minWidth: 0 }}>
-        {[{ ref: 'toutes', name: 'Toutes' }, ...types.filter((t) => t.ref !== 'courses' && sorted.some((l) => typeRefOf(l) === t.ref))].map((t) => (
+        {[{ ref: 'toutes', name: 'Toutes' }, ...types.filter((t) => (fOk || t.ref !== 'courses') && sorted.some((l) => typeRefOf(l) === t.ref))].map((t) => (
           <button key={t.ref} aria-pressed={filter === t.ref} onClick={() => setFilter(t.ref)}>{t.name}</button>
         ))}
       </div>
       </div>
-      {arranging && <p className="banner" style={{ margin: 0 }}>Fais glisser les listes pour changer leur ordre, puis touche ✓.</p>}
+      {arranging && <p className="banner" style={{ margin: 0 }}>Fais glisser les listes pour changer leur ordre{fOk ? ', ou sur un dossier pour l’y ranger' : ''}, puis touche ✓.</p>}
 
       <div ref={grid} className={'list-grid' + (arranging ? ' arranging' : '')}>
+        {subFolders.map((f) => <FolderCard key={f.id} folder={f} folders={folders} lists={lists} items={items} dropTarget={dropFolder === f.id} onOpen={() => { if (!arranging) { haptic(); go('/listes?dossier=' + f.id); } }} />)}
         {shown.flatMap((l, idx) => [idx === folderAt ? folderCard : null, l]).concat(folderAt >= shown.length ? [folderCard] : []).filter(Boolean).map((l) => {
           if (l === folderCard) return l;
           const all = items.filter((i) => i.list_id === l.id);
@@ -249,7 +326,7 @@ export default function Lists({ query }) {
           {folderIcon && <IconPicker value={folderPref.icon} color={fColor || '#FCCCDC'} onPick={(icon) => setPrefs({ coursesFolder: { ...folderPref, icon } })} onClose={() => setFolderIcon(false)} />}
         </Sheet>
       )}
-      {!shown.length && <p className="empty">Aucune liste ici. Crée-en une avec le bouton « Liste » en bas.</p>}
+      {!shown.length && !subFolders.length && <p className="empty">{curFolder ? 'Ce dossier est vide. Crée une liste ici avec « Créer », ou range-en une avec « Déplacer vers… » depuis ses réglages.' : `Aucune liste ici. Crée-en une avec le bouton « ${fOk ? 'Créer' : 'Liste'} » en bas.`}</p>}
     </main>
   );
 }

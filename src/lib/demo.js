@@ -45,7 +45,7 @@ export function demoData() {
     ev({ title: 'Inventaire', calendar_id: id('k1'), starts_at: at(10, 8), ends_at: at(10, 14), external_uid: 'demo-2' }),
   ];
   const lists = [
-    { id: id('l1'), name: 'Semaine', kind: 'courses', color: '#8DB051', position: 0, created_at: now },
+    { id: id('l1'), name: 'Semaine', kind: 'courses', color: '#8DB051', position: 0, folder_id: id('fo1'), created_at: now },
     { id: id('l2'), name: 'Maison', kind: 'todo', color: '#702F3B', position: 1, created_at: now },
     { id: id('l3'), name: 'Cadeaux de Noël', kind: 'achats', color: '#E4DDD3', position: 2, created_at: now },
     { id: id('l4'), name: 'Karaoké', kind: 'chansons', color: '#FCCCDC', position: 3, created_at: now },
@@ -231,7 +231,7 @@ export function demoData() {
   house_tasks.forEach((t) => { t.products = []; });
   house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];
   house_tasks.find((t) => t.id === id('ht11')).products = [id('hp1')];
-  return { categories, calendars, events, lists, list_items, list_types: [], list_tags, list_folders: [], smart_lists: [], meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
+  return { categories, calendars, events, lists, list_items, list_types: [], list_tags, list_folders: [{ id: id('fo1'), name: 'Courses', color: '#8DB051', icon: null, parent_id: null, share_emails: [], position: 0, created_at: now }], smart_lists: [], meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
     { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
     { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
     { id: id('py3'), user_id: 'demo', name: 'Moi', iban: 'FR7630004000031234567890143', bic: 'BNPAFRPP', bank: 'BNP Paribas', label: 'Compte courant', reference: null, amount: null, color: '#FCCCDC', icon: null, favorite: true, used_at: null, mine: true, created_at: now },

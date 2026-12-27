@@ -17,6 +17,7 @@ import { haptic } from '../lib/haptics.js';
 import { BackButton, Icon, Swatches, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { GroupPicker, PriceField, DurationField, DueField } from '../components/ListParts.jsx';
 import { FieldInput, TagPicker, TagChip, StatusPill, StatusPicker, TypeIcon } from '../components/ListFields.jsx';
+import { MoveSheet, FOLDER_ICON } from '../components/ListFolders.jsx';
 import { useListType, useAllTypes, activeFields, fieldOf, hasNative, lineFields, supportsSubtasks, usesAisles, isStatusMode, statusOf, nextStatus, isLastStatus, valueText, choiceOf, listColumns, typeOfList } from '../lib/listTypes.js';
 
 const priceOf = (i) => ({ min: i.price_min ?? null, max: i.price_max ?? null, approx: !!i.price_approx });
@@ -501,6 +502,9 @@ export default function ListDetail({ id }) {
   const [typeSwitch, setTypeSwitch] = useState(false);
   const [groupMenu, setGroupMenu] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
+  const [moving, setMoving] = useState(false);
+  const fOk = useStore((s) => s.listFoldersAvailable);
+  const folders = useStore((s) => s.list_folders);
   const prefsNow = usePrefs();
   const iconsOk = useStore((s) => s.listIconsAvailable);
   const [iconPick, setIconPick] = useState(false);
@@ -584,7 +588,7 @@ export default function ListDetail({ id }) {
   return (
     <main className="screen" style={{ gap: 14 }}>
       <header className="between list-topbar">
-        <BackButton to="/listes" />
+        <BackButton to={list.folder_id && folders.some((f) => f.id === list.folder_id) ? '/listes?dossier=' + list.folder_id : '/listes'} />
         <div className="row" style={{ gap: 8 }}>
           <button className={'ag-chip' + (faces.length ? ' on' : '')} aria-label={faces.length ? `Partagée avec ${faces.length} personne${faces.length > 1 ? 's' : ''} : gérer` : 'Partager la liste'} onClick={() => setSharing(true)}>
             <Icon name={PEOPLE_ICON} size={16} />{faces.length ? `Partagée · ${faces.length}` : 'Partager'}
@@ -626,6 +630,14 @@ export default function ListDetail({ id }) {
                 </button>
                 <a className="ag-chip" href={href('/listes/type/' + encodeURIComponent(type.ref))}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Champs</a>
               </div>
+            </div>
+          )}
+          {fOk && owner && (
+            <div className="field">
+              <span className="field-label">Dossier</span>
+              <button type="button" className="btn" style={{ justifyContent: 'flex-start' }} onClick={() => setMoving(true)}>
+                <Icon name={FOLDER_ICON} size={17} />{folders.find((f) => f.id === list.folder_id)?.name || 'Aucun dossier'}<span className="muted small" style={{ marginLeft: 'auto' }}>Déplacer vers…</span>
+              </button>
             </div>
           )}
           {iconsOk && (
@@ -709,6 +721,7 @@ export default function ListDetail({ id }) {
 
       {sharing && <ListShare list={list} owner={owner} members={members} onClose={() => setSharing(false)} />}
       {typeSwitch && <TypeSwitch list={list} onClose={() => setTypeSwitch(false)} />}
+      {moving && <MoveSheet list={list} onClose={() => setMoving(false)} />}
       {groupMenu && (
         <Sheet title="Grouper" onClose={() => setGroupMenu(false)}>
           <div className="stack" style={{ gap: 12 }}>
