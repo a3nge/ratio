@@ -70,6 +70,7 @@ function NewTypeSheet({ types, onClose }) {
     <Sheet title="Nouveau type" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Nouveau type</b><span /></div>
+        <span className="field-label" style={{ marginBottom: -10 }}>Nom du type</span>
         <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Vins, livres, plantes…" aria-label="Nom du type" autoFocus />
         <div className="field"><span className="field-label">Partir de</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
@@ -134,12 +135,11 @@ export function TypeEditor({ typeRef }) {
               <DragHandle dnd={dnd} id={f.id} box={() => box.current} label={f.label} />
               <span className="fk-glyph" aria-hidden="true">{fieldKind(f.kind).glyph}</span>
               <button type="button" className="grow field-main" onClick={() => setFieldSheet(f)} aria-label={`Modifier le champ ${f.label}`}>
-                <b>{f.label}</b><span className="muted small">{fieldKind(f.kind).label}{f.kind === 'choice' ? ` · ${(f.options || []).map((o) => o.label).join(', ')}` : ''}</span>
+                <b>{f.label} <Icon name={PEN} size={13} /></b><span className="muted small">{fieldKind(f.kind).label}{f.kind === 'choice' ? ` · ${(f.options || []).map((o) => o.label).join(', ')}` : ''}</span>
               </button>
-              <button type="button" className="icon-btn" aria-label={`Renommer ${f.label}`} onClick={() => setFieldSheet(f)}><Icon name={PEN} size={16} /></button>
               {f.id !== 'cover' && (
-                <button type="button" className={'icon-btn' + (f.show ? '' : ' off')} aria-pressed={!!f.show} aria-label={f.show ? `Masquer ${f.label} de la ligne` : `Afficher ${f.label} sur la ligne`} onClick={() => toggleShow(f)}>
-                  <Icon name={f.show ? EYE : EYE_OFF} size={17} />
+                <button type="button" className={'line-toggle' + (f.show ? ' on' : '')} aria-pressed={!!f.show} aria-label={f.show ? `${f.label} : affiché sur la ligne. Masquer` : `${f.label} : masqué de la ligne. Afficher`} onClick={() => toggleShow(f)}>
+                  <Icon name={f.show ? EYE : EYE_OFF} size={15} />{f.show ? 'Sur la ligne' : 'Fiche'}
                 </button>
               )}
             </div>

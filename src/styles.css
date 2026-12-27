@@ -2386,7 +2386,7 @@ button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius
 .stars-input button.on { color: #F5C76B; }
 .type-ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; border: 0; background: color-mix(in oklab, var(--c) 22%, transparent); }
 .type-ico.big { width: 56px; height: 56px; border-radius: 18px; }
-.type-name { width: 100%; font: inherit; font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.02em; color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 0; }
+.type-name { width: 100%; min-height: 44px; font: inherit; font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.02em; color: inherit; background: none; border: 0; border-bottom: 2px solid color-mix(in oklab, var(--text) 12%, transparent); padding: 4px 0; }
 .type-name:focus { outline: none; border-bottom-color: color-mix(in oklab, var(--text) 30%, transparent); }
 .field-rows { padding: 2px 4px 2px 6px; }
 .field-row { display: flex; align-items: center; gap: 8px; min-height: 56px; }
@@ -2434,3 +2434,18 @@ button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius
 .radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid color-mix(in oklab, var(--text) 40%, transparent); flex: none; }
 .radio.on { border: 7px solid var(--text); }
 .avatar-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: #C9A2F0; color: #1a1214; flex: none; }
+/* Règles d'UI : zones tactiles de 44 px et champs en 16 px sur les nouveaux éléments des listes */
+.status-pill { position: relative; }
+.status-pill::after { content: ""; position: absolute; inset: -7px -4px; }
+@media (pointer: coarse) {
+  button.status-pill { min-height: 32px; }
+  button.tag-opt, .tag-add, .choice-edit { min-height: 44px; height: auto; }
+  .stars-input button { width: 46px; height: 46px; }
+}
+.tag-chip button::before { inset: -11px; }
+.choice-edit input { font-size: 16px; }
+.line-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; flex: none; }
+.line-toggle.on { background: color-mix(in oklab, var(--text) 12%, transparent); color: var(--text); border-color: transparent; }
+.field-main b svg { opacity: .5; vertical-align: -1px; margin-left: 2px; }
+.status-summary { width: 100%; border: 0; border-radius: 18px; background: var(--surface); color: var(--text); font: inherit; padding: 12px 14px; min-height: 56px; display: flex; align-items: center; text-align: left; }
+.status-summary .link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, var(--text) 45%, transparent); }

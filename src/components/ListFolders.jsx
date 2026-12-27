@@ -69,7 +69,8 @@ export function FolderSheet({ folder, parentId = null, onClose, onCreated }) {
     <Sheet title={folder ? 'Dossier' : 'Nouveau dossier'} onClose={() => onClose()}>
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => onClose()}><Icon name="close" size={18} /></button><b>{folder ? 'Dossier' : 'Nouveau dossier'}</b><span /></div>
-        <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du dossier" aria-label="Nom du dossier" autoFocus={!folder} />
+        <span className="field-label" style={{ marginBottom: -10 }}>Nom du dossier</span>
+        <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Courses, maison, travail…" aria-label="Nom du dossier" autoFocus={!folder} />
         <div className="field"><span className="field-label">Icône</span>
           <div className="row" style={{ gap: 10 }}>
             <button type="button" className="icon-choice" style={{ background: color, color: inkFor(color) }} onClick={() => setPick(true)} aria-label="Choisir l’icône du dossier">
@@ -251,6 +252,7 @@ export function SmartSheet({ smart, onClose, onSaved }) {
     <Sheet title={smart ? 'Liste intelligente' : 'Nouvelle liste intelligente'} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{smart ? 'Liste intelligente' : 'Nouvelle liste intelligente'}</b><span /></div>
+        <span className="field-label" style={{ marginBottom: -10 }}>Nom de la liste intelligente</span>
         <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Week-end, urgent, à acheter…" aria-label="Nom" autoFocus={!smart} />
         <div className="field"><span className="field-label">Afficher les éléments qui…</span>
           <div className="stack" style={{ gap: 8 }}>
