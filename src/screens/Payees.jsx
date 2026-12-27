@@ -158,7 +158,7 @@ function BigIban({ p, onClose }) {
   return (
     <Sheet title={`RIB de ${p.name}`} onClose={onClose}>
       <div className="stack" style={{ gap: 16 }}>
-        <div className="between"><span style={{ width: 60 }} /><b>{p.name}</b><button className="link" onClick={onClose}>OK</button></div>
+        <div className="between"><span style={{ width: 60 }} /><b>{p.name}</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
         <div className="py-big" aria-label={`IBAN ${formatIban(p.iban)}`}>
           {groups.map((g, i) => <span key={i}><small>{i + 1}</small>{g}</span>)}
         </div>

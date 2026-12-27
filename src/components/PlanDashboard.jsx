@@ -85,7 +85,7 @@ export function AssignSheet({ plan, actual, colors, tx, onClose }) {
     <Sheet title="Attribuer la dépense" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>Attribuer</b>
           <span style={{ width: 60 }} />
         </div>
@@ -152,7 +152,7 @@ function LineSheet({ plan, actual, colors, line, blockId, onClose }) {
       <div className="stack" style={{ gap: 14 }}>
         <div className="between">
           <span className="muted small">{plan.data.blocks.find((b) => b.id === blockId)?.title} · {line.source === 'reel' ? 'habituel' : 'hypothèse'}</span>
-          <button className="link" onClick={onClose}>Fermer</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <h2 style={{ margin: 0, fontSize: 22 }}>{line.label}</h2>
@@ -182,7 +182,7 @@ function LineSheet({ plan, actual, colors, line, blockId, onClose }) {
         )}
         {adding ? (
           <section className="stack" style={{ gap: 6 }}>
-            <div className="between"><h3 className="caps" style={{ margin: 0 }}>Choisir une dépense</h3><button className="link" onClick={() => setAdding(false)}>Fermer</button></div>
+            <div className="between"><h3 className="caps" style={{ margin: 0 }}>Choisir une dépense</h3><button type="button" className="q-x" aria-label="Fermer" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button></div>
             <div className="card-rows">
               {candidates.map((t) => (
                 <button key={t.id} className="item-row assign-opt" onClick={() => { haptic(); assignTx(plan, t, line.id); toast(`« ${t.label} » rangée dans « ${line.label} ».`); setAdding(false); }}>
@@ -528,7 +528,7 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
       {sheet?.type === 'regul' && (
         <Sheet title="Régularisation" onClose={() => setSheet(null)}>
           <div className="stack" style={{ gap: 12 }}>
-            <div className="between"><b>Régularisation</b><button className="link" onClick={() => setSheet(null)}>Fermer</button></div>
+            <div className="between"><b>Régularisation</b><button type="button" className="q-x" aria-label="Fermer" onClick={() => setSheet(null)}><Icon name="close" size={18} /></button></div>
             <p className="muted small" style={{ margin: 0 }}>Le reste du mois précédent, redistribué vers tes autres comptes. Ces mouvements ne comptent ni dans tes blocs, ni dans ta vie courante.</p>
             <div className="card-rows">
               {actual.regul.txs.map((t) => (

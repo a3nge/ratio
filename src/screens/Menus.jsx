@@ -266,7 +266,7 @@ function PlaceMeal({ meal, days, get, onClose, onEdit }) {
     <Sheet title={meal.title} onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
         <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Fermer</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <button className="link" style={{ minHeight: 44 }} onClick={onEdit}>Modifier</button>
         </div>
         <div>
@@ -308,7 +308,7 @@ function PickFromPool({ pool, date, slot, onClose }) {
     <Sheet title="Piocher un menu" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{SLOTS.find((s) => s.id === slot).label} · {longDay(date)}</b>
           <span style={{ width: 60 }} />
         </div>

@@ -460,7 +460,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
     <Sheet title={t.title} onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
         <div className="between">
-          <button className="link" onClick={onClose}>Fermer</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <button className="link" onClick={onEdit}>{t.foreign ? 'Couleur et icône' : 'Modifier'}</button>
         </div>
         <div className="task-head">
@@ -1074,7 +1074,7 @@ function PlanSheet({ items, placed, date, onClose }) {
     <Sheet title="Donner des horaires" onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
         <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>Donner des horaires</b>
           <span style={{ width: 60 }} />
         </div>
@@ -1158,7 +1158,7 @@ function PdfSheet({ date, tasks, onClose }) {
   return (
     <Sheet title="Exporter en PDF" onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
-        <div className="between"><b>La journée en PDF</b><button className="link" onClick={onClose}>Fermer</button></div>
+        <div className="between"><b>La journée en PDF</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
         {err ? <p className="minus" style={{ margin: 0 }}>{err}</p> : !file ? <p className="muted" style={{ margin: 0 }}>Préparation du PDF…</p> : (
           <>
             <p className="muted small" style={{ margin: 0 }}>{file.name} · {Math.max(1, Math.round(file.size / 1024))} Ko</p>

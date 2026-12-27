@@ -598,7 +598,7 @@ html[data-nav="soft"]::view-transition-new(root) { animation: vt-fade-in .22s ea
 .link-input .input[aria-invalid="true"] { border-color: #F2A7B5; }
 .link-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--pink-text, var(--pink)); }
 .view-parent { display: inline-block; margin-top: 6px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.done-toggle { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; height: 42px; padding: 0 16px 0 10px; border-radius: 21px; border: none;
+.done-toggle { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; height: 44px; padding: 0 16px 0 10px; border-radius: 21px; border: none;
   background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); font-weight: 600; font-size: 15px; }
 .done-toggle .box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ink); display: grid; place-items: center; }
 .done-toggle.on .box { background: var(--ink); color: var(--bg); }
@@ -714,7 +714,7 @@ html[data-nav="soft"]::view-transition-new(root) { animation: vt-fade-in .22s ea
 .cat-choice[aria-checked="true"] svg { color: var(--ink); }
 .raw-label { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
 .budget-row input { width: 86px; text-align: right; }
-.icon-btn.spinning svg { animation: spin 1s linear infinite; }
+.icon-btn.spinning svg, .ag-chip.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (min-width: 900px) { .account-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cat-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .today-btn .short { display: none; }
@@ -2355,3 +2355,6 @@ a.q-fab { text-decoration: none; }
 .login-perks svg { flex-shrink: 0; opacity: .8; }
 .login-trust { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; color: var(--muted); text-align: left; }
 .login-trust svg { flex-shrink: 0; margin-top: 1px; }
+/* Catégories d'événements : ne pas hériter de la grille des catégories bancaires (même nom de classe) */
+.item-row.cat-row { display: flex; gap: 12px; padding: 0; border-bottom: none; font-size: inherit; min-height: 46px; }
+.item-row.cat-row.sub { padding-left: 34px; min-height: 44px; }

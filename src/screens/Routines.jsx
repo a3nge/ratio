@@ -123,7 +123,7 @@ function NewRoutineSheet({ onClose }) {
     <Sheet title="Nouvelle routine" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>Nouvelle routine</b>
           <span style={{ width: 60 }} />
         </div>

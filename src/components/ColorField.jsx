@@ -154,7 +154,7 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
             <div className="cf-name">
               <input className="input" autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="Nom de la couleur" aria-label="Nom de la couleur"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveColor(); } }} />
-              <button type="button" className="btn sm primary" onClick={saveColor}>OK</button>
+              <button type="button" className="btn sm primary" onClick={saveColor}>Enregistrer</button>
               <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={() => setNaming(null)}>Annuler</button>
             </div>
           )}

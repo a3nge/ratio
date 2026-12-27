@@ -409,3 +409,6 @@ html[data-design="pj"] .card-rows > .form-row { background: none !important; box
 html[data-design="pj"] .card-rows > .form-row + .form-row { border-top: 1px solid color-mix(in oklab, var(--text) 9%, transparent) !important; }
 html[data-design="pj"] .q-screen .q-foot { background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--bg) 94%, transparent) 32%); }
 @media (min-width: 900px) { html[data-design="pj"] .home-widgets:not(.is-editing) { gap: 0 24px; } }
+/* Bouton « À faire / Fait » d'une fiche : lisible sur le fond Plein Jour (et non sur la couleur de la liste) */
+html[data-design="pj"] .list-hero .done-toggle { --ink: var(--text) !important; --bg: var(--bg) !important; }
+html[data-design="pj"] .next-chip { background: var(--text); color: var(--bg); }

@@ -155,7 +155,7 @@ function CategorySheet({ cat, month, txs, onClose }) {
       <div className="stack" style={{ gap: 10 }}>
         <div className="between">
           <b className="row" style={{ gap: 8 }}><span className="cat-ico"><Icon name={c.icon} size={15} /></span>{c.label} · {monthName(month)}</b>
-          <button className="link" onClick={onClose}>Fermer</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <div className="card-rows" style={{ background: 'var(--bg)' }}>
           {list.map((t) => <TxRow key={t.id} t={t} />)}
@@ -373,7 +373,7 @@ function BanksSheet({ active, connections, onAdd, onRenew, onClose }) {
         <div className="between">
           <span style={{ width: 60 }} />
           <b>Banques reliées</b>
-          <button className="link" onClick={onClose}>Fermer</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <div className="card-rows">
           {active.map((c) => {
@@ -573,16 +573,16 @@ export default function Bank({ query }) {
       <LongTask active={busy} label="Actualisation des comptes" expectedMs={(() => { try { return Number(localStorage.getItem('ratio-duree-sync')) || 20000; } catch { return 20000; } })()} />
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Comptes</h1>
-        <div className="row" style={{ gap: 8 }}>
-          <button className={'icon-btn' + (busy && phaseOf(syncElapsed) !== 'none' ? ' spinning' : '')} aria-label="Actualiser les comptes" onClick={() => refresh()} disabled={busy}>
-            <Icon name="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" size={20} />
-          </button>
-          <a className="icon-btn" href={href('/beneficiaires')} aria-label="RIB et cartes"><Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={20} /></a>
-          <button className={'icon-btn' + (expiring.length ? ' badge-dot' : '')} aria-label="Banques reliées" onClick={() => setSheet({ type: 'banks' })}>
-            <Icon name="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" size={20} />
-          </button>
-        </div>
       </header>
+      <div className="ag-tools" style={{ marginTop: -6 }}>
+        <button className={'ag-chip' + (busy && phaseOf(syncElapsed) !== 'none' ? ' spinning' : '')} onClick={() => refresh()} disabled={busy}>
+          <Icon name="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" size={16} />{busy ? 'Actualisation…' : 'Actualiser'}
+        </button>
+        <a className="ag-chip" href={href('/beneficiaires')}><Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={16} />RIB et cartes</a>
+        <button className={'ag-chip' + (expiring.length ? ' badge-dot' : '')} onClick={() => setSheet({ type: 'banks' })}>
+          <Icon name="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" size={16} />Banques{expiring.length ? ' · à renouveler' : ''}
+        </button>
+      </div>
 
       <div className="bank-tabs segmented light" role="tablist" aria-label="Espaces des comptes">
         {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}

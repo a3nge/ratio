@@ -111,7 +111,7 @@ function ToolsSheet({ prefs, onClose }) {
         <div className="between">
           <span style={{ width: 60 }} />
           <b>Mes outils</b>
-          <button className="link" onClick={onClose}>OK</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <p className="muted small" style={{ margin: 0 }}>Glisse ≡ pour l’ordre, touche une tuile pour sa couleur et sa forme, − pour la retirer de l’accueil.</p>
         <div className="card-rows" ref={listRef}>
@@ -160,7 +160,7 @@ function TileSheet({ t, home, onClose }) {
         <div className="between">
           <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={() => { const c = { ...(home.colors || {}) }; delete c[t.id]; save({ colors: c }); }}>Couleur d’origine</button>
           <b>{t.label}</b>
-          <button className="link" style={{ minHeight: 44 }} onClick={onClose}>OK</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <div className="row" style={{ justifyContent: 'center' }}><Tile t={fresh} size={72} /></div>
         <div className="field">
@@ -296,7 +296,7 @@ function WidgetSheet({ prefs, w, onClose }) {
   return (
     <Sheet title={metaOf(w).label} onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
-        <div className="between"><span style={{ width: 60 }} /><b>{metaOf(w).label}</b><button className="link" onClick={onClose}>OK</button></div>
+        <div className="between"><span style={{ width: 60 }} /><b>{metaOf(w).label}</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
         {w.type === 'liste' && (
           <>
             <div className="field">
@@ -339,7 +339,7 @@ function AddWidgetSheet({ prefs, onClose, onConfigure }) {
   return (
     <Sheet title="Ajouter un widget" onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
-        <div className="between"><span style={{ width: 60 }} /><b>Ajouter un widget</b><button className="link" onClick={onClose}>Fermer</button></div>
+        <div className="between"><span style={{ width: 60 }} /><b>Ajouter un widget</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
         <div className="widget-pick">
           {ADDABLE.map((a) => (
             <button key={a.type} type="button" className="widget-pick-card" onClick={() => add(a.type)}>

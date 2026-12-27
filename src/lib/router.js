@@ -51,7 +51,10 @@ function commit(next, kind, restoreScroll) {
   }
   html.dataset.nav = kind;
   const t = document.startViewTransition(apply);
-  t.finished.finally(() => { if (html.dataset.nav === kind) delete html.dataset.nav; });
+  // Une transition interrompue par une autre (deux appuis rapides) n'est pas une erreur
+  t.ready.catch(() => {});
+  t.updateCallbackDone?.catch(() => {});
+  t.finished.catch(() => {}).finally(() => { if (html.dataset.nav === kind) delete html.dataset.nav; });
 }
 
 function kindFor(from, to) {

@@ -13,7 +13,7 @@ const LABELS = [
   [/^Remettre les données/, 'Remettre à zéro'], [/^Remettre/, 'Remettre'], [/^Revenir/, 'Revenir aux couleurs d’origine'],
   [/^Créer un nouveau lien/, 'Créer un nouveau lien'], [/^Enregistrer que/, 'Enregistrer le remboursement'], [/Enregistrer quand même/, 'Enregistrer quand même'],
 ];
-const CANCEL = [[/^Supprimer|^Retirer les/, 'Garder'], [/^Retirer|^Quitter/, 'Annuler'], [/Enregistrer quand même/, 'Corriger'], [/./, 'Annuler']];
+const CANCEL = [[/^Supprimer|^Retirer les|^Retirer l’élément|^Retirer l’objet/, 'Garder'], [/^Retirer|^Quitter/, 'Annuler'], [/Enregistrer quand même/, 'Corriger'], [/./, 'Annuler']];
 
 export function ask(message, opts = {}) {
   const m = String(message);

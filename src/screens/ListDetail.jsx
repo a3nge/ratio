@@ -452,7 +452,7 @@ export default function ListDetail({ id }) {
 
   async function clearDone() {
     if (!done) return;
-    if (!await ask(`Retirer les ${done} élément${done > 1 ? 's' : ''} coché${done > 1 ? 's' : ''} ?`)) return;
+    if (!await ask(done > 1 ? `Retirer les ${done} éléments cochés ?` : 'Retirer l’élément coché ?')) return;
     const gone = new Set(top.filter((i) => i.done).map((i) => i.id));
     await removeWhere('list_items', (i) => i.list_id === id && (gone.has(i.id) || gone.has(i.parent_id) || (i.parent_id && i.done)));
   }

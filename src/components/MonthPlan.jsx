@@ -39,7 +39,7 @@ function ValidateSheet({ month, regular, current, others = [], onValidate, onClo
     <Sheet title="Valider le plan" onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
         <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>Annuler</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>À partir de quand ?</b>
           <span style={{ width: 60 }} />
         </div>
@@ -483,7 +483,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
             </div>
           )}
           <p style={{ margin: 0 }}>Un brouillon pour répartir tes revenus entre tes blocs de dépenses et voir ton reste à vivre. <span className="muted">Il ne touche pas à tes comptes.</span></p>
-          <button className="btn primary block" onClick={() => create('prefill')}>Partir de mes revenus et charges habituels</button>
+          <button className="btn primary block" style={{ height: 'auto', minHeight: 48, whiteSpace: 'normal', lineHeight: 1.25, padding: '10px 20px' }} onClick={() => create('prefill')}>Partir de mes revenus et charges habituels</button>
           {prev && <button className="btn block" onClick={() => create('copy')}>Reprendre le plan de {monthLabel(prev.month)}</button>}
           <button className="btn block" onClick={() => create('blank')}>Feuille blanche</button>
         </div>

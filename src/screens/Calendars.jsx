@@ -168,7 +168,7 @@ export default function Calendars() {
             <div className="between">
               <span style={{ width: 60 }} />
               <b className="ellipsis" style={{ maxWidth: '60%' }}>{editing.name || 'Calendrier'}</b>
-              <button className="link" style={{ minHeight: 44 }} onClick={() => setColorOf(null)}>OK</button>
+              <button type="button" className="q-x" aria-label="Fermer" onClick={() => setColorOf(null)}><Icon name="close" size={18} /></button>
             </div>
             <p className="muted small" style={{ margin: 0 }}>Ses événements prennent cette couleur dans ton agenda.</p>
             <ColorField label="Couleur" value={editing.color} onChange={(color) => update('calendars', editing.id, { color })} />

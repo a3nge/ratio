@@ -254,7 +254,7 @@ export function IconPicker({ value, color, onPick, onClose }) {
           <div className="between">
             <button className="link" style={{ color: 'var(--muted)', minHeight: 40 }} onClick={() => { onPick(null); onClose(); }}>Aucune</button>
             <b>Icône</b>
-            <button className="link" style={{ minHeight: 40 }} onClick={onClose}>Fermer</button>
+            <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           </div>
           <label className="search-field">
             <Icon name="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" size={18} />
@@ -306,7 +306,7 @@ export function ColorPicker({ color, texture, icon, onChange, onClose }) {
         <div className="between">
           <span style={{ width: 60 }} />
           <b>Couleur</b>
-          <button className="link" onClick={onClose}>OK</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <div className="color-preview" style={{ background: paint(color, texture) }}>
           <DayIcon icon={icon} color={inkFor(color)} size={34} />

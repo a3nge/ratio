@@ -133,6 +133,12 @@ export default function Lists({ query }) {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Listes</h1>
+        {shown.length > 1 && !inFolder && (
+          <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging}
+            onClick={() => { haptic(); setArranging((v) => !v); }}>
+            <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
+          </button>
+        )}
       </header>
       <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Liste</button>
 
@@ -153,12 +159,6 @@ export default function Lists({ query }) {
           <button key={k.id} aria-pressed={filter === k.id} onClick={() => setFilter(k.id)}>{k.plural}</button>
         ))}
       </div>
-      {shown.length > 1 && (
-        <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging}
-          onClick={() => { haptic(); setArranging((v) => !v); }}>
-          <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
-        </button>
-      )}
       </div>
       {arranging && <p className="banner" style={{ margin: 0 }}>Fais glisser les listes pour changer leur ordre, puis touche ✓.</p>}
 
@@ -197,7 +197,7 @@ export default function Lists({ query }) {
             <div className="between">
               <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={() => { setPrefs({ coursesFolder: null }); setFolderEdit(false); }}>D’origine</button>
               <b>Dossier Courses</b>
-              <button className="link" style={{ minHeight: 44 }} onClick={() => setFolderEdit(false)}>OK</button>
+              <button type="button" className="q-x" aria-label="Fermer" onClick={() => setFolderEdit(false)}><Icon name="close" size={18} /></button>
             </div>
             <div className="field">
               <span className="field-label">Icône</span>

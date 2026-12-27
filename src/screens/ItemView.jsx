@@ -97,7 +97,7 @@ export default function ItemView({ id }) {
         </a>
       )}
 
-      {(item.detail || price || minutes > 0 || due || item.due_date) && (
+      {((item.detail && !hasPrices(list.kind)) || price || minutes > 0 || due || item.due_date) && (
         <section className="view-card" style={{ paddingTop: 4, paddingBottom: 4 }}>
           {item.detail && !hasPrices(list.kind) && <Row icon="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5" label={k.detail}><span style={{ whiteSpace: 'pre-wrap' }}>{item.detail}</span></Row>}
           {price && <Row icon="M15 8.5a4 4 0 1 0 0 7M6 11h7M6 13.5h7" label="Prix">{price}</Row>}

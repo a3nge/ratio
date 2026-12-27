@@ -569,7 +569,7 @@ function RoomsOrder({ H, onClose }) {
   return (
     <Sheet title="Réorganiser les pièces" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <div className="between"><span style={{ width: 60 }} /><b>Réorganiser les pièces</b><button className="link" style={{ fontWeight: 700 }} onClick={onClose}>OK</button></div>
+        <div className="between"><span style={{ width: 60 }} /><b>Réorganiser les pièces</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
         <p className="muted small" style={{ margin: 0 }}>Fais glisser ≡ pour changer l’ordre. Il est le même pour tout le foyer.</p>
         <div className="card-rows" ref={listRef}>
           {H.ordered.map((r) => {
@@ -684,7 +684,7 @@ export function MenageRoom({ id }) {
       {sheet?.type === 'wholeColor' && (
         <Sheet title="Toute la maison" onClose={() => setSheet(null)}>
           <div className="stack" style={{ gap: 14 }}>
-            <div className="between"><span style={{ width: 60 }} /><b>Toute la maison</b><button className="link" onClick={() => setSheet(null)}>OK</button></div>
+            <div className="between"><span style={{ width: 60 }} /><b>Toute la maison</b><button type="button" className="q-x" aria-label="Fermer" onClick={() => setSheet(null)}><Icon name="close" size={18} /></button></div>
             <p className="muted small" style={{ margin: 0 }}>Les tâches sans pièce se retrouvent ici. Cette couleur ne change que chez toi.</p>
             <ColorField label="Couleur" value={H.C.room(WHOLE_HOUSE)} onChange={(c) => setColorPref('room', 'maison', c)} />
           </div>
@@ -1026,7 +1026,7 @@ export function MenageColors() {
       {edit && (
         <Sheet title={edit.label} onClose={() => setEdit(null)}>
           <div className="stack" style={{ gap: 14 }}>
-            <div className="between"><span style={{ width: 60 }} /><b>{edit.label}</b><button className="link" onClick={() => setEdit(null)}>OK</button></div>
+            <div className="between"><span style={{ width: 60 }} /><b>{edit.label}</b><button type="button" className="q-x" aria-label="Fermer" onClick={() => setEdit(null)}><Icon name="close" size={18} /></button></div>
             <ColorField label="Couleur" value={edit.color} onChange={(c) => { setColorPref(edit.kind, edit.id, c); setEdit({ ...edit, color: c }); }} />
           </div>
         </Sheet>

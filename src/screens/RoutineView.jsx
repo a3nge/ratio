@@ -28,7 +28,7 @@ function StepSheet({ step, n, product, onClose }) {
       <div className="stack" style={{ gap: 12 }}>
         <div className="between">
           <span className="muted small">Étape {n}</span>
-          <button className="link" onClick={onClose}>Fermer</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         {product?.photo && <img src={product.photo} alt={product.name} className="step-photo" />}
         <h2 style={{ margin: 0, fontSize: 22 }}>{step.title}</h2>
