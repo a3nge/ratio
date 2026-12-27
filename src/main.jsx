@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './pleinjour.css';
 import { startSlidingTabs } from './lib/motion.js';
+import { startSquircles } from './lib/squircle.js';
+import { startBounce } from './lib/bounce.js';
 import App from './App.jsx';
 import './lib/day.js';
 import { reloadOnce } from './components/ErrorBoundary.jsx';
@@ -26,3 +28,5 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 startSlidingTabs();
+startSquircles();
+startBounce();

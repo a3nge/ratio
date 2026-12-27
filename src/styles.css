@@ -2358,3 +2358,4 @@ a.q-fab { text-decoration: none; }
 /* Catégories d'événements : ne pas hériter de la grille des catégories bancaires (même nom de classe) */
 .item-row.cat-row { display: flex; gap: 12px; padding: 0; border-bottom: none; font-size: inherit; min-height: 46px; }
 .item-row.cat-row.sub { padding-left: 34px; min-height: 44px; }
+
