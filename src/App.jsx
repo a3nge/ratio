@@ -24,6 +24,7 @@ import Calendars from './screens/Calendars.jsx';
 import Lists from './screens/Lists.jsx';
 import ListDetail from './screens/ListDetail.jsx';
 import ItemView from './screens/ItemView.jsx';
+import { TypesScreen, TypeEditor, TagsScreen } from './screens/ListTypes.jsx';
 import Menus from './screens/Menus.jsx';
 import Trips from './screens/Trips.jsx';
 import Trip from './screens/Trip.jsx';
@@ -79,7 +80,11 @@ export default function App() {
         break;
       case 'categories': content = <Categories />; tabs = false; break;
       case 'calendriers': content = <Calendars />; tabs = false; break;
-      case 'listes': content = <Lists key={query.type || ''} query={query} />; break;
+      case 'listes':
+        if (parts[1] === 'types') { content = <TypesScreen />; tabs = false; break; }
+        if (parts[1] === 'type') { content = <TypeEditor key={parts[2]} typeRef={decodeURIComponent(parts[2] || '')} />; tabs = false; break; }
+        if (parts[1] === 'etiquettes') { content = <TagsScreen />; tabs = false; break; }
+        content = <Lists key={query.type || ''} query={query} />; break;
       case 'liste': content = <ListDetail id={parts[1]} />; break;
       case 'element': content = <ItemView key={parts[1]} id={parts[1]} />; tabs = false; break;
       case 'reglages': content = <Settings key={parts[1] || ''} sub={parts[1] || ''} query={query} />; tabs = false; break;

@@ -8,13 +8,14 @@ export const ROUTINE_TABLES = ['routine_products', 'routines', 'routine_logs'];
 export const DAY_TABLES = ['day_people', 'day_presets', 'day_tasks'];
 export const PAYEE_TABLES = ['payees', 'bank_cards'];
 export const LUGGAGE_TABLES = ['luggage'];
+export const LIST_TABLES = ['list_types', 'list_tags', 'list_folders', 'smart_lists']; // 039_listes_refonte.sql
 export const SPLIT_TABLES = ['split_groups', 'split_members', 'split_categories', 'split_expenses'];
 export const REIMB_TABLES = ['reimbursements'];
 export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'house_tasks', 'house_done', 'house_swaps', 'house_products'];
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES];
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
-const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES]);
-const DEMO_KEY = 'ratio-demo-v17';
+const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES]);
+const DEMO_KEY = 'ratio-demo-v18';
 
 let state = {
   ready: false,
@@ -27,6 +28,7 @@ let state = {
   events: [],
   lists: [],
   list_items: [],
+  list_types: [], list_tags: [], list_folders: [], smart_lists: [],
   list_members: [],   // personnes invitées sur une liste (021_listes_partagees.sql)
   sharingAvailable: false,
   shares: [],         // voyages et semaines de menus partagés (024_collaboration.sql)
@@ -300,7 +302,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
     remapNuancier();
     return;
   }
@@ -335,6 +337,9 @@ export async function loadAll() {
     patch.dayHouseAvailable = !(await supabase.from('day_tasks').select('house_task_ids').limit(1)).error;
     patch.icalHiddenAvailable = !(await supabase.from('events').select('ical_hidden').limit(1)).error;
     patch.listIconsAvailable = !(await supabase.from('lists').select('icon').limit(1)).error;
+    // Refonte des listes (039_listes_refonte.sql)
+    patch.listTypesAvailable = results[TABLES.indexOf('list_types')] !== null && !(await supabase.from('list_items').select('fields,status,tags').limit(1)).error && !(await supabase.from('lists').select('type_ref,group_by').limit(1)).error;
+    patch.listFoldersAvailable = results[TABLES.indexOf('list_folders')] !== null && !(await supabase.from('lists').select('folder_id').limit(1)).error;
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;
     patch.dayBacklogAvailable = patch.dayAvailable && !(await supabase.from('day_tasks').select('backlog_week').limit(1)).error;
     // Activité reliée à un repas ou un soin, Journée partagée (028_journee_liens_partage.sql)

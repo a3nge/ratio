@@ -2359,3 +2359,54 @@ a.q-fab { text-decoration: none; }
 .item-row.cat-row { display: flex; gap: 12px; padding: 0; border-bottom: none; font-size: inherit; min-height: 46px; }
 .item-row.cat-row.sub { padding-left: 34px; min-height: 44px; }
 
+
+/* ===== Listes typées : statuts, étiquettes, champs, types ===== */
+.status-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border-radius: 15px; border: 0; font: inherit; font-size: 12.5px; font-weight: 800; white-space: nowrap; flex: none;
+  background: color-mix(in oklab, var(--c) 24%, transparent); color: color-mix(in oklab, var(--c) 55%, var(--text)); cursor: pointer; }
+.status-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.status-pill.small { min-height: 24px; padding: 0 9px; font-size: 11.5px; }
+@media (pointer: coarse) { button.status-pill { min-height: 36px; } }
+.item-row2 .status-pill { align-self: center; margin-left: 4px; }
+.status-row { position: relative; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+.status-opt { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 0; font: inherit; font-weight: 700; font-size: 14px; background: color-mix(in oklab, var(--c) 18%, rgba(255,255,255,.08)); color: inherit; display: inline-flex; align-items: center; gap: 7px; }
+.status-opt::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.status-opt.on { background: var(--c); color: #141214; }
+.status-opt.on::before { background: #141214; }
+.tag-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; font-weight: 700; white-space: nowrap; border: 0;
+  background: color-mix(in oklab, var(--c) 22%, transparent); color: color-mix(in oklab, var(--c) 60%, var(--text)); }
+.tag-chip.big { height: 30px; padding: 0 12px; font-size: 13.5px; border-radius: 15px; }
+.tag-chip button { display: grid; place-items: center; width: 22px; height: 22px; margin-right: -6px; border: 0; background: none; color: inherit; border-radius: 50%; position: relative; }
+.tag-chip button::before { content: ""; position: absolute; inset: -8px; }
+button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius: 17px; font: inherit; font-weight: 700; cursor: pointer; }
+.tag-add { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px dashed color-mix(in oklab, var(--text) 30%, transparent); background: none; color: inherit; font: inherit; font-size: 13.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+.choice-chip { background: color-mix(in oklab, var(--c) 24%, transparent) !important; color: color-mix(in oklab, var(--c) 55%, var(--text)) !important; font-weight: 700; }
+.meta-stars { color: #F5C76B; letter-spacing: 1px; font-size: 12.5px; }
+.stars-input { display: flex; gap: 4px; }
+.stars-input button { width: 44px; height: 44px; border-radius: 12px; border: 0; background: color-mix(in oklab, var(--text) 7%, transparent); color: color-mix(in oklab, var(--text) 28%, transparent); font-size: 22px; }
+.stars-input button.on { color: #F5C76B; }
+.type-ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; border: 0; background: color-mix(in oklab, var(--c) 22%, transparent); }
+.type-ico.big { width: 56px; height: 56px; border-radius: 18px; }
+.type-name { width: 100%; font: inherit; font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.02em; color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 0; }
+.type-name:focus { outline: none; border-bottom-color: color-mix(in oklab, var(--text) 30%, transparent); }
+.field-rows { padding: 2px 4px 2px 6px; }
+.field-row { display: flex; align-items: center; gap: 8px; min-height: 56px; }
+.field-row + .field-row { border-top: 1px solid var(--line); }
+.fk-glyph { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 800; background: color-mix(in oklab, var(--text) 8%, transparent); }
+.field-main { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 8px 0; }
+.field-main b { font-size: 15px; }
+.field-main .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.icon-btn.off { opacity: .45; }
+.fk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.fk-grid button { min-height: 56px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; font-size: 12px; font-weight: 700; color: var(--muted); background: color-mix(in oklab, var(--text) 5%, transparent); border: 1px solid var(--line); }
+.fk-grid button b { font-size: 16px; color: var(--text); }
+.fk-grid button.on { background: color-mix(in oklab, var(--text) 14%, transparent); border: 2px solid var(--text); color: var(--text); }
+.choice-edit { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px 0 6px; border-radius: 18px; background: color-mix(in oklab, var(--c) 22%, transparent); }
+.choice-edit .sw { width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--c); flex: none; }
+.choice-edit input { background: none; border: 0; color: inherit; font: inherit; font-size: 14px; font-weight: 700; min-width: 3ch; padding: 0 2px; }
+.choice-edit button:last-child { width: 28px; height: 28px; border-radius: 50%; border: 0; background: none; color: inherit; display: grid; place-items: center; }
+.status-edit { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 0 4px; }
+.status-edit + .status-edit { border-top: 1px solid var(--line); }
+.status-edit .sw { width: 30px; height: 30px; border-radius: 50%; border: 0; flex: none; box-shadow: inset 0 0 0 2px rgba(0,0,0,.2); }
+.status-edit .input { height: 42px; }
+.status-edit .fin { font-size: 11px; font-weight: 800; color: #9BD46A; background: rgba(155, 212, 106, .14); padding: 3px 8px; border-radius: 9px; }
+.status-summary { gap: 10px; }

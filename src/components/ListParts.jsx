@@ -64,7 +64,7 @@ function Euro({ label, value, onChange }) {
 }
 
 /** Prix en euros : exact, environ, ou fourchette (min – max). value = { min, max, approx } */
-export function PriceField({ value, onChange }) {
+export function PriceField({ value, onChange, label = 'Prix' }) {
   const [mode, setMode] = useState(() => priceMode(value));
   function pick(m) {
     setMode(m);
@@ -76,7 +76,7 @@ export function PriceField({ value, onChange }) {
   }
   return (
     <div className="field">
-      <span className="field-label">Prix (en euros)</span>
+      <span className="field-label">{label} (en euros)</span>
       <div className="segmented" role="radiogroup" aria-label="Type de prix">
         {MODES.map((m) => (
           <button type="button" key={m.id} role="radio" aria-checked={mode === m.id} aria-selected={mode === m.id} onClick={() => pick(m.id)}>{m.label}</button>
@@ -137,7 +137,7 @@ export function DurationField({ value, onChange, label = 'Temps d’exécution' 
 const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** Date limite d'une tâche (AAAA-MM-JJ ou '') */
-export function DueField({ value, onChange }) {
+export function DueField({ value, onChange, label = 'Date limite' }) {
   const quick = [
     { l: 'Aujourd’hui', v: plusDays(0) },
     { l: 'Demain', v: plusDays(1) },
@@ -145,11 +145,11 @@ export function DueField({ value, onChange }) {
   ];
   return (
     <div className="field">
-      <span className="field-label">Date limite</span>
-      <div className="chips" role="radiogroup" aria-label="Date limite" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
+      <span className="field-label">{label}</span>
+      <div className="chips" role="radiogroup" aria-label={label} style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
         <button type="button" role="radio" aria-checked={!value} aria-pressed={!value} onClick={() => onChange('')}>Aucune</button>
         {quick.map((q) => <button type="button" key={q.l} role="radio" aria-checked={value === q.v} aria-pressed={value === q.v} onClick={() => onChange(q.v)}>{q.l}</button>)}
-        <input className="input due-input" type="date" aria-label="Choisir la date limite" value={value || ''} onChange={(e) => onChange(e.target.value)} />
+        <input className="input due-input" type="date" aria-label={`Choisir : ${label}`} value={value || ''} onChange={(e) => onChange(e.target.value)} />
       </div>
     </div>
   );

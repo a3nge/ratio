@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { tagColor as tagColorOf } from '../lib/tags.js';
 import { isPJ } from '../lib/design.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
@@ -8,24 +9,26 @@ import { ShareSheet, Faces } from '../components/People.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 import { usePersonalList, usePrefs, setPrefs } from '../lib/prefs.js';
 import { go, href } from '../lib/router.js';
-import { kindOf, formatPrice, priceTotal, hasPrices, hasTasks, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
+import { kindOf, formatPrice, priceTotal, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
 import { fileToCover } from '../lib/image.js';
 import { guessAisle, aisleContext, aisleKey } from '../lib/aisles.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
 import { BackButton, Icon, Swatches, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { GroupPicker, PriceField, DurationField, DueField } from '../components/ListParts.jsx';
+import { FieldInput, TagPicker, TagChip, StatusPill, StatusPicker, TypeIcon } from '../components/ListFields.jsx';
+import { useListType, useAllTypes, activeFields, fieldOf, hasNative, lineFields, supportsSubtasks, usesAisles, isStatusMode, statusOf, nextStatus, isLastStatus, valueText, choiceOf, listColumns, typeOfList } from '../lib/listTypes.js';
 
 const priceOf = (i) => ({ min: i.price_min ?? null, max: i.price_max ?? null, approx: !!i.price_approx });
 const priceRow = (p) => ({ price_min: p.min, price_max: p.max ?? p.min, price_approx: !!p.approx && p.min != null });
 const accentText = (c) => (c === '#702F3B' || c === '#4A1F28' ? 'var(--pink)' : c);
 const CLOCK = 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z';
-const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '', link: '', cover: null };
+const EMPTY = { text: '', detail: '', price: { min: null, max: null, approx: false }, duration: null, due: '', link: '', cover: null, fields: {}, tags: [], status: null };
 export const LINK_ICON = 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1';
 const MAIL_ICON = 'M4 6h16v12H4zM4 7l8 6 8-6';
 
 /** Photo de couverture d'un élément : à gauche de sa case, derrière le texte, en fondu */
-function CoverField({ value, onChange }) {
+function CoverField({ value, onChange, label = 'Photo de couverture' }) {
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
   async function pick(e) {
@@ -38,7 +41,7 @@ function CoverField({ value, onChange }) {
   }
   return (
     <div className="field">
-      <span className="field-label">Photo de couverture (facultatif)</span>
+      <span className="field-label">{label} (facultatif)</span>
       <div className="cover-picker">
         {value
           ? <span className="cover-thumb" style={{ backgroundImage: `url(${value})` }} aria-label="Couverture choisie" role="img" />
@@ -55,59 +58,87 @@ function CoverField({ value, onChange }) {
   );
 }
 
+const itemNoun = (list, type) => (list.kind === 'chansons' ? 'Titre' : list.kind === 'todo' ? 'Tâche' : type.item ? type.item.charAt(0).toUpperCase() + type.item.slice(1) : 'Élément');
+const placeholderOf = (list, type) => (list.kind === 'chansons' ? 'Titre de la chanson' : list.kind === 'courses' ? 'Lait, pommes x6, farine…' : list.kind === 'todo' ? 'Appeler le plombier…' : type.key === 'bucket' ? 'Voir les aurores boréales…' : type.key === 'recettes' ? 'Curry de lentilles…' : 'Nouvel élément');
+
+function LinkField({ label, value, onChange }) {
+  return (
+    <label className="field"><span className="field-label">{label} : site web ou adresse e-mail</span>
+      <span className="link-input">
+        <Icon name={/@/.test(value) && !/\//.test(value) ? MAIL_ICON : LINK_ICON} size={17} />
+        <input className="input" value={value} onChange={(e) => onChange(e.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          placeholder="exemple.fr ou prenom@mail.fr" aria-invalid={normalizeLink(value) === false} />
+      </span>
+      {normalizeLink(value) === false && <span className="field-err" role="alert">⚠︎ Ce n’est ni une adresse web ni une adresse e-mail valide.</span>}
+    </label>
+  );
+}
+
+/** Saisie d'un champ du type (natif ou perso) */
+function OneField({ field, f, set, kidsMinutes, courses }) {
+  const setField = (v) => set({ fields: { ...f.fields, [field.id]: v } });
+  if (!field.native) return <FieldInput field={field} value={f.fields?.[field.id]} onChange={setField} />;
+  switch (field.id) {
+    case 'detail': return (
+      <label className="field"><span className="field-label">{field.label}</span>
+        <input className="input" value={f.detail} onChange={(e) => set({ detail: e.target.value })} placeholder={courses ? '×2, 500 g…' : ''} /></label>
+    );
+    case 'price': return <PriceField label={field.label} value={f.price} onChange={(price) => set({ price })} />;
+    case 'duration': return kidsMinutes != null ? (
+      <div className="field"><span className="field-label">{field.label}</span>
+        <p className="computed"><Icon name={CLOCK} size={15} />{kidsMinutes ? durationLabel(kidsMinutes) : 'Aucune durée'} · somme des sous-tâches</p></div>
+    ) : <DurationField label={field.label} value={f.duration} onChange={(duration) => set({ duration })} />;
+    case 'due': return <DueField label={field.label} value={f.due} onChange={(due) => set({ due })} />;
+    case 'link': return <LinkField label={field.label} value={f.link} onChange={(link) => set({ link })} />;
+    case 'cover': return <CoverField label={field.label} value={f.cover} onChange={(cover) => set({ cover })} />;
+    default: return null;
+  }
+}
+
 /** Champs d'un élément, communs à l'ajout et à la modification */
-function ItemFields({ list, groups, f, set, section, onSection, inputRef, onEnter, parent = null, kidsMinutes = null }) {
-  const k = kindOf(list.kind);
+function ItemFields({ list, type, groups, f, set, section, onSection, inputRef, onEnter, parent = null, kidsMinutes = null }) {
+  const typed = useStore((s) => s.listTypesAvailable);
+  const grouping = !list.group_by;
   return (
     <>
-      <label className="field"><span className="field-label">{parent ? `Sous-tâche de « ${parent.text} »` : list.kind === 'chansons' ? 'Titre' : list.kind === 'todo' ? 'Tâche' : 'Élément'}</span>
+      <label className="field"><span className="field-label">{parent ? `Sous-tâche de « ${parent.text} »` : itemNoun(list, type)}</span>
         <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done"
           onChange={(e) => set({ text: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }}
-          placeholder={list.kind === 'chansons' ? 'Titre de la chanson' : list.kind === 'courses' ? 'Lait, pommes, pain…' : list.kind === 'todo' ? 'Appeler le plombier…' : 'Nouvel élément'} />
+          placeholder={placeholderOf(list, type)} />
       </label>
-      {hasPrices(list.kind)
-        ? <PriceField value={f.price} onChange={(price) => set({ price })} />
-        : <label className="field"><span className="field-label">{k.detail} (facultatif)</span>
-            <input className="input" value={f.detail} onChange={(e) => set({ detail: e.target.value })} /></label>}
-      <label className="field"><span className="field-label">Lien (facultatif) : site web ou adresse e-mail</span>
-        <span className="link-input">
-          <Icon name={/@/.test(f.link) && !/\//.test(f.link) ? MAIL_ICON : LINK_ICON} size={17} />
-          <input className="input" value={f.link} onChange={(e) => set({ link: e.target.value })} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            placeholder="exemple.fr ou prenom@mail.fr" aria-invalid={normalizeLink(f.link) === false} />
-        </span>
-        {normalizeLink(f.link) === false && <span className="small" style={{ color: '#F2A7B5' }}>Ce n’est ni une adresse web ni une adresse e-mail valide.</span>}
-      </label>
-      <CoverField value={f.cover} onChange={(cover) => set({ cover })} />
-      {hasTasks(list.kind) && (
-        <>
-          {kidsMinutes != null ? (
-            <div className="field">
-              <span className="field-label">Temps d’exécution</span>
-              <p className="computed"><Icon name={CLOCK} size={15} />{kidsMinutes ? durationLabel(kidsMinutes) : 'Aucune durée'} · somme des sous-tâches</p>
-            </div>
-          ) : <DurationField value={f.duration} onChange={(duration) => set({ duration })} />}
-          <DueField value={f.due} onChange={(due) => set({ due })} />
-        </>
-      )}
-      {!parent && (
-        <GroupPicker groups={groups} value={section} label={k.section + (list.kind === 'courses' ? ' (choisi automatiquement)' : '')} accent={list.color}
+      {typed && isStatusMode(type) && !parent && <StatusPicker type={type} value={f.status} onChange={(status) => set({ status })} />}
+      {activeFields(type).map((fd) => <OneField key={fd.id} field={fd} f={f} set={set} kidsMinutes={kidsMinutes} courses={usesAisles(type)} />)}
+      {typed && <TagPicker value={f.tags} onChange={(tags) => set({ tags })} />}
+      {!parent && grouping && (
+        <GroupPicker groups={groups} value={section} label={kindOf(list.kind).section + (usesAisles(type) ? ' (choisi automatiquement)' : '')} accent={list.color}
           onChange={onSection} />
       )}
     </>
   );
 }
 
-/** Champs → ligne de la base (les colonnes de 011 ne sont envoyées que si elles servent) */
-function toRow(list, f, item) {
-  const row = { text: f.text.trim(), detail: hasPrices(list.kind) ? item?.detail ?? null : f.detail.trim() || null };
-  if (hasPrices(list.kind)) Object.assign(row, priceRow(f.price));
+/** Champs → ligne de la base : on n'écrit que les colonnes utiles (et seulement si la migration est faite) */
+function toRow(list, type, f, item) {
+  const typed = getState().listTypesAvailable;
+  const row = { text: f.text.trim() };
+  if (hasNative(type, 'detail')) row.detail = f.detail.trim() || null;
+  else if (!item) row.detail = null;
+  if (hasNative(type, 'price')) Object.assign(row, priceRow(f.price));
   const link = normalizeLink(f.link);
-  if (link || item?.link) row.link = link || null; // colonnes de 013_couvertures_liens.sql
-  if (f.cover || item?.cover) row.cover = f.cover || null;
-  if (hasTasks(list.kind) || item?.duration_minutes != null || item?.due_date) {
-    if (f.duration != null || item?.duration_minutes != null) row.duration_minutes = hasTasks(list.kind) ? f.duration : null;
-    if (f.due || item?.due_date) row.due_date = hasTasks(list.kind) ? f.due || null : null;
+  if (hasNative(type, 'link') && (link || item?.link)) row.link = link || null; // colonnes de 013_couvertures_liens.sql
+  if (hasNative(type, 'cover') && (f.cover || item?.cover)) row.cover = f.cover || null;
+  if (hasNative(type, 'duration') && (f.duration != null || item?.duration_minutes != null)) row.duration_minutes = f.duration;
+  if (hasNative(type, 'due') && (f.due || item?.due_date)) row.due_date = f.due || null;
+  if (typed) {
+    const clean = Object.fromEntries(Object.entries(f.fields || {}).filter(([, v]) => v != null && v !== ''));
+    if (Object.keys(clean).length || (item && Object.keys(item.fields || {}).length)) row.fields = { ...(item?.fields || {}), ...Object.fromEntries(Object.keys(f.fields || {}).map((k) => [k, clean[k] ?? null])) };
+    if ((f.tags || []).length || (item?.tags || []).length) row.tags = f.tags || [];
+    if (isStatusMode(type) && !item?.parent_id) {
+      const st = type.statuses.find((x) => x.id === f.status) || (item ? statusOf(item, type) : type.statuses[0]);
+      row.status = st.id;
+      row.done = isLastStatus(type, st.id);
+    }
   }
   return row;
 }
@@ -133,6 +164,8 @@ export function splitQty(text) {
 
 /** Ajout d'éléments en série : le champ se vide, le clavier reste ouvert, les ajouts s'affichent au-dessus */
 export function AddSheet({ list, items, groups, parent = null, onClose }) {
+  const type = useListType(list);
+  const typed = useStore((s) => s.listTypesAvailable);
   const [f, setF] = useState(EMPTY);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(items.at(-1)?.section || '');
@@ -141,8 +174,8 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
   const [extra, setExtra] = useState({}); // champs facultatifs dépliés
   const [pickGroup, setPickGroup] = useState(false);
   const inputRef = useRef(null);
-  const k = kindOf(list.kind);
-  const courses = list.kind === 'courses';
+  const courses = usesAisles(type);
+  const grouping = !list.group_by;
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 350); }, []);
 
   function setText(p) {
@@ -160,23 +193,26 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
     const q = courses && !f.detail.trim() ? splitQty(f.text) : null;
     const ff = q ? { ...f, text: q.text, detail: q.qty } : f;
     const all = getState().list_items.filter((i) => i.list_id === list.id);
-    const row = { ...toRow(list, ff), list_id: list.id, section: (parent ? parent.section : section) || null, done: false, position: Math.max(0, ...all.map((i) => i.position)) + 1 };
+    const row = { ...toRow(list, type, ff), list_id: list.id, section: (parent ? parent.section : section) || null, position: Math.max(0, ...all.map((i) => i.position)) + 1 };
+    if (row.done == null) row.done = false;
     if (parent) {
       row.parent_id = parent.id; // colonne de 012_sous_taches.sql
+      delete row.status; row.done = false;
       if (parent.done) await update('list_items', parent.id, { done: false });
     }
     await insert('list_items', row);
     if (courses && manual && row.section) rememberAisle(row.text, row.section);
     haptic();
     setAdded((a) => [...a, row.text + (row.detail && courses ? ' ' + row.detail : '')]);
-    setF({ ...EMPTY, due: f.due }); // la date limite reste pour la tâche suivante
+    setF({ ...EMPTY, due: f.due, status: f.status, tags: f.tags }); // l'échéance, le statut et les étiquettes restent pour la suivante
     setManual(false);
     inputRef.current?.focus();
   }
   const ex = (id, label, icon) => (
-    <button type="button" aria-pressed={!!extra[id]} onClick={() => setExtra((x) => ({ ...x, [id]: !x[id] }))}><Icon name={icon} size={14} />{label}</button>
+    <button key={id} type="button" aria-pressed={!!extra[id]} onClick={() => setExtra((x) => ({ ...x, [id]: !x[id] }))}><Icon name={icon} size={14} />{label}</button>
   );
-  const placeholder = list.kind === 'chansons' ? 'Titre de la chanson' : courses ? 'Lait, pommes x6, farine…' : list.kind === 'todo' ? 'Appeler le plombier…' : 'Nouvel élément';
+  const FICON = { detail: 'M5 4h14v16H5zM8.5 9h7M8.5 13h7', price: 'M17 6.5A7 7 0 1 0 17 17.5M4 10.5h9M4 13.5h9', duration: 'timer', due: 'calendar', link: LINK_ICON, cover: 'M3.5 6.5h17v13h-17zM9 11a1.7 1.7 0 1 0 0 .01M20 16l-5-5-8 8.5' };
+  const fields = activeFields(type).filter((fd) => !(parent && !fd.native));
   return (
     <Sheet title={parent ? 'Ajouter une sous-tâche' : 'Ajouter à la liste'} onClose={onClose}>
       <form className="stack q-add" style={{ gap: 12 }} onSubmit={add}>
@@ -186,39 +222,24 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
         </div>
         {added.length > 0 && <div className="q-added" aria-live="polite">{added.slice(-6).map((t, i) => <span key={i}><Icon name="check" size={13} stroke={2.6} />{t}</span>)}</div>}
         <div className="q-addrow">
-          <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done" aria-label={list.kind === 'chansons' ? 'Titre' : list.kind === 'todo' ? 'Tâche' : 'Élément'}
-            onChange={(e) => setText({ text: e.target.value })} placeholder={placeholder} autoComplete="off" />
-          {!parent && courses && section && (
+          <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done" aria-label={itemNoun(list, type)}
+            onChange={(e) => setText({ text: e.target.value })} placeholder={placeholderOf(list, type)} autoComplete="off" />
+          {!parent && courses && section && grouping && (
             <button type="button" className="q-auto" onClick={() => setPickGroup(!pickGroup)} aria-label={`Rayon : ${section}. Changer`}>{section}{!manual && <small> · auto</small>}</button>
           )}
         </div>
         {courses && !parent && <span className="q-why" style={{ textAlign: 'left' }}>Écris « x6 » pour la quantité. Le rayon est choisi pour toi : touche-le pour le changer.</span>}
-        {(pickGroup || (!courses && !parent && extra.group)) && (
-          <GroupPicker groups={groups} value={section} label={k.section} accent={list.color} onChange={(g) => { setSection(g); setManual(true); setPickGroup(false); }} />
+        {typed && isStatusMode(type) && !parent && <StatusPicker type={type} value={f.status} onChange={(status) => set({ status })} />}
+        {(pickGroup || (!courses && !parent && extra.group)) && grouping && (
+          <GroupPicker groups={groups} value={section} label={kindOf(list.kind).section} accent={list.color} onChange={(g) => { setSection(g); setManual(true); setPickGroup(false); }} />
         )}
         <div className="q-extras">
-          {!hasPrices(list.kind) && !courses && ex('detail', k.detail, 'M5 4h14v16H5zM8.5 9h7M8.5 13h7')}
-          {courses && ex('detail', 'Quantité', 'M5 4h14v16H5zM8.5 9h7M8.5 13h7')}
-          {hasPrices(list.kind) && ex('price', 'Prix', 'M17 6.5A7 7 0 1 0 17 17.5M4 10.5h9M4 13.5h9')}
-          {hasTasks(list.kind) && ex('when', 'Durée et échéance', 'timer')}
-          {ex('link', 'Lien', LINK_ICON)}
-          {ex('cover', 'Photo', 'M3.5 6.5h17v13h-17zM9 11a1.7 1.7 0 1 0 0 .01M20 16l-5-5-8 8.5')}
-          {!courses && !parent && groups.length > 0 && ex('group', k.section + (section ? ' · ' + section : ''), 'layers')}
+          {fields.map((fd) => ex(fd.id, fd.label, FICON[fd.id] || 'M5 6h14M5 12h14M5 18h9'))}
+          {typed && !parent && ex('tags', f.tags.length ? `Étiquettes · ${f.tags.length}` : 'Étiquettes', 'M4 4h7l9 9-7 7-9-9zM8 8h.01')}
+          {!courses && !parent && grouping && groups.length > 0 && ex('group', kindOf(list.kind).section + (section ? ' · ' + section : ''), 'layers')}
         </div>
-        {extra.detail && (hasPrices(list.kind) ? null : <label className="field"><span className="field-label">{courses ? 'Quantité' : k.detail}</span><input className="input" value={f.detail} onChange={(e) => set({ detail: e.target.value })} placeholder={courses ? '×2, 500 g…' : ''} /></label>)}
-        {extra.price && <PriceField value={f.price} onChange={(price) => set({ price })} />}
-        {extra.when && <><DurationField value={f.duration} onChange={(duration) => set({ duration })} /><DueField value={f.due} onChange={(due) => set({ due })} /></>}
-        {extra.link && (
-          <label className="field"><span className="field-label">Lien : site web ou adresse e-mail</span>
-            <span className="link-input">
-              <Icon name={/@/.test(f.link) && !/\//.test(f.link) ? MAIL_ICON : LINK_ICON} size={17} />
-              <input className="input" value={f.link} onChange={(e) => set({ link: e.target.value })} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                placeholder="exemple.fr ou prenom@mail.fr" aria-invalid={normalizeLink(f.link) === false} />
-            </span>
-            {normalizeLink(f.link) === false && <span className="small" style={{ color: '#F2A7B5' }}>Ce n’est ni une adresse web ni une adresse e-mail valide.</span>}
-          </label>
-        )}
-        {extra.cover && <CoverField value={f.cover} onChange={(cover) => set({ cover })} />}
+        {fields.filter((fd) => extra[fd.id]).map((fd) => <OneField key={fd.id} field={fd} f={f} set={set} courses={courses} />)}
+        {extra.tags && <TagPicker value={f.tags} onChange={(tags) => set({ tags })} />}
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="btn" style={{ height: 50, borderRadius: 25, padding: '0 18px' }} onClick={onClose}>{added.length ? 'Terminé' : 'Fermer'}</button>
           <button className="btn primary grow" style={{ height: 50, borderRadius: 25, fontWeight: 800, background: list.color, color: inkFor(list.color), opacity: f.text.trim() ? 1 : 0.5 }}>
@@ -232,25 +253,26 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
 
 /** Modification d'un élément (et de ses sous-tâches) */
 export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDeleted }) {
-  const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '', link: linkInput(item.link), cover: item.cover || null }));
+  const type = useListType(list);
+  const [f, setF] = useState(() => ({ text: item.text, detail: item.detail || '', price: priceOf(item), duration: item.duration_minutes ?? null, due: item.due_date || '', link: linkInput(item.link), cover: item.cover || null, fields: { ...(item.fields || {}) }, tags: [...(item.tags || [])], status: item.status || null }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [section, setSection] = useState(item.section || '');
   const parent = item.parent_id ? items.find((i) => i.id === item.parent_id) : null;
   const kids = childrenOf(items, item.id);
-  const canNest = hasTasks(list.kind) && !item.parent_id;
+  const canNest = supportsSubtasks(type) && !item.parent_id;
 
   async function save(e) {
     e?.preventDefault();
     if (!f.text.trim()) { toast('Le texte ne peut pas être vide.'); return; }
     if (normalizeLink(f.link) === false) { toast('Vérifie le lien : site web ou adresse e-mail.'); return; }
-    const row = { ...toRow(list, f, item) };
+    const row = { ...toRow(list, type, f, item) };
     if (!parent) row.section = section || null;
     if (kids.length) {
       delete row.duration_minutes; // la durée vient des sous-tâches
       if (section !== (item.section || '')) kids.forEach((k) => update('list_items', k.id, { section: section || null }));
     }
     await update('list_items', item.id, row);
-    if (list.kind === 'courses' && !parent && section && section !== (item.section || '')) rememberAisle(row.text, section);
+    if (usesAisles(type) && !parent && section && section !== (item.section || '')) rememberAisle(row.text, section);
     haptic();
     onClose();
   }
@@ -267,7 +289,7 @@ export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDele
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{parent ? 'Sous-tâche' : 'Modifier'}</b><span />
         </div>
-        <ItemFields list={list} groups={groups} f={f} set={set} section={section} onSection={(g) => setSection(g)}
+        <ItemFields list={list} type={type} groups={groups} f={f} set={set} section={section} onSection={(g) => setSection(g)}
           parent={parent} kidsMinutes={kids.length ? taskMinutes(item, items) : null} />
         {canNest && (
           <div className="field">
@@ -290,10 +312,13 @@ export function EditSheet({ item, list, items, groups, onClose, onAddSub, onDele
 }
 
 /** Coche une tâche (et toutes ses sous-tâches) ou une sous-tâche (la tâche se coche quand toutes le sont) */
-export function toggleDone(i, items) {
+export function toggleDone(i, items, type = null) {
   haptic();
   const done = !i.done;
-  update('list_items', i.id, { done });
+  const t = type || typeOfList(getState().lists.find((l) => l.id === i.list_id));
+  const patch = { done };
+  if (isStatusMode(t) && !i.parent_id && getState().listTypesAvailable) patch.status = done ? t.statuses[t.statuses.length - 1].id : t.statuses[0].id;
+  update('list_items', i.id, patch);
   const kids = childrenOf(items, i.id);
   kids.forEach((k) => { if (k.done !== done) update('list_items', k.id, { done }); });
   if (i.parent_id) {
@@ -304,49 +329,70 @@ export function toggleDone(i, items) {
   }
 }
 
+/** Statut suivant (pastille) ; la dernière étape coche l'élément */
+export function advanceStatus(i, type) {
+  haptic();
+  const n = nextStatus(i, type);
+  update('list_items', i.id, { status: n.id, done: isLastStatus(type, n.id) });
+}
+
 /** Puces sous le titre : détail, durée, date limite, avancement des sous-tâches */
-export function metasOf(i, list, items) {
+export function metasOf(i, list, items, type = typeOfList(list)) {
   const meta = [];
-  const detail = hasPrices(list.kind) ? formatPrice(i) : i.detail;
-  if (detail) meta.push(<span key="d" className="meta-text">{detail}</span>);
   const kids = childrenOf(items, i.id);
-  const min = taskMinutes(i, items);
-  if (min > 0) meta.push(<span key="t" className="meta-chip" title={kids.length ? 'Somme des sous-tâches' : undefined}><Icon name={CLOCK} size={12} />{durationLabel(min)}</span>);
+  for (const fd of lineFields(type)) {
+    if (fd.native) {
+      if (fd.id === 'detail' && i.detail) meta.push(<span key="d" className="meta-text">{i.detail}</span>);
+      if (fd.id === 'price') { const p = formatPrice(i); if (p) meta.push(<span key="p" className="meta-text">{p}</span>); }
+      if (fd.id === 'duration') {
+        const min = taskMinutes(i, items);
+        if (min > 0) meta.push(<span key="t" className="meta-chip" title={kids.length ? 'Somme des sous-tâches' : undefined}><Icon name={CLOCK} size={12} />{durationLabel(min)}</span>);
+      }
+      if (fd.id === 'link') { const lk = linkInfo(i.link); if (lk) meta.push(<span key="l" className="meta-chip link-chip"><Icon name={lk.mail ? MAIL_ICON : LINK_ICON} size={12} />{lk.label}</span>); }
+      if (fd.id === 'due') { const due = !i.done ? dueInfo(i.due_date) : null; if (due) meta.push(<span key="u" className={'meta-chip due ' + due.tone}><Icon name="calendar" size={12} />{due.text}</span>); }
+      continue;
+    }
+    const v = i.fields?.[fd.id];
+    if (v == null || v === '') continue;
+    if (fd.kind === 'choice') { const o = choiceOf(fd, v); if (o) meta.push(<span key={fd.id} className="meta-chip choice-chip" style={{ '--c': o.color }}>{o.label}</span>); continue; }
+    if (fd.kind === 'rating') { meta.push(<span key={fd.id} className="meta-stars" aria-label={`${fd.label} : ${v} sur 5`}>{'★'.repeat(Number(v))}</span>); continue; }
+    const t = valueText(fd, v);
+    if (t) meta.push(<span key={fd.id} className="meta-text">{fd.kind === 'longtext' ? t.split('\n')[0] : t}</span>);
+  }
   if (kids.length) meta.push(<span key="k" className="meta-chip"><Icon name="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01" size={12} />{kids.filter((k) => k.done).length}/{kids.length}</span>);
-  const lk = linkInfo(i.link);
-  if (lk) meta.push(<span key="l" className="meta-chip link-chip"><Icon name={lk.mail ? MAIL_ICON : LINK_ICON} size={12} />{lk.label}</span>);
-  const due = !i.done ? dueInfo(i.due_date) : null;
-  if (due) meta.push(<span key="u" className={'meta-chip due ' + due.tone}><Icon name="calendar" size={12} />{due.text}</span>);
+  (i.tags || []).forEach((t) => meta.push(<TagChip key={'#' + t} name={t} />));
   return meta;
 }
 
-function Row({ i, list, items, onEdit, dragProps, sub = false, step = null, next = false }) {
-  const meta = metasOf(i, list, items);
+function Row({ i, list, type, items, onEdit, dragProps, sub = false, step = null, next = false }) {
+  const meta = metasOf(i, list, items, type);
   const accent = list.color;
+  const pill = isStatusMode(type) && !sub && getState().listTypesAvailable;
   return (
     <div className={'check-row item-row2' + (sub ? ' sub-row' : '') + (i.done ? ' done' : '') + (next ? ' next' : '') + (i.cover ? ' has-cover' : '')}>
       {i.cover && <span className="cover" aria-hidden="true" style={{ backgroundImage: `url(${i.cover})` }} />}
       {step != null && <span className="step-num" aria-hidden="true">{step}</span>}
-      <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
-        onChange={() => toggleDone(i, items)} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />
+      {!pill && <input type="checkbox" checked={i.done} aria-label={`${i.done ? 'Décocher' : 'Cocher'} ${i.text}`}
+        onChange={() => toggleDone(i, items, type)} style={{ accentColor: accent === '#702F3B' ? '#FCCCDC' : accent }} />}
       <button className="item-main" onClick={onEdit} aria-label={`Voir ${i.text}`}>
         <span className="txt">{i.text}</span>
         {(meta.length > 0 || next) && <span className="item-metas">{next && <span className="meta-chip next-chip">Étape suivante</span>}{meta}</span>}
       </button>
+      {pill && <StatusPill item={i} type={type} onNext={() => advanceStatus(i, type)} />}
       <DragHandle label={i.text} handlers={dragProps} />
     </div>
   );
 }
 
 /** Tâche et ses sous-tâches (déplacées ensemble) */
-function TaskBlock({ i, list, items, hideDone, onEdit, onAddSub, dnd, containers, dragProps }) {
+function TaskBlock({ i, list, type, items, hideDone, onEdit, onAddSub, dnd, containers, dragProps }) {
   const kids = childrenOf(items, i.id);
   const shown = hideDone ? kids.filter((k) => !k.done) : kids;
   const nextId = i.ordered ? kids.find((k) => !k.done)?.id : null;
   const key = 'sub:' + i.id;
   return (
     <div data-id={i.id} className="drag-row task-block">
-      <Row i={i} list={list} items={items} onEdit={() => onEdit(i.id)} dragProps={dragProps} />
+      <Row i={i} list={list} type={type} items={items} onEdit={() => onEdit(i.id)} dragProps={dragProps} />
       {kids.length > 0 && (
         <div className={'subtasks' + (i.ordered ? ' ordered' : '')}>
           <div className="subtasks-head">
@@ -359,7 +405,7 @@ function TaskBlock({ i, list, items, hideDone, onEdit, onAddSub, dnd, containers
           <div ref={(el) => { containers.current[key] = el; }}>
             {shown.map((k) => (
               <div key={k.id} data-id={k.id} className="drag-row">
-                <Row i={k} list={list} items={items} sub onEdit={() => onEdit(k.id)} step={i.ordered ? kids.indexOf(k) + 1 : null} next={k.id === nextId}
+                <Row i={k} list={list} type={type} items={items} sub onEdit={() => onEdit(k.id)} step={i.ordered ? kids.indexOf(k) + 1 : null} next={k.id === nextId}
                   dragProps={{
                     onPointerDown: (e) => dnd.onPointerDown(e, k.id, containers.current[key]),
                     onPointerMove: dnd.onPointerMove, onPointerUp: dnd.onPointerUp, onPointerCancel: dnd.onPointerUp,
@@ -396,14 +442,65 @@ function ListShare({ list, owner, members, onClose }) {
   );
 }
 
+/** Clé de regroupement d'un élément selon le réglage de la liste */
+function groupingOf(list, type) {
+  const g = list.group_by || '';
+  if (g === 'status' && isStatusMode(type)) return { id: 'status', label: 'Statut', keys: type.statuses.map((x) => x.label), keyOf: (i) => statusOf(i, type).label, color: (k) => type.statuses.find((x) => x.label === k)?.color };
+  if (g === 'tag') return { id: 'tag', label: 'Étiquette', keys: null, keyOf: (i) => (i.tags || [])[0] || '', color: (k) => (k ? tagColorOf(k) : null) };
+  if (g.startsWith('field:')) {
+    const fd = fieldOf(type, g.slice(6));
+    if (fd && fd.kind === 'choice') return { id: g, label: fd.label, keys: fd.options.map((o) => o.label), keyOf: (i) => choiceOf(fd, i.fields?.[fd.id])?.label || '', color: (k) => fd.options.find((o) => o.label === k)?.color };
+  }
+  return { id: '', label: kindOf(list.kind).section === 'Rayon' ? 'Rayon' : 'Groupe', keys: null, keyOf: (i) => i.section || '', color: null };
+}
+
+/** Choisir le type d'une liste (les champs communs aux deux types sont conservés) */
+function TypeSwitch({ list, onClose }) {
+  const types = useAllTypes();
+  const cur = typeOfList(list);
+  async function pick(t) {
+    if (t.ref === cur.ref) { onClose(); return; }
+    if (!getState().listTypesAvailable && !['todo', 'achats', 'courses', 'chansons', 'autre'].includes(t.key)) { toast('Lance la migration 039_listes_refonte.sql dans Supabase pour utiliser ce type.'); return; }
+    const cols = listColumns(t);
+    const patch = { kind: cols.kind };
+    if (getState().listTypesAvailable) { patch.type_ref = cols.type_ref; patch.group_by = null; }
+    await update('lists', list.id, patch);
+    toast(`« ${list.name} » est maintenant une liste ${t.name}.`);
+    onClose();
+  }
+  return (
+    <Sheet title="Type de liste" onClose={onClose}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Type de liste</b><span /></div>
+        <p className="muted small" style={{ margin: 0 }}>Les champs communs aux deux types sont conservés ; les autres sont gardés de côté.</p>
+        <div className="card-rows">
+          {types.map((t) => (
+            <button key={t.ref} type="button" className="item-row" onClick={() => pick(t)} aria-pressed={t.ref === cur.ref}>
+              <span className="type-ico" style={{ '--c': t.color }}><TypeIcon icon={t.icon} color={`color-mix(in oklab, ${t.color} 65%, white)`} size={18} fallback={t.name} /></span>
+              <span className="grow"><b style={{ display: 'block' }}>{t.name}</b><span className="muted small">{t.desc}</span></span>
+              {t.ref === cur.ref && <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />}
+            </button>
+          ))}
+        </div>
+        <a className="link" href={href('/listes/types')}>Gérer les types de listes</a>
+      </div>
+    </Sheet>
+  );
+}
+
 export default function ListDetail({ id }) {
   const list = usePersonalList(useStore((s) => s.lists.find((l) => l.id === id)));
   const all = useStore((s) => s.list_items);
+  const typed = useStore((s) => s.listTypesAvailable);
+  useStore((s) => s.list_tags);
   const [adding, setAdding] = useState(false); // false, true, ou la tâche parente d'une sous-tâche
   const [editing, setEditing] = useState(null);
   const [settings, setSettings] = useState(false);
   const [hideDone, setHideDone] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [typeSwitch, setTypeSwitch] = useState(false);
+  const [groupMenu, setGroupMenu] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
   const prefsNow = usePrefs();
   const iconsOk = useStore((s) => s.listIconsAvailable);
   const [iconPick, setIconPick] = useState(false);
@@ -411,6 +508,7 @@ export default function ListDetail({ id }) {
   const allMembers = useStore((s) => s.list_members);
   const members = useMemo(() => allMembers.filter((m) => m.list_id === id), [allMembers, id]);
   const containers = useRef({});
+  const type = useListType(list || { kind: 'autre' });
 
   const items = useMemo(() => all.filter((i) => i.list_id === id).sort((a, b) => a.position - b.position), [all, id]);
   const top = useMemo(() => items.filter((i) => !i.parent_id), [items]);
@@ -440,15 +538,16 @@ export default function ListDetail({ id }) {
   const owner = !me || !list.user_id || list.user_id === me;
   const facePeople = [...(owner ? [] : [{ id: list.user_id, email: members[0]?.owner_email }]), ...members.filter((m) => m.user_id !== me).map((m) => ({ id: m.user_id, email: m.email }))];
   const faces = facePeople;
-  const k = kindOf(list.kind);
   const accent = list.color;
   const ink = inkFor(accent);
+  const status = typed && isStatusMode(type);
   const done = top.filter((i) => i.done).length;
-  const total = hasPrices(list.kind) ? priceTotal(items) : null;
-  const time = hasTasks(list.kind) ? durationTotal(items) : '';
-  const late = hasTasks(list.kind) ? top.filter((i) => !i.done && dueInfo(i.due_date)?.tone === 'late').length : 0;
+  const total = hasNative(type, 'price') ? priceTotal(items) : null;
+  const time = hasNative(type, 'duration') ? durationTotal(items) : '';
+  const late = hasNative(type, 'due') ? top.filter((i) => !i.done && dueInfo(i.due_date)?.tone === 'late').length : 0;
   const pct = top.length ? Math.round((done / top.length) * 100) : 0;
   const editItem = editing && items.find((i) => i.id === editing);
+  const grouping = groupingOf(list, type);
 
   async function clearDone() {
     if (!done) return;
@@ -469,8 +568,18 @@ export default function ListDetail({ id }) {
     go('/listes');
   }
 
-  const visible = hideDone ? top.filter((i) => !i.done) : top;
-  const sectionsShown = [...(visible.some((i) => !i.section) ? [''] : []), ...groups.filter((g) => visible.some((i) => i.section === g))];
+  let visible = hideDone ? top.filter((i) => !i.done) : top;
+  if (status && statusFilter) visible = visible.filter((i) => statusOf(i, type).id === statusFilter);
+  const keysUsed = [...new Set(visible.map(grouping.keyOf))];
+  const ordered = grouping.keys ? [...grouping.keys.filter((k) => keysUsed.includes(k)), ...keysUsed.filter((k) => k && !grouping.keys.includes(k))]
+    : (grouping.id === '' ? groups.filter((g) => keysUsed.includes(g)) : keysUsed.filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr')));
+  const sectionsShown = [...(keysUsed.includes('') ? [''] : []), ...ordered.filter(Boolean)];
+  const groupOptions = [
+    { id: '', label: kindOf(list.kind).section === 'Rayon' ? 'Rayon' : 'Groupes' },
+    ...(isStatusMode(type) ? [{ id: 'status', label: 'Statut' }] : []),
+    { id: 'tag', label: 'Étiquette' },
+    ...activeFields(type).filter((fd) => fd.kind === 'choice' && !fd.native).map((fd) => ({ id: 'field:' + fd.id, label: fd.label })),
+  ];
 
   return (
     <main className="screen" style={{ gap: 14 }}>
@@ -489,7 +598,7 @@ export default function ListDetail({ id }) {
       <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink, '--tile': accent }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="list-hero-top">
-          <span className="caps" style={{ color: ink, opacity: 0.8 }}>{k.label}{faces.length ? ' · partagée' : ''}</span>
+          <span className="caps" style={{ color: ink, opacity: 0.8 }}>{type.name}{faces.length ? ' · partagée' : ''}</span>
           <button type="button" className="shared-faces-btn" onClick={() => setSharing(true)} hidden={!faces.length} aria-label="Personnes sur la liste"><Faces people={facePeople} ring={ink} /></button>
         </span>
         <h1 className="list-title">{list.icon && <span className="list-title-icon"><DayIcon icon={list.icon} color={isPJ(prefsNow) ? 'var(--text)' : ink} size={30} fallback={list.name} /></span>}{list.name}</h1>
@@ -508,6 +617,17 @@ export default function ListDetail({ id }) {
             <span className="field-label">Nom de la liste</span>
             <input className="input" defaultValue={list.name} onBlur={(e) => e.target.value.trim() && update('lists', id, { name: e.target.value.trim() })} />
           </label>
+          {owner && (
+            <div className="field">
+              <span className="field-label">Type de liste</span>
+              <div className="row" style={{ gap: 8 }}>
+                <button type="button" className="btn grow" style={{ justifyContent: 'flex-start' }} onClick={() => setTypeSwitch(true)}>
+                  <TypeIcon icon={type.icon} color="currentColor" size={18} fallback={type.name} />{type.name}<Icon name="right" size={16} style={{ marginLeft: 'auto' }} />
+                </button>
+                <a className="ag-chip" href={href('/listes/type/' + encodeURIComponent(type.ref))}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Champs</a>
+              </div>
+            </div>
+          )}
           {iconsOk && (
             <div className="field">
               <span className="field-label">Icône</span>
@@ -529,29 +649,45 @@ export default function ListDetail({ id }) {
         </div>
       )}
 
-      {done > 0 && (
-        <div className="row" style={{ gap: 8 }}>
-          <button className="btn" style={{ height: 36, fontSize: 13 }} aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
-            {hideDone ? `Afficher les cochés (${done})` : 'Masquer les cochés'}
-          </button>
-          <button className="link" onClick={clearDone} style={{ marginLeft: 'auto' }}>Retirer les cochés</button>
+      {status && top.length > 0 && (
+        <div className="chips" role="group" aria-label="Filtrer par statut">
+          <button aria-pressed={!statusFilter} onClick={() => setStatusFilter('')}>Tous</button>
+          {type.statuses.map((x) => {
+            const n = top.filter((i) => statusOf(i, type).id === x.id).length;
+            return <button key={x.id} aria-pressed={statusFilter === x.id} onClick={() => setStatusFilter(statusFilter === x.id ? '' : x.id)}><span className="dot" style={{ background: x.color }} aria-hidden="true" />{x.label} {n}</button>;
+          })}
+        </div>
+      )}
+
+      {(done > 0 || (typed && top.length > 1)) && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {typed && top.length > 1 && (
+            <button className="ag-chip" aria-haspopup="dialog" onClick={() => setGroupMenu(true)}><Icon name="layers" size={15} />Grouper : {grouping.label}</button>
+          )}
+          {done > 0 && !status && (
+            <button className="ag-chip" aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
+              {hideDone ? `Afficher les cochés (${done})` : 'Masquer les cochés'}
+            </button>
+          )}
+          {done > 0 && <button className="link" onClick={clearDone} style={{ marginLeft: 'auto' }}>{status ? 'Retirer les terminés' : 'Retirer les cochés'}</button>}
         </div>
       )}
 
       {sectionsShown.map((s) => {
-        const its = visible.filter((i) => (i.section || '') === s);
+        const its = visible.filter((i) => grouping.keyOf(i) === s);
+        const c = grouping.color ? grouping.color(s) : null;
         return (
           <section key={s || '_'} className="group-card">
-            {(s || groups.length > 0) && (
+            {(s || sectionsShown.length > 1) && (
               <header className="group-head">
-                <span className="dot" style={{ width: 8, height: 8, background: s ? accent : 'var(--faint)' }} aria-hidden="true" />
-                <h2 style={{ color: s ? accentText(accent) : 'var(--muted)' }}>{s || 'Sans groupe'}</h2>
+                <span className="dot" style={{ width: 8, height: 8, background: s ? (c || accent) : 'var(--faint)' }} aria-hidden="true" />
+                <h2 style={{ color: s ? (c || accentText(accent)) : 'var(--muted)' }}>{s ? (grouping.id === 'tag' ? '#' + s : s) : (grouping.id === '' ? 'Sans groupe' : `Sans ${grouping.label.toLowerCase()}`)}</h2>
                 <span className="muted small">{its.filter((i) => !i.done).length}</span>
               </header>
             )}
             <div ref={(el) => { containers.current[s] = el; }}>
               {its.map((i) => (
-                <TaskBlock key={i.id} i={i} list={list} items={items} hideDone={hideDone} dnd={dnd} containers={containers}
+                <TaskBlock key={i.id} i={i} list={list} type={type} items={items} hideDone={hideDone} dnd={dnd} containers={containers}
                   onEdit={(itemId) => go('/element/' + itemId)} onAddSub={(p) => setAdding(p)}
                   dragProps={{
                     onPointerDown: (e) => dnd.onPointerDown(e, i.id, containers.current[s]),
@@ -568,15 +704,32 @@ export default function ListDetail({ id }) {
           Ajoute un premier élément
         </button>
       )}
-      {top.length > 0 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un élément pour le modifier{hasTasks(list.kind) ? ' ou lui ajouter des sous-tâches' : ''}, fais-le glisser par ≡ pour le déplacer.</p>}
+      {top.length > 0 && !visible.length && <p className="empty">Aucun élément avec ce statut.</p>}
+      {top.length > 0 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Touche un élément pour le modifier{supportsSubtasks(type) ? ' ou lui ajouter des sous-tâches' : ''}{status ? ', touche son statut pour passer à l’étape suivante' : ''}, fais-le glisser par ≡ pour le déplacer.</p>}
 
       {sharing && <ListShare list={list} owner={owner} members={members} onClose={() => setSharing(false)} />}
+      {typeSwitch && <TypeSwitch list={list} onClose={() => setTypeSwitch(false)} />}
+      {groupMenu && (
+        <Sheet title="Grouper" onClose={() => setGroupMenu(false)}>
+          <div className="stack" style={{ gap: 12 }}>
+            <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setGroupMenu(false)}><Icon name="close" size={18} /></button><b>Grouper par</b><span /></div>
+            <div className="card-rows">
+              {groupOptions.map((o) => (
+                <button key={o.id} type="button" className="item-row" aria-pressed={grouping.id === o.id}
+                  onClick={() => { update('lists', id, { group_by: o.id || null }); setGroupMenu(false); haptic(); }}>
+                  <span className="grow"><b>{o.label}</b></span>{grouping.id === o.id && <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Sheet>
+      )}
       {adding && <AddSheet key={adding === true ? 'top' : adding.id} list={list} items={adding === true ? top : childrenOf(items, adding.id)} groups={groups}
         parent={adding === true ? null : adding} onClose={() => setAdding(false)} />}
       {editItem && <EditSheet item={editItem} list={list} items={items} groups={groups} onClose={() => setEditing(null)}
         onAddSub={(p) => { setEditing(null); setAdding(p); }} />}
       <button type="button" className="q-addbar" onClick={() => { haptic(); setAdding(true); }}>
-        <span>{list.kind === 'chansons' ? 'Ajouter une chanson…' : list.kind === 'todo' ? 'Ajouter une tâche…' : 'Ajouter un élément…'}</span>
+        <span>{list.kind === 'chansons' ? 'Ajouter une chanson…' : list.kind === 'todo' ? 'Ajouter une tâche…' : `Ajouter ${type.art || 'un'} ${type.item || 'élément'}…`}</span>
         <span className="q-addbar-btn" style={{ background: accent, color: ink }}><Icon name="plus" size={18} stroke={2.4} />Ajouter</span>
       </button>
     </main>

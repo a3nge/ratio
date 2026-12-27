@@ -49,6 +49,14 @@ export function demoData() {
     { id: id('l2'), name: 'Maison', kind: 'todo', color: '#702F3B', position: 1, created_at: now },
     { id: id('l3'), name: 'Cadeaux de Noël', kind: 'achats', color: '#E4DDD3', position: 2, created_at: now },
     { id: id('l4'), name: 'Karaoké', kind: 'chansons', color: '#FCCCDC', position: 3, created_at: now },
+    { id: id('l5'), name: 'Avant 30 ans', kind: 'autre', type_ref: 'bucket', group_by: 'field:categorie', color: '#E8C9A0', position: 4, created_at: now },
+    { id: id('l6'), name: 'Recettes du dimanche', kind: 'autre', type_ref: 'recettes', color: '#E07A4F', position: 5, created_at: now },
+  ];
+  const list_tags = [
+    { id: id('tg1'), name: 'urgent', color: '#FF8C9A', position: 0, created_at: now },
+    { id: id('tg2'), name: 'week-end', color: '#7EC4EE', position: 1, created_at: now },
+    { id: id('tg3'), name: 'végé', color: '#9BD46A', position: 2, created_at: now },
+    { id: id('tg4'), name: 'apéro', color: '#E8C26B', position: 3, created_at: now },
   ];
   let p = 0;
   const it = (list, text, o = {}) => ({ id: id('i' + (++p)), list_id: id(list), text, detail: null, section: null, done: false, position: p, created_at: now, ...o });
@@ -68,7 +76,15 @@ export function demoData() {
     it('l3', 'Livre pour Sam', { detail: '25 €', link: 'https://www.placedeslibraires.fr/' }),
     it('l3', 'Écharpe pour Maman', { detail: '40 €' }),
     it('l4', 'Chanson n° 1', { detail: 'Artiste' }),
+    it('l5', 'Voir les aurores boréales', { status: 'planifie', fields: { categorie: 'voyage', lieu: 'Norvège', avec: 'Leeam' } }),
+    it('l5', 'Road trip en Islande', { fields: { categorie: 'voyage', lieu: 'Islande' } }),
+    it('l5', 'Kyoto en automne', { status: 'fait', done: true, fields: { categorie: 'voyage', lieu: 'Japon', note: 5, 'fait-le': d(-200) } }),
+    it('l5', 'Voir 2001 au cinéma', { fields: { categorie: 'film' }, tags: ['week-end'] }),
+    it('l5', 'Saut en parachute', { fields: { categorie: 'experience' } }),
+    it('l6', 'Curry de lentilles', { tags: ['végé'], fields: { temps: 35, portions: 4, note: 4, ingredients: 'Lentilles corail · 250 g\nLait de coco · 40 cl\nPâte de curry · 2 c. à s.\nOignon', etapes: '1. Faire revenir l’oignon et la pâte de curry.\n2. Ajouter les lentilles, le lait de coco et 50 cl d’eau.\n3. Laisser mijoter 20 min.' } }),
+    it('l6', 'Tarte tatin', { tags: ['week-end'], fields: { temps: 70, portions: 6, note: 5 } }),
   ];
+  list_items.find((x) => x.text === 'Réserver l’hôtel à Lisbonne').tags = ['urgent'];
   const meal = (n, slot, title, tags, ingredients = '') => ({ id: id('m' + n + slot), date: d(n), slot, title, tags, ingredients, notes: null, created_at: now });
   const meals = [
     meal(0, 'midi', 'Bowl quinoa, légumes rôtis', 'Végé · 25 min', 'Quinoa\nCourgette\nPois chiches'),
@@ -215,7 +231,7 @@ export function demoData() {
   house_tasks.forEach((t) => { t.products = []; });
   house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];
   house_tasks.find((t) => t.id === id('ht11')).products = [id('hp1')];
-  return { categories, calendars, events, lists, list_items, meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
+  return { categories, calendars, events, lists, list_items, list_types: [], list_tags, list_folders: [], smart_lists: [], meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
     { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
     { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
     { id: id('py3'), user_id: 'demo', name: 'Moi', iban: 'FR7630004000031234567890143', bic: 'BNPAFRPP', bank: 'BNP Paribas', label: 'Compte courant', reference: null, amount: null, color: '#FCCCDC', icon: null, favorite: true, used_at: null, mine: true, created_at: now },

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { TypeIcon } from '../components/ListFields.jsx';
 import { useStore, insert, update, toast } from '../lib/store.js';
 import { usePrefs, listColorOf, setPrefs } from '../lib/prefs.js';
 import Sheet from '../components/Sheet.jsx';
@@ -6,10 +7,24 @@ import ColorField from '../components/ColorField.jsx';
 import { haptic } from '../lib/haptics.js';
 import { go, href } from '../lib/router.js';
 import { inkFor } from '../lib/colors.js';
-import { KINDS, kindOf, summary } from '../lib/lists.js';
+import { summary } from '../lib/lists.js';
+import { useAllTypes, typeRefOf, resolveType, listColumns, isStatusMode, statusOf } from '../lib/listTypes.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
 import { Foot } from '../components/Quick.jsx';
+
+/** Résumé de la carte : statuts pour les listes à statuts, sinon le résumé habituel */
+function cardSummary(l, t, all) {
+  const its = all.filter((i) => !i.parent_id);
+  if (!its.length) return 'Liste vide';
+  if (isStatusMode(t)) {
+    const c = t.statuses.map((x) => [x, its.filter((i) => statusOf(i, t).id === x.id).length]).filter(([, n]) => n);
+    return c.slice(-2).map(([x, n]) => `${n} ${x.label.toLowerCase()}`).join(' · ');
+  }
+  if (['todo', 'achats', 'courses', 'chansons'].includes(t.key)) return summary(l.kind, all);
+  const left = its.filter((i) => !i.done).length;
+  return `${left} ${t.item || 'élément'}${left > 1 ? 's' : ''} sur ${its.length}`;
+}
 
 export default function Lists({ query }) {
   const rawLists = useStore((s) => s.lists);
@@ -24,6 +39,9 @@ export default function Lists({ query }) {
   const [folderIcon, setFolderIcon] = useState(false);
   const [name, setName] = useState('');
   const [kind, setKind] = useState(query.type && query.type !== 'toutes' ? query.type : 'todo');
+  const [menu, setMenu] = useState(false);
+  const types = useAllTypes();
+  const typed = useStore((s) => s.listTypesAvailable);
   const [color, setColor] = useState('#FCCCDC');
 
   const [arranging, setArranging] = useState(false);
@@ -35,7 +53,7 @@ export default function Lists({ query }) {
   // Les listes de courses vont toutes seules dans un dossier « Courses » (plus d'onglet en haut)
   const courses = sorted.filter((l) => l.kind === 'courses');
   const inFolder = filter === 'courses';
-  const filtered = sorted.filter((l) => (inFolder ? l.kind === 'courses' : (filter === 'toutes' ? l.kind !== 'courses' : l.kind === filter)));
+  const filtered = sorted.filter((l) => (inFolder ? l.kind === 'courses' : (filter === 'toutes' ? l.kind !== 'courses' : typeRefOf(l) === filter)));
   const folderAt = filter === 'toutes' && courses.length ? Math.max(0, sorted.filter((l) => l.kind !== 'courses' && l.position < courses[0].position).length) : -1;
   const shown = order ? order.map((id) => filtered.find((l) => l.id === id)).filter(Boolean) : filtered;
 
@@ -123,7 +141,12 @@ export default function Lists({ query }) {
   async function create(e) {
     e.preventDefault();
     if (!name.trim()) { toast('Donne un nom à la liste.'); return; }
-    const l = await insert('lists', { name: name.trim(), kind, color, position: lists.length });
+    const t = resolveType(kind);
+    const cols = listColumns(t);
+    const row = { name: name.trim(), kind: cols.kind, color, position: lists.length };
+    if (typed && cols.type_ref) row.type_ref = cols.type_ref;
+    if (typed && t.key === 'bucket') row.group_by = 'field:categorie';
+    const l = await insert('lists', row);
     setCreating(false);
     setName('');
     go('/liste/' + l.id);
@@ -133,17 +156,32 @@ export default function Lists({ query }) {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Listes</h1>
+        <div className="row" style={{ gap: 8 }}>
+        <button className="ag-chip" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} />Réglages</button>
         {shown.length > 1 && !inFolder && (
           <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging}
             onClick={() => { haptic(); setArranging((v) => !v); }}>
             <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
           </button>
         )}
+        </div>
       </header>
+      {menu && (
+        <Sheet title="Réglages des listes" onClose={() => setMenu(false)}>
+          <div className="stack" style={{ gap: 12 }}>
+            <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setMenu(false)}><Icon name="close" size={18} /></button><b>Réglages des listes</b><span /></div>
+            <div className="card-rows">
+              <a className="item-row" href={href('/listes/types')}><span className="settings-ico"><Icon name="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v7H4zM13 14h7v7h-7z" size={18} /></span><span className="grow"><b style={{ display: 'block' }}>Types de listes</b><span className="muted small">Champs, noms des champs, statuts</span></span><Icon name="right" size={16} /></a>
+              <a className="item-row" href={href('/listes/etiquettes')}><span className="settings-ico"><Icon name="M4 4h7l9 9-7 7-9-9zM8 8h.01" size={18} /></span><span className="grow"><b style={{ display: 'block' }}>Étiquettes</b><span className="muted small">Communes à toutes les listes</span></span><Icon name="right" size={16} /></a>
+            </div>
+            {!typed && <p className="muted small" style={{ margin: 0 }}>Pour enregistrer tes types, champs et étiquettes, lance la migration 039_listes_refonte.sql dans Supabase.</p>}
+          </div>
+        </Sheet>
+      )}
       <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Liste</button>
 
       {creating && (
-        <NewListSheet name={name} setName={setName} kind={kind} setKind={setKind} color={color} setColor={setColor} onSubmit={create} onClose={() => setCreating(false)} />
+        <NewListSheet types={types} typed={typed} name={name} setName={setName} kind={kind} setKind={setKind} color={color} setColor={setColor} onSubmit={create} onClose={() => setCreating(false)} />
       )}
 
       {inFolder ? (
@@ -155,8 +193,8 @@ export default function Lists({ query }) {
       ) : null}
       <div className="row" style={{ gap: 8, alignItems: 'center', display: inFolder ? 'none' : undefined }}>
       <div className="chips grow" role="group" aria-label="Filtrer les listes" style={{ minWidth: 0 }}>
-        {[{ id: 'toutes', plural: 'Toutes' }, ...KINDS.filter((k) => k.id !== 'courses')].map((k) => (
-          <button key={k.id} aria-pressed={filter === k.id} onClick={() => setFilter(k.id)}>{k.plural}</button>
+        {[{ ref: 'toutes', name: 'Toutes' }, ...types.filter((t) => t.ref !== 'courses' && sorted.some((l) => typeRefOf(l) === t.ref))].map((t) => (
+          <button key={t.ref} aria-pressed={filter === t.ref} onClick={() => setFilter(t.ref)}>{t.name}</button>
         ))}
       </div>
       </div>
@@ -168,6 +206,7 @@ export default function Lists({ query }) {
           const all = items.filter((i) => i.list_id === l.id);
           const its = all.filter((i) => !i.parent_id);
           const ink = inkFor(l.color);
+          const lt = types.find((t) => t.ref === typeRefOf(l)) || resolveType(typeRefOf(l));
           const mine = !me || !l.user_id || l.user_id === me;
           const shared = !mine || members.some((m) => m.list_id === l.id);
           return (
@@ -178,13 +217,13 @@ export default function Lists({ query }) {
               <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
               <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 {l.icon && <DayIcon icon={l.icon} color={ink} size={18} fallback={l.name} />}
-                {kindOf(l.kind).label}
+                {lt.name}
                 {shared && <><Icon name="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5" size={13} stroke={2.2} /><span className="sr-only">partagée</span></>}
               </span>
               {its.some((i) => !i.done) && <span className="count" aria-hidden="true">{its.filter((i) => !i.done).length}</span>}
               <span style={{ position: 'relative' }}>
                 <span className="name" style={{ display: 'block' }}>{l.name}</span>
-                <span style={{ display: 'block', fontSize: 12, marginTop: 2 }}>{summary(l.kind, all)}</span>
+                <span style={{ display: 'block', fontSize: 12, marginTop: 2 }}>{cardSummary(l, lt, all)}</span>
                 {its.length > 0 && <span className="progress" aria-hidden="true"><i style={{ width: `${(its.filter((i) => i.done).length / its.length) * 100}%` }} /></span>}
               </span>
             </a>
@@ -230,15 +269,20 @@ function guessKind(name) {
   const n = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (/course|supermarche|marche|epicerie|carrefour|leclerc|lidl|monoprix|picard|frigo/.test(n)) return 'courses';
   if (/chanson|musique|playlist|morceau|karaoke|titres/.test(n)) return 'chansons';
-  if (/achat|acheter|cadeau|envie|wish|noel|anniv|deco|vetement|shopping/.test(n)) return 'achats';
+  if (/recette|cuisine|plat|dessert|gateau/.test(n)) return 'recettes';
+  if (/bucket|avant (30|40|50)|envies? de|a voir|a vivre|films? a|series? a|voyages? a faire/.test(n)) return 'bucket';
+  if (/achat|acheter|cadeau|wish|noel|anniv|deco|vetement|shopping/.test(n)) return 'achats';
   if (/faire|todo|tache|projet|demarche|admin|menage|travail|boulot/.test(n)) return 'todo';
   return null;
 }
-function NewListSheet({ name, setName, kind, setKind, color, setColor, onSubmit, onClose }) {
+function NewListSheet({ types, typed, name, setName, kind, setKind, color, setColor, onSubmit, onClose }) {
   const [more, setMore] = useState(!SUGGESTED.includes(color));
   const [picked, setPicked] = useState(false);
-  const onName = (v) => { setName(v); if (!picked) { const g = guessKind(v); if (g) setKind(g); } };
+  const touchedColor = useRef(false);
+  const onName = (v) => { setName(v); if (!picked) { const g = guessKind(v); if (g && (typed || ['todo', 'achats', 'courses', 'chansons', 'autre'].includes(g))) setKind(g); } };
   const ink = inkFor(color);
+  const usable = types.filter((t) => typed || ['todo', 'achats', 'courses', 'chansons', 'autre'].includes(t.key));
+  const cur = types.find((t) => t.ref === kind) || types[0];
   return (
     <Sheet title="Nouvelle liste" onClose={onClose}>
       <form className="stack" style={{ gap: 16 }} onSubmit={onSubmit}>
@@ -251,7 +295,7 @@ function NewListSheet({ name, setName, kind, setKind, color, setColor, onSubmit,
         <div className="q-preview" aria-label="Aperçu de la liste">
           <span className="list-card" style={{ background: `linear-gradient(150deg, ${color}E6, ${color})`, color: ink, '--tile': color }}>
             <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
-            <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name={KIND_INFO[kind]?.[0] || 'list'} size={14} />{kindOf(kind).label}</span>
+            <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}><TypeIcon icon={cur.icon} color={ink} size={14} fallback={cur.name} />{cur.name}</span>
             <span className="name" style={{ position: 'relative', display: 'block' }}>{name.trim() || 'Nom de la liste'}</span>
           </span>
           <span className="muted small">Aperçu dans tes listes</span>
@@ -259,10 +303,10 @@ function NewListSheet({ name, setName, kind, setKind, color, setColor, onSubmit,
         <div className="q-sec">
           <span className="q-lab">Type de liste</span>
           <div className="q-types" role="radiogroup" aria-label="Type de liste">
-            {KINDS.map((k) => (
-              <button type="button" key={k.id} role="radio" aria-checked={kind === k.id} className="q-type" onClick={() => { setKind(k.id); setPicked(true); }}>
-                <b><Icon name={KIND_INFO[k.id]?.[0] || 'list'} size={16} />{k.label}</b>
-                <span>{KIND_INFO[k.id]?.[1]}</span>
+            {usable.map((t) => (
+              <button type="button" key={t.ref} role="radio" aria-checked={kind === t.ref} className="q-type" onClick={() => { setKind(t.ref); setPicked(true); if (!touchedColor.current) setColor(t.color); }}>
+                <b><TypeIcon icon={t.icon} color="currentColor" size={16} fallback={t.name} />{t.name}</b>
+                <span>{t.desc}</span>
               </button>
             ))}
           </div>
@@ -270,10 +314,10 @@ function NewListSheet({ name, setName, kind, setKind, color, setColor, onSubmit,
         <div className="q-sec">
           <span className="q-lab">Couleur</span>
           <div className="q-swatches" role="radiogroup" aria-label="Couleur">
-            {SUGGESTED.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} style={{ background: c }} onClick={() => { setColor(c); setMore(false); }} />)}
+            {SUGGESTED.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} style={{ background: c }} onClick={() => { setColor(c); setMore(false); touchedColor.current = true; }} />)}
             <button type="button" className="q-sw-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Moins' : 'Autre…'}</button>
           </div>
-          {more && <Swatches value={color} onChange={setColor} />}
+          {more && <Swatches value={color} onChange={(c) => { setColor(c); touchedColor.current = true; }} />}
         </div>
         <Foot label="Créer la liste" color={color} onColor={inkFor(color)} missing={!name.trim() ? 'Donne un nom à la liste pour la créer.' : null} />
       </form>
