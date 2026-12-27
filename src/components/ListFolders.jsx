@@ -183,7 +183,7 @@ export function FolderShareSheet({ folder, onClose }) {
 /** Que créer ? Liste, dossier ou liste intelligente */
 export function CreateChooser({ onPick, onClose, inFolder }) {
   const opt = (id, icon, title, sub) => (
-    <button type="button" className="item-row" onClick={() => { haptic(); onPick(id); }}>
+    <button type="button" className="chooser-row" onClick={() => { haptic(); onPick(id); }}>
       <span className="settings-ico"><Icon name={icon} size={18} /></span>
       <span className="grow"><b style={{ display: 'block' }}>{title}</b><span className="muted small">{sub}</span></span><Icon name="right" size={16} />
     </button>
@@ -231,6 +231,8 @@ export function SmartSheet({ smart, onClose, onSaved }) {
   const [rules, setRules] = useState(smart?.rules?.length ? smart.rules.map((r) => ({ ...r })) : [{ field: 'tag', op: 'is', value: '' }]);
   const [scope, setScope] = useState(smart?.scope || {});
   const [color, setColor] = useState(smart?.color || '#7EC4EE');
+  const [icon, setIcon] = useState(smart?.icon || 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z');
+  const [picker, setPicker] = useState(false);
   const preview = matches({ rules: rules.filter(complete), scope });
   const setRule = (i, p) => setRules(rules.map((r, j) => (j === i ? { ...r, ...p } : r)));
   function complete(r) {
@@ -241,7 +243,7 @@ export function SmartSheet({ smart, onClose, onSaved }) {
   async function submit(e) {
     e.preventDefault();
     if (!name.trim() || !rules.some(complete)) return;
-    const row = { name: name.trim(), rules: rules.filter(complete), scope, color, icon: smart?.icon || 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z' };
+    const row = { name: name.trim(), rules: rules.filter(complete), scope, color, icon: icon || 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z' };
     const saved = await saveSmart(smart?.builtin ? null : smart, row);
     if (smart?.builtin) await hideBuiltin(smart, true);
     haptic();
@@ -253,7 +255,13 @@ export function SmartSheet({ smart, onClose, onSaved }) {
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{smart ? 'Liste intelligente' : 'Nouvelle liste intelligente'}</b><span /></div>
         <span className="field-label" style={{ marginBottom: -10 }}>Nom de la liste intelligente</span>
-        <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Week-end, urgent, à acheter…" aria-label="Nom" autoFocus={!smart} />
+        <div className="task-title-row">
+          <button type="button" className="task-big-pill" style={{ background: color, border: 'none' }} onClick={() => setPicker(true)} aria-label="Changer l’icône">
+            <TypeIcon icon={icon} color={inkFor(color)} size={28} fallback={name || 'L'} />
+          </button>
+          <input className="q-title grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Week-end, urgent, à acheter…" aria-label="Nom" autoFocus={!smart} />
+        </div>
+        <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => setPicker(true)}>Changer l’icône</button>
         <div className="field"><span className="field-label">Afficher les éléments qui…</span>
           <div className="stack" style={{ gap: 8 }}>
             {rules.map((r, i) => {
@@ -300,8 +308,9 @@ export function SmartSheet({ smart, onClose, onSaved }) {
         </div>
         <Swatches value={color} onChange={setColor} />
         <div className="smart-preview" aria-live="polite"><b>{preview.length}</b> élément{preview.length > 1 ? 's' : ''} correspond{preview.length > 1 ? 'ent' : ''}{preview.length ? ' : ' + [...new Set(preview.map((p) => p.list.name))].slice(0, 3).join(', ') + (new Set(preview.map((p) => p.list.name)).size > 3 ? '…' : '') : ''}</div>
-        <Foot label={smart && !smart.builtin ? 'Enregistrer' : 'Créer la liste intelligente'} missing={!name.trim() ? 'Donne un nom à la liste intelligente.' : !rules.some(complete) ? 'Complète au moins une règle.' : null} />
+        <Foot label={smart ? 'Enregistrer' : 'Créer la liste intelligente'} missing={!name.trim() ? 'Donne un nom à la liste intelligente.' : !rules.some(complete) ? 'Complète au moins une règle.' : null} />
       </form>
+      {picker && <IconPicker value={/^M[\d.\s-]/.test(icon) ? null : icon} color={color} onPick={(v) => setIcon(v)} onClose={() => setPicker(false)} />}
     </Sheet>
   );
 }

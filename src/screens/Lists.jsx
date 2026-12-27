@@ -181,7 +181,7 @@ export default function Lists({ query }) {
     setOrder(null);
   }
 
-  async function create(e) {
+  async function create(e, icon) {
     e.preventDefault();
     if (!name.trim()) { toast('Donne un nom à la liste.'); return; }
     const t = resolveType(kind);
@@ -190,6 +190,7 @@ export default function Lists({ query }) {
     if (typed && cols.type_ref) row.type_ref = cols.type_ref;
     if (typed && t.key === 'bucket') row.group_by = 'field:categorie';
     if (cur) row.folder_id = cur;
+    if (icon) row.icon = icon;
     const l = await insert('lists', row);
     if (cur && l?.id) await moveList(l, cur);
     setCreating(false);
@@ -353,42 +354,48 @@ function guessKind(name) {
 }
 function NewListSheet({ types, typed, name, setName, kind, setKind, color, setColor, onSubmit, onClose }) {
   const [picked, setPicked] = useState(false);
+  const [icon, setIcon] = useState(null);
+  const [picker, setPicker] = useState(false);
+  const iconsOk = useStore((s) => s.listIconsAvailable);
   const touchedColor = useRef(false);
-  const onName = (v) => { setName(v); if (!picked) { const g = guessKind(v); if (g && (typed || ['todo', 'achats', 'courses', 'chansons', 'autre'].includes(g))) setKind(g); } };
+  const onName = (v) => { setName(v); if (!picked) { const g = guessKind(v); if (g && (typed || ['todo', 'achats', 'courses', 'chansons', 'autre'].includes(g))) { setKind(g); const t = types.find((x) => x.ref === g); if (t && !touchedColor.current) setColor(t.color); } } };
   const ink = inkFor(color);
   const usable = types.filter((t) => typed || ['todo', 'achats', 'courses', 'chansons', 'autre'].includes(t.key));
   const cur = types.find((t) => t.ref === kind) || types[0];
   return (
     <Sheet title="Nouvelle liste" onClose={onClose}>
-      <form className="stack" style={{ gap: 16 }} onSubmit={onSubmit}>
+      <form className="stack" style={{ gap: 18 }} onSubmit={(e) => onSubmit(e, iconsOk ? icon : null)}>
         <div className="q-head">
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>Nouvelle liste</b><span />
         </div>
-        <input className="q-title" value={name} onChange={(e) => onName(e.target.value)} placeholder="Nom de la liste" aria-label="Nom de la liste" autoFocus enterKeyHint="done"
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
-        <div className="q-preview" aria-label="Aperçu de la liste">
-          <span className="list-card" style={{ background: `linear-gradient(150deg, ${color}E6, ${color})`, color: ink, '--tile': color }}>
-            <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
-            <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}><TypeIcon icon={cur.icon} color={ink} size={14} fallback={cur.name} />{cur.name}</span>
-            <span className="name" style={{ position: 'relative', display: 'block' }}>{name.trim() || 'Nom de la liste'}</span>
-          </span>
-          <span className="muted small">Aperçu dans tes listes</span>
+        <div className="q-sec">
+          <label className="q-lab" htmlFor="nl-name">Nom</label>
+          <div className="task-title-row">
+            <button type="button" className="task-big-pill" style={{ background: color, border: 'none' }} onClick={() => (iconsOk ? setPicker(true) : null)} aria-label={iconsOk ? (icon ? 'Changer l’icône' : 'Choisir une icône') : `Liste ${cur.name}`}>
+              {icon ? <DayIcon icon={icon} color={ink} size={28} fallback={name || 'L'} /> : <TypeIcon icon={cur.icon} color={ink} size={26} fallback={cur.name} />}
+            </button>
+            <input id="nl-name" className="q-title grow" value={name} onChange={(e) => onName(e.target.value)} placeholder="Courses de la semaine" enterKeyHint="done"
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+          </div>
+          {iconsOk && <button type="button" className="link nl-icon-link" onClick={() => setPicker(true)}>{icon ? 'Changer l’icône' : 'Choisir une icône'}</button>}
         </div>
         <div className="q-sec">
           <span className="q-lab">Type de liste</span>
-          <div className="q-types" role="radiogroup" aria-label="Type de liste">
+          <div className="nl-types" role="radiogroup" aria-label="Type de liste">
             {usable.map((t) => (
-              <button type="button" key={t.ref} role="radio" aria-checked={kind === t.ref} className="q-type" onClick={() => { setKind(t.ref); setPicked(true); if (!touchedColor.current) setColor(t.color); }}>
-                <b><TypeIcon icon={t.icon} color="currentColor" size={16} fallback={t.name} />{t.name}</b>
-                <span>{t.desc}</span>
+              <button type="button" key={t.ref} role="radio" aria-checked={kind === t.ref} className="nl-type" style={{ '--c': t.color }} onClick={() => { haptic(); setKind(t.ref); setPicked(true); if (!touchedColor.current) setColor(t.color); }}>
+                <span className="nl-type-ico" aria-hidden="true"><TypeIcon icon={t.icon} color={inkFor(t.color)} size={18} fallback={t.name} /></span>
+                <span className="grow"><b>{t.name}</b><small>{t.desc}</small></span>
+                <span className="nl-radio" aria-hidden="true">{kind === t.ref && <Icon name="check" size={14} stroke={3} />}</span>
               </button>
             ))}
           </div>
         </div>
         <Swatches value={color} onChange={(c) => { setColor(c); touchedColor.current = true; }} />
-        <Foot label="Créer la liste" color={color} onColor={inkFor(color)} missing={!name.trim() ? 'Donne un nom à la liste pour la créer.' : null} />
+        <Foot label={name.trim() ? `Créer « ${name.trim()} »` : 'Créer la liste'} color={color} onColor={ink} missing={!name.trim() ? 'Donne un nom à la liste pour la créer.' : null} />
       </form>
+      {picker && <IconPicker value={icon} color={color} onPick={(v) => setIcon(v)} onClose={() => setPicker(false)} />}
     </Sheet>
   );
 }

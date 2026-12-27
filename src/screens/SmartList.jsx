@@ -30,7 +30,7 @@ export default function SmartList({ id }) {
       <header className="between">
         <BackButton to="/listes" />
         <div className="row" style={{ gap: 8 }}>
-          <button className="ag-chip" onClick={() => (ok ? setEdit(true) : toast('Lance la migration 039_listes_refonte.sql pour modifier les listes intelligentes.'))}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />{smart.builtin ? 'Dupliquer et modifier' : 'Modifier'}</button>
+          <button className="ag-chip" onClick={() => (ok ? setEdit(true) : toast('Lance la migration 039_listes_refonte.sql pour modifier les listes intelligentes.'))}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>
         </div>
       </header>
       <div className="stack" style={{ gap: 6 }}>
