@@ -2295,7 +2295,8 @@ html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, v
 .tlx-label.lane .tl-title { overflow-wrap: normal; word-break: normal; -webkit-hyphens: auto; hyphens: auto; }
 
 /* ===== Transition « onglet glissant » ===== */
-.segmented, .tabbar { position: relative; isolation: isolate; }
+.segmented { position: relative; isolation: isolate; }
+.tabbar { isolation: isolate; }
 :is(.segmented, .tabbar)[data-ind]::before {
   content: ""; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
   width: var(--ind-w); height: var(--ind-h); transform: translate(var(--ind-x), var(--ind-y));
