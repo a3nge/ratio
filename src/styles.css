@@ -2293,3 +2293,39 @@ html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, v
 .tlx-label { gap: 0; } .tlx-label .tl-time { line-height: 16px; } .tlx-label .tl-title { line-height: 20px; }
 .tlx-check .tl-check { width: 36px; height: 36px; }
 .tlx-label.lane .tl-title { overflow-wrap: normal; word-break: normal; -webkit-hyphens: auto; hyphens: auto; }
+
+/* ===== Transition « onglet glissant » ===== */
+.segmented, .tabbar { position: relative; isolation: isolate; }
+:is(.segmented, .tabbar)[data-ind]::before {
+  content: ""; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+  width: var(--ind-w); height: var(--ind-h); transform: translate(var(--ind-x), var(--ind-y));
+  background: var(--ind-bg); box-shadow: var(--ind-shadow); border-radius: var(--ind-r);
+}
+:is(.segmented, .tabbar)[data-ind="on"]::before { transition: transform .42s cubic-bezier(.3, 1.35, .45, 1), width .42s cubic-bezier(.3, 1.35, .45, 1), height .3s ease; }
+:is(.segmented, .tabbar)[data-ind] > * { position: relative; z-index: 1; }
+:is(.segmented, .tabbar)[data-ind] > [data-ind-sel] { background: transparent !important; box-shadow: none !important; }
+:is(.segmented, .tabbar)[data-ind="on"] > * { transition: color .25s ease; }
+
+/* ===== Transition « menu qui sait d'où il vient » : la feuille naît du bouton touché et y retourne ===== */
+@keyframes sheet-grow { from { transform: scale(.12); opacity: 0; } 55% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes sheet-shrink { from { transform: none; opacity: 1; } to { transform: scale(.12); opacity: 0; } }
+@keyframes overlay-out { to { opacity: 0; } }
+.bottom-sheet.from-origin { animation: sheet-grow .46s cubic-bezier(.2, .95, .25, 1.04) both !important; }
+.bottom-sheet.from-origin > * { animation: fade-in-late .46s ease both; }
+@keyframes fade-in-late { 0%, 35% { opacity: 0; } to { opacity: 1; } }
+.overlay.closing { animation: overlay-out .26s ease forwards; pointer-events: none; }
+.overlay.closing > .bottom-sheet { animation: sheet-shrink .26s cubic-bezier(.5, 0, .75, .3) forwards !important; }
+
+/* ===== Transition « bouton qui devient une barre » ===== */
+.morph { position: relative; overflow: visible; transition: background-color .3s, color .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.morph.busy { background: transparent !important; color: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+.morph.busy > :not(.morph-bar) { visibility: hidden; }
+.morph-bar { position: absolute; inset: 0; border-radius: 999px; background: color-mix(in oklab, var(--text) 16%, transparent); overflow: hidden; animation: morph-squash .38s cubic-bezier(.5, 0, .2, 1) forwards; }
+.morph-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: #34C759; animation: morph-fill var(--morph-ms, 1.4s) cubic-bezier(.25, .7, .3, 1) .3s forwards; }
+@keyframes morph-squash { to { top: calc(50% - 4px); bottom: calc(50% - 4px); left: -6%; right: -6%; } }
+@keyframes morph-fill { to { width: 92%; } }
+.morph.done { background: #34C759 !important; color: #fff !important; border-color: transparent !important; animation: morph-pop .42s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes morph-pop { from { transform: scaleX(1.25) scaleY(.2); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bottom-sheet.from-origin, .overlay.closing > .bottom-sheet, .morph-bar, .morph.done { animation-duration: .01s !important; }
+}

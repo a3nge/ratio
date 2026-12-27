@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { MorphButton } from '../components/Quick.jsx';
 import { useState } from 'react';
 import { useStore, insert, update, remove, toast, callFunction, loadAll } from '../lib/store.js';
 import { isDemo, SUPABASE_URL } from '../lib/supabase.js';
@@ -25,8 +26,10 @@ async function sync(calendarId) {
   const { error } = await callFunction('ical-sync', { calendar_id: calendarId });
   if (error) {
     toast(isDemo ? 'La synchronisation iCal fonctionne une fois Supabase configuré.' : 'Synchronisation impossible : vérifie le lien.');
+    return false;
   }
   await loadAll();
+  return true;
 }
 
 export default function Calendars() {
@@ -124,7 +127,7 @@ export default function Calendars() {
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <button className={'ag-chip' + (c.visible ? ' on' : '')} aria-pressed={c.visible} onClick={() => update('calendars', c.id, { visible: !c.visible })}><Icon name="eye" size={16} />{c.visible ? 'Affiché' : 'Masqué'}</button>
               <button className={'ag-chip' + (c.widget ? ' on' : '')} aria-pressed={c.widget} onClick={() => update('calendars', c.id, { widget: !c.widget })}><Icon name="widget" size={16} />Widget</button>
-              <button className="ag-chip" onClick={() => sync(c.id)}><Icon name="sync" size={16} />Synchroniser</button>
+              <MorphButton className="ag-chip" onAction={() => sync(c.id)} done="À jour"><Icon name="sync" size={16} />Synchroniser</MorphButton>
               <button className="q-danger" style={{ marginLeft: 'auto', minHeight: 44 }} onClick={() => del(c)}><Icon name="trash" size={16} />Se désabonner</button>
             </div>
           </div>

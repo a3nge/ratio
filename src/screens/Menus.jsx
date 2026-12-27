@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { MorphButton } from '../components/Quick.jsx';
 import { useMemo, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { haptic } from '../lib/haptics.js';
@@ -334,13 +335,13 @@ export async function sendToShopping(weekMeals) {
       if (t && !wanted.some((w) => w.toLowerCase() === t.toLowerCase())) wanted.push(t);
     }
   }
-  if (!wanted.length) { toast('Aucun ingrédient renseigné dans les repas de la semaine.'); return; }
+  if (!wanted.length) { toast('Aucun ingrédient renseigné dans les repas de la semaine.'); return false; }
   const st = getState();
   let list = [...st.lists].sort((a, b) => a.position - b.position).find((l) => l.kind === 'courses');
   if (!list) list = await insert('lists', { name: 'Courses', kind: 'courses', color: '#8DB051', position: st.lists.length });
   const existing = new Set(getState().list_items.filter((i) => i.list_id === list.id && !i.done).map((i) => i.text.toLowerCase()));
   const fresh = wanted.filter((t) => !existing.has(t.toLowerCase()));
-  if (!fresh.length) { toast(`Tout est déjà dans « ${list.name} ».`); return; }
+  if (!fresh.length) { toast(`Tout est déjà dans « ${list.name} ».`); return false; }
   const last = Math.max(0, ...getState().list_items.filter((i) => i.list_id === list.id).map((i) => i.position));
   const ctx = aisleContext(getState(), { ...readLocalPrefs(), ...(getState().profile?.prefs || {}) }, list.id);
   await insertMany('list_items', fresh.map((text, k) => ({ list_id: list.id, text, section: guessAisle(text, ctx) || 'Pour les menus', detail: null, done: false, position: last + 1 + k })));
@@ -444,7 +445,7 @@ export default function Menus() {
           <button className={'ag-chip' + (people.length ? ' on' : '')} onClick={() => setSharing(true)}>
             {people.length ? <Faces people={people} size={20} /> : <Icon name={PEOPLE_ICON} size={16} />}{people.length ? 'Partagée' : 'Partager'}
           </button>
-          <button className="ag-chip" onClick={() => sendToShopping(weekMeals)}><Icon name="cart" size={16} />Vers les courses</button>
+          <MorphButton className="ag-chip" onAction={() => sendToShopping(weekMeals)} done="Ajouté aux courses"><Icon name="cart" size={16} />Vers les courses</MorphButton>
         </div>
       </header>
 

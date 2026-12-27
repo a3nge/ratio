@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './pleinjour.css';
+import { startSlidingTabs } from './lib/motion.js';
 import App from './App.jsx';
 import './lib/day.js';
 import { reloadOnce } from './components/ErrorBoundary.jsx';
@@ -23,3 +24,5 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
   });
 }
+
+startSlidingTabs();

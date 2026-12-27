@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { MorphButton } from '../components/Quick.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
@@ -48,7 +49,7 @@ function TripMenus({ trip }) {
     <section className="stack" style={{ gap: 10 }}>
       <div className="between">
         <p className="muted small" style={{ margin: 0, maxWidth: 240 }}>Les repas du voyage, aussi dans Menus. Les personnes du voyage les voient et les modifient.</p>
-        {tripMeals.length > 0 && <button className="ag-chip" onClick={() => sendToShopping(tripMeals)}><Icon name="cart" size={16} />Vers les courses</button>}
+        {tripMeals.length > 0 && <MorphButton className="ag-chip" onAction={() => sendToShopping(tripMeals)} done="Ajouté aux courses"><Icon name="cart" size={16} />Vers les courses</MorphButton>}
       </div>
       {days.map((d) => {
         const key = ymd(d);
@@ -664,7 +665,6 @@ export default function Trip({ id, query }) {
   useEffect(() => { if (trip && me && trip.user_id && trip.user_id !== me && !hasSpan) syncTripEvent(trip); }, [trip?.id, me, hasSpan]);
   const [tab, setTab] = useState(() => Math.max(0, TABS.findIndex((t) => t.toLowerCase().startsWith((query.onglet || 'prog').slice(0, 4)))));
   const [editing, setEditing] = useState(false);
-  const [exporting, setExporting] = useState(false);
 
   if (!trip) {
     return (
@@ -682,15 +682,15 @@ export default function Trip({ id, query }) {
   const myShare = shares.find((x) => x.user_id === me);
 
   async function exportPdf() {
-    setExporting(true);
     try {
       const { exportTripPdf } = await import('../lib/pdf.js');
       await exportTripPdf(trip);
     } catch (e) {
       console.error(e);
       toast('L’export PDF a échoué.');
+      return false;
     }
-    setExporting(false);
+    return true;
   }
   async function delTrip() {
     if (!await ask(`Supprimer le voyage « ${trip.name} » avec ses réservations, son budget et sa valise ? Les événements du programme restent dans l’agenda.`)) return;
@@ -713,9 +713,7 @@ export default function Trip({ id, query }) {
             <button className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onClick={() => setEditing(true)}>
               <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={16} />Modifier
             </button>
-            <button className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onClick={exportPdf} disabled={exporting}>
-              {exporting ? <span className="spin" style={{ display: 'inline-flex' }}><Icon name="M12 3a9 9 0 1 0 9 9" size={16} stroke={2.4} /></span> : <Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} />}{exporting ? 'Création…' : 'PDF'}
-            </button>
+            <MorphButton className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onAction={exportPdf} done="PDF prêt" minMs={1400}><Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} />PDF</MorphButton>
           </div>
         </div>
         <p className="caps" style={{ color: ink, marginTop: 14 }}>{dateRange(trip)} · {countdownLabel(trip)}</p>

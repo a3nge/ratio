@@ -1,9 +1,43 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { lastPoint } from '../lib/motion.js';
 import { createPortal } from 'react-dom';
 
 /** Feuille qui monte du bas de l'écran (centrée sur ordinateur) */
 export default function Sheet({ title, onClose, children, full = false }) {
   const overlay = useRef(null);
+  const origin = useRef(null);
+  // La feuille naît de l'endroit touché juste avant (bouton, ligne, case…)
+  useLayoutEffect(() => {
+    const sheet = overlay.current?.firstElementChild;
+    if (!sheet || Date.now() - lastPoint.t > 900 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    sheet.style.animation = 'none';
+    const r = sheet.getBoundingClientRect();
+    sheet.style.animation = '';
+    origin.current = { x: lastPoint.x, y: lastPoint.y };
+    sheet.style.transformOrigin = `${Math.round(lastPoint.x - r.left)}px ${Math.round(lastPoint.y - r.top)}px`;
+    sheet.classList.add('from-origin');
+  }, []);
+  // Fermer en repartant vers ce point (fond, Échap, croix « Fermer »)
+  const closing = useRef(false);
+  const close = () => {
+    const el = overlay.current;
+    if (closing.current) return;
+    if (!el || !origin.current) { onClose(); return; }
+    closing.current = true;
+    el.classList.add('closing');
+    setTimeout(() => onClose(), 240);
+  };
+  useEffect(() => {
+    const el = overlay.current;
+    if (!el) return undefined;
+    const onX = (e) => {
+      const b = e.target.closest?.('.q-x[aria-label="Fermer"]');
+      if (!b || b.closest('.bottom-sheet') !== el.firstElementChild) return;
+      e.stopPropagation(); e.preventDefault(); close();
+    };
+    el.addEventListener('click', onX, true);
+    return () => el.removeEventListener('click', onX, true);
+  }, [onClose]);
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -36,7 +70,7 @@ export default function Sheet({ title, onClose, children, full = false }) {
   }, []);
   // Rendue à la racine du document : une feuille ouverte depuis une autre reste plein écran
   return createPortal(
-    <div ref={overlay} className="overlay" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+    <div ref={overlay} className="overlay" onClick={close} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
       <div className={'bottom-sheet' + (full ? ' full' : '')} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <span className="grabber" aria-hidden="true" />
         {children}

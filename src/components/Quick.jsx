@@ -221,3 +221,28 @@ export function rangeText(a, b) {
   const n = Math.round((parseYmd(b) - parseYmd(a)) / 86400000) + 1;
   return { label: a === b ? frDate(a, { withRel: false }) : `${frDate(a, { withRel: false })} → ${frDate(b, { withRel: false })}`, sub: n === 1 ? '1 jour' : `${n} jours · ${n - 1} nuit${n > 2 ? 's' : ''}` };
 }
+
+/** Bouton qui devient une barre : il s'écrase en barre de progression pendant l'action, puis devient vert avec le résultat */
+export function MorphButton({ className = 'btn', style, onAction, children, done = 'C’est fait', minMs = 1100, ariaLabel }) {
+  const [st, setSt] = useState('idle');
+  const run = async (e) => {
+    e?.preventDefault?.();
+    if (st !== 'idle') return;
+    setSt('busy');
+    const t0 = Date.now();
+    try {
+      const r = await onAction();
+      await new Promise((res) => setTimeout(res, Math.max(0, minMs - (Date.now() - t0))));
+      if (r === false) { setSt('idle'); return; }
+      setSt('done');
+      try { navigator.vibrate?.(12); } catch { /* */ }
+      setTimeout(() => setSt('idle'), 1500);
+    } catch { setSt('idle'); }
+  };
+  return (
+    <button type="button" className={`${className} morph ${st}`} style={{ ...style, '--morph-ms': `${minMs - 300}ms` }} onClick={run} aria-busy={st === 'busy'} aria-label={ariaLabel}>
+      {st === 'busy' && <span className="morph-bar" aria-hidden="true"><i /></span>}
+      {st === 'done' ? <><Icon name="M5 12.5l4.5 4.5L19 7.5" size={16} stroke={2.6} />{done}</> : children}
+    </button>
+  );
+}
