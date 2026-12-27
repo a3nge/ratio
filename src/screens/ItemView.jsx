@@ -62,8 +62,8 @@ export default function ItemView({ id }) {
     <main className="screen no-tabs" style={{ gap: 16 }}>
       <header className="between">
         <BackButton to={parent ? '/element/' + parent.id : '/liste/' + list.id} />
-        <button className="btn primary" onClick={() => setEditing(true)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Modifier</button>
       </header>
+      <button className="q-fab" onClick={() => setEditing(true)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={19} />Modifier</button>
 
       <section className={'pop view-hero list-hero' + (item.cover ? ' has-cover ' + (ink === '#1A1214' ? 'ink-dark' : 'ink-light') : '')}
         style={{ background: `linear-gradient(140deg, ${list.color}, ${list.color}E0)`, color: ink, '--tile': list.color }}>

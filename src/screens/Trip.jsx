@@ -384,8 +384,8 @@ function Bookings({ trip }) {
     <section className="stack">
       <div className="between">
         <h2>{ok} confirmée{ok > 1 ? 's' : ''} · {list.length - ok} à réserver</h2>
-        <button className="btn primary" style={{ height: 40 }} onClick={() => setEditing('new')}><Icon name="plus" size={18} stroke={2.4} />Réservation</button>
       </div>
+      <button className="q-fab" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2.4} />Réservation</button>
       {editing === 'new' && <BookingForm trip={trip} onDone={() => setEditing(null)} />}
       {editing && editing !== 'new' && list.find((b) => b.id === editing) && <BookingForm key={editing} trip={trip} booking={list.find((b) => b.id === editing)} onDone={() => setEditing(null)} />}
       {groups.filter((g) => g.items.length).map((g) => (
@@ -502,8 +502,8 @@ function Budget({ trip, onTab }) {
 
       <div className="between">
         <h2>Dépenses</h2>
-        <button className="btn primary" style={{ height: 40 }} onClick={() => setEditing('new')}><Icon name="plus" size={18} stroke={2.4} />Dépense</button>
       </div>
+      <button className="q-fab" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2.4} />Dépense</button>
       {editing === 'new' && <ExpenseForm trip={trip} onDone={() => setEditing(null)} />}
       {editing && editing !== 'new' && expenses.find((x) => x.id === editing) && <ExpenseForm key={editing} trip={trip} expense={expenses.find((x) => x.id === editing)} onDone={() => setEditing(null)} />}
       {lines.length > 0 && (
@@ -592,9 +592,9 @@ function Packing({ trip }) {
         <span className="grow" style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
           <span style={{ display: 'block', height: '100%', width: items.length ? `${(done / items.length) * 100}%` : 0, background: 'var(--green)', borderRadius: 3, transition: 'width .5s var(--ios)' }} />
         </span>
-        <button className="btn" style={{ height: 36, fontSize: 13 }} onClick={() => setTemplates((v) => !v)} aria-expanded={templates}>Modèles</button>
-        <button className="btn primary" style={{ height: 40 }} onClick={() => { haptic(); setSheet('new'); }}><Icon name="plus" size={18} stroke={2.4} />Objet</button>
+        <button className="ag-chip" onClick={() => setTemplates((v) => !v)} aria-expanded={templates}>Modèles</button>
       </div>
+      <button className="q-fab" onClick={() => { haptic(); setSheet('new'); }}><Icon name="plus" size={20} stroke={2.4} />Objet</button>
       {templates && (
         <Sheet title="Partir d’un modèle" onClose={() => setTemplates(false)}>
           <div className="stack" style={{ gap: 14 }}>

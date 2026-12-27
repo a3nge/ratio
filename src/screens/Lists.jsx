@@ -133,10 +133,8 @@ export default function Lists({ query }) {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Listes</h1>
-        <button className="btn primary" onClick={() => setCreating(true)}>
-          <Icon name="plus" size={18} stroke={2} />Nouvelle liste
-        </button>
       </header>
+      <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Liste</button>
 
       {creating && (
         <NewListSheet name={name} setName={setName} kind={kind} setKind={setKind} color={color} setColor={setColor} onSubmit={create} onClose={() => setCreating(false)} />
@@ -212,7 +210,7 @@ export default function Lists({ query }) {
           {folderIcon && <IconPicker value={folderPref.icon} color={fColor || '#FCCCDC'} onPick={(icon) => setPrefs({ coursesFolder: { ...folderPref, icon } })} onClose={() => setFolderIcon(false)} />}
         </Sheet>
       )}
-      {!shown.length && <p className="empty">Aucune liste ici. Crée-en une avec « Nouvelle liste ».</p>}
+      {!shown.length && <p className="empty">Aucune liste ici. Crée-en une avec le bouton « Liste » en bas.</p>}
     </main>
   );
 }
@@ -227,8 +225,20 @@ const KIND_INFO = {
 const SUGGESTED = ['#FCCCDC', '#8DB051', '#702F3B', '#2D46E8', '#FF6A2B', '#8B6CF0'];
 
 /** Nouvelle liste : nom en grand, types expliqués, 6 couleurs et « Autre… », bouton en bas */
+/** Type deviné depuis le nom (valeur par défaut intelligente, tant qu'on n'a pas choisi soi-même) */
+function guessKind(name) {
+  const n = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/course|supermarche|marche|epicerie|carrefour|leclerc|lidl|monoprix|picard|frigo/.test(n)) return 'courses';
+  if (/chanson|musique|playlist|morceau|karaoke|titres/.test(n)) return 'chansons';
+  if (/achat|acheter|cadeau|envie|wish|noel|anniv|deco|vetement|shopping/.test(n)) return 'achats';
+  if (/faire|todo|tache|projet|demarche|admin|menage|travail|boulot/.test(n)) return 'todo';
+  return null;
+}
 function NewListSheet({ name, setName, kind, setKind, color, setColor, onSubmit, onClose }) {
   const [more, setMore] = useState(!SUGGESTED.includes(color));
+  const [picked, setPicked] = useState(false);
+  const onName = (v) => { setName(v); if (!picked) { const g = guessKind(v); if (g) setKind(g); } };
+  const ink = inkFor(color);
   return (
     <Sheet title="Nouvelle liste" onClose={onClose}>
       <form className="stack" style={{ gap: 16 }} onSubmit={onSubmit}>
@@ -236,13 +246,21 @@ function NewListSheet({ name, setName, kind, setKind, color, setColor, onSubmit,
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>Nouvelle liste</b><span />
         </div>
-        <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom de la liste" aria-label="Nom de la liste" autoFocus enterKeyHint="done"
+        <input className="q-title" value={name} onChange={(e) => onName(e.target.value)} placeholder="Nom de la liste" aria-label="Nom de la liste" autoFocus enterKeyHint="done"
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+        <div className="q-preview" aria-label="Aperçu de la liste">
+          <span className="list-card" style={{ background: `linear-gradient(150deg, ${color}E6, ${color})`, color: ink, '--tile': color }}>
+            <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
+            <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}><Icon name={KIND_INFO[kind]?.[0] || 'list'} size={14} />{kindOf(kind).label}</span>
+            <span className="name" style={{ position: 'relative', display: 'block' }}>{name.trim() || 'Nom de la liste'}</span>
+          </span>
+          <span className="muted small">Aperçu dans tes listes</span>
+        </div>
         <div className="q-sec">
           <span className="q-lab">Type de liste</span>
           <div className="q-types" role="radiogroup" aria-label="Type de liste">
             {KINDS.map((k) => (
-              <button type="button" key={k.id} role="radio" aria-checked={kind === k.id} className="q-type" onClick={() => setKind(k.id)}>
+              <button type="button" key={k.id} role="radio" aria-checked={kind === k.id} className="q-type" onClick={() => { setKind(k.id); setPicked(true); }}>
                 <b><Icon name={KIND_INFO[k.id]?.[0] || 'list'} size={16} />{k.label}</b>
                 <span>{KIND_INFO[k.id]?.[1]}</span>
               </button>

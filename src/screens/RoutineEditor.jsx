@@ -176,7 +176,7 @@ export default function RoutineEditor({ id }) {
           </div>
         </section>
 
-        <button className="btn primary block">Enregistrer</button>
+        <div className="q-foot"><button className="btn primary block q-main">Enregistrer</button></div>
         <button type="button" className="btn danger block" onClick={del}><Icon name="trash" size={18} />Supprimer la routine</button>
         <div className="q-foot"><button className="btn primary q-main">Enregistrer la routine</button></div>
       </form>

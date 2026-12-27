@@ -248,7 +248,7 @@ function AddSheet({ isIncome, regular, usedRefs, onAdd, onClose, title }) {
               </select>
             </label>
           )}
-          <button className="btn primary block">Ajouter</button>
+          <div className="q-foot"><button className="btn primary block q-main">Ajouter</button></div>
         </form>
       </div>
     </Sheet>

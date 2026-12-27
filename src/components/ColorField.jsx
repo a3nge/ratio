@@ -101,7 +101,7 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
   );
   function commitHex() {
     const h = normHex(hex);
-    if (h) { if (!same(h, value)) pick(h); } else { setHex(value || ''); toast('Code couleur invalide : 6 caractères, de 0 à 9 et de A à F.'); }
+    if (h) { if (!same(h, value)) pick(h); } else { setHex(value || '');  }
   }
   async function saveColor() {
     const name = (naming || '').trim();
@@ -141,10 +141,11 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
             <span className="cf-preview" style={{ background: value }} aria-hidden="true" />
             <label className="cf-hex">
               <span>#</span>
-              <input value={hex.replace(/^#/, '')} onChange={(e) => setHex('#' + e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6).toUpperCase())}
+              <input value={hex.replace(/^#/, '')} onChange={(e) => { const v = '#' + e.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6).toUpperCase(); setHex(v); if (v.length === 7 && !same(v, value)) onChange(v); }}
                 onBlur={commitHex} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitHex(); e.currentTarget.blur(); } }}
                 inputMode="text" autoCapitalize="characters" autoCorrect="off" spellCheck="false" maxLength={6} aria-label="Code HEX" />
             </label>
+            {hex.replace(/^#/, '').length > 0 && hex.replace(/^#/, '').length < 6 && <span className="field-err" role="status">Encore {6 - hex.replace(/^#/, '').length} caractère{6 - hex.replace(/^#/, '').length > 1 ? 's' : ''} (0 à 9, A à F)</span>}
             {naming == null
               ? <button type="button" className="btn sm" onClick={() => setNaming('')}><Icon name="plus" size={14} stroke={2.2} />Enregistrer</button>
               : null}

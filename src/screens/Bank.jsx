@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { fuzzyMatch } from '../lib/fuzzy.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import BankStats from '../components/BankStats.jsx';
@@ -50,8 +51,7 @@ function Connect({ renew = null, onCancel, onDone }) {
     setBusy(b.name);
     try { await connectBank(b, renew); onDone?.(); } catch (e) { setError(e.message); setBusy(''); }
   }
-  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const shown = (banks || []).filter((b) => !q.trim() || norm(b.name).includes(norm(q.trim())));
+  const shown = (banks || []).filter((b) => !q.trim() || fuzzyMatch(q, b.name));
 
   return (
     <div className="stack bank-connect" style={{ gap: 14 }}>
@@ -63,6 +63,8 @@ function Connect({ renew = null, onCancel, onDone }) {
           <li><Icon name="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z" size={16} />Lecture seule : aucun virement possible</li>
           <li><Icon name="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" size={16} />Tu valides dans l’application de ta banque</li>
           <li><Icon name="M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={16} />Accès renouvelable, 180 jours au plus</li>
+          <li><Icon name="M9 12l2 2 4-4M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" size={16} />Via Enable Banking, prestataire agréé (DSP2)</li>
+          <li><Icon name="M6 6l12 12M18 6L6 18" size={16} />Tu peux retirer l’accès à tout moment</li>
         </ul>
         {isDemo && <p className="small" style={{ margin: '10px 0 0', position: 'relative' }}>Mode démo : la banque choisie est simulée avec des comptes fictifs.</p>}
       </section>
@@ -555,11 +557,10 @@ export default function Bank({ query }) {
   const expiring = active.filter((c) => { const d = c.valid_until ? (Date.parse(c.valid_until) - Date.now()) / 86400000 : null; return c.status === 'expired' || (d != null && d <= 14); });
 
   // Opérations : filtres et étiquette de la ligne du plan
-  const norm = (x) => (x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const sortIds = new Set(cur ? cur.actual.toSort.map((t) => t.id) : []);
   const opsList = scoped.filter((t) => (!opsAccount || t.account_id === opsAccount) && (!opsCat || t.category === opsCat)
     && (opsFilter !== 'attribuer' || sortIds.has(t.id))
-    && (!q.trim() || norm(`${t.label} ${t.raw_label} ${t.note || ''}`).includes(norm(q.trim())) || String(Math.abs(t.amount)).includes(q.trim().replace(',', '.'))));
+    && (!q.trim() || fuzzyMatch(q, `${t.label} ${t.raw_label} ${t.note || ''}`) || String(Math.abs(t.amount)).includes(q.trim().replace(',', '.'))));
   const tagOf = cur ? (t) => {
     const w = cur.actual.where[t.id];
     if (!w) return null;

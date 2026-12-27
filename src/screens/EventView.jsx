@@ -134,9 +134,9 @@ export default function EventView({ id, query = {} }) {
     <main className="screen no-tabs" style={{ gap: 16 }}>
       <header className="between">
         <BackButton to="/agenda" />
-        {editable && <a className="btn primary" href={href(`/evenement/${ev.id}/modifier${query.date ? '?date=' + query.date : ''}`)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Modifier</a>}
-        {tripEvent && trip && <a className="btn primary" href={href('/voyage/' + trip.id)}><Icon name="plane" size={18} />Ouvrir le voyage</a>}
+        {tripEvent && trip && <a className="ag-chip" href={href('/voyage/' + trip.id)}><Icon name="plane" size={16} />Ouvrir le voyage</a>}
       </header>
+      {editable && <a className="q-fab" href={href(`/evenement/${ev.id}/modifier${query.date ? '?date=' + query.date : ''}`)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={19} />Modifier</a>}
 
       <section className="pop view-hero" style={{ background: `linear-gradient(140deg, ${color}, ${color}E0)`, color: ink, '--tile': color }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />

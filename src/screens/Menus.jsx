@@ -63,7 +63,7 @@ function MealCategories({ onClose, startNew = false, onCreated }) {
         <div className="between">
           <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={edit == null || startNew ? onClose : () => setEdit(null)}>{edit == null ? 'Fermer' : 'Annuler'}</button>
           <b>{edit == null ? 'Catégories' : edit === 'new' ? 'Nouvelle catégorie' : 'Modifier'}</b>
-          {edit == null ? <button className="link" style={{ minHeight: 44 }} onClick={() => open('new')}>+ Ajouter</button> : <button className="btn primary" style={{ height: 40 }} onClick={save}>OK</button>}
+          {edit == null ? <button className="link" style={{ minHeight: 44 }} onClick={() => open('new')}>+ Ajouter</button> : <button className="btn primary" style={{ minHeight: 44 }} onClick={save}>Enregistrer</button>}
         </div>
         {edit == null ? (
           cats.length ? (
@@ -240,7 +240,7 @@ function MealForm({ meal, date, slot, onDone, onToPool, ownerId }) {
         <textarea className="input" rows={4} value={ingredients} onChange={(e) => setIngredients(e.target.value)} placeholder={'Potimarron\nCrème fraîche'} /></label>
       <label className="field"><span className="field-label">Notes (facultatif)</span>
         <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Recette, lien, invités…" /></label>
-      <button className="btn primary block">{meal ? 'Enregistrer' : 'Ajouter le repas'}</button>
+      <div className="q-foot"><button className="btn primary block q-main">{meal ? 'Enregistrer' : 'Ajouter le repas'}</button></div>
       <div className="between">
         <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={onDone}>Annuler</button>
         {meal && <button type="button" className="btn danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}

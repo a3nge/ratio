@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { fuzzyMatch } from '../lib/fuzzy.js';
 import { update } from '../lib/store.js';
 import { balanceSeries, monthStats, money, signed, monthOf, shiftMonth, accountName, isSavings, bankCat, BANK_CATEGORIES } from '../lib/bank.js';
 import { BackButton, Icon, Grain, Toggle } from '../components/ui.jsx';
@@ -62,8 +63,7 @@ export default function BankAccount({ id }) {
     return <main className="screen no-tabs"><header className="row"><BackButton to="/comptes" /></header><p className="empty">Ce compte n’existe plus.</p></main>;
   }
 
-  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const filtered = scope.filter((t) => (!cat || t.category === cat) && (!q.trim() || norm(`${t.label} ${t.raw_label} ${t.note || ''}`).includes(norm(q.trim())) || String(Math.abs(t.amount)).includes(q.trim().replace(',', '.'))));
+  const filtered = scope.filter((t) => (!cat || t.category === cat) && (!q.trim() || fuzzyMatch(q, `${t.label} ${t.raw_label} ${t.note || ''}`) || String(Math.abs(t.amount)).includes(q.trim().replace(',', '.'))));
   const days = [];
   for (const t of filtered.slice(0, limit)) {
     const k = t.status === 'PDNG' ? 'pending' : t.booking_date;

@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
 // Ratio — Ménage : le foyer, ses pièces, ses tâches récurrentes, qui les fait, et les échanges pour garder l'équilibre.
 import { useMemo, useState, useRef } from 'react';
 import { useStore, insert, update, remove, removeWhere, toast, houseInvite, setPrefs, getState, readLocalPrefs } from '../lib/store.js';
@@ -125,7 +126,7 @@ function Setup() {
           <p className="muted small" style={{ margin: 0 }}>Tu pourras ensuite y inviter des personnes qui ont Ratio, ou ajouter des personnes sans compte. Si quelqu’un t’invite dans son foyer, il apparaîtra ici tout seul.</p>
           <label className="field"><span className="field-label">Nom du foyer</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Appart, Maison…" /></label>
-          <button className="btn primary block" type="submit">Créer le foyer</button>
+          <div className="q-foot"><button className="btn primary block q-main" type="submit">Créer le foyer</button></div>
         </form>
       )}
     </main>
@@ -618,7 +619,7 @@ function RoomSheet({ H, room, onClose }) {
           <label className="field grow"><span className="field-label">Nom</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Cuisine, Bureau…" autoFocus={!room} /></label>
         </div>
         <ColorField label={room ? 'Couleur (chez toi)' : 'Couleur'} value={color} onChange={setColor} />
-        <button className="btn primary block" type="submit">{room ? 'Enregistrer' : 'Ajouter la pièce'}</button>
+        <div className="q-foot"><button className="btn primary block q-main" type="submit">{room ? 'Enregistrer' : 'Ajouter la pièce'}</button></div>
         {room && <button type="button" className="btn danger block" onClick={del}>Supprimer la pièce</button>}
       </form>
       {picker && <IconPicker value={icon} color={color} onPick={setIcon} onClose={() => setPicker(false)} />}
@@ -959,8 +960,8 @@ export function MenageProducts() {
     <main className="screen menage" style={{ gap: 12 }}>
       <header className="between">
         <div className="row" style={{ gap: 8 }}><BackButton to="/menage?vue=pieces" /><h1 style={{ fontSize: 26 }}>Produits d’entretien</h1></div>
-        {H.productsOk && <button className="btn primary" style={{ height: 40 }} onClick={() => setSheet({})}><Icon name="plus" size={18} stroke={2.4} />Produit</button>}
       </header>
+      {H.productsOk && <button className="q-fab" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.4} />Produit</button>}
       {!H.productsOk && <p className="banner">Pour ajouter des produits, lance la migration <b>030_menage_produits.sql</b> dans Supabase (étape R du README).</p>}
       {H.products.map((p) => {
         const c = H.C.product(p);
@@ -1038,6 +1039,7 @@ export function MenageColors() {
 export function MenageHouse() {
   const H = useHouse();
   const [email, setEmail] = useState('');
+  const emailErr = useLiveError(email, checkEmail);
   const [guest, setGuest] = useState('');
   const [busy, setBusy] = useState(false);
   const prefsRef = useRef(null);
@@ -1107,9 +1109,10 @@ export function MenageHouse() {
           </div>
         ))}
         <form className="form-row" onSubmit={invite}>
-          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail d’un compte Ratio" aria-label="Adresse e-mail à inviter" />
+          <input className="input" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail d’un compte Ratio" aria-label="Adresse e-mail à inviter" aria-invalid={!!emailErr} />
           <button className="btn sm" type="submit" disabled={busy}>Inviter</button>
         </form>
+        <FieldError msg={emailErr} />
         <form className="form-row" onSubmit={addGuest}>
           <input className="input" value={guest} onChange={(e) => setGuest(e.target.value)} placeholder="Personne sans compte" aria-label="Nom de la personne sans compte" />
           <button className="btn sm" type="submit">Ajouter</button>

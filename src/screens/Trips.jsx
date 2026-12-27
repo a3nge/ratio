@@ -116,6 +116,11 @@ export function TripForm({ trip, onDone }) {
             <b>{step === 2 && name.trim() ? name.trim() : 'Nouveau voyage'}</b><span />
           </div>
           <div className="q-steps"><i className="on" /><i className={step === 2 ? 'on' : ''} /><span style={{ marginLeft: 6 }}>Étape {step} sur 2{step === 2 ? ' · facultatif' : ''}</span></div>
+          {step === 2 && (
+            <div className="trip-preview" aria-label="Aperçu du voyage" style={{ background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${color} 55%)`, color: onC }}>
+              <b>{name.trim()}</b><span>{r.label}</span>
+            </div>
+          )}
           {step === 1 ? stepOne : stepTwo}
           {step === 1
             ? <Foot label="Continuer" color={color} onColor={onC} missing={!name.trim() ? 'Choisis une destination pour continuer.' : null}>
@@ -167,13 +172,11 @@ export default function Trips() {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Voyages</h1>
-        <button className="btn primary" onClick={() => setCreating(true)}>
-          <Icon name="plus" size={18} stroke={2} />Nouveau voyage
-        </button>
       </header>
+      <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Voyage</button>
       {creating && <Sheet title="Nouveau voyage" onClose={() => setCreating(false)}><TripForm onDone={(t) => { setCreating(false); if (t) go('/voyage/' + t.id); }} /></Sheet>}
       <div className="trip-grid">{upcoming.map(card)}</div>
-      {!upcoming.length && !creating && <p className="empty">Aucun voyage prévu. Crée-en un avec « Nouveau voyage ».</p>}
+      {!upcoming.length && !creating && <p className="empty">Aucun voyage prévu. Crée-en un avec le bouton « Voyage » en bas.</p>}
       {past.length > 0 && (
         <section className="stack">
           <h2 className="caps">Voyages passés</h2>

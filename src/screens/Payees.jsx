@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { fuzzyMatch } from '../lib/fuzzy.js';
 // Ratio — Bénéficiaires : les RIB à portée de main, pour les virements quand la banque ne garde pas les bénéficiaires.
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
@@ -76,9 +77,8 @@ export default function Payees({ query = {} }) {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('ratio-rib-masques') === '1'; } catch { return false; } });
   const [sheet, setSheet] = useState(null);
   const toggleHidden = () => { const v = !hidden; setHidden(v); try { localStorage.setItem('ratio-rib-masques', v ? '1' : '0'); } catch { /* rien */ } };
-  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const list = useMemo(() => payees
-    .filter((p) => !q.trim() || [p.name, p.label, p.bank, p.reference].some((x) => norm(x).includes(norm(q.trim()))))
+    .filter((p) => !q.trim() || fuzzyMatch(q, [p.name, p.label, p.bank, p.reference].filter(Boolean).join(' ')))
     .sort((a, b) => (b.favorite - a.favorite) || (b.used_at || '').localeCompare(a.used_at || '') || a.name.localeCompare(b.name)), [payees, q]);
 
   return (

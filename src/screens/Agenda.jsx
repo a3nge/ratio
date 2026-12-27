@@ -34,7 +34,7 @@ function FilterSheet({ categories, calendars, filter, onChange, onClose }) {
         <div className="between">
           <button type="button" className="link" style={{ color: 'var(--muted)', minHeight: 44 }} disabled={!filter.size} onClick={() => onChange(new Set())}>Tout afficher</button>
           <b>Filtrer</b>
-          <button type="button" className="btn primary" style={{ height: 40 }} onClick={onClose}>OK</button>
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <p className="muted small" style={{ margin: 0 }}>
           {filter.size ? 'Seuls les événements des éléments choisis s’affichent.' : 'Choisis ce que tu veux voir. Rien de choisi : tout s’affiche.'}
@@ -50,6 +50,7 @@ function FilterSheet({ categories, calendars, filter, onChange, onClose }) {
           <Chip k="voyages" label="Voyages" color={getTripAgendaColor()} />
           {calendars.map((c) => <Chip key={c.id} k={'cal:' + c.id} label={c.name} color={c.color} />)}
         </div>
+        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={onClose}>{filter.size ? 'Voir les événements choisis' : 'Voir tout l’agenda'}</button></div>
       </div>
     </Sheet>
   );
@@ -305,8 +306,7 @@ export default function Agenda({ query }) {
       {dayPick && (
         <Sheet title={cap(longDay(dayPick.d))} onClose={() => setDayPick(null)}>
           <div className="stack" style={{ gap: 8 }}>
-            <div className="between"><b>{cap(longDay(dayPick.d))}</b>
-              <a className="btn primary" style={{ height: 40 }} href={href('/evenement/nouveau?jour=' + ymd(dayPick.d))}><Icon name="plus" size={16} stroke={2.2} />Ajouter</a></div>
+            <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setDayPick(null)}><Icon name="close" size={18} /></button><b>{cap(longDay(dayPick.d))}</b><span /></div>
             {dayPick.list.map((e) => (
               <a key={e.id} className="event-row tinted" style={{ '--c': lookup.color(e) }} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))} onClick={() => setDayPick(null)}>
                 <span className="time">{isLong(e) || e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
@@ -314,6 +314,7 @@ export default function Agenda({ query }) {
                 <span className="grow"><span className="title" style={{ display: 'block' }}>{e.title}</span><span className="meta">{transportSummary(e) || e.location || lookup.source(e)}</span></span>
               </a>
             ))}
+            <div className="q-foot"><a className="btn primary block q-main" href={href('/evenement/nouveau?jour=' + ymd(dayPick.d))}><Icon name="plus" size={18} stroke={2.2} />Ajouter un événement ce jour-là</a></div>
           </div>
         </Sheet>
       )}

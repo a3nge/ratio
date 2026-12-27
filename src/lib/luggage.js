@@ -1,5 +1,6 @@
 /* Ratio — valises : bibliothèque d'objets avec leur volume (rangés pliés ou roulés), types de bagages,
    calcul du volume à emporter et choix de la meilleure valise. Volumes en litres (1 L = 1 dm³). */
+import { fuzzyScore } from './fuzzy.js';
 
 // [id, libellé, volume en L par unité, mots-clés pour reconnaître un objet tapé à la main]
 const C = (id, label, icon, items) => ({ id, label, icon, items: items.map(([iid, l, v, k = '']) => ({ id: `${id}.${iid}`, label: l, vol: v, cat: id, keys: k })) });
@@ -127,7 +128,8 @@ export function searchItems(q, limit = 30) {
     if (l.startsWith(t)) return 1;
     if (words.every((w) => l.includes(w))) return 2;
     if (words.every((w) => (l + ' ' + k).includes(w))) return 3;
-    return 9;
+    const f = fuzzyScore(t, l + ' ' + k);
+    return f < Infinity ? 4 + f / 10 : 9;
   };
   return ALL_ITEMS.map((x) => [score(x), x]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].label.localeCompare(b[1].label, 'fr')).slice(0, limit).map(([, x]) => x);
 }

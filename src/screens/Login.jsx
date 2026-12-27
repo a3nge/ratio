@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Icon } from '../components/ui.jsx';
+import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
 import { supabase } from '../lib/supabase.js';
 
 const logo = `${import.meta.env.BASE_URL}icons/icon-192.png`;
@@ -15,6 +17,7 @@ const fr = (m) => MESSAGES[m] || m;
 export default function Login() {
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [email, setEmail] = useState('');
+  const emailErr = useLiveError(email, checkEmail);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +45,14 @@ export default function Login() {
         <h1>Ratio</h1>
         <p className="eyebrow" style={{ marginTop: 6 }}>Ton agenda, tes listes et tes projets au même endroit.</p>
       </div>
+      <ul className="login-perks" aria-label="Ce que Ratio fait pour toi">
+        <li><Icon name="calendar" size={16} />Agenda avec tes calendriers iCal</li>
+        <li><Icon name="M4 12.5l5 5L20 6.5" size={16} />Journée minutée, ménage et routines</li>
+        <li><Icon name="M3 4h2l2.4 11h10.6l2-8H6.2" size={16} />Listes et courses rangées par rayon</li>
+        <li><Icon name="plane" size={16} />Voyages : programme, budget et valise</li>
+        <li><Icon name="M3 10h18M5 10v8M19 10v8M3 20h18M12 3l9 5H3z" size={16} />Comptes, dépenses partagées et RIB</li>
+      </ul>
+      <p className="login-trust"><Icon name="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z" size={15} />Tes données restent dans ta propre base, sans publicité. Double authentification disponible.</p>
       <div className="segmented light" role="tablist" aria-label="Connexion ou création de compte">
         <button role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setError(''); }}>Se connecter</button>
         <button role="tab" aria-selected={mode === 'signup'} onClick={() => { setMode('signup'); setError(''); }}>Créer mon compte</button>
@@ -49,7 +60,8 @@ export default function Login() {
       <form className="stack" onSubmit={submit}>
         <label className="field">
           <span className="field-label">Adresse e-mail</span>
-          <input className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!emailErr} />
+          <FieldError msg={emailErr} />
         </label>
         <label className="field">
           <span className="field-label">Mot de passe{mode === 'signup' ? ' (8 caractères minimum)' : ''}</span>

@@ -1,6 +1,8 @@
 /* Ratio — module Valises du voyage : mes bagages, volume à emporter, meilleur choix, et ajout d'objets
    depuis la bibliothèque (type + quantité → volume). */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Foot } from './Quick.jsx';
+import { fuzzyMatch } from '../lib/fuzzy.js';
 import Sheet from './Sheet.jsx';
 import { useStore, insert, update, remove, getState, toast } from '../lib/store.js';
 import { ask } from '../lib/ask.js';
@@ -124,6 +126,7 @@ export function BagSheet({ bag, onClose }) {
         <div className="q-sec">
           <span className="q-lab">Dimensions intérieures</span>
           <div className="lg-dims">{dim('length_cm', 'Hauteur')}<span aria-hidden="true">×</span>{dim('width_cm', 'Largeur')}<span aria-hidden="true">×</span>{dim('height_cm', 'Profondeur')}</div>
+          {['length_cm', 'width_cm', 'height_cm'].some((k) => f[k] !== '' && !(Number(f[k]) > 0 && Number(f[k]) <= 300)) && <span className="field-err" role="alert">⚠︎ Chaque dimension va de 1 à 300 cm.</span>}
           <div className="q-sum"><b>{litres(vol)}</b><span>dont environ {litres(vol * FILL)} vraiment utilisables</span></div>
         </div>
         <div className="q-sec">
@@ -131,7 +134,7 @@ export function BagSheet({ bag, onClose }) {
           <Swatches value={f.color} onChange={(color) => set({ color })} />
         </div>
         {bag && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={17} />Supprimer le bagage</button>}
-        <div className="q-foot"><button className="btn primary q-main" style={{ background: f.color, color: inkFor(f.color) }}>{bag ? 'Enregistrer' : 'Ajouter le bagage'}</button></div>
+        <Foot label={bag ? 'Enregistrer' : 'Ajouter le bagage'} color={f.color} onColor={inkFor(f.color)} missing={!f.name.trim() ? 'Donne un nom au bagage pour l’ajouter.' : !vol ? 'Indique les trois dimensions pour l’ajouter.' : null} />
       </form>
       {picker && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(false)} />}
     </Sheet>
@@ -285,7 +288,7 @@ export function PackEditSheet({ item, groups, onClose }) {
               <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Changer : jean, taille moyenne…" aria-label="Chercher un type" />
               {q.trim() && (
                 <div className="lg-results">
-                  {[...searchItems(q, 6), ...SIZES.filter((s) => s.label.toLowerCase().includes(q.trim().toLowerCase()))].map((x) => (
+                  {[...searchItems(q, 6), ...SIZES.filter((s) => fuzzyMatch(q, s.label))].map((x) => (
                     <button key={x.id} type="button" className="lg-res" onClick={() => { setTypeId(x.id); setQ(''); }}>
                       <span className="grow"><b>{x.label}</b> <small className="muted">· {catOf(x.cat)?.label || 'Petit objet'}</small></span><span className="muted small">{litres(x.vol)}</span>
                     </button>
@@ -386,7 +389,7 @@ export function BagsBoard({ items, onAddItem }) {
       <div className="bv-empty">
         <b>Ajoute tes bagages</b>
         <span className="muted small">Valise cabine, sac à dos… avec leurs dimensions : tu pourras y ranger tes affaires et voir comment ils se remplissent.</span>
-        <button type="button" className="btn primary" onClick={() => setSheet('new')}><Icon name="plus" size={18} stroke={2.4} />Ajouter un bagage</button>
+        <button type="button" className="btn" onClick={() => setSheet('new')}><Icon name="plus" size={18} stroke={2.4} />Ajouter un bagage</button>
         {sheet && <BagSheet bag={null} onClose={() => setSheet(null)} />}
       </div>
     );

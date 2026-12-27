@@ -1103,7 +1103,7 @@ function PlanSheet({ items, placed, date, onClose }) {
           })}
         </div>
         {overflow.length > 0 && <p className="small minus" style={{ margin: 0 }}>{overflow.length} tâche{overflow.length > 1 ? 's dépassent' : ' dépasse'} minuit et resteront dans le méli-mélo.</p>}
-        <button className="btn primary block" onClick={apply} disabled={!out.length}>Placer {out.length} tâche{out.length > 1 ? 's' : ''}</button>
+        <div className="q-foot"><button className="btn primary block q-main" onClick={apply} disabled={!out.length}>Placer {out.length} tâche{out.length > 1 ? 's' : ''}</button></div>
         {!out.length && <span className="q-why">Coche au moins une tâche à placer.</span>}
       </div>
     </Sheet>
@@ -1124,7 +1124,7 @@ function PlaceSheet({ t, placed, date, onClose }) {
           <div className="form-row"><span>Début</span><TimeField label="Heure de début" value={start} onChange={(v) => v && setStart(v)} /></div>
           <div className="form-row"><span>Fin</span><span className="muted">{fromMin(toMin(start) + t.duration)} · {durLabel(t.duration)}</span></div>
         </div>
-        <button type="submit" className="btn primary block">Placer à {start}</button>
+        <div className="q-foot"><button type="submit" className="btn primary block q-main">Placer à {start}</button></div>
       
         <div className="q-foot"><button type="submit" className="btn primary q-main">Placer</button></div>
       </form>

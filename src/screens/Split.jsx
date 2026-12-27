@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
 import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast, splitInvite } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
@@ -142,7 +143,7 @@ function Setup({ onCancel }) {
             <TwoWay a="Toi" b={other.trim()} value={mineShare} onChange={setMineShare} />
           </div>
         )}
-        <button className="btn primary block" type="submit">Créer le groupe</button>
+        <div className="q-foot"><button className="btn primary block q-main" type="submit">Créer le groupe</button></div>
       </form>
     </main>
   );
@@ -547,6 +548,7 @@ function CategorySheet({ G, item, onClose }) {
 /* ---------- Réglages du groupe ---------- */
 function GroupSettings({ G, onCat }) {
   const [email, setEmail] = useState('');
+  const emailErr = useLiveError(email, checkEmail);
   const [link, setLink] = useState('');      // membre « nom seul » à relier
   const [guest, setGuest] = useState('');
   const [busy, setBusy] = useState(false);
@@ -620,7 +622,8 @@ function GroupSettings({ G, onCat }) {
           </div>
         ))}
         <form className="form-row" onSubmit={invite} style={{ flexWrap: 'wrap', gap: 8 }}>
-          <input className="input" style={{ flex: '1 1 100%' }} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail d’un compte Ratio" aria-label="Adresse e-mail à inviter" />
+          <input className="input" style={{ flex: '1 1 100%' }} type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail d’un compte Ratio" aria-label="Adresse e-mail à inviter" aria-invalid={!!emailErr} />
+          {emailErr && <span style={{ flex: '1 1 100%' }}><FieldError msg={emailErr} /></span>}
           {guests.length > 0 && (
             <select className="input" value={link} onChange={(e) => setLink(e.target.value)} aria-label="Relier à" style={{ flex: 1 }}>
               <option value="">Nouveau membre</option>

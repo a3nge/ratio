@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { useLiveError, FieldError, checkEmail, checkCalUrl } from './LiveError.jsx';
 /* Ratio — personnes avec qui on partage : visage (photo ou initiale sur sa couleur), nom, pronoms,
    et la feuille « Partager » commune aux listes, voyages et semaines de menus. */
 import { useState } from 'react';
@@ -82,6 +83,7 @@ function PersonRow({ id, email, note, onRemove }) {
 export function ShareSheet({ title = 'Partager', what, intro, owner, ownerRef, people, available, setupHint, onInvite, onRemove, onLeave, onClose, children }) {
   const me = useStore((s) => s.session?.user?.id);
   const [email, setEmail] = useState('');
+  const emailErr = useLiveError(email, checkEmail);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const others = people.filter((m) => m.id !== me);
@@ -104,10 +106,11 @@ export function ShareSheet({ title = 'Partager', what, intro, owner, ownerRef, p
             <p className="muted small" style={{ margin: 0 }}>{intro} La personne doit avoir un compte Ratio. Les changements s’affichent chez vous en direct.</p>
             <form className="share-invite" onSubmit={invite}>
               <input className="input" type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck="false" placeholder="adresse@exemple.fr"
-                value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} aria-label="Adresse e-mail de la personne à inviter" aria-invalid={!!error} />
+                value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} aria-label="Adresse e-mail de la personne à inviter" aria-invalid={!!error || !!emailErr} />
               <button className="btn primary" disabled={busy || !email.trim()}>{busy ? 'Invitation…' : 'Inviter'}</button>
             </form>
             {!email.trim() && !busy && <span className="q-why">Indique l’adresse e-mail de la personne pour l’inviter.</span>}
+            <FieldError msg={emailErr} />
             {error && <p className="share-error" role="alert">{error}</p>}
           </>
         ) : (

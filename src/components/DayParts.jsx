@@ -1,5 +1,6 @@
 /* Ratio — Journée : icône (embarquée ou Iconify), choix d'icône, de couleur et de texture, personnes. */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { fuzzyMatch } from '../lib/fuzzy.js';
 import { BUNDLED } from '../lib/dayIcons.js';
 import { DAY_COLORS, TEXTURES, paint, dayColorName } from '../lib/day.js';
 import { inkFor } from '../lib/colors.js';
@@ -201,6 +202,8 @@ export function IconPicker({ value, color, onPick, onClose }) {
       const t = fold(text);
       if (words.every((vs) => vs.some((v) => t.includes(v)))) hits.push(n);
     }
+    // Rien trouvé : on tolère les fautes de frappe
+    if (!hits.length) for (const [n, text] of lib.INDEX) if (fuzzyMatch(f, text)) hits.push(n);
     return hits.slice(0, 240);
   }, [lib, f]);
   useEffect(() => {

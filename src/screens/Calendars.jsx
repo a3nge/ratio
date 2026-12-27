@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
 import { MorphButton } from '../components/Quick.jsx';
 import { useState } from 'react';
 import { useStore, insert, update, remove, toast, callFunction, loadAll } from '../lib/store.js';
@@ -38,8 +39,10 @@ export default function Calendars() {
   const profile = useStore((s) => s.profile);
   const hidden = useStore((s) => s.hiddenDuplicates) || {};
   const [url, setUrl] = useState('');
+  const urlErr = useLiveError(url, checkCalUrl);
   const [color, setColor] = useState('#5E7D35');
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [colorOf, setColorOf] = useState(null);
   const editing = calendars.find((c) => c.id === colorOf);
 
@@ -69,6 +72,7 @@ export default function Calendars() {
     setBusy(true);
     const cal = await insert('calendars', { url: clean, color, name: '', visible: true, widget: false });
     setUrl('');
+    setAdding(false);
     toast('Calendrier ajouté, synchronisation en cours…');
     await sync(cal.id);
     setBusy(false);
@@ -132,21 +136,30 @@ export default function Calendars() {
             </div>
           </div>
         ))}
-        {!calendars.length && <p className="empty">Aucun abonnement. Ajoute le lien iCal d’un autre calendrier (travail, école, sport…).</p>}
+        {!calendars.length && <p className="empty">Aucun abonnement. Ajoute le lien iCal d’un autre calendrier (travail, école, sport…) avec le bouton « Lien iCal ».</p>}
         {calendars.length > 0 && <p className="muted small" style={{ margin: 0 }}>« Affiché » le montre dans l’agenda ; « Widget » le rend disponible dans les widgets de l’écran d’accueil.</p>}
       </section>
 
-      <form className="sheet" onSubmit={subscribe}>
-        <h2>Ajouter un lien iCal</h2>
-        <label className="field">
-          <span className="field-label">Adresse du calendrier (webcal:// ou https://)</span>
-          <input className="input" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder="webcal://…/calendrier.ics"
-            value={url} onChange={(e) => setUrl(e.target.value)} />
-        </label>
-        <Swatches value={color} onChange={setColor} />
-        <button className="btn primary block" disabled={busy}>{busy ? 'Synchronisation…' : 'S’abonner'}</button>
-        <p className="muted small" style={{ margin: 0 }}>Le nom est repris du calendrier, tu peux le renommer ensuite. Mise à jour automatique toutes les 30 min.</p>
-      </form>
+      <button className="q-fab" onClick={() => setAdding(true)}><Icon name="plus" size={20} stroke={2.4} />Lien iCal</button>
+      {adding && (
+        <Sheet title="Ajouter un lien iCal" onClose={() => setAdding(false)}>
+          <form className="stack" style={{ gap: 14 }} onSubmit={subscribe}>
+            <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button><b>Ajouter un lien iCal</b><span /></div>
+            <label className="field">
+              <span className="field-label">Adresse du calendrier (webcal:// ou https://)</span>
+              <input className="input" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck="false" placeholder="webcal://…/calendrier.ics" autoFocus
+                value={url} onChange={(e) => setUrl(e.target.value)} aria-invalid={!!urlErr} />
+              <FieldError msg={urlErr} />
+            </label>
+            <Swatches value={color} onChange={setColor} />
+            <p className="muted small" style={{ margin: 0 }}>Le nom est repris du calendrier, tu peux le renommer ensuite. Mise à jour automatique toutes les 30 min.</p>
+            <div className="q-foot">
+              <button className={'btn primary block q-main' + (!url.trim() || urlErr ? ' is-missing' : '')} aria-disabled={!url.trim() || !!urlErr} disabled={busy}>{busy ? 'Synchronisation…' : 'S’abonner'}</button>
+              {(!url.trim() || urlErr) && !busy && <span className="q-why">{url.trim() ? 'Corrige l’adresse pour t’abonner.' : 'Colle l’adresse du calendrier pour t’abonner.'}</span>}
+            </div>
+          </form>
+        </Sheet>
+      )}
       <GrainQuick section="agenda" title="Grain dans l’Agenda" />
       <NotifLink section="agenda" label="Rappels d’événements" />
       {editing && (
