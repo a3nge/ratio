@@ -2260,3 +2260,30 @@ html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, v
 .pk-modes { display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; }
 @media (max-width: 380px) { .bv { grid-template-columns: 1fr; } }
 @media (min-width: 700px) { .bv { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 28px; } }
+
+/* ===== Journée : frise à l'échelle ===== */
+.tlx { position: relative; margin: 4px 0 8px; }
+.tlx-tick { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid color-mix(in oklab, var(--text) 7%, transparent); }
+.tlx-tick span { position: absolute; left: 0; top: -8px; width: 46px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; background: var(--bg); padding-right: 4px; }
+.tlx-spine { position: absolute; width: 2px; background: color-mix(in oklab, var(--text) 14%, transparent); border-radius: 1px; }
+.tlx-cut { position: absolute; left: 50px; right: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; pointer-events: none; }
+.tlx-cut i { display: block; height: 8px; margin-left: 4px; width: 46px; background: linear-gradient(135deg, transparent 33%, color-mix(in oklab, var(--text) 30%, transparent) 33% 50%, transparent 50% 83%, color-mix(in oklab, var(--text) 30%, transparent) 83%) 0 0 / 8px 8px; opacity: .8; }
+.tlx-gap { position: absolute; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.tlx-pill-wrap { position: absolute; display: block; }
+.tlx-pill-wrap .tl-pill { width: 100% !important; height: 100%; min-height: 0; border-radius: 999px; }
+.tlx-pill-wrap .tl-pill .tl-ico { transform: scale(.85); }
+.tlx-leader { position: absolute; width: 6px; border-left: 1.5px solid color-mix(in oklab, var(--text) 30%, transparent); border-bottom: 1.5px solid color-mix(in oklab, var(--text) 30%, transparent); border-bottom-left-radius: 6px; }
+.tlx-label { position: absolute; display: flex; flex-direction: column; gap: 1px; min-width: 0; padding-right: 48px; cursor: pointer; }
+.tlx-label .tl-time { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
+.tlx-label .tl-title { font-size: 15.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tlx-check { position: absolute; right: 0; }
+.tlx-item.done .tl-title { text-decoration: line-through; color: var(--muted); }
+.tlx-item.missed .tl-title { color: var(--muted); }
+.tlx-item.foreign .tl-pill { opacity: .55; outline: 1.5px dashed color-mix(in srgb, var(--text) 35%, transparent); outline-offset: 2px; }
+.tlx-now { position: absolute; left: 50px; right: 0; height: 0; border-top: 2px solid #F06A6A; z-index: 3; pointer-events: none; }
+.tlx-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: #F06A6A; }
+.tlx-now b { position: absolute; left: -54px; top: -9px; width: 46px; text-align: right; font-size: 12px; color: #F06A6A; background: var(--bg); }
+.tlx-label .tl-time { white-space: nowrap; overflow: hidden; max-width: 100%; }
+.tlx-label .tl-time .ellipsis { overflow: hidden; text-overflow: ellipsis; }
+.tlx-label.lane { padding-right: 36px; }
+.tlx-label.lane .tl-title { font-size: 14px; }

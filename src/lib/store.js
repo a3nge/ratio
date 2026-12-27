@@ -300,7 +300,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true });
+    set({ ...data, ready: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true });
     remapNuancier();
     return;
   }
@@ -332,6 +332,7 @@ export async function loadAll() {
     patch.recurrenceAvailable = !(await supabase.from('events').select('recurrence').limit(1)).error;
     patch.splitShopAvailable = !(await supabase.from('split_expenses').select('shop').limit(1)).error;
     patch.packVolumeAvailable = !(await supabase.from('packing').select('type_id,qty,volume,luggage_id').limit(1)).error;
+    patch.dayHouseAvailable = !(await supabase.from('day_tasks').select('house_task_ids').limit(1)).error;
     patch.icalHiddenAvailable = !(await supabase.from('events').select('ical_hidden').limit(1)).error;
     patch.listIconsAvailable = !(await supabase.from('lists').select('icon').limit(1)).error;
     patch.tripSplitAvailable = !(await supabase.from('trips').select('travelers').limit(1)).error;

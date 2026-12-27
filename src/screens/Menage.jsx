@@ -6,7 +6,7 @@ import { usePrefs } from '../lib/prefs.js';
 import { go, href, back } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor, readableOnDark } from '../lib/colors.js';
-import { paint } from '../lib/day.js';
+import { paint, suggestStart } from '../lib/day.js';
 import { ymd, parseYmd, addDays, mondayOf, JOURS_COURT, MOIS_COURT, cap, longDay } from '../lib/dates.js';
 import {
   UNITS, todayIso, daysBetween, shiftIso, windowOf, stateOf, lateDays, assigneeOf, nextTurnOf, nextDue,
@@ -384,6 +384,19 @@ function WhoSheet({ H, task, onClose }) {
       </div>
     </Sheet>
   );
+}
+
+/** Crée une activité de la Journée reliée à cette tâche, le jour où elle est prévue (ou aujourd'hui) */
+async function placeInDay(task, color) {
+  const st = getState();
+  const today = todayIso();
+  const date = task.due && task.due > today ? task.due : today;
+  const dayTasks = st.day_tasks.filter((x) => x.date === date);
+  const row = { date, start: suggestStart(dayTasks, date), duration: Number(task.duration) || 15, title: task.title, color: color || task.color, texture: 'grain', icon: task.icon || null, done: false, people: [], subtasks: [] };
+  if (st.dayHouseAvailable) row.house_task_ids = [task.id];
+  await insert('day_tasks', row);
+  haptic('success');
+  toast(`« ${task.title} » est dans ta Journée ${date === today ? 'd’aujourd’hui' : 'du ' + new Date(date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} à ${row.start}.`);
 }
 
 /** Marquer une tâche comme faite : historique, prochaine date, tour suivant, échange */
@@ -822,7 +835,8 @@ function TaskSheet({ H, task, roomId, noRoom, onClose }) {
         )}
         <ColorField label={isNew ? 'Couleur' : 'Couleur (chez toi)'} value={f.color} onChange={(c) => set({ color: c })} />
         {!isNew && <span className="muted small">{everyLabel(f)}{f.due ? ` · prochaine fois ${dayLong(f.due).toLowerCase()}` : ''}</span>}
-        {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la tâche</button>}
+        {!isNew && <button type="button" className="btn block" onClick={() => placeInDay(task, H.C.task(task))}><Icon name="M12 3v18M8 7h8M8 12h8M8 17h8" size={18} />Placer dans ma Journée</button>}
+        {!isNew && <button type="button" className="q-danger" style={{ display: 'flex', margin: '0 auto' }} onClick={del}><Icon name="trash" size={17} />Supprimer la tâche</button>}
       
         <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter la tâche' : 'Enregistrer'}</button></div>
       </form>

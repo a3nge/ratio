@@ -21,6 +21,7 @@ import { BUNDLED } from '../lib/dayIcons.js';
 import { Icon, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { DateChips, TimeRange, Fold, More, Foot } from '../components/Quick.jsx';
+import { houseDoneQuick, houseUndoQuick, houseDoneOn, assigneeOf as houseAssignee } from '../lib/menage.js';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib, PaintedIcon, TaskBadge } from '../components/DayParts.jsx';
 
 const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
@@ -125,6 +126,24 @@ function Pill({ t, tm, onClick, width }) {
   );
 }
 
+/** Les tâches de Ménage reliées suivent l'activité : cochée → faites aujourd'hui ; décochée → annulées */
+function syncHouse(t, done) {
+  const ids = t.house_task_ids || [];
+  if (!ids.length) return;
+  const st = getState();
+  const iso = ymdLocal(new Date());
+  const mine = st.house_members.find((m) => m.user_id === st.session?.user?.id) || st.house_members.find((m) => m.user_id === 'demo') || null;
+  let n = 0;
+  for (const id of ids) {
+    const ht = st.house_tasks.find((x) => x.id === id);
+    if (!ht) continue;
+    const d = houseDoneOn(id, st.house_done, iso);
+    if (done && !d) { houseDoneQuick(ht, mine?.id || houseAssignee(ht)); n++; }
+    if (!done && d) { houseUndoQuick(ht, d); n++; }
+  }
+  if (n) toast(done ? `${n > 1 ? `${n} tâches` : '1 tâche'} de Ménage marquée${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''}.` : 'Ménage : remis à faire.');
+}
+
 function CheckButton({ t, small }) {
   // Activité de quelqu'un d'autre : on ne la coche pas, on voit qui la fait
   if (t.foreign) return <span className={'tl-check tl-owner' + (small ? ' sm' : '')} title="Partagée avec toi"><OwnerFace id={t.user_id} size={small ? 20 : 28} /></span>;
@@ -132,7 +151,7 @@ function CheckButton({ t, small }) {
     <button className={'tl-check' + (t.done ? ' on' : '') + (small ? ' sm' : '')}
       style={{ '--c': readableOnDark(t.color, '#141213', 1.5), ...(t.done ? { background: paint(t.color, t.texture), color: inkFor(t.color), borderColor: 'transparent' } : {}) }}
       aria-label={t.done ? `Décocher « ${t.title} »` : `Cocher « ${t.title} »`} aria-pressed={t.done}
-      onClick={(e) => { e.stopPropagation(); haptic(t.done ? 'tap' : 'success'); update('day_tasks', t.id, { done: !t.done, done_at: t.done ? null : new Date().toISOString() }); }}>
+      onClick={(e) => { e.stopPropagation(); haptic(t.done ? 'tap' : 'success'); update('day_tasks', t.id, { done: !t.done, done_at: t.done ? null : new Date().toISOString() }); syncHouse(t, !t.done); }}>
       {t.done && <Icon name={CHECK} size={small ? 13 : 16} stroke={2.6} />}
     </button>
   );
@@ -144,7 +163,7 @@ function Meta({ t, people, lists }) {
   const list = lists.find((l) => l.id === t.list_id);
   const who = (t.people || []).map((id) => people.find((p) => p.id === id)).filter(Boolean);
   const shared = t.foreign || t.shared_with?.length > 0;
-  if (!subs.length && !t.place && t.price == null && !list && !who.length && !shared) return null;
+  if (!subs.length && !t.place && t.price == null && !list && !who.length && !shared && !t.house_task_ids?.length) return null;
   return (
     <span className="tl-meta-row">
       {t.foreign && <span className="tl-chip tl-shared"><OwnerFace id={t.user_id} size={14} />pour info</span>}
@@ -154,8 +173,19 @@ function Meta({ t, people, lists }) {
       {t.price != null && <span className="tl-chip">{euro(t.price)}</span>}
       {t.place && <a className="tl-chip ellipsis tl-place" href={osmPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`${t.place}, ouvrir dans OpenStreetMap`}><Icon name="pin" size={11} />{t.place}</a>}
       {list && <span className="tl-chip ellipsis"><Icon name="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" size={11} />{list.name}</span>}
+      {t.house_task_ids?.length > 0 && <HouseChip t={t} />}
     </span>
   );
+}
+
+function HouseChip({ t }) {
+  const tasks = useStore((s) => s.house_tasks);
+  const done = useStore((s) => s.house_done);
+  const linked = (t.house_task_ids || []).map((id) => tasks.find((x) => x.id === id)).filter(Boolean);
+  if (!linked.length) return null;
+  const iso = t.date || ymdLocal(new Date());
+  const ok = linked.filter((x) => houseDoneOn(x.id, done, iso)).length;
+  return <span className="tl-chip ellipsis" title={linked.map((x) => x.title).join(', ')}><Icon name="M3 21l6-6M14 4l6 6-8 8-6-6zM9 9l6 6" size={11} />Ménage {ok}/{linked.length} · {linked.map((x) => x.title).join(', ')}</span>;
 }
 
 function timeText(t, tm) {
@@ -256,58 +286,114 @@ function Branches({ c, date, now, today, people, lists, onOpen }) {
   );
 }
 
-/* ---------- Frise ---------- */
+/* ---------- Frise : une vraie échelle de temps ----------
+   Chaque capsule a exactement la hauteur de sa durée et commence à son heure ; les heures pleines sont marquées.
+   Seuls les longs temps libres (plus de 2 h) sont raccourcis, avec une coupure bien visible et leur durée écrite.
+   Les textes ne déforment jamais l'échelle : s'ils se chevauchent, ils se décalent avec un petit trait de rappel. */
+const PPM = 1.5;          // pixels par minute : 1 h = 90 px
+const GAP_CAP = 120;      // un temps libre plus long que 2 h est raccourci…
+const GAP_PX = 96;        // … et dessiné sur cette hauteur
+const LABEL_H = 42;       // place d'un texte (horaire + titre)
 function Timeline({ tasks, date, now, people, lists, onOpen }) {
+  const ref = useRef(null);
+  const width = useWidth(ref);
   const today = date === ymdLocal(now);
-  const n = nowMin(now);
+  const nm = nowMin(now);
   const cs = clusters(tasks);
-  const rows = [];
-  let prevEnd = null;
-  cs.forEach((c, i) => {
-    if (prevEnd != null && c.start > prevEnd) {
-      const gap = c.start - prevEnd;
-      const inGap = today && n >= prevEnd && n < c.start;
-      rows.push(
-        <div key={'g' + i} className={'tl-gap' + (gap < 10 ? ' tiny' : '')}>
-          <div className="tl-times">{inGap && <b className="tl-now-label">{fromMin(n)}</b>}</div>
-          <div className="tl-rail"><span className={'tl-link' + (gap >= 10 ? ' dashed' : '')} /></div>
-          {gap >= 10 && (
-            <div className="tl-gap-text">
-              <Icon name={inGap ? 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z' : 'M5 12h14'} size={16} />
-              {inGap ? <span><b>{durLabel(Math.ceil(c.start - n))}</b> avant « {c.tasks[0].title} »</span> : <span><b>{durLabel(gap)}</b> de libre</span>}
-            </div>
-          )}
-        </div>,
-      );
-    } else if (prevEnd != null) rows.push(<div key={'g' + i} className="tl-gap tiny"><div className="tl-times" /><div className="tl-rail"><span className="tl-link" /></div></div>);
-    if (c.tasks.length === 1) {
-      const t = c.tasks[0];
-      const tm = timing(t, date, now);
-      const h = heightFor(t.duration);
-      rows.push(
-        <div key={t.id} className={'tl-row' + (t.done ? ' done' : '') + (t.foreign ? ' foreign' : '') + (tm.state === 'past' && !t.done ? ' missed' : '')} style={{ minHeight: h }} onClick={() => onOpen(t)}>
-          <div className="tl-times">
-            <span>{t.start}</span>
-            {tm.state === 'current' && <b className="tl-now-label" style={{ top: `${tm.progress * 100}%` }}>{fromMin(n)}</b>}
-            <span>{fromMin(endOf(t))}</span>
-          </div>
-          <div className="tl-rail"><Pill t={t} tm={tm} onClick={(e) => { e.stopPropagation(); onOpen(t); }} /></div>
-          <div className="tl-body">
-            <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{timeText(t, tm)}</span>
-            <b className="tl-title">{t.title}</b>
-            <Meta t={t} people={people} lists={lists} />
-          </div>
-          <CheckButton t={t} />
-        </div>,
-      );
-    } else {
-      // Tâches en parallèle : la ligne se sépare en une branche par personne, puis se rejoint
-      rows.push(<Branches key={'c' + i} c={c} date={date} now={now} today={today} people={people} lists={lists} onOpen={onOpen} />);
-    }
-    prevEnd = Math.max(prevEnd ?? 0, c.end);
-  });
   if (!cs.length) return null;
-  return <div className="timeline">{rows}</div>;
+  // Échelle par morceaux : linéaire partout, sauf les longs temps libres
+  const segs = []; // { from, to, y, k, cut? }
+  let y = 14;
+  cs.forEach((c, i) => {
+    if (i > 0) {
+      const g = c.start - segs[segs.length - 1].to;
+      if (g > 0) {
+        if (g > GAP_CAP) { segs.push({ from: c.start - g, to: c.start, y, k: GAP_PX / g, cut: true }); y += GAP_PX; }
+        else { segs.push({ from: c.start - g, to: c.start, y, k: PPM }); y += g * PPM; }
+      }
+    }
+    segs.push({ from: c.start, to: c.end, y, k: PPM }); y += (c.end - c.start) * PPM;
+  });
+  const total = y;
+  const Y = (m) => { const sg = segs.find((x) => m >= x.from && m <= x.to) || (m < segs[0].from ? segs[0] : segs[segs.length - 1]); return sg.y + (Math.min(Math.max(m, sg.from), sg.to) - sg.from) * sg.k; };
+  // Heures pleines (sauf dans une coupure)
+  const ticks = [];
+  for (let h = Math.ceil(cs[0].start / 60) * 60; h <= cs[cs.length - 1].end; h += 60) {
+    const sg = segs.find((x) => h >= x.from && h <= x.to);
+    if (sg && !sg.cut) ticks.push(h);
+  }
+  // Placement : capsules exactes ; textes décalés seulement s'ils se touchent
+  const X_RAIL = 58;   // début de la zone des capsules (après les heures)
+  const items = [];
+  let labelsBottom = 0;
+  for (const c of cs) {
+    const lanes = c.tasks.length > 1 ? branchLanes(c, people) : [{ tasks: c.tasks }];
+    const n = lanes.length;
+    const laneW = n > 1 ? Math.max(96, (Math.max(width, 300) - X_RAIL) / n) : Math.max(width, 300) - X_RAIL;
+    lanes.forEach((l, k) => {
+      let prevBottom = -1;
+      [...l.tasks].sort((a, b) => toMin(a.start) - toMin(b.start)).forEach((t) => {
+        const top = Y(toMin(t.start));
+        const h = Math.max(4, Y(endOf(t)) - top);
+        const ly = Math.max(top, prevBottom + 4, k === 0 && n === 1 ? labelsBottom + 4 : -1);
+        prevBottom = ly + LABEL_H + (t.subtasks?.length || t.place || t.list_id || t.house_task_ids?.length ? 18 : 0);
+        if (n === 1) labelsBottom = prevBottom;
+        items.push({ t, top, h, ly, x: X_RAIL + k * laneW, laneW, n, person: l.person });
+      });
+    });
+    if (n > 1) labelsBottom = Math.max(labelsBottom, ...items.filter((it) => it.n > 1).map((it) => it.ly + LABEL_H));
+  }
+  const H = Math.max(total, ...items.map((it) => it.ly + LABEL_H + 22)) + 10;
+  const nowY = today && nm >= cs[0].start - 60 && nm <= cs[cs.length - 1].end + 60 ? Y(nm) : null;
+  // Temps libres entre les blocs
+  const gaps = [];
+  for (let i = 1; i < cs.length; i++) {
+    const from = Math.max(...cs.slice(0, i).map((c) => c.end)), to = cs[i].start;
+    if (to - from >= 10) gaps.push({ from, to, inGap: today && nm >= from && nm < to, next: cs[i].tasks[0] });
+  }
+  return (
+    <div className="tlx" ref={ref} style={{ height: H }}>
+      {ticks.map((h) => (
+        <div key={h} className="tlx-tick" style={{ top: Y(h) }}><span>{fromMin(h)}</span></div>
+      ))}
+      {segs.filter((x) => x.cut).map((x) => (
+        <div key={'cut' + x.from} className="tlx-cut" style={{ top: x.y, height: GAP_PX }} aria-hidden="true"><i /><i /></div>
+      ))}
+      {gaps.map((g) => {
+        const top = Y(g.from), bottom = Y(g.to), mid = (top + bottom) / 2;
+        if (bottom - top < 22) return null;
+        return (
+          <div key={'g' + g.from} className="tlx-gap" style={{ top: mid - 11, left: X_RAIL + 52 }}>
+            <Icon name={g.inGap ? 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z' : 'M5 12h14'} size={14} />
+            {g.inGap ? <span><b>{durLabel(Math.ceil(g.to - nm))}</b> avant « {g.next.title} »</span> : <span><b>{durLabel(g.to - g.from)}</b> de libre · {fromMin(g.from)} – {fromMin(g.to)}</span>}
+          </div>
+        );
+      })}
+      <span className="tlx-spine" style={{ left: X_RAIL + 19, top: 14, height: total - 14 }} aria-hidden="true" />
+      {items.map(({ t, top, h, ly, x, laneW, n, person }) => {
+        const tm = timing(t, date, now);
+        const pw = n > 1 ? 32 : 40;
+        const p = person && people.find((q) => q.id === person);
+        return (
+          <div key={t.id} className={'tlx-item' + (t.done ? ' done' : '') + (t.foreign ? ' foreign' : '') + (tm.state === 'past' && !t.done ? ' missed' : '')}>
+            <span className="tlx-pill-wrap" style={{ top, left: x, height: h, width: pw }}>
+              <Pill t={t} tm={tm} width={pw} onClick={() => onOpen(t)} />
+            </span>
+            {ly > top + 2 && <span className="tlx-leader" style={{ top: top + Math.min(h, 12) / 2, left: x + pw + 2, height: ly - top + 8 - Math.min(h, 12) / 2 }} aria-hidden="true" />}
+            <div className={'tlx-label' + (n > 1 ? ' lane' : '')} style={{ top: ly, left: x + pw + 10, width: laneW - pw - 14 }} onClick={() => onOpen(t)} role="button" tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter') onOpen(t); }}>
+              <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{p && <Avatar person={p} size={14} />}<span className="ellipsis">{n > 1 ? `${t.start} · ${durLabel(t.duration)}` : timeText(t, tm)}</span></span>
+              <b className="tl-title">{t.title}</b>
+              {n === 1 && <Meta t={t} people={people} lists={lists} />}
+            </div>
+            {n === 1 ? <span className="tlx-check" style={{ top: ly }}><CheckButton t={t} /></span>
+              : <span className="tlx-check" style={{ top: ly + 2, left: x + laneW - 34, right: 'auto' }}><CheckButton t={t} small /></span>}
+          </div>
+        );
+      })}
+      {nowY != null && <div className="tlx-now" style={{ top: nowY }}><b>{fromMin(nm)}</b></div>}
+    </div>
+  );
 }
 
 /* ---------- Fiche d'une tâche ---------- */
@@ -438,9 +524,44 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
             )}
           </div>
         )}
+        {t.house_task_ids?.length > 0 && <HouseLinks t={t} />}
         {t.notes && <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{t.notes}</p>}
       </div>
     </Sheet>
+  );
+}
+
+/** Tâches de Ménage reliées : on peut les cocher une par une */
+function HouseLinks({ t }) {
+  const tasks = useStore((s) => s.house_tasks);
+  const done = useStore((s) => s.house_done);
+  const rooms = useStore((s) => s.house_rooms);
+  const members = useStore((s) => s.house_members);
+  const me = useStore((s) => s.session?.user?.id) || 'demo';
+  const mine = members.find((m) => m.user_id === me);
+  const iso = t.date || ymdLocal(new Date());
+  const linked = (t.house_task_ids || []).map((id) => tasks.find((x) => x.id === id)).filter(Boolean);
+  if (!linked.length) return null;
+  return (
+    <section className="stack" style={{ gap: 6 }}>
+      <span className="caps">Ménage</span>
+      <div className="card-rows">
+        {linked.map((x) => {
+          const d = houseDoneOn(x.id, done, iso);
+          const room = rooms.find((r) => r.id === x.room_id);
+          return (
+            <div key={x.id} className="form-row" style={{ gap: 12 }}>
+              <button type="button" className={'tl-check sm' + (d ? ' on' : '')} style={{ '--c': x.color, ...(d ? { background: x.color, color: inkFor(x.color), borderColor: 'transparent' } : {}) }}
+                aria-pressed={!!d} aria-label={d ? `Remettre « ${x.title} » à faire` : `Marquer « ${x.title} » faite`}
+                onClick={() => { haptic(d ? 'tap' : 'success'); d ? houseUndoQuick(x, d) : houseDoneQuick(x, mine?.id || houseAssignee(x)); }}>
+                {d && <Icon name={CHECK} size={13} stroke={2.6} />}
+              </button>
+              <a className="grow" href={href('/menage')} style={{ color: 'inherit', textDecoration: 'none' }}>{x.title}<span className="muted small">{room ? ` · ${room.name}` : ''} · {durLabel(x.duration)}</span></a>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -472,7 +593,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   // Personnes à qui j'ai partagé ma Journée : on choisit, activité par activité, avec qui la partager
   const dayFriends = shares.filter((x) => x.kind === 'day' && x.owner_id === me);
   const [f, setF] = useState(() => ({
-    title: '', duration: 30, color: '#F29CB8', texture: 'grain', icon: null, notes: '', price: '', place: '', subtasks: [], people: [], list_id: null, event_id: null, meal_id: null, routine_id: null, shared_with: [],
+    title: '', duration: 30, color: '#F29CB8', texture: 'grain', icon: null, notes: '', price: '', place: '', subtasks: [], people: [], list_id: null, event_id: null, meal_id: null, routine_id: null, shared_with: [], house_task_ids: [],
     date, start: suggestStart(tasks, date), ...task, ...initial,
     price: task?.price != null ? String(task.price).replace('.', ',') : initial.price ?? '',
   }));
@@ -491,6 +612,29 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
   }, [events, lookup, f.date]);
   const dayMeals = meals.filter((m) => (m.slot === 'semaine' ? mondayIso(m.date) === mondayIso(f.date || date) : m.date === (f.date || date))).sort((a, b) => (a.slot === 'midi' ? 0 : 1) - (b.slot === 'midi' ? 0 : 1));
   const usableLists = lists.filter((l) => !l.archived);
+  const houseOk = useStore((s) => s.dayHouseAvailable);
+  const houseTasks = useStore((s) => s.house_tasks);
+  const houseRooms = useStore((s) => s.house_rooms);
+  // Tâches de Ménage proposées : celles prévues le plus près du jour de l'activité
+  const houseChoices = useMemo(() => {
+    const d0 = f.date || date;
+    const dist = (t) => (t.due ? Math.abs(new Date(t.due) - new Date(d0)) : 9e15);
+    return [...houseTasks].sort((a, b) => dist(a) - dist(b)).slice(0, 24);
+  }, [houseTasks, f.date, date]);
+  const toggleHouse = (t) => {
+    const ids = f.house_task_ids || [];
+    const on = ids.includes(t.id);
+    const next = on ? ids.filter((x) => x !== t.id) : [...ids, t.id];
+    const patch = { house_task_ids: next };
+    // Nouvelle activité sans nom : elle prend le nom, la durée et la couleur des tâches choisies
+    if (isNew && !on) {
+      const picked = houseTasks.filter((x) => next.includes(x.id));
+      if (!f.title.trim() || f.title.startsWith('Ménage') || houseTasks.some((x) => x.title === f.title)) patch.title = picked.length === 1 ? picked[0].title : 'Ménage : ' + picked.map((x) => x.title.toLowerCase()).join(', ');
+      patch.duration = picked.reduce((n, x) => n + (Number(x.duration) || 0), 0) || f.duration;
+      if (next.length === 1) { patch.color = t.color || f.color; if (t.icon) patch.icon = t.icon; }
+    }
+    haptic(); set(patch);
+  };
 
   async function save() {
     const title = f.title.trim();
@@ -505,6 +649,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
       ...(placeOk ? { place_lat: f.place?.trim() ? f.place_lat ?? null : null, place_lon: f.place?.trim() ? f.place_lon ?? null : null } : {}), list_id: f.list_id || null, event_id: f.event_id || null,
       people: f.people, subtasks: f.subtasks.filter((s) => s.title.trim()).map((s) => ({ ...s, title: s.title.trim() })),
     };
+    if (houseOk) row.house_task_ids = f.house_task_ids || [];
     if (linksOk) Object.assign(row, { meal_id: f.meal_id || null, routine_id: f.routine_id || null, shared_with: (f.shared_with || []).filter((id) => dayFriends.some((x) => x.user_id === id)) });
     haptic();
     if (foreign) {
@@ -593,7 +738,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
     else setWhen(backlogOk ? 'semaine' : 'jour');
   };
   const dur = Math.min(1440, Math.max(1, Math.round(Number(f.duration)) || 30));
-  const linkCount = [f.meal_id, f.routine_id, f.list_id, f.event_id].filter(Boolean).length;
+  const linkCount = [f.meal_id, f.routine_id, f.list_id, f.event_id].filter(Boolean).length + (f.house_task_ids?.length || 0);
   const hasMore = !!(f.subtasks?.length || f.price || f.notes || linkCount || (f.shared_with || []).length);
   const [more, setMore] = useState(hasMore);
   const peopleLabel = f.people.length ? people.filter((p) => f.people.includes(p.id)).map((p) => p.name).join(', ') : 'Moi seul·e';
@@ -766,6 +911,24 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
             </select>
           </label>
         </div></div>}
+        {!foreign && houseOk && houseTasks.length > 0 && (
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="q-lab">Tâches de Ménage faites pendant cette activité</span>
+            <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+              {houseChoices.map((t) => {
+                const on = (f.house_task_ids || []).includes(t.id);
+                const room = houseRooms.find((r) => r.id === t.room_id);
+                return (
+                  <button type="button" key={t.id} aria-pressed={on} onClick={() => toggleHouse(t)}>
+                    <span className="dot" style={{ width: 9, height: 9, background: t.color }} aria-hidden="true" />{t.title}
+                    <span className="muted" style={{ fontWeight: 600 }}>{room ? ` · ${room.name}` : ''}{t.due ? ` · ${new Date(t.due + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : ''}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="muted small">Cocher l’activité les marque faites dans Ménage.</span>
+          </div>
+        )}
         <label className="field"><span className="q-lab">Notes</span><textarea className="input" rows={3} value={f.notes || ''} onChange={(e) => set({ notes: e.target.value })} aria-label="Notes" /></label>
         </>}
 

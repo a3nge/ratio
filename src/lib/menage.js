@@ -159,3 +159,19 @@ export function myColors(prefs) {
     late: m.late || DEFAULT_LATE_COLOR,
   };
 }
+
+/** Fait depuis la Journée : historique et prochaine date, sans échange (celui-ci se règle dans Ménage) */
+export async function houseDoneQuick(task, memberId) {
+  const { insert, update } = await import('./store.js');
+  const today = todayIso();
+  await insert('house_done', { household_id: task.household_id, task_id: task.id, member_id: memberId || null, assigned: assigneeOf(task), due: task.due, minutes: Number(task.duration) || 0, done_at: new Date().toISOString() });
+  await update('house_tasks', task.id, { due: nextDue(task, today), next_assignee: null, turn: task.mode === 'tour' ? (task.turn || 0) + 1 : task.turn || 0 });
+}
+/** Annuler un « fait » donné depuis la Journée */
+export async function houseUndoQuick(task, done) {
+  const { update, remove } = await import('./store.js');
+  await update('house_tasks', task.id, { due: done.due || task.due, turn: task.mode === 'tour' ? Math.max(0, (task.turn || 0) - 1) : task.turn || 0 });
+  await remove('house_done', done.id);
+}
+/** La fois « faite » d'une tâche pour un jour donné (fait ce jour-là) */
+export const houseDoneOn = (taskId, done, iso) => done.find((d) => d.task_id === taskId && ymd(new Date(d.done_at)) === iso) || null;
