@@ -305,68 +305,96 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
   // ainsi chaque texte reste en face de sa capsule et les durées restent comparables entre elles.
   const minDur = Math.max(10, Math.min(...tasks.filter((t) => t.start != null).map((t) => Number(t.duration) || 30)));
   const PPM = Math.min(4, Math.max(1.5, (LABEL_H + 2) / minDur));
-  // Échelle par morceaux : linéaire partout, sauf les longs temps libres
+  // Échelle : les activités gardent exactement leur durée. Les traits qui les relient (temps libres) ne sont pas
+  // à l'échelle : ils s'allongent pour que chaque texte tienne en face de sa capsule, avec de l'air entre les groupes
+  // (zones touchables de 44 px), et les longs temps libres sont raccourcis avec une coupure.
+  const X_RAIL = 58;   // début de la zone des capsules (après les heures)
+  const SPINE = X_RAIL + 20;
+  const LABEL_SPACE = 48; // un texte et sa zone touchable (44 px) + un peu d'air
+  const BRANCH = 18;   // place d'un départ ou d'un retour de branche
+  const lanesOf = cs.map((c) => (c.tasks.length > 1 ? branchLanes(c, people) : [{ tasks: c.tasks }]));
   const segs = []; // { from, to, y, k, cut? }
-  let y = 14;
+  const items = [];
+  const branches = [];
+  let y = 14 + (lanesOf[0].length > 1 ? BRANCH : 0);
+  let labelsBottom = 0;
+  const lineH = (t) => LABEL_SPACE + (t.subtasks?.length || t.place || t.list_id || t.house_task_ids?.length || t.price != null || t.people?.length ? META_H : 0);
   cs.forEach((c, i) => {
+    const lanes = lanesOf[i];
+    const n = lanes.length;
     if (i > 0) {
-      const g = c.start - segs[segs.length - 1].to;
-      if (g > 0) {
-        if (g > GAP_CAP) { segs.push({ from: c.start - g, to: c.start, y, k: GAP_PX / g, cut: true }); y += GAP_PX; }
-        else { segs.push({ from: c.start - g, to: c.start, y, k: PPM }); y += g * PPM; }
-      }
+      const prevEnd = segs[segs.length - 1].to;
+      const g = Math.max(0, c.start - prevEnd);
+      const prevPar = lanesOf[i - 1].length > 1, nextPar = n > 1;
+      const text = g >= 10 ? 26 : 0;
+      const minPx = Math.max(14, (prevPar ? BRANCH : 0) + text + (text ? 8 : 0) + (nextPar ? BRANCH : 0));
+      let px = g > GAP_CAP ? Math.max(GAP_PX, minPx) : Math.max(g * PPM, minPx);
+      const topFree = Math.max(y + (prevPar ? BRANCH : 0), labelsBottom - 4);
+      px = Math.max(px, topFree - y + text + (text ? 4 : 6) + (nextPar ? BRANCH : 0));
+      segs.push({ from: prevEnd, to: c.start, y, k: g ? px / g : 0, h: px, cut: g > GAP_CAP, gap: { g, top: topFree, bottom: y + px - (nextPar ? BRANCH : 0) } });
+      y += px;
     }
+    const cy = y;
     segs.push({ from: c.start, to: c.end, y, k: PPM }); y += (c.end - c.start) * PPM;
+    const laneW = n > 1 ? Math.max(96, (Math.max(width, 300) - X_RAIL) / n) : Math.max(width, 300) - X_RAIL;
+    const Yc = (m) => cy + (m - c.start) * PPM;
+    let bottom = y;
+    lanes.forEach((l, k) => {
+      let prevBottom = -1;
+      const laneX = X_RAIL + k * laneW;
+      [...l.tasks].sort((a2, b2) => toMin(a2.start) - toMin(b2.start)).forEach((t) => {
+        const top = Yc(toMin(t.start));
+        const h = Math.max(4, Yc(endOf(t)) - top);
+        const ly = Math.max(top, prevBottom + 4);
+        prevBottom = ly + (n > 1 ? LABEL_SPACE + 10 + (laneW < 160 ? 34 : 0) : lineH(t));
+        items.push({ t, top, h, ly, laneX, laneW, n, person: l.person });
+      });
+      bottom = Math.max(bottom, prevBottom);
+    });
+    labelsBottom = bottom;
+    if (n > 1) {
+      const fork = cy - 10, merge = bottom + 6;
+      labelsBottom = merge + 4;
+      for (let k = 1; k < n; k++) branches.push({ cx: X_RAIL + k * laneW + 20, fork, merge });
+    }
   });
   const total = y;
-  const Y = (m) => { const sg = segs.find((x) => m >= x.from && m <= x.to) || (m < segs[0].from ? segs[0] : segs[segs.length - 1]); return sg.y + (Math.min(Math.max(m, sg.from), sg.to) - sg.from) * sg.k; };
+  // Y d'un instant ; à une frontière, « fin » prend le premier morceau et « début » le dernier
+  const Y = (m, end) => {
+    const list = end ? segs : [...segs].reverse();
+    const sg = list.find((x) => m >= x.from && m <= x.to) || (m < segs[0].from ? segs[0] : segs[segs.length - 1]);
+    return sg.y + (Math.min(Math.max(m, sg.from), sg.to) - sg.from) * sg.k;
+  };
   // Heures pleines (sauf dans une coupure)
   const ticks = [];
   for (let h = Math.ceil(cs[0].start / 60) * 60; h <= cs[cs.length - 1].end; h += 60) {
     const sg = segs.find((x) => h >= x.from && h <= x.to);
     if (sg && !sg.cut) ticks.push(h);
   }
-  // Placement : capsules exactes ; textes décalés seulement s'ils se touchent
-  const X_RAIL = 58;   // début de la zone des capsules (après les heures)
-  const items = [];
-  let labelsBottom = 0;
-  for (const c of cs) {
-    const lanes = c.tasks.length > 1 ? branchLanes(c, people) : [{ tasks: c.tasks }];
-    const n = lanes.length;
-    const laneW = n > 1 ? Math.max(96, (Math.max(width, 300) - X_RAIL) / n) : Math.max(width, 300) - X_RAIL;
-    lanes.forEach((l, k) => {
-      let prevBottom = -1;
-      [...l.tasks].sort((a, b) => toMin(a.start) - toMin(b.start)).forEach((t) => {
-        const top = Y(toMin(t.start));
-        const h = Math.max(4, Y(endOf(t)) - top);
-        const ly = Math.max(top, prevBottom + 4, k === 0 && n === 1 ? labelsBottom + 4 : -1);
-        prevBottom = ly + (n > 1 ? LABEL_H + 18 : LABEL_H + (t.subtasks?.length || t.place || t.list_id || t.house_task_ids?.length || t.price != null || t.people?.length ? META_H : 0));
-        if (n === 1) labelsBottom = prevBottom;
-        items.push({ t, top, h, ly, x: X_RAIL + k * laneW, laneW, n, person: l.person });
-      });
-    });
-    if (n > 1) labelsBottom = Math.max(labelsBottom, ...items.filter((it) => it.n > 1).map((it) => it.ly + LABEL_H + 18));
-  }
-  const H = Math.max(total, ...items.map((it) => it.ly + LABEL_H + 22)) + 10;
+  const gapMids = segs.filter((x) => x.gap && x.gap.g >= 10 && x.gap.bottom - x.gap.top >= 24).map((x) => (x.gap.top + x.gap.bottom) / 2);
+  const H = Math.max(total, labelsBottom, ...items.map((it) => it.ly + LABEL_SPACE)) + 10;
   const nowY = today && nm >= cs[0].start - 60 && nm <= cs[cs.length - 1].end + 60 ? Y(nm) : null;
   // Temps libres entre les blocs
   const gaps = [];
-  for (let i = 1; i < cs.length; i++) {
-    const from = Math.max(...cs.slice(0, i).map((c) => c.end)), to = cs[i].start;
-    if (to - from >= 10) gaps.push({ from, to, inGap: today && nm >= from && nm < to, next: cs[i].tasks[0] });
-  }
+  segs.forEach((sg, i) => {
+    if (!sg.gap || sg.gap.g < 10) return;
+    const next = cs.find((c) => c.start === sg.to);
+    gaps.push({ from: sg.from, to: sg.to, top: sg.gap.top, bottom: sg.gap.bottom, inGap: today && nm >= sg.from && nm < sg.to, next: next.tasks[0] });
+  });
+  // Branches des activités en parallèle : traits droits, coins arrondis
+  const R = 10;
+  const branchPath = ({ cx, fork, merge }) => `M${SPINE} ${fork - R}Q${SPINE} ${fork} ${SPINE + R} ${fork}L${cx - R} ${fork}Q${cx} ${fork} ${cx} ${fork + R}L${cx} ${merge - R}Q${cx} ${merge} ${cx - R} ${merge}L${SPINE + R} ${merge}Q${SPINE} ${merge} ${SPINE} ${merge - R}`;
   return (
     <div className="tlx" ref={ref} style={{ height: H }}>
       {ticks.map((h) => (
-        <div key={h} className="tlx-tick" style={{ top: Y(h) }}><span>{fromMin(h)}</span></div>
+        <div key={h} className={'tlx-tick' + (gapMids.some((m) => Math.abs(m - Y(h)) < 13) ? ' bare' : '')} style={{ top: Y(h) }}><span>{fromMin(h)}</span></div>
       ))}
       {segs.filter((x) => x.cut).map((x) => (
         <div key={'cut' + x.from} className="tlx-cut" style={{ top: x.y, height: GAP_PX }} aria-hidden="true"><i /><i /></div>
       ))}
       {gaps.map((g) => {
-        const top = Y(g.from), bottom = Y(g.to), mid = (top + bottom) / 2;
-        if (bottom - top < 24) return null;
-        if (items.some((it) => it.n === 1 && it.ly < mid + 12 && it.ly + LABEL_H > mid - 12)) return null;
+        const mid = (g.top + g.bottom) / 2;
+        if (g.bottom - g.top < 24) return null;
         return (
           <div key={'g' + g.from} className="tlx-gap" style={{ top: mid - 11, left: X_RAIL + 52 }}>
             <Icon name={g.inGap ? 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z' : 'M5 12h14'} size={14} />
@@ -374,10 +402,16 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
           </div>
         );
       })}
-      <span className="tlx-spine" style={{ left: X_RAIL + 19, top: 14, height: total - 14 }} aria-hidden="true" />
-      {items.map(({ t, top, h, ly, x, laneW, n, person }) => {
+      <span className="tlx-spine" style={{ left: SPINE - 1, top: 14, height: total - 14 }} aria-hidden="true" />
+      {branches.length > 0 && (
+        <svg className="tlx-branches" width="100%" height={H} aria-hidden="true">
+          {branches.map((b2, i) => <path key={i} d={branchPath(b2)} />)}
+        </svg>
+      )}
+      {items.map(({ t, top, h, ly, laneX, laneW, n, person }) => {
         const tm = timing(t, date, now);
         const pw = n > 1 ? 32 : 40;
+        const x = laneX + (40 - pw) / 2;
         const p = person && people.find((q) => q.id === person);
         return (
           <div key={t.id} className={'tlx-item' + (t.done ? ' done' : '') + (t.foreign ? ' foreign' : '') + (tm.state === 'past' && !t.done ? ' missed' : '')}>
@@ -385,14 +419,14 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
               <Pill t={t} tm={tm} width={pw} onClick={() => onOpen(t)} />
             </span>
             {ly > top + 2 && <span className="tlx-leader" style={{ top: top + Math.min(h, 12) / 2, left: x + pw + 2, height: ly - top + 8 - Math.min(h, 12) / 2 }} aria-hidden="true" />}
-            <div lang="fr" className={'tlx-label' + (n > 1 ? ' lane' : '')} style={{ top: ly, left: x + pw + 10, width: laneW - pw - 14 }} onClick={() => onOpen(t)} role="button" tabIndex={0}
+            <div lang="fr" className={'tlx-label' + (n > 1 ? ' lane' : '') + (n > 1 && laneW < 160 ? ' narrow' : '')} style={{ top: ly, left: x + pw + (n > 1 && laneW < 160 ? 6 : 10), width: laneX + laneW - x - pw - (n > 1 && laneW < 160 ? 4 : 14) }} onClick={() => onOpen(t)} role="button" tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter') onOpen(t); }}>
-              <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{p && <Avatar person={p} size={14} />}<span className="ellipsis">{n > 1 ? `${t.start} · ${durLabel(t.duration)}` : timeText(t, tm)}</span></span>
+              <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{p && <Avatar person={p} size={14} />}<span className="ellipsis">{n > 1 ? (laneW < 160 ? t.start : `${t.start} · ${durLabel(t.duration)}`) : timeText(t, tm)}</span></span>
               <b className="tl-title">{t.title}</b>
               {n === 1 && <Meta t={t} people={people} lists={lists} />}
             </div>
             {n === 1 ? <span className="tlx-check" style={{ top: ly }}><CheckButton t={t} /></span>
-              : <span className="tlx-check" style={{ top: ly + 2, left: x + laneW - 34, right: 'auto' }}><CheckButton t={t} small /></span>}
+              : <span className="tlx-check" style={laneW < 160 ? { top: ly + 48, left: x + pw + 6, right: 'auto' } : { top: ly + 2, left: laneX + laneW - 36, right: 'auto' }}><CheckButton t={t} small /></span>}
           </div>
         );
       })}

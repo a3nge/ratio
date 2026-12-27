@@ -2329,3 +2329,12 @@ html[data-design="pj"] .bottom-sheet .q-foot { background: color-mix(in oklab, v
 @media (prefers-reduced-motion: reduce) {
   .bottom-sheet.from-origin, .overlay.closing > .bottom-sheet, .morph-bar, .morph.done { animation-duration: .01s !important; }
 }
+.tlx-branches { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.tlx-branches path { fill: none; stroke: color-mix(in oklab, var(--text) 14%, transparent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tlx-label { min-height: 44px; }
+.tlx-pill-wrap { z-index: 1; }
+.tlx-tick.bare { border-top-color: transparent; }
+.tlx-label.lane { padding-right: 30px; }
+.tlx-label.lane.narrow { padding-right: 4px; }
+.tlx-label.lane.narrow { padding-right: 0; }
+.tlx-label.lane.narrow .tl-title { font-size: 13px; }
