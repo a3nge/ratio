@@ -1,6 +1,6 @@
 /* Ratio — Outils d'autiste : synthèse de la conscience politique d'une personne (phrase courte) et courant de
    pensée le plus proche de ses valeurs cochées (et, plus légèrement, de ses luttes). */
-import { VALUES } from './peopleLists.js';
+import { VALUES, VALUE_OPPOSITES, OPPRESSIONS } from './peopleLists.js';
 import { agree } from './people.js';
 
 /* Courants de pensée : valeurs typiques, valeurs incompatibles, luttes typiques ; position sur deux axes
@@ -48,26 +48,56 @@ export const IDEOLOGIES = [
   IDEO('desengagement', 'Scepticisme apolitique', 'Méfiance envers toutes les idéologies ; peu d’adhésion à un projet collectif.', ['scepticisme', 'nihilisme', 'individualisme', 'relativisme'], ['radicalisme', 'revolution', 'collectivisme'], [], 0.2, -0.1),
 ];
 
-/** Courants les plus proches : [{ ideology, score (0 à 1) }] */
+/* Manières de lutter cochées → courants auxquels elles se rattachent le plus */
+const WAY_IDEO = {
+  syndicalisme: ['anarchosyndicalisme', 'socialisme', 'marxisme', 'trotskisme'], redistribution: ['socialdemocratie', 'socialisme', 'gauche_republicaine'],
+  anticapitalisme: ['marxisme', 'anarchisme', 'trotskisme', 'ecosocialisme', 'marxisme_leninisme'], autogestion: ['anarchisme', 'anarchosyndicalisme', 'ecologie_sociale', 'autonomie'],
+  entraide: ['anarchisme', 'autonomie', 'intersectionnel'], fem_droits: ['socialdemocratie', 'social_liberalisme', 'gauche_republicaine'], fem_radical: ['feminisme_materialiste', 'intersectionnel'],
+  fem_materialiste: ['feminisme_materialiste', 'marxisme'], fem_intersectionnel: ['intersectionnel', 'decolonial'], vss_soutien: ['intersectionnel'], vss_justice: ['socialdemocratie', 'social_liberalisme'],
+  vss_transfo: ['anarchisme', 'intersectionnel', 'autonomie'], trans_autodetermination: ['intersectionnel', 'social_liberalisme', 'anarchisme'], trans_droits: ['socialdemocratie', 'social_liberalisme'],
+  trans_abolition: ['feminisme_materialiste', 'anarchisme'], trans_medical: ['centrisme', 'technocratie'], lgb_egalite: ['social_liberalisme', 'socialdemocratie'], lgb_queer: ['intersectionnel', 'anarchisme', 'autonomie'],
+  lgb_visibilite: ['intersectionnel', 'social_liberalisme'], ar_universaliste: ['gauche_republicaine', 'republicanisme', 'socialdemocratie'], ar_politique: ['decolonial', 'intersectionnel'],
+  ar_decolonial: ['decolonial'], ar_droit: ['socialdemocratie', 'social_liberalisme'], autodetermination_peuples: ['decolonial', 'trotskisme', 'anarchisme'], anticolonial: ['decolonial', 'marxisme'],
+  modele_social: ['intersectionnel', 'socialdemocratie'], vie_autonome: ['intersectionnel', 'anarchisme'], neurodiversite: ['intersectionnel'], pair_aidance: ['autonomie', 'intersectionnel'],
+  abolition_contrainte: ['autonomie', 'anarchisme'], mad_pride: ['autonomie', 'intersectionnel'], acceptation: ['intersectionnel'], militantisme_gros: ['intersectionnel'],
+  education_non_violente: ['intersectionnel', 'socialdemocratie'], droits_enfant: ['socialdemocratie'], education_democratique: ['anarchisme', 'ecologie_sociale'],
+  welfarisme: ['ecologie_reformiste', 'centrisme'], abolition_animale: ['antispecisme'], antispecisme: ['antispecisme', 'ecologie_sociale'],
+  ecologie_reformiste: ['ecologie_reformiste', 'social_liberalisme'], ecologie_sociale: ['ecologie_sociale', 'ecosocialisme'], decroissance_l: ['decroissance', 'ecologie_sociale'], desobeissance: ['ecosocialisme', 'autonomie', 'decroissance'],
+};
+const waysOf = (causes) => (causes || []).filter((k) => k.split('.').length === 3).map((k) => k.split('.')[2]);
+/** Courants les plus proches : [{ ideology, score (0 à 1) }], d'après les valeurs et les engagements cochés */
 export function closestIdeologies(values = [], causes = []) {
   const v = new Set(values);
   const sys = new Set((causes || []).map((k) => k.split('.')[0]));
-  if (v.size < 2) return [];
+  const ways = waysOf(causes);
+  if (v.size + sys.size < 2) return [];
+  const many = sys.size >= 3;
   return IDEOLOGIES.map((I) => {
     const hit = I.has.filter((x) => v.has(x)).length;
     const clash = I.not.filter((x) => v.has(x)).length;
     const causeHit = I.causes.filter((x) => sys.has(x)).length;
-    const raw = 0.45 * (hit / I.has.length) + 0.35 * (hit / v.size) + 0.2 * (I.causes.length ? causeHit / I.causes.length : 0) - 0.18 * clash;
+    const wayHit = ways.filter((w) => (WAY_IDEO[w] || []).includes(I.id)).length;
+    let raw = (v.size ? 0.4 * (hit / I.has.length) + 0.3 * (hit / v.size) : 0)
+      + 0.18 * (I.causes.length ? causeHit / I.causes.length : 0) + Math.min(0.25, 0.08 * wayHit) - 0.18 * clash;
+    if (many && I.x > 0.3) raw -= 0.08 * (sys.size - 2);
     return { ideology: I, score: Math.max(0, Math.min(1, raw)) };
   }).filter((x) => x.score > 0.08).sort((a, b) => b.score - a.score);
 }
 export const ideologyById = (id) => IDEOLOGIES.find((I) => I.id === id);
-/** Position moyenne sur les deux axes, pondérée par la proximité des courants */
-export function axesOf(values, causes) {
-  const top = closestIdeologies(values, causes).slice(0, 3);
-  const sum = top.reduce((s, x) => s + x.score, 0);
-  if (!sum) return null;
-  return { x: top.reduce((s, t) => s + t.ideology.x * t.score, 0) / sum, y: top.reduce((s, t) => s + t.ideology.y * t.score, 0) / sum };
+/* Contribution de chaque valeur et de chaque lutte aux deux axes (économie : -1 gauche … +1 droite ; autorité : -1 libertaire … +1 autoritaire) */
+const VAL_AX = {
+  collectivisme: [-0.6, 0], individualisme: [0.5, -0.3], progressisme: [-0.4, -0.3], conservatisme: [0.4, 0.5], liberalisme: [0.6, -0.2], libertarianisme: [1, -0.8],
+  social_democratie: [-0.4, 0], socialisme: [-0.8, 0], communisme: [-1, 0.2], anarchisme: [-0.6, -1], ecologisme: [-0.4, -0.1], decroissance: [-0.6, -0.3],
+  antiautoritarisme: [-0.1, -0.9], autoritarisme: [0.2, 1], punitivisme: [0.3, 0.7], abolitionnisme_penal: [-0.5, -0.8], justice_reparatrice: [-0.3, -0.5], republicanisme: [0, 0.3],
+  nationalisme: [0.4, 0.8], souverainisme: [0.1, 0.4], internationalisme: [-0.5, -0.3], cosmopolitisme: [-0.1, -0.4], revolution: [-0.6, 0], reformisme: [0, 0], radicalisme: [-0.4, -0.2],
+  religion: [0.3, 0.4], care: [-0.4, -0.2], materialisme: [-0.4, 0], idealisme: [0.2, 0.1],
+};
+const CAUSE_AX = { classisme: [-0.7, -0.1], patriarcat: [-0.4, -0.3], racisme: [-0.4, -0.3], colonialisme: [-0.5, -0.2], validisme: [-0.3, -0.3], sanisme: [-0.3, -0.5], grossophobie: [-0.2, -0.3], adultisme: [-0.2, -0.5], agisme: [-0.1, 0], specisme: [-0.3, -0.2], ecocide: [-0.4, -0.1] };
+/** Position sur les deux axes, d'après les valeurs et les luttes */
+export function axesOf(values = [], causes = []) {
+  const pts = [...values.map((x) => VAL_AX[x]).filter(Boolean), ...(causes || []).filter((k) => !k.includes('.')).map((x) => CAUSE_AX[x]).filter(Boolean).map(([x, y]) => [x * 0.7, y * 0.7])];
+  if (!pts.length) return null;
+  return { x: pts.reduce((s2, p) => s2 + p[0], 0) / pts.length, y: pts.reduce((s2, p) => s2 + p[1], 0) / pts.length, n: pts.length };
 }
 
 /* ---------- Synthèse en phrases naturelles ---------- */
@@ -112,4 +142,91 @@ export function politicalSummary(values = [], pronoun, name = '', causes = []) {
     else out.push(`${cap(subj(first))} ${join(truth)}.`);
   }
   return agree(out.join(' '), pr || 'iel');
+}
+
+/* ---------- Ce que la synthèse permet d'apprendre ---------- */
+const TENSIONS = [
+  [['punitivisme'], ['antiautoritarisme', 'anarchisme'], 'se méfier de l’autorité tout en voulant des sanctions fermes'],
+  [['liberalisme', 'libertarianisme'], ['c:classisme'], 'défendre le libre marché tout en luttant contre les inégalités de classe'],
+  [['conservatisme', 'religion'], ['c:patriarcat'], 'tenir aux traditions tout en combattant le patriarcat'],
+  [['universalisme'], ['relativisme'], 'croire à des valeurs universelles tout en les jugeant relatives aux cultures'],
+  [['complotisme', 'confusionnisme'], ['scepticisme', 'rationalisme'], 'se vouloir rationnel tout en adhérant à des lectures complotistes'],
+  [['ecologisme', 'decroissance'], ['libertarianisme'], 'vouloir préserver le vivant tout en refusant presque toute régulation'],
+  [['nationalisme', 'souverainisme'], ['internationalisme', 'cosmopolitisme'], 'être attaché à la nation tout en pensant au-delà des frontières'],
+  [['autoritarisme'], ['c:sanisme', 'c:adultisme'], 'valoriser l’autorité tout en combattant des dominations institutionnelles'],
+  [['individualisme'], ['collectivisme'], 'défendre à la fois l’autonomie de chacun et la primauté du collectif'],
+];
+const TOPICS = [
+  [['punitivisme', 'abolitionnisme_penal', 'justice_reparatrice'], 'la prison et la sanction'], [['nationalisme', 'internationalisme', 'cosmopolitisme', 'souverainisme'], 'l’immigration et les frontières'],
+  [['religion', 'atheisme', 'spiritualite'], 'la religion'], [['complotisme', 'confusionnisme'], 'l’information et les médias'], [['liberalisme', 'libertarianisme', 'socialisme', 'communisme', 'social_democratie'], 'l’argent et les impôts'],
+  [['ecologisme', 'decroissance'], 'la consommation et l’écologie'], [['autoritarisme', 'antiautoritarisme', 'anarchisme'], 'la police et l’autorité'], [['progressisme', 'conservatisme'], 'les mœurs et la famille'],
+  [['c:patriarcat'], 'le genre et les violences sexistes'], [['c:racisme', 'c:colonialisme'], 'le racisme et la colonisation'], [['c:specisme'], 'la viande et les animaux'], [['c:validisme', 'c:sanisme'], 'le handicap et la psychiatrie'],
+];
+const valueLabel = (id) => (VALUES.find((x) => x.id === id)?.label || id).toLowerCase();
+const FEM_V = new Set(['justice_reparatrice', 'deontologie', 'radicalisme', 'decroissance', 'social_democratie', 'revolution', 'religion', 'spiritualite']);
+/** « à l’anarchisme », « au collectivisme », « à la justice réparatrice » */
+const toValue = (id) => { const l = valueLabel(id); return /^[aeéèêiîoôuh]/.test(l) ? `à l’${l}` : FEM_V.has(id) ? `à la ${l}` : `au ${l}`; };
+const theOpp = (id) => { const l = (OPPRESSIONS.find((o) => o.id === id)?.label || id).toLowerCase(); return /^[aeéèêiîoôuh]/.test(l) ? `l’${l}` : id === 'ecocide' ? `la ${l}` : `le ${l}`; };
+const has = (vals, sys, k) => (k.startsWith('c:') ? sys.has(k.slice(2)) : vals.has(k));
+const side = (x, y) => {
+  const ex = Math.abs(x) < 0.15 ? 'au centre' : `${Math.abs(x) > 0.5 ? 'nettement ' : ''}${x < 0 ? 'à gauche' : 'à droite'}`;
+  const au = Math.abs(y) < 0.15 ? '' : `, ${Math.abs(y) > 0.5 ? 'nettement ' : ''}${y < 0 ? 'du côté libertaire' : 'du côté autoritaire'}`;
+  return `${ex} sur l’échiquier politique${au}`;
+};
+/** Enseignements : position, tensions, ce qui est probable sans être coché, sujets sensibles, comparaisons */
+export function politicalInsights(person, people = []) {
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const valsOf = (p) => arr(p?.data?.politique?.v);
+  const causesOf = (p) => arr(p?.data?.causes?.v);
+  const values = valsOf(person), causes = causesOf(person);
+  const vals = new Set(values), sys = new Set(causes.map((k) => k.split('.')[0]));
+  const pr = person?.data?.pronoms?.v;
+  const P = pr === 'elle' ? 'Elle' : pr === 'il' ? 'Il' : 'Iel';
+  const out = [];
+  const ax = axesOf(values, causes);
+  if (ax) out.push({ k: 'Position', t: `${P} se situe ${side(ax.x, ax.y)}.` });
+  // Tensions internes
+  const tens = TENSIONS.filter(([a, b]) => a.some((k) => has(vals, sys, k)) && b.some((k) => has(vals, sys, k)));
+  if (tens.length) out.push({ k: 'Tension', t: `Une tension intéressante : ${tens.slice(0, 2).map((x) => x[2]).join(' ; ')}. À creuser avec ${P === 'Il' ? 'lui' : P === 'Elle' ? 'elle' : 'iel'} plutôt qu’à juger.` });
+  // Ce qui est probable sans être coché
+  const top = closestIdeologies(values, causes)[0];
+  if (top && top.score >= 0.25) {
+    const likely = top.ideology.has.filter((x) => !vals.has(x) && !top.ideology.not.includes(x)).slice(0, 3);
+    const likelyC = top.ideology.causes.filter((x) => !sys.has(x)).slice(0, 2);
+    const bits = [];
+    if (likely.length) bits.push(likely.map(toValue).join(', '));
+    if (likelyC.length) bits.push(`à la lutte contre ${likelyC.map(theOpp).join(' et ')}`);
+    if (bits.length) out.push({ k: 'Probablement aussi', t: `D’après son profil, ${P === 'Iel' ? 'iel' : P.toLowerCase()} est sans doute aussi sensible ${bits.join(', et ')}. À vérifier avant de le noter.` });
+  }
+  // Sujets sensibles
+  const topics = TOPICS.filter(([ks]) => ks.some((k) => has(vals, sys, k))).map((x) => x[1]);
+  if (topics.length) out.push({ k: 'Sujets sensibles', t: `Les sujets sur lesquels ${P === 'Iel' ? 'iel' : P.toLowerCase()} a des convictions marquées : ${topics.slice(0, 4).join(', ')}.` });
+  // Par rapport à moi
+  const me = people.find((p) => p.is_me && p.id !== person.id);
+  if (me && (valsOf(me).length || causesOf(me).length)) {
+    const mv = new Set(valsOf(me));
+    const common = values.filter((x) => mv.has(x));
+    const opp = VALUE_OPPOSITES_LOCAL(values, valsOf(me));
+    const mx = axesOf(valsOf(me), causesOf(me));
+    let t = common.length ? `Vous partagez ${common.slice(0, 3).map(valueLabel).join(', ')}` : 'Vous n’avez pas de valeur cochée en commun';
+    if (opp.length) t += ` ; vous divergez sur ${opp.slice(0, 2).map(([a, b]) => `${valueLabel(a)} contre ${valueLabel(b)}`).join(', ')}`;
+    if (ax && mx) { const dx = ax.x - mx.x, dy = ax.y - mx.y; const parts = []; if (Math.abs(dx) > 0.2) parts.push(dx < 0 ? 'plus à gauche' : 'plus à droite'); if (Math.abs(dy) > 0.2) parts.push(dy < 0 ? 'plus libertaire' : 'plus autoritaire'); if (parts.length) t += `. ${P} est ${parts.join(' et ')} que toi`; }
+    out.push({ k: 'Par rapport à toi', t: agree(t + '.', pr) });
+  }
+  // Parmi les proches
+  const others = people.filter((p) => !p.is_me && (valsOf(p).length || causesOf(p).length)).map((p) => ({ p, a: axesOf(valsOf(p), causesOf(p)) })).filter((x) => x.a);
+  if (ax && others.length >= 4) {
+    const left = [...others].sort((a, b) => a.a.x - b.a.x).findIndex((x) => x.p.id === person.id) + 1;
+    const lib = [...others].sort((a, b) => a.a.y - b.a.y).findIndex((x) => x.p.id === person.id) + 1;
+    const n = others.length;
+    const bits = [];
+    if (left === 1) bits.push('la plus à gauche'); else if (left === n) bits.push('la plus à droite');
+    if (lib === 1) bits.push('la plus libertaire'); else if (lib === n) bits.push('la plus autoritaire');
+    if (bits.length) bits[0] = 'la personne ' + bits[0];
+    out.push({ k: 'Parmi tes proches', t: bits.length ? `Parmi les ${n} personnes dont tu connais les valeurs, c’est ${bits.join(' et ')}.` : `Parmi les ${n} personnes dont tu connais les valeurs, ${P === 'Iel' ? 'iel' : P.toLowerCase()} se situe dans la moyenne.` });
+  }
+  return out.map((x) => ({ ...x, t: agree(x.t, pr || 'iel') }));
+}
+function VALUE_OPPOSITES_LOCAL(a, b) {
+  return VALUE_OPPOSITES.filter(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x))).map(([x, y]) => (a.includes(x) ? [x, y] : [y, x]));
 }

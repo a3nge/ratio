@@ -10,7 +10,7 @@ import { Foot } from '../components/Quick.jsx';
 import { fuzzyFilter } from '../lib/fuzzy.js';
 import { SECTIONS, useFields, sectionFields, valueText, setValue, today, isEmpty, v, val, ageOf, deletePerson, LINK_KINDS, linkKind, linksOf, otherOf, addLink, SOURCES, labelOf, agree, optionsOf } from '../lib/people.js';
 import { oppressionLabel } from '../lib/peopleLists.js';
-import { closestIdeologies, politicalSummary } from '../lib/ideology.js';
+import { closestIdeologies, politicalSummary, politicalInsights } from '../lib/ideology.js';
 import { encryptJson, decryptJson, useUnlocked } from '../lib/vault.js';
 import { MBTI_TYPES, stackOf, ROLES, FUNCTIONS, FN_COLORS, ENNEA, INSTINCTS, INSTINCT_TEXT, STACKS, wingsOf, WING_TEXT, enneaLabel } from '../lib/typology.js';
 import { PersonFace, SourcePill, SourcePicker, FieldInput, LockIcon } from '../components/PeopleParts.jsx';
@@ -305,18 +305,21 @@ const closeness = (x) => (x >= 0.6 ? 'Très proche' : x >= 0.4 ? 'Proche' : 'Plu
 function PoliticsBlock({ person }) {
   const values = Array.isArray(v(person, 'politique')) ? v(person, 'politique') : [];
   const causes = Array.isArray(v(person, 'causes')) ? v(person, 'causes') : [];
-  if (!values.length) return null;
+  const people = useStore((s) => s.people);
+  if (!values.length && !causes.length) return null;
   const top = closestIdeologies(values, causes);
   const pr = v(person, 'pronoms');
+  const facts = politicalInsights(person, people);
   return (
     <section className="pp-block pp-politics">
       <span className="q-lab">Synthèse politique</span>
-      <p className="pp-pol-sum">{politicalSummary(values, pr, person.name, causes)}</p>
+      {values.length > 0 && <p className="pp-pol-sum">{politicalSummary(values, pr, person.name, causes)}</p>}
+      {facts.length > 0 && <div className="pp-pol-facts">{facts.map((f) => <p key={f.k}><b>{f.k}.</b> {f.t}</p>)}</div>}
       {top.length ? <>
         <div className="pp-pol-top"><span className="pp-kw" style={{ '--c': '#7FD1B2' }}>{closeness(top[0].score)}</span><b>{top[0].ideology.label}</b></div>
         <span className="muted small">{top[0].ideology.desc}</span>
         {top[1] && top[1].score >= top[0].score * 0.7 && <span className="muted small">Proche aussi : {top[1].ideology.label}{top[2] && top[2].score >= top[0].score * 0.7 ? `, ${top[2].ideology.label}` : ''}.</span>}
-      </> : <span className="muted small">Coche au moins deux valeurs pour trouver le courant de pensée le plus proche.</span>}
+      </> : <span className="muted small">Coche au moins deux valeurs ou engagements pour trouver le courant de pensée le plus proche.</span>}
     </section>
   );
 }
