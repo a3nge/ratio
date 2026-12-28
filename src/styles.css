@@ -2647,3 +2647,7 @@ button.tag-opt { height: 34px; padding: 0 12px; font-size: 13.5px; border-radius
 .pp-scn-l { width: 26px; height: 26px; border-radius: 9px; flex: none; display: grid; place-items: center; font-weight: 900; font-size: 13px; background: color-mix(in oklab, var(--text) 12%, transparent); }
 .pp-scn[aria-checked="true"] { border-color: var(--text); }
 .pp-scn[aria-checked="true"] .pp-scn-l { background: var(--text); color: var(--bg); }
+.pp-politics { padding: 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
+.pp-pol-sum { margin: 0; font-size: 15px; line-height: 1.45; }
+.pp-pol-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.pp-pol-top b { font-size: 16px; }

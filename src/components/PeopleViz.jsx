@@ -12,6 +12,7 @@ import { LINK_KINDS, linkKind, v, val, ageOf, daysToBirthday, useFields, SOURCES
 import { MBTI_TYPES, stackOf, FN_COLORS, ENNEA } from '../lib/typology.js';
 import { PersonFace, useSecrets } from './PeopleParts.jsx';
 import { VALUES, OPPRESSIONS, DISORDERS, SCHEMAS, RELATION_TRAITS } from '../lib/peopleLists.js';
+import { IDEOLOGIES, closestIdeologies } from '../lib/ideology.js';
 
 /* ---------- Carte ---------- */
 function GroupNameSheet({ group, onClose }) {
@@ -135,6 +136,7 @@ export function PeopleStats() {
   const arr = (x) => (Array.isArray(x) ? x : []);
   const valuesRows = countIn(VALUES, (p) => arr(v(p, 'politique'))).slice(0, 10);
   const causesRows = countIn(OPPRESSIONS, (p) => arr(v(p, 'causes')));
+  const ideoRows = countIn(IDEOLOGIES, (p) => { const t = closestIdeologies(arr(v(p, 'politique')), arr(v(p, 'causes')))[0]; return t ? [t.ideology.id] : []; });
   const traitsRows = countIn(RELATION_TRAITS, (p) => arr(v(p, 'relation_note'))).slice(0, 10);
   const disordersRows = countIn(DISORDERS, (p) => arr(secrets[p.id]?.troubles?.v)).slice(0, 10);
   const centralRows = countIn(SCHEMAS, (p) => [secrets[p.id]?.schemas?.v?.central].filter(Boolean));
@@ -167,6 +169,7 @@ export function PeopleStats() {
       {ennea.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Ennéagramme</span><Bars rows={ennea} color="#F5C451" /></div>}
       {decades.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Âges</span><Bars rows={decades} color="#7EC4EE" /></div>}
       {valuesRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Valeurs les plus présentes</span><Bars rows={valuesRows} color="#7FD1B2" /></div>}
+      {ideoRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Courants de pensée les plus proches</span><Bars rows={ideoRows} color="#7FD1B2" /></div>}
       {causesRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Luttes actives</span><Bars rows={causesRows} color="#F08A75" /></div>}
       {traitsRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Tes relations</span><Bars rows={traitsRows} color="#E8C9A0" /></div>}
       {(disordersRows.length > 0 || anySchemaRows.length > 0) && <p className="muted small" style={{ margin: '4px 0 -10px', display: 'flex', gap: 6, alignItems: 'center' }}>Santé : déchiffrée sur ton téléphone pour ces statistiques.</p>}

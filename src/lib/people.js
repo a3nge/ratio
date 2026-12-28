@@ -142,6 +142,7 @@ export function agree(text, pr) {
     if (p === 'il') return word;
     if (FEM[word]) return FEM[word];
     if (suf === 've' && word.endsWith('f')) return word.slice(0, -1) + 've';
+    if (suf === 'rice' && word.endsWith('teur')) return word.slice(0, -4) + 'trice';
     if (suf === 'se' && word.endsWith('x')) return word.slice(0, -1) + 'se';
     if (suf === 'e') return word + 'e';
     return word + suf;

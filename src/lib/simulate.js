@@ -2,7 +2,8 @@
    instincts, liens, valeurs…), règles ajoutées par soi, et observations qui confirment ou contredisent. */
 import { stackOf, ENNEA } from './typology.js';
 import { v, val, linksOf, otherOf, ageOf } from './people.js';
-import { VALUES, VALUE_OPPOSITES, OPPRESSIONS, SCHEMAS, DISORDERS } from './peopleLists.js';
+import { VALUES, VALUE_OPPOSITES, OPPRESSIONS, SCHEMAS } from './peopleLists.js';
+import { closestIdeologies, axesOf } from './ideology.js';
 const sv = (P, id) => P.sec?.[id]?.v ?? null;
 const arr = (x) => (Array.isArray(x) ? x : []);
 const lab = (list, id) => list.find((x) => x.id === id)?.label || id;
@@ -111,8 +112,6 @@ export const BUILTIN_RULES = [
       const clash = a.filter((k) => b.some((x) => scope(x) === scope(k)) && !b.includes(k) && !b.some((x) => a.includes(x) && scope(x) === scope(k)));
       return clash.length ? { w: W(-3, -3, -2), why: 'Ils combattent les mêmes choses mais pas de la même manière : débats possibles sur les méthodes.' } : null;
     } },
-  { id: 'autisme-deux', title: 'Autisme chez les deux', src: 'Double empathie (Milton)',
-    test: (A, B) => arr(sv(A, 'troubles')).includes('tsa') && arr(sv(B, 'troubles')).includes('tsa') && { w: W(6, 5, 3), why: 'Autisme chez les deux : même façon de communiquer, moins de malentendus (problème de la double empathie).' } },
   { id: 'schema-chimie', title: 'Chimie des schémas', src: 'Thérapie des schémas (Young)',
     test: (A, B) => {
       const a = schemasOf(A), b = schemasOf(B);
@@ -137,6 +136,45 @@ export const BUILTIN_RULES = [
       if (!plus && !minus) return null;
       const n = (plus - minus) * 4;
       return { w: W(n, n, n / 2), why: `D’après ce que tu as noté de votre relation : ${plus} point${plus > 1 ? 's' : ''} positif${plus > 1 ? 's' : ''}, ${minus} point${minus > 1 ? 's' : ''} difficile${minus > 1 ? 's' : ''}.`, strong: true };
+    } },
+  { id: 'courant', title: 'Courants de pensée', src: 'Conscience politique',
+    test: (A, B) => {
+      const va = arr(v(A.p, 'politique')), vb = arr(v(B.p, 'politique')), ca = arr(v(A.p, 'causes')), cb = arr(v(B.p, 'causes'));
+      const ia = closestIdeologies(va, ca)[0], ib = closestIdeologies(vb, cb)[0];
+      const xa = axesOf(va, ca), xb = axesOf(vb, cb);
+      if (!ia || !ib || !xa || !xb) return null;
+      if (ia.ideology.id === ib.ideology.id) return { w: W(7, 7, 3), why: `Même courant de pensée le plus proche : ${ia.ideology.label.toLowerCase()}.` };
+      const d = Math.hypot(xa.x - xb.x, xa.y - xb.y);
+      if (d < 0.45) return { w: W(4, 4, 2), why: `Courants proches (${ia.ideology.label.toLowerCase()} et ${ib.ideology.label.toLowerCase()}) : une vision du monde voisine.` };
+      if (d > 1.3) return { w: W(-8, -9, -3), why: `Courants très éloignés (${ia.ideology.label.toLowerCase()} et ${ib.ideology.label.toLowerCase()}) : visions du monde opposées.` };
+      if (d > 0.9) return { w: W(-4, -5, -1), why: `Courants assez éloignés (${ia.ideology.label.toLowerCase()} et ${ib.ideology.label.toLowerCase()}).` };
+      return null;
+    } },
+  { id: 'lutte-valeurs', title: 'Une lutte contre les valeurs de l’autre', src: 'Engagements',
+    test: (A, B) => {
+      const CLASH = { classisme: ['libertarianisme'], patriarcat: ['conservatisme', 'autoritarisme'], racisme: ['nationalisme'], colonialisme: ['nationalisme'], ecocide: ['libertarianisme'], sanisme: ['punitivisme', 'autoritarisme'], adultisme: ['autoritarisme'] };
+      const check = (X, Y) => { const sys = arr(v(X.p, 'causes')).filter((k) => !k.includes('.')); const vals = arr(v(Y.p, 'politique')); for (const sy of sys) { const bad = (CLASH[sy] || []).find((x) => vals.includes(x)); if (bad) return [sy, bad]; } return null; };
+      const r = check(A, B) || check(B, A);
+      if (!r) return null;
+      const who = check(A, B) ? [A, B] : [B, A];
+      return { w: W(-6, -7, -2), why: `${who[0].n} lutte contre le ${lab(OPPRESSIONS, r[0]).toLowerCase()}, ${who[1].n} a des valeurs qui s’y opposent (${lab(VALUES, r[1]).toLowerCase()}).` };
+    } },
+  { id: 'eviter-aime', title: 'Ce que l’un évite, l’autre l’aime', src: 'Fiches',
+    test: (A, B) => {
+      const clash = (X, Y) => [...words(v(X.p, 'eviter'))].filter((x) => words(v(Y.p, 'aime')).has(x));
+      const c = [...clash(A, B), ...clash(B, A)];
+      return c.length ? { w: W(-4, -4, -2), why: `Ce que l’un préfère éviter fait partie de ce que l’autre aime : ${c.slice(0, 2).join(', ')}.` } : null;
+    } },
+  { id: 'ville', title: 'Lieu de vie', src: 'Fiches',
+    test: (A, B) => {
+      const a = String(v(A.p, 'ville') || '').trim().toLowerCase(), b = String(v(B.p, 'ville') || '').trim().toLowerCase();
+      if (!a || !b) return null;
+      return a === b ? { w: W(3, 3, 2), why: 'Même ville : se voir est facile.' } : { w: W(-1, -3, -1), why: 'Villes différentes : la distance complique les rencontres.' };
+    } },
+  { id: 'metier', title: 'Même métier', src: 'Fiches',
+    test: (A, B) => {
+      const a = String(v(A.p, 'metier') || '').trim().toLowerCase(), b = String(v(B.p, 'metier') || '').trim().toLowerCase();
+      return a && a === b ? { w: W(2, 1, 4), why: `Même métier ou mêmes études (${v(A.p, 'metier')}) : un langage commun.` } : null;
     } },
   { id: 'interets', title: 'Goûts communs', src: 'Fiches',
     test: (A, B) => {

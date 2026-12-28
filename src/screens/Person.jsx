@@ -10,6 +10,7 @@ import { Foot } from '../components/Quick.jsx';
 import { fuzzyFilter } from '../lib/fuzzy.js';
 import { SECTIONS, useFields, sectionFields, valueText, setValue, today, isEmpty, v, val, ageOf, deletePerson, LINK_KINDS, linkKind, linksOf, otherOf, addLink, SOURCES, labelOf, agree, optionsOf } from '../lib/people.js';
 import { oppressionLabel } from '../lib/peopleLists.js';
+import { closestIdeologies, politicalSummary } from '../lib/ideology.js';
 import { encryptJson, decryptJson, useUnlocked } from '../lib/vault.js';
 import { MBTI_TYPES, stackOf, ROLES, FUNCTIONS, FN_COLORS, ENNEA, INSTINCTS, INSTINCT_TEXT, STACKS, wingsOf, WING_TEXT, enneaLabel } from '../lib/typology.js';
 import { PersonFace, SourcePill, SourcePicker, FieldInput, LockIcon } from '../components/PeopleParts.jsx';
@@ -299,6 +300,27 @@ function LinksBlock({ person }) {
   );
 }
 
+/* ---------- Synthèse politique ---------- */
+const closeness = (x) => (x >= 0.6 ? 'Très proche' : x >= 0.4 ? 'Proche' : 'Plutôt proche');
+function PoliticsBlock({ person }) {
+  const values = Array.isArray(v(person, 'politique')) ? v(person, 'politique') : [];
+  const causes = Array.isArray(v(person, 'causes')) ? v(person, 'causes') : [];
+  if (!values.length) return null;
+  const top = closestIdeologies(values, causes);
+  const pr = v(person, 'pronoms');
+  return (
+    <section className="pp-block pp-politics">
+      <span className="q-lab">Synthèse politique</span>
+      <p className="pp-pol-sum">{politicalSummary(values, pr)}</p>
+      {top.length ? <>
+        <div className="pp-pol-top"><span className="pp-kw" style={{ '--c': '#7FD1B2' }}>{closeness(top[0].score)}</span><b>{top[0].ideology.label}</b></div>
+        <span className="muted small">{top[0].ideology.desc}</span>
+        {top[1] && top[1].score >= top[0].score * 0.7 && <span className="muted small">Proche aussi : {top[1].ideology.label}{top[2] && top[2].score >= top[0].score * 0.7 ? `, ${top[2].ideology.label}` : ''}.</span>}
+      </> : <span className="muted small">Coche au moins deux valeurs pour trouver le courant de pensée le plus proche.</span>}
+    </section>
+  );
+}
+
 /* ---------- Compte Ratio relié ---------- */
 function sharedWith(email, st) {
   if (!email) return [];
@@ -418,6 +440,7 @@ export default function Person({ id, sub, query }) {
       {isSecret && secret.error === 'illisible' ? <p className="banner soft">Cette partie n’a pas pu être déchiffrée avec la clé actuelle.</p> : (
         <div className="card-rows pp-rows">{list.map((f) => <FieldRow key={f.id} f={f} value={getVal(f)} onOpen={() => setEdit(f)} person={person} />)}</div>
       )}
+      {tab === 'personnalite' && <PoliticsBlock person={person} />}
       {tab === 'social' && !person.is_me && <AccountBlock person={person} />}
       {tab === 'social' && <LinksBlock person={person} />}
       <button type="button" className="q-danger" style={{ marginTop: 18 }} onClick={del}><Icon name="trash" size={17} />Supprimer la fiche</button>
