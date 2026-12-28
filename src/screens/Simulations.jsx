@@ -15,7 +15,8 @@ import { PersonFace, useSecrets } from '../components/PeopleParts.jsx';
 import { VALUES, OPPRESSIONS } from '../lib/peopleLists.js';
 
 const Banner = () => <p className="banner soft">Pour utiliser les Simulations, lance la migration 042_outils_trancher_simulations.sql dans Supabase.</p>;
-const statText = (st) => (st ? `confirmée ${st.hit} fois, contredite ${st.miss} fois` : 'pas encore observée');
+const statText = (st) => (st ? `tes notes l’ont confirmée ${st.hit} fois, contredite ${st.miss} fois` : 'pas encore vérifiée par tes notes');
+const useText = (n, total) => (!total ? 'aucun duo à analyser' : n ? `s’applique à ${n} duo${n > 1 ? 's' : ''} sur ${total}` : `ne s’applique à aucun de tes ${total} duos`);
 
 function useCtx(sel = []) {
   const links = useStore((s) => s.people_links);
@@ -203,23 +204,36 @@ export function RulesScreen() {
   const [sheet, setSheet] = useState(null);
   const disabled = prefs.simDisabled || [];
   const stats = ruleStats(notes);
+  const people = useStore((s) => s.people);
+  const links = useStore((s) => s.people_links);
+  /* Combien de duos chaque règle touche, tous modes confondus (sans tenir compte des désactivations) */
+  const usage = useMemo(() => {
+    const u = {}; let total = 0;
+    for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
+      total += 1;
+      const seen = new Set();
+      for (const mode of ['amitie', 'couple', 'travail']) for (const r of pairScore(people[i], people[j], mode, { links, notes: [], custom, disabled: [] }).reasons) seen.add(r.id);
+      seen.forEach((id) => { u[id] = (u[id] || 0) + 1; });
+    }
+    return { u, total };
+  }, [people, links, custom]);
   const cond = (c) => (c.field === 'any' ? 'n’importe qui' : `${CUSTOM_FIELDS.find((f) => f.id === c.field)?.label} = ${(optionsFor(c.field) || []).find((o) => Array.isArray(o) && o[0] === c.value)?.[1] || c.value}`);
   return (
     <main className="screen no-tabs" style={{ gap: 14 }}>
       <nav className="crumb" aria-label="Chemin"><a href={href('/outils/simulations')}><Icon name="left" size={18} />Simulations</a></nav>
       <h1 style={{ fontSize: 30 }}>Règles</h1>
-      <p className="muted small" style={{ margin: '-6px 0 0' }}>Comme un scientifique : ajoute tes propres règles, et note des observations depuis une simulation pour voir lesquelles se vérifient.</p>
+      <p className="muted small" style={{ margin: '-6px 0 0' }}>Toutes les règles actives comptent dans les scores. Comme un scientifique, tu peux en ajouter, et noter depuis une simulation si ça s’est bien passé : les règles que tes notes confirment pèsent plus lourd, celles qu’elles contredisent moins.</p>
       {!ok ? <Banner /> : <>
         <span className="q-lab">Mes règles</span>
         {custom.length ? <div className="card-rows">{custom.map((r) => (
-          <button key={r.id} type="button" className="pp-fact" onClick={() => setSheet({ rule: r })}><b>{r.sign === '+' ? '+' : '−'} {r.name}</b><small>Si {cond(r.a)} et {cond(r.b)} · {statText(stats[r.id])}</small></button>
+          <button key={r.id} type="button" className="pp-fact" onClick={() => setSheet({ rule: r })}><b>{r.sign === '+' ? '+' : '−'} {r.name}</b><small>Si {cond(r.a)} et {cond(r.b)} · {useText(usage.u[r.id] || 0, usage.total)} · {statText(stats[r.id])}</small></button>
         ))}</div> : <p className="muted small" style={{ margin: 0 }}>Aucune règle à toi pour l’instant.</p>}
         <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setSheet({})}><Icon name="plus" size={17} stroke={2.4} />Ajouter une règle</button>
         <span className="q-lab" style={{ marginTop: 8 }}>Règles de Ratio</span>
         <div className="card-rows">{BUILTIN_RULES.map((r) => (
           <div key={r.id} className="pp-rulerow">
             <Toggle checked={!disabled.includes(r.id)} onChange={(on) => setPrefs({ simDisabled: on ? disabled.filter((x) => x !== r.id) : [...disabled, r.id] })} label={r.title} />
-            <small className="muted">{r.src} · {statText(stats[r.id])}</small>
+            <small className="muted">{r.src} · {useText(usage.u[r.id] || 0, usage.total)} · {statText(stats[r.id])}</small>
           </div>
         ))}</div>
       </>}
