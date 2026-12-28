@@ -311,7 +311,7 @@ function PoliticsBlock({ person }) {
   return (
     <section className="pp-block pp-politics">
       <span className="q-lab">Synthèse politique</span>
-      <p className="pp-pol-sum">{politicalSummary(values, pr)}</p>
+      <p className="pp-pol-sum">{politicalSummary(values, pr, person.name, causes)}</p>
       {top.length ? <>
         <div className="pp-pol-top"><span className="pp-kw" style={{ '--c': '#7FD1B2' }}>{closeness(top[0].score)}</span><b>{top[0].ideology.label}</b></div>
         <span className="muted small">{top[0].ideology.desc}</span>
