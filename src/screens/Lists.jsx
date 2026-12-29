@@ -228,6 +228,7 @@ export default function Lists({ query }) {
             <div className="card-rows">
               <a className="item-row" href={href('/listes/types')}><span className="settings-ico"><Icon name="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v7H4zM13 14h7v7h-7z" size={18} /></span><span className="grow"><b style={{ display: 'block' }}>Types de listes</b><span className="muted small">Champs, noms des champs, statuts</span></span><Icon name="right" size={16} /></a>
               <a className="item-row" href={href('/listes/etiquettes')}><span className="settings-ico"><Icon name="M4 4h7l9 9-7 7-9-9zM8 8h.01" size={18} /></span><span className="grow"><b style={{ display: 'block' }}>Étiquettes</b><span className="muted small">Communes à toutes les listes</span></span><Icon name="right" size={16} /></a>
+              <a className="item-row" href={href('/reglages/r-listes')}><span className="settings-ico"><Icon name="gear" size={18} /></span><span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>Rubrique Listes</b><span className="muted small">Barre de rubriques, module d’accueil, grain</span></span><Icon name="right" size={16} /></a>
             </div>
             {smart.some((x) => x.hidden) && (
               <div className="field"><span className="field-label">Listes intelligentes masquées</span>

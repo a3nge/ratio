@@ -80,10 +80,10 @@ export const grainLayers = (k) => (k > 0.01 ? layers(Math.min(1.5, k)) : 'none')
  * Applique le grain à tout le site. k = intensité générale ; kinds = niveau par type ; section = niveau de la rubrique affichée.
  */
 const last = {};
-export function applyGrain(k = GRAIN_DEFAULT, kinds = {}, section = 'normal') {
+export function applyGrain(k = GRAIN_DEFAULT, kinds = {}, section = 'normal', zones = {}) {
   if (typeof document === 'undefined') return;
   for (const x of GRAIN_KINDS) {
-    const v = grainLayers(k * factorOf(kinds[x.id] || 'normal') * factorOf(section || 'normal'));
+    const v = grainLayers(k * factorOf(kinds[x.id] || 'normal') * factorOf(section || 'normal') * factorOf(zones[x.id] || 'normal'));
     if (last[x.css] === v) continue;
     last[x.css] = v;
     document.documentElement.style.setProperty(x.css, v);
@@ -106,6 +106,14 @@ export const GRAIN_SECTIONS = [
   { id: 'outils', label: 'Outils d’autiste', routes: ['outils', 'personne'] },
   { id: 'reglages', label: 'Réglages', routes: ['reglages'] },
 ];
+/** Les zones grainées présentes dans chaque rubrique (réglables une à une, sans toucher au reste de la rubrique) */
+export const SECTION_KINDS = {
+  accueil: ['hero', 'zone', 'event', 'badge'], agenda: ['event', 'hero', 'zone'], journee: ['zone', 'icon', 'hero', 'face'],
+  listes: ['hero', 'zone', 'badge'], menus: ['hero', 'zone'], voyages: ['hero', 'zone', 'badge'], comptes: ['hero', 'badge'],
+  partage: ['hero', 'face', 'badge'], routines: ['hero', 'zone'], menage: ['zone', 'badge', 'face', 'hero'], outils: ['hero', 'face', 'zone'], reglages: ['hero', 'zone'],
+};
+/** Niveaux par zone pour une rubrique */
+export const sectionZones = (prefs, id) => (id && prefs.grainZones?.[id]) || {};
 export const grainSectionOf = (route) => GRAIN_SECTIONS.find((x) => x.routes.includes(route || ''))?.id || null;
 /** Niveau de grain d'une rubrique, d'après les préférences (gère l'ancien réglage grainOff) */
 export function sectionGrain(prefs, id) {

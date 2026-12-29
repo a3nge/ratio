@@ -1,3 +1,4 @@
+import { MenageModule, PartageModule, VoyagesModule, OutilsModule, ValiseModule, ProduitsModule, PersonnesModule, MENAGE_ICON, SPLIT_ICON, TOOLS_ICON, SUITCASE, BOTTLE, PEOPLE } from '../components/HomeModules.jsx';
 import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, update, getState } from '../lib/store.js';
@@ -177,6 +178,69 @@ function TileSheet({ t, home, onClose }) {
   );
 }
 
+/* ---------- Compte à rebours : durée exacte, couleur de la catégorie ---------- */
+function useTick(ms = 30000) {
+  const [, set] = useState(0);
+  useEffect(() => { const t = setInterval(() => set((x) => x + 1), ms); return () => clearInterval(t); }, [ms]);
+}
+/** Jours, heures et minutes jusqu'à une date (négatif : déjà commencé) */
+function untilParts(target, now = new Date()) {
+  const ms = target - now;
+  const m = Math.max(0, Math.floor(ms / 60000));
+  return { past: ms <= 0, d: Math.floor(m / 1440), h: Math.floor((m % 1440) / 60), min: m % 60 };
+}
+const partsText = (p) => (p.d ? `${p.d} j ${p.h} h` : p.h ? `${p.h} h ${p.min} min` : `${p.min} min`);
+function CountdownModule({ countdowns, lookup }) {
+  useTick(30000);
+  const now = new Date();
+  const next = countdowns[0];
+  if (!next) {
+    return (
+      <a className="hero cd-hero" href={href('/evenement/nouveau?rebours=1')}>
+        <Grain />
+        <span className="caps" style={{ color: 'var(--ink)' }}>Compte à rebours</span>
+        <p style={{ margin: '18px 0 0', fontSize: 16, fontWeight: 600 }}>Aucun compte à rebours. Touche ici pour créer un événement à suivre.</p>
+      </a>
+    );
+  }
+  const color = lookup.color(next) || '#FCCCDC';
+  const ink = inkFor(color);
+  const start = eventStart(next);
+  const p = untilParts(start, now);
+  const cat = next.category_id ? lookup.categoryName(next.category_id) : (next.trip_id ? 'Voyage' : null);
+  const when = next.all_day ? cap(longDay(start)) : `${cap(longDay(start))} à ${hhmm(start)}`;
+  const box = (n, l) => <span className="cd-box"><b>{n}</b><small>{l}</small></span>;
+  return (
+    <>
+      <a className="hero cd-hero" href={href('/evenement/' + next.id)} style={{ background: `linear-gradient(140deg, ${color}, ${mixHex(color, '#E4DDD3', 0.35)})`, color: ink, '--ink': ink }}>
+        <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
+        <span className="caps cd-cap" style={{ color: ink }}>Compte à rebours{cat ? ` · ${cat}` : ''}</span>
+        <b className="cd-title">{next.title}</b>
+        {p.past ? <span className="cd-now">C’est maintenant</span> : (
+          <span className="cd-boxes" aria-label={`Dans ${p.d} jours, ${p.h} heures et ${p.min} minutes`}>
+            {box(p.d, p.d > 1 ? 'jours' : 'jour')}{box(p.h, p.h > 1 ? 'heures' : 'heure')}{box(p.min, 'min')}
+          </span>
+        )}
+        <span className="cd-when">{when}</span>
+      </a>
+      {countdowns.length > 1 && (
+        <section className="home-card cd-more">
+          {countdowns.slice(1, 4).map((e) => {
+            const c = lookup.color(e) || '#FCCCDC';
+            return (
+              <a key={e.id} className="hc-row" href={href('/evenement/' + e.id)}>
+                <span className="dot" style={{ background: c, width: 10, height: 10 }} aria-hidden="true" />
+                <span className="grow title ellipsis">{e.title}</span>
+                <span className="cd-small">{partsText(untilParts(eventStart(e), now))}</span>
+              </a>
+            );
+          })}
+        </section>
+      )}
+    </>
+  );
+}
+
 /* ---------- Widgets de l'accueil ---------- */
 const BUILTIN = [
   { id: 'rebours', type: 'rebours', label: 'Compte à rebours', icon: 'timer' },
@@ -189,9 +253,16 @@ const BUILTIN = [
   { id: 'outils', type: 'outils', label: 'Mes outils', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
 ];
 const ADDABLE = [
-  { type: 'liste', label: 'Liste épinglée', icon: 'check', desc: 'Les éléments à faire d’une liste, à cocher depuis l’accueil' },
-  { type: 'note', label: 'Note', icon: 'M5 4h14v12l-4 4H5zM15 16v4M15 16h4', desc: 'Un petit mot, un rappel, une citation' },
-  { type: 'prochains', label: 'Prochains jours', icon: 'M4 6h16M4 12h10M4 18h6', desc: 'Les événements des 7 prochains jours' },
+  { type: 'menage', group: 'rubrique', label: 'Ménage', icon: MENAGE_ICON, desc: 'Les tâches en retard et du jour' },
+  { type: 'partage', group: 'rubrique', label: 'Partage', icon: SPLIT_ICON, desc: 'Où tu en es dans chaque groupe' },
+  { type: 'voyages', group: 'rubrique', label: 'Voyages', icon: 'plane', desc: 'Le prochain voyage et ce qu’il reste à préparer' },
+  { type: 'outils-autiste', group: 'rubrique', label: 'Outils d’autiste', icon: TOOLS_ICON, desc: 'Accès rapide, sans rien de privé affiché' },
+  { type: 'liste', group: 'sous', label: 'Liste épinglée', icon: 'check', desc: 'Les éléments à faire d’une liste, à cocher depuis l’accueil' },
+  { type: 'valise', group: 'sous', label: 'Valise', icon: SUITCASE, desc: 'Les affaires à préparer pour le prochain voyage' },
+  { type: 'produits', group: 'sous', label: 'Produits d’entretien', icon: BOTTLE, desc: 'Les produits du foyer, en un geste' },
+  { type: 'personnes', group: 'sous', label: 'Personnes', icon: PEOPLE, desc: 'Les fiches, protégées par ton code' },
+  { type: 'note', group: 'autre', label: 'Note', icon: 'M5 4h14v12l-4 4H5zM15 16v4M15 16h4', desc: 'Un petit mot, un rappel, une citation' },
+  { type: 'prochains', group: 'autre', label: 'Prochains jours', icon: 'M4 6h16M4 12h10M4 18h6', desc: 'Les événements des 7 prochains jours' },
 ];
 const metaOf = (w) => BUILTIN.find((b) => b.id === w.id) || ADDABLE.find((a) => a.type === w.type) || { label: w.type, icon: 'plus' };
 /** Widgets dans l'ordre choisi ; ceux d'origine qui manquent sont ajoutés (affichés) */
@@ -337,17 +408,28 @@ function AddWidgetSheet({ prefs, onClose, onConfigure }) {
   }
   const show = (w) => { haptic('success'); saveWidgets(prefs, widgets.map((x) => (x.id === w.id ? { ...x, on: true } : x))); onClose(); };
   return (
-    <Sheet title="Ajouter un widget" onClose={onClose}>
+    <Sheet title="Ajouter un module" onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
-        <div className="between"><span style={{ width: 60 }} /><b>Ajouter un widget</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
+        <div className="between"><span style={{ width: 60 }} /><b>Ajouter un module</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
+        {[['rubrique', 'Rubriques'], ['sous', 'Sous-rubriques'], ['autre', 'Autres']].map(([g, title]) => {
+          const opts = ADDABLE.filter((a) => a.group === g && !(a.once !== false && g !== 'autre' && a.type !== 'liste' && widgets.some((w) => w.type === a.type && w.on)));
+          if (!opts.length) return null;
+          return (
+            <div key={g} className="stack" style={{ gap: 8 }}>
+              <span className="caps muted">{title}</span>
+              <div className="widget-pick">
+                {opts.map((a) => (
+                  <button key={a.type} type="button" className="widget-pick-card" onClick={() => add(a.type)}>
+                    <span className="widget-ico"><Icon name={a.icon} size={20} /></span>
+                    <b>{a.label}</b>
+                    <span className="muted small">{a.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
         <div className="widget-pick">
-          {ADDABLE.map((a) => (
-            <button key={a.type} type="button" className="widget-pick-card" onClick={() => add(a.type)}>
-              <span className="widget-ico"><Icon name={a.icon} size={20} /></span>
-              <b>{a.label}</b>
-              <span className="muted small">{a.desc}</span>
-            </button>
-          ))}
           {hidden.map((w) => (
             <button key={w.id} type="button" className="widget-pick-card" onClick={() => show(w)}>
               <span className="widget-ico"><Icon name={metaOf(w).icon} size={20} /></span>
@@ -432,11 +514,7 @@ export default function Home({ query = {} }) {
   const meId = getState().session?.user?.id;
   const todayMeals = ['midi', 'diner'].map((slot) => { const day = meals.filter((m) => m.date === ymd(now) && m.slot === slot); return day.find((m) => !meId || m.user_id === meId) || day[0]; }).filter(Boolean);
 
-  let countText = null;
-  if (next) {
-    const n = daysUntil(eventStart(next), now);
-    countText = n > 1 ? { big: n, unit: 'jours' } : n === 1 ? { big: 1, unit: 'jour' } : { big: '0', unit: n === 0 ? 'c’est aujourd’hui' : 'en cours' };
-  }
+
 
   const widgets = homeWidgets(prefs);
   const home = prefs.home || {};
@@ -447,30 +525,14 @@ export default function Home({ query = {} }) {
   const dnd = useDragSort((ids) => saveWidgets(prefs, ids.map((id) => widgets.find((w) => w.id === id))));
   const put = (w, patch) => { haptic(); saveWidgets(prefs, widgets.map((x) => (x.id === w.id ? { ...x, ...patch } : x))); };
   const render = {
-    rebours: () => (
-      <>
-      {next ? (
-        <a className="hero" href={href('/evenement/' + next.id)}>
-          <Grain />
-          <div className="between">
-            <span className="caps" style={{ color: 'var(--ink)' }}>Compte à rebours</span>
-            {countdowns.length > 1 && <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink-text, var(--pink))', fontSize: 12 }}>{countdowns.length} en cours</span>}
-          </div>
-          <div className="row" style={{ alignItems: 'baseline', gap: 12, marginTop: 26, flexWrap: 'wrap' }}>
-            <span className="big">{countText.big}<span style={{ fontSize: 20, fontWeight: 500, letterSpacing: 0 }}> {countText.unit}</span></span>
-            <span style={{ fontSize: 14, fontWeight: 500 }}>{next.title} · {shortDay(eventStart(next))}</span>
-          </div>
-        </a>
-      ) : (
-        <a className="hero" href={href('/evenement/nouveau?rebours=1')}>
-          <Grain />
-          <span className="caps" style={{ color: 'var(--ink)' }}>Compte à rebours</span>
-          <p style={{ margin: '28px 0 0', fontSize: 16, fontWeight: 600 }}>Ajoute un événement et coche « Compte à rebours » pour le suivre ici.</p>
-        </a>
-      )}
-
-      </>
-    ),
+    rebours: () => <CountdownModule countdowns={countdowns} lookup={lookup} />,
+    menage: () => <MenageModule />,
+    partage: () => <PartageModule />,
+    voyages: () => <VoyagesModule />,
+    'outils-autiste': () => <OutilsModule />,
+    valise: () => <ValiseModule />,
+    produits: () => <ProduitsModule />,
+    personnes: () => <PersonnesModule />,
     maintenant: () => (
       <>
       {(() => {
@@ -611,7 +673,7 @@ export default function Home({ query = {} }) {
               </div>
             </div>
           </div>
-          <p className="muted small hw-help">Glisse <b>≡</b> pour déplacer un widget, <b>½</b> pour sa largeur, l’œil pour le masquer. Touche une tuile pour sa couleur, <b>−</b> pour la retirer, <b>+</b> pour l’ajouter.</p>
+          <p className="muted small hw-help">Glisse <b>≡</b> pour déplacer un module, <b>½</b> pour sa largeur, l’œil pour le masquer. Touche une tuile pour sa couleur, <b>−</b> pour la retirer, <b>+</b> pour l’ajouter.</p>
         </>
       ) : (
         <header className="home-head">
@@ -651,7 +713,7 @@ export default function Home({ query = {} }) {
             </div>
           );
         })}
-        {editing && <button type="button" className="hw-add" onClick={() => setAdding(true)}><Icon name="plus" size={18} />Ajouter un widget</button>}
+        {editing && <button type="button" className="hw-add" onClick={() => setAdding(true)}><Icon name="plus" size={18} />Ajouter un module</button>}
       </div>
       {editing && <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={async () => { if (await ask('Remettre l’accueil d’origine (widgets, tuiles, couleurs) ?')) setPrefs({ home: {} }); }}>Rétablir l’accueil d’origine</button>}
       {toolsOpen && <ToolsSheet prefs={prefs} onClose={() => setToolsOpen(false)} />}

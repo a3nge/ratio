@@ -1,3 +1,4 @@
+import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import { fuzzyMatch } from '../lib/fuzzy.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -573,6 +574,7 @@ export default function Bank({ query }) {
       <LongTask active={busy} label="Actualisation des comptes" expectedMs={(() => { try { return Number(localStorage.getItem('ratio-duree-sync')) || 20000; } catch { return 20000; } })()} />
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Comptes</h1>
+        <RubriqueGear id="comptes" />
       </header>
       <div className="ag-tools" style={{ marginTop: -6 }}>
         <button className={'ag-chip' + (busy && phaseOf(syncElapsed) !== 'none' ? ' spinning' : '')} onClick={() => refresh()} disabled={busy}>

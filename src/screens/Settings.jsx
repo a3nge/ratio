@@ -16,6 +16,7 @@ import { TAB_CATALOG, chosenTabs, TabIcon } from '../components/ui.jsx';
 import { IconPicker } from '../components/DayParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import GrainSettings from '../components/GrainSettings.jsx';
+import RubriqueSettings, { RUBRIQUES } from '../components/RubriqueSettings.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
 
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -368,19 +369,20 @@ const GROUPS = [
     { id: 'grain', label: 'Grain', desc: 'Intensité, par type d’élément et par rubrique', icon: 'M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01' },
     { id: 'apparence', label: 'Apparence', desc: 'Couleur d’accent, texte sur l’accent', icon: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
     { id: 'police', label: 'Police des titres', desc: '17 styles au choix', icon: 'M4 20l6-16h1l6 16M7 14h8' },
-    { id: 'onglets', label: 'Barre d’onglets', desc: 'Onglets, ordre, icônes', icon: 'M3 17h18M6 20h.01M12 20h.01M18 20h.01M5 4h14v10H5z' },
-    { id: 'accueil', label: 'Écran d’accueil', desc: 'Widgets, tuiles, compte à rebours', icon: 'home', to: '/?modifier=1' },
+    { id: 'onglets', label: 'Barre de rubriques', desc: 'Rubriques en bas de l’écran, ordre, icônes', icon: 'M3 17h18M6 20h.01M12 20h.01M18 20h.01M5 4h14v10H5z' },
+    { id: 'accueil', label: 'Écran d’accueil', desc: 'Modules, tuiles, compte à rebours', icon: 'home', to: '/?modifier=1' },
   ] },
-  { title: 'Modules', items: [
-    { id: 'agenda', label: 'Agenda', desc: 'Catégories, calendriers abonnés', icon: 'calendar' },
-    { id: 'journee', label: 'Journée', desc: 'Actions par défaut, catégories, personnes', icon: 'M4 6h16M4 12h10M4 18h6', to: '/journee/reglages' },
-  ] },
+  { title: 'Rubriques', items: RUBRIQUES.map((r) => ({ id: 'r-' + r.id, label: r.label, desc: rubDesc(r), icon: TAB_CATALOG.find((t) => t.id === r.id)?.icon || 'gear' })) },
   { title: 'Connexions', items: [
     { id: 'notifications', label: 'Notifications', desc: 'Rappels, résumé, Journée, Ménage, Partage…', icon: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0' },
     { id: 'widgets', label: 'Widgets iPhone', desc: 'Scriptable, écran d’accueil du téléphone', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   ] },
 ];
-const TITLES = Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.id, i.label])));
+function rubDesc(r) {
+  const own = r.links[0]?.[1].split(/[,;]| et /)[0];
+  return own ? `${own}, barre, accueil, grain` : 'Barre, accueil, grain';
+}
+const TITLES = { ...Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.id, i.label]))), agenda: 'Agenda' };
 
 export default function Settings({ sub = '', query = {} }) {
   const prefsAll = usePrefs();
@@ -400,6 +402,7 @@ export default function Settings({ sub = '', query = {} }) {
         {sub === 'onglets' && <TabsSettings />}
         {sub === 'notifications' && <NotificationSettings query={query} />}
         {sub === 'widgets' && <Widgets />}
+        {sub.startsWith('r-') && <RubriqueSettings id={sub.slice(2)} />}
         {sub === 'agenda' && (
           <section className="stack">
             <a className="card row" href={href('/categories')}><Icon name="M4 6h16M4 12h16M4 18h10" size={18} /><span className="grow">Catégories et sous-catégories</span><Icon name="right" size={16} /></a>

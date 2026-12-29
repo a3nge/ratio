@@ -1,3 +1,4 @@
+import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
 // Ratio — Ménage : le foyer, ses pièces, ses tâches récurrentes, qui les fait, et les échanges pour garder l'équilibre.
@@ -148,6 +149,7 @@ export default function Menage({ query }) {
             {H.members.slice(0, 3).map((m) => <Bubble key={m.id} member={m} color={H.C.member(m)} size={30} />)}
           </a>
           <a className="ag-chip" href={href('/menage/couleurs')}><Icon name={PALETTE} size={16} />Couleurs</a>
+          <RubriqueGear id="menage" />
           <button className="q-fab" onClick={() => setSheet({ type: 'task' })}><Icon name="plus" size={20} stroke={2.4} />Tâche</button>
         </div>
       </header>

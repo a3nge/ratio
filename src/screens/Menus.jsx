@@ -1,3 +1,4 @@
+import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import { MorphButton } from '../components/Quick.jsx';
 import { useMemo, useState } from 'react';
@@ -442,6 +443,7 @@ export default function Menus() {
       <header className="between" style={{ flexWrap: 'wrap', rowGap: 8 }}>
         <h1 style={{ fontSize: 34 }}>Menus</h1>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <RubriqueGear id="menus" />
           <button className={'ag-chip' + (people.length ? ' on' : '')} onClick={() => setSharing(true)}>
             {people.length ? <Faces people={people} size={20} /> : <Icon name={PEOPLE_ICON} size={16} />}{people.length ? 'Partagée' : 'Partager'}
           </button>

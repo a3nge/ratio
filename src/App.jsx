@@ -9,7 +9,7 @@ import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
 import { applyFont } from './lib/fonts.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import { applyGrain, grainSectionOf, sectionGrain, GRAIN_DEFAULT } from './lib/day.js';
+import { applyGrain, grainSectionOf, sectionGrain, sectionZones, GRAIN_DEFAULT } from './lib/day.js';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
@@ -158,7 +158,8 @@ export default function App() {
   const grainK = pj ? 0.5 : (allPrefs.grain ?? GRAIN_DEFAULT);
   const grainKinds = pj ? '{}' : JSON.stringify(allPrefs.grainKinds || {});
   const grainHere = pj ? 'normal' : sectionGrain(allPrefs, grainSectionOf(parts[0]));
-  useEffect(() => { applyGrain(grainK, JSON.parse(grainKinds), grainHere); }, [grainK, grainKinds, grainHere]);
+  const grainZonesHere = pj ? '{}' : JSON.stringify(sectionZones(allPrefs, grainSectionOf(parts[0])));
+  useEffect(() => { applyGrain(grainK, JSON.parse(grainKinds), grainHere, JSON.parse(grainZonesHere)); }, [grainK, grainKinds, grainHere, grainZonesHere]);
   useEffect(() => { applyFont(font); }, [font]);
   setTripAgendaColor(tripAgendaColor);
   setSameHueInk(pj ? sameHueInk : null);

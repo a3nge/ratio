@@ -166,14 +166,14 @@ export function DateInput({ value, onChange, label, clearLabel, min, max, classN
   );
 }
 
-export function Toggle({ checked, onChange, label, hideLabel = false }) {
+export function Toggle({ checked, onChange, label, hideLabel = false, disabled = false }) {
   return (
     // L'apparence suit directement l'état (classe « on ») : Safari sur iPhone ne redessinait pas toujours
     // l'interrupteur via :checked, il fallait quitter la page pour voir le changement.
-    <label className={'toggle-row' + (checked ? ' on' : '') + (hideLabel ? ' bare' : '')}>
+    <label className={'toggle-row' + (checked ? ' on' : '') + (hideLabel ? ' bare' : '')} style={disabled ? { opacity: 0.45 } : undefined}>
       <span className={hideLabel ? 'sr-only' : undefined}>{label}</span>
       {/* Vrai interrupteur iOS (attribut switch), invisible mais sous le doigt sur toute la ligne : iOS le fait vibrer de lui-même */}
-      <input type="checkbox" switch="" role="switch" aria-checked={!!checked} checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" switch="" role="switch" aria-checked={!!checked} checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span className={'toggle' + (checked ? ' on' : '')} aria-hidden="true" />
     </label>
   );

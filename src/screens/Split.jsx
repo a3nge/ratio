@@ -1,3 +1,4 @@
+import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import ColorButton from '../components/ColorButton.jsx';
 import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
@@ -88,6 +89,7 @@ export default function Split({ id, query = {} }) {
     <main className="screen" style={{ gap: 14 }}>
       <header className="between">
         <div className="row" style={{ gap: 8 }}><BackButton to="/" /><h1 style={{ fontSize: 30 }}>Dépenses partagées</h1></div>
+        <RubriqueGear id="partage" />
         <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Groupe</button>
       </header>
       <div className="sp-groups">

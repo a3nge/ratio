@@ -93,7 +93,7 @@ h2 { font-size: 17px; font-weight: 600; margin: 0; }
 .event-row .time { width: 52px; font-size: 12.5px; font-weight: 600; flex-shrink: 0; }
 .event-row .title { font-size: 15px; font-weight: 500; }
 .event-row .meta { font-size: 12px; color: var(--muted); }
-.dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
 .bar { width: 10px; height: 30px; border-radius: 5px; flex-shrink: 0; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; }
 .empty { margin: 0; padding: 16px; border-radius: 18px; border: 1.5px dashed #4A4344; font-size: 14px; color: var(--muted); text-align: center; }
@@ -145,7 +145,7 @@ select.input { appearance: none; }
 .segmented.light button[aria-selected="true"], .segmented.light button[aria-checked="true"] { background: var(--text); color: var(--ink); }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin-right: calc(-1 * var(--pad, 20px)); padding-right: var(--pad, 20px); scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chips button { flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500; }
+.chips button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500; }
 .chips button[aria-pressed="true"] { background: var(--text); color: var(--ink); border-color: transparent; font-weight: 600; }
 
 /* Barre d'onglets */
@@ -2813,3 +2813,31 @@ html[data-design="pj"] .re-cond { background: color-mix(in oklab, var(--bg) 70%,
 .look-btn-edit { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--bg); box-shadow: 0 0 0 3px var(--surface); }
 .look-row { display: flex; align-items: center; gap: 14px; }
 .look-row .input, .look-row > .field { flex: 1; min-width: 0; }
+/* Compte à rebours de l'accueil */
+.cd-hero { display: flex; flex-direction: column; gap: 6px; }
+.cd-title { position: relative; font-family: var(--display); font-size: 26px; line-height: 1.1; margin-top: 6px; overflow-wrap: anywhere; }
+.cd-boxes { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.cd-box { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 4px; border-radius: 16px; background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.cd-box b { font-family: var(--display); font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cd-box small { font-size: 12.5px; font-weight: 600; opacity: .8; margin-top: 4px; }
+.cd-when { position: relative; font-size: 14px; font-weight: 600; margin-top: 8px; opacity: .85; }
+.cd-now { position: relative; font-family: var(--display); font-size: 22px; margin-top: 8px; }
+.cd-more .hc-row .dot { display: inline-block !important; }
+.cd-small { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- Modules d'accueil des rubriques et sous-rubriques ---------- */
+.hm-ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background-image: var(--grain-badge); }
+.hm-tag { flex: none; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text); white-space: nowrap; }
+.hm-tag.late { background: color-mix(in srgb, #F4A28C 32%, var(--surface-2)); }
+.hm-amount { flex: none; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hm-amount.plus { color: var(--text); }
+.hm-amount.minus { color: var(--text); text-decoration: underline 2px color-mix(in srgb, #F4A28C 70%, transparent); text-underline-offset: 4px; }
+.home-card.hm-trip, .home-card.hm-people { color: inherit; text-decoration: none; padding-bottom: 14px; }
+.hm-trip { background: linear-gradient(150deg, color-mix(in srgb, var(--c) 30%, var(--surface)), var(--surface) 70%); }
+.hm-trip-name { font-family: var(--display); font-size: 22px; line-height: 1.15; margin-top: 2px; }
+.hm-trip-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hm-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
+.hm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 14px; text-decoration: none; }
+.hm-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 0 8px; }
+.hm-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; border-radius: 16px; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
+.hm-lock { display: flex; align-items: center; gap: 6px; padding: 0 0 10px; }

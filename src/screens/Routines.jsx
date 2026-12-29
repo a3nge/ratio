@@ -1,3 +1,4 @@
+import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import { useRef, useState } from 'react';
 import { useStore, insert, update, remove, toast, getState } from '../lib/store.js';
@@ -214,6 +215,7 @@ export default function Routines({ query }) {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Routines</h1>
+        <RubriqueGear id="routines" />
         <button className="q-fab"
           onClick={() => setSheet(tab === 'routines' ? { type: 'new' } : { type: 'product' })}><Icon name="plus" size={20} stroke={2.4} />{tab === 'routines' ? 'Routine' : 'Produit'}</button>
       </header>

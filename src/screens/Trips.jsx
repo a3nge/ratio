@@ -1,3 +1,4 @@
+import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { useState } from 'react';
 import { useStore, insert, update, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
@@ -172,6 +173,7 @@ export default function Trips() {
     <main className="screen" style={{ gap: 16 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Voyages</h1>
+        <RubriqueGear id="voyages" />
       </header>
       <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Voyage</button>
       {creating && <Sheet title="Nouveau voyage" onClose={() => setCreating(false)}><TripForm onDone={(t) => { setCreating(false); if (t) go('/voyage/' + t.id); }} /></Sheet>}
