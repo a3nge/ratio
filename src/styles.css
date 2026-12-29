@@ -2780,3 +2780,11 @@ html[data-design="pj"] .re-cond { background: color-mix(in oklab, var(--bg) 70%,
 .pp-synth ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; line-height: 1.45; }
 .pp-synth-h { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.35; }
 .pp-synth-t { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 4px; }
+/* Feuille d'export PDF */
+.pdf-file { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.pdf-file b { display: block; font-size: 15px; }
+.pdf-file small { font-size: 12.5px; }
+.pdf-file-ic { flex: none; width: 42px; height: 50px; border-radius: 8px; display: grid; place-items: center; background: var(--pink); color: var(--on-pink); font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .02em; }
+.btn-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; display: inline-block; flex: none; }
+/* Petits écrans : les boutons PDF et Réglages de la liste passent en icône seule (libellé lu par VoiceOver) */
+@media (max-width: 379px) { .list-topbar .chip-lab { display: none; } .list-topbar .ag-chip:has(.chip-lab) { min-width: 44px; padding-left: 0; padding-right: 0; justify-content: center; } }

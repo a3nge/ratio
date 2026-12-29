@@ -3,6 +3,7 @@ import { tagColor as tagColorOf } from '../lib/tags.js';
 import { isPJ } from '../lib/design.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
+import PdfSheet from '../components/PdfSheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { useStore, insert, update, remove, removeWhere, getState, toast, shareList, unshareList, readLocalPrefs } from '../lib/store.js';
 import { ShareSheet, Faces } from '../components/People.jsx';
@@ -444,7 +445,7 @@ function ListShare({ list, owner, members, onClose }) {
 }
 
 /** Clé de regroupement d'un élément selon le réglage de la liste */
-function groupingOf(list, type) {
+export function groupingOf(list, type) {
   const g = list.group_by || '';
   if (g === 'status' && isStatusMode(type)) return { id: 'status', label: 'Statut', keys: type.statuses.map((x) => x.label), keyOf: (i) => statusOf(i, type).label, color: (k) => type.statuses.find((x) => x.label === k)?.color };
   if (g === 'tag') return { id: 'tag', label: 'Étiquette', keys: null, keyOf: (i) => (i.tags || [])[0] || '', color: (k) => (k ? tagColorOf(k) : null) };
@@ -503,6 +504,8 @@ export default function ListDetail({ id }) {
   const [groupMenu, setGroupMenu] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
   const [moving, setMoving] = useState(false);
+  const [pdf, setPdf] = useState(false);
+  const [pdfHide, setPdfHide] = useState(false);
   const fOk = useStore((s) => s.listFoldersAvailable);
   const folders = useStore((s) => s.list_folders);
   const prefsNow = usePrefs();
@@ -593,8 +596,9 @@ export default function ListDetail({ id }) {
           <button className={'ag-chip' + (faces.length ? ' on' : '')} aria-label={faces.length ? `Partagée avec ${faces.length} personne${faces.length > 1 ? 's' : ''} : gérer` : 'Partager la liste'} onClick={() => setSharing(true)}>
             <Icon name={PEOPLE_ICON} size={16} />{faces.length ? `Partagée · ${faces.length}` : 'Partager'}
           </button>
-          <button className={'ag-chip' + (settings ? ' on' : '')} aria-expanded={settings} onClick={() => setSettings((v) => !v)}>
-            <Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} />Réglages
+          <button className="ag-chip" aria-label="Exporter la liste en PDF" onClick={() => setPdf(true)}><Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} /><span className="chip-lab">PDF</span></button>
+          <button className={'ag-chip' + (settings ? ' on' : '')} aria-expanded={settings} aria-label="Réglages de la liste" onClick={() => setSettings((v) => !v)}>
+            <Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} /><span className="chip-lab">Réglages</span>
           </button>
         </div>
       </header>
@@ -722,6 +726,11 @@ export default function ListDetail({ id }) {
       {sharing && <ListShare list={list} owner={owner} members={members} onClose={() => setSharing(false)} />}
       {typeSwitch && <TypeSwitch list={list} onClose={() => setTypeSwitch(false)} />}
       {moving && <MoveSheet list={list} onClose={() => setMoving(false)} />}
+      {pdf && (
+        <PdfSheet what={`La liste « ${list.name} »`} build={() => import('../lib/listPdf.js').then((m) => m.buildListPdf(list.id, { hideDone: pdfHide }))} onClose={() => setPdf(false)}>
+          {({ rebuild }) => done > 0 && <Toggle label={`Sans les éléments cochés (${done})`} checked={pdfHide} onChange={(v) => { setPdfHide(v); setTimeout(rebuild, 0); }} />}
+        </PdfSheet>
+      )}
       {groupMenu && (
         <Sheet title="Grouper" onClose={() => setGroupMenu(false)}>
           <div className="stack" style={{ gap: 12 }}>

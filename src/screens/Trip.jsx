@@ -2,6 +2,7 @@ import { ask } from '../lib/ask.js';
 import { MorphButton } from '../components/Quick.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
+import PdfSheet from '../components/PdfSheet.jsx';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
 import { osmRoute } from '../lib/maps.js';
 import { GroupPicker } from '../components/ListParts.jsx';
@@ -685,6 +686,7 @@ export default function Trip({ id, query }) {
   const collabOk = useStore((s) => s.collabAvailable);
   const shares = useMemo(() => allShares.filter((x) => x.kind === 'trip' && x.trip_id === id), [allShares, id]);
   const [sharing, setSharing] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const hasSpan = useStore((s) => s.events.some((e) => e.external_uid === 'trip:' + id));
   // Voyage reçu : il apparaît aussi dans son propre agenda (avec son compte à rebours)
   useEffect(() => { if (trip && me && trip.user_id && trip.user_id !== me && !hasSpan) syncTripEvent(trip); }, [trip?.id, me, hasSpan]);
@@ -706,17 +708,7 @@ export default function Trip({ id, query }) {
   const themed = { '--pink': trip.color, '--on-pink': ink, '--pink-text': readableOnDark(trip.color, '#1F1B1C') };
   const myShare = shares.find((x) => x.user_id === me);
 
-  async function exportPdf() {
-    try {
-      const { exportTripPdf } = await import('../lib/pdf.js');
-      await exportTripPdf(trip);
-    } catch (e) {
-      console.error(e);
-      toast('L’export PDF a échoué.');
-      return false;
-    }
-    return true;
-  }
+
   async function delTrip() {
     if (!await ask(`Supprimer le voyage « ${trip.name} » avec ses réservations, son budget et sa valise ? Les événements du programme restent dans l’agenda.`)) return;
     await removeWhere('events', (e) => e.external_uid === 'trip:' + trip.id);
@@ -738,7 +730,7 @@ export default function Trip({ id, query }) {
             <button className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onClick={() => setEditing(true)}>
               <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={16} />Modifier
             </button>
-            <MorphButton className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} onAction={exportPdf} done="PDF prêt" minMs={1400}><Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} />PDF</MorphButton>
+            <button type="button" className="ag-chip" style={{ background: 'rgba(20,18,19,0.12)', border: 'none', color: ink }} aria-label="Exporter le voyage en PDF" onClick={() => setPdfOpen(true)}><Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} />PDF</button>
           </div>
         </div>
         <p className="caps" style={{ color: ink, marginTop: 14 }}>{dateRange(trip)} · {countdownLabel(trip)}</p>
@@ -764,6 +756,7 @@ export default function Trip({ id, query }) {
       {tab === 2 && <TripMenus trip={trip} />}
       {tab === 3 && <Budget trip={trip} onTab={setTab} />}
       {tab === 4 && <Packing trip={trip} />}
+      {pdfOpen && <PdfSheet what={`Le carnet de « ${trip.name} »`} build={() => import('../lib/pdf.js').then((m) => m.buildTripPdfFile(trip))} onClose={() => setPdfOpen(false)} />}
       {sharing && (
         <ShareSheet title="Partager le voyage" what={`« ${trip.name} »`} owner={owner} available={collabOk}
           intro="Elle verra le voyage dans ses Voyages et pourra modifier le programme, les réservations, le budget et la valise."

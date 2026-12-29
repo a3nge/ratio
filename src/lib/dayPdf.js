@@ -1,5 +1,5 @@
 // Export PDF de la Journée : la frise, ses capsules colorées et leurs icônes (chargé à la demande).
-import { jsPDF } from 'jspdf';
+import { createKit, clean as kclean } from './pdfKit.js';
 import { getState } from './store.js';
 import { MOIS, JOURS } from './dates.js';
 import { inkFor } from './colors.js';
@@ -11,8 +11,7 @@ const MUTED = [120, 110, 104];
 const LINE = [222, 214, 206];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /** Les polices standard du PDF ne couvrent pas tous les signes : on remplace les rares absents */
-const clean = (s) => String(s ?? '').replace(/→/g, '>').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[\u202f\u00a0]/g, ' ')
-  .replace(/[^\x20-\x7E\u00A0-\u00FF’‘“”•€œŒ]/g, '');
+const clean = kclean;
 const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, ' ') + ' €';
 
 /** Icône dessinée en PNG (pour l'insérer dans le PDF) */
@@ -57,22 +56,17 @@ export async function buildDayPdf(date, tasks) {
     if (t.icon && !pngs.has(k)) pngs.set(k, await iconPng(t.icon, inkFor(t.color)));
   }));
 
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const W = 210, M = 16, R = W - M, BOTTOM = 282;
-  let y = 0;
-  const font = (style = 'normal', size = 10, color = INK) => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); };
-  const ensure = (h) => { if (y + h > BOTTOM) { doc.addPage(); y = 18; } };
-
-  // En-tête
-  doc.setFillColor(...rgb('#F08A75'));
-  doc.rect(0, 0, W, 34, 'F');
-  font('bold', 22, INK);
-  doc.text(clean(title.charAt(0).toUpperCase() + title.slice(1)), M, 18);
-  const cost = tasks.reduce((s, t) => s + (t.price != null ? Number(t.price) : 0), 0);
+  const cost = tasks.reduce((s2, t) => s2 + (t.price != null ? Number(t.price) : 0), 0);
   const span = placed.length ? ` · de ${placed.map((t) => t.start).sort()[0]} à ${fromMin(Math.max(...placed.map(endOf)))}` : '';
-  font('normal', 10, INK);
-  doc.text(clean(`${tasks.length} tâche${tasks.length > 1 ? 's' : ''}${span}${cost ? ` · coût prévu ${euro(cost)}` : ''}`), M, 26);
-  y = 44;
+  const Title = title.charAt(0).toUpperCase() + title.slice(1);
+  const k = await createKit({ title: Title, accent: '#F08A75' });
+  const doc = k.doc;
+  const W = 210, M = 16, R = W - M, BOTTOM = 280;
+  const ROLE = { bold: 'bold', normal: 'body', italic: 'italic' };
+  const font = (style = 'normal', size = 10, color = INK) => k.font(ROLE[style] || style, size, color);
+  const ensure = (h) => { k.y = y; if (k.ensure(h)) y = k.y; };
+  await k.hero({ eyebrow: 'Ma journée', title: Title, color: '#F08A75', subtitle: `${tasks.length} tâche${tasks.length > 1 ? 's' : ''}${span}${cost ? ` · coût prévu ${euro(cost)}` : ''}`, h: 50 });
+  let y = k.y;
 
   const XT = M, XP = M + 15, PW = 12, XC = M + 32;
   const capsule = (t, x, top, w, h) => {
@@ -98,7 +92,7 @@ export async function buildDayPdf(date, tasks) {
       yy += rows.length * size * 0.42 + gap;
     };
     line(`${t.start} - ${fromMin(endOf(t))} · ${durLabel(t.duration)}${t.done ? ' · fait' : ''}`, 'normal', 8.5, MUTED, 1);
-    line(t.title, 'bold', 12, INK, 1.2);
+    line(t.title, 'display', 12.5, INK, 1.2);
     const who = (t.people || []).map((id) => people.find((p) => p.id === id)?.name).filter(Boolean);
     const list = lists.find((l) => l.id === t.list_id);
     const meta = [t.place, t.price != null ? euro(t.price) : null, who.length ? 'avec ' + who.join(', ') : null, list ? 'liste « ' + list.name + ' »' : null].filter(Boolean);
@@ -182,14 +176,15 @@ export async function buildDayPdf(date, tasks) {
   if (loose.length) {
     ensure(16);
     y += 4;
-    font('bold', 11, INK);
-    doc.text('Méli-mélo (sans horaire)', M, y);
+    font('display', 14, INK);
+    doc.text('Méli-mélo', M, y);
+    font('normal', 9, MUTED); doc.text('sans horaire', M + k.width('Méli-mélo') * (14 / 9) + 3, y);
     y += 6;
     for (const t of loose) {
       const h = Math.max(9, details({ ...t, start: '--:--' }, XC, 0, R - XC, true) - 3);
       ensure(h + 2);
       capsule(t, XP, y, PW, 9);
-      font('bold', 11, INK);
+      font('display', 11.5, INK);
       doc.text(clean(t.title), XC, y + 4);
       font('normal', 8.5, MUTED);
       doc.text(clean(durLabel(t.duration) + (t.price != null ? '  ·  ' + euro(t.price) : '') + (t.place ? '  ·  ' + t.place : '')), XC, y + 8);
@@ -197,12 +192,7 @@ export async function buildDayPdf(date, tasks) {
     }
   }
 
-  const pages = doc.getNumberOfPages();
-  for (let i = 1; i <= pages; i++) {
-    doc.setPage(i);
-    font('normal', 7.5, MUTED);
-    doc.text(clean(`Ratio · ${title}${pages > 1 ? ` · page ${i}/${pages}` : ''}`), M, 291);
-  }
+  k.finish('Journée');
   const name = `Journee-${date}.pdf`;
   return new File([doc.output('blob')], name, { type: 'application/pdf' });
 }

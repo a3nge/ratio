@@ -6,6 +6,7 @@ import { ask } from '../lib/ask.js';
 import { BackButton, Icon } from '../components/ui.jsx';
 import { StatusPill } from '../components/ListFields.jsx';
 import { SmartSheet } from '../components/ListFolders.jsx';
+import PdfSheet from '../components/PdfSheet.jsx';
 import { useSmart, matches, ruleText, deleteSmart, hideBuiltin } from '../lib/smartLists.js';
 import { isStatusMode } from '../lib/listTypes.js';
 import { toggleDone, advanceStatus, metasOf } from './ListDetail.jsx';
@@ -15,6 +16,7 @@ export default function SmartList({ id }) {
   const items = useStore((s) => s.list_items);
   const ok = useStore((s) => s.listFoldersAvailable);
   const [edit, setEdit] = useState(false);
+  const [pdf, setPdf] = useState(false);
   if (!smart) return <main className="screen no-tabs"><header className="row"><BackButton to="/listes" /></header><p className="empty">Cette liste intelligente n’existe plus.</p></main>;
   const found = matches(smart);
   const byList = [];
@@ -30,6 +32,7 @@ export default function SmartList({ id }) {
       <header className="between">
         <BackButton to="/listes" />
         <div className="row" style={{ gap: 8 }}>
+          <button className="ag-chip" aria-label="Exporter en PDF" onClick={() => setPdf(true)}><Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} />PDF</button>
           <button className="ag-chip" onClick={() => (ok ? setEdit(true) : toast('Lance la migration 039_listes_refonte.sql pour modifier les listes intelligentes.'))}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>
         </div>
       </header>
@@ -64,6 +67,7 @@ export default function SmartList({ id }) {
       ))}
       {!found.length && <p className="empty">Rien pour l’instant : aucun élément ne suit ces règles.</p>}
       <button type="button" className="q-danger" style={{ alignSelf: 'flex-start' }} onClick={del}><Icon name={smart.builtin ? 'M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4' : 'trash'} size={17} />{smart.builtin ? 'Masquer cette liste' : 'Supprimer cette liste intelligente'}</button>
+      {pdf && <PdfSheet what={`La liste intelligente « ${smart.name} »`} build={() => import('../lib/listPdf.js').then((m) => m.buildSmartPdf(smart))} onClose={() => setPdf(false)} />}
       {edit && <SmartSheet smart={smart} onClose={() => setEdit(false)} onSaved={(r) => { if (smart.builtin && r?.id) go('/listes/intelligente/' + r.id); }} />}
     </main>
   );

@@ -20,6 +20,7 @@ import { useDragSort } from '../lib/dragSort.js';
 import { BUNDLED } from '../lib/dayIcons.js';
 import { Icon, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
+import PdfExport from '../components/PdfSheet.jsx';
 import { DateChips, TimeRange, Fold, More, Foot } from '../components/Quick.jsx';
 import { houseDoneQuick, houseUndoQuick, houseDoneOn, assigneeOf as houseAssignee } from '../lib/menage.js';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib, PaintedIcon, TaskBadge } from '../components/DayParts.jsx';
@@ -1134,41 +1135,7 @@ function PlaceSheet({ t, placed, date, onClose }) {
 
 /** Export PDF : préparé d'abord (icônes dessinées), puis partagé d'un geste (exigence d'iOS) */
 function PdfSheet({ date, tasks, onClose }) {
-  const [file, setFile] = useState(null);
-  const [err, setErr] = useState('');
-  useEffect(() => {
-    let alive = true;
-    import('../lib/dayPdf.js').then((m) => m.buildDayPdf(date, tasks)).then((f) => { if (alive) setFile(f); }).catch((e) => { console.error(e); if (alive) setErr('Impossible de créer le PDF.'); });
-    return () => { alive = false; };
-  }, []); // eslint-disable-line
-  async function share() {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: file.name }); onClose(); return; } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    download();
-  }
-  function download() {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url; a.download = file.name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    onClose();
-  }
-  return (
-    <Sheet title="Exporter en PDF" onClose={onClose}>
-      <div className="stack" style={{ gap: 14 }}>
-        <div className="between"><b>La journée en PDF</b><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button></div>
-        {err ? <p className="minus" style={{ margin: 0 }}>{err}</p> : !file ? <p className="muted" style={{ margin: 0 }}>Préparation du PDF…</p> : (
-          <>
-            <p className="muted small" style={{ margin: 0 }}>{file.name} · {Math.max(1, Math.round(file.size / 1024))} Ko</p>
-            <button className="btn primary block" onClick={share}><Icon name="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" size={18} />Partager ou enregistrer</button>
-            <button className="btn block" onClick={download}>Télécharger</button>
-          </>
-        )}
-      </div>
-    </Sheet>
-  );
+  return <PdfExport what="La journée en PDF" build={() => import('../lib/dayPdf.js').then((m) => m.buildDayPdf(date, tasks))} onClose={onClose} />;
 }
 
 /* ---------- Écran ---------- */
