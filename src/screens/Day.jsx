@@ -23,7 +23,7 @@ import Sheet from '../components/Sheet.jsx';
 import PdfExport from '../components/PdfSheet.jsx';
 import { DateChips, TimeRange, Fold, More, Foot } from '../components/Quick.jsx';
 import { houseDoneQuick, houseUndoQuick, houseDoneOn, assigneeOf as houseAssignee } from '../lib/menage.js';
-import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, loadIconLib, PaintedIcon, TaskBadge } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, ColorPicker, LookSheet, PaintDot, Avatar, loadIconLib, PaintedIcon, TaskBadge } from '../components/DayParts.jsx';
 
 const euro = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdLocal(d); };
@@ -752,22 +752,17 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           <b>Chez toi</b><span />
         </div>
         <div className="task-title-row">
-          <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
+          <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('look')} aria-label="Changer l’icône et la couleur">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title} />
           </button>
           <b className="grow" style={{ fontSize: 20 }}>{f.title}</b>
         </div>
-        <button type="button" className="form-row" onClick={() => setPicker('color')}>
-          <span>Couleur</span>
-          <span className="row" style={{ gap: 8 }}><PaintDot color={f.color} texture={f.texture} size={22} /><Icon name="right" size={16} /></span>
-        </button>
-        <p className="muted small" style={{ margin: 0 }}>Activité partagée avec toi pour info. Ta couleur et ton icône ne changent que chez toi.</p>
+        <p className="muted small" style={{ margin: 0 }}>Touche la pastille pour changer l’icône et la couleur. Activité partagée avec toi pour info. Ta couleur et ton icône ne changent que chez toi.</p>
         <button type="button" className="btn block" onClick={() => { hideShared(task); onClose(); }}>Masquer de ma Journée</button>
       
         <div className="q-foot"><button type="button" onClick={() => { haptic(); setLook(task.id, { color: f.color, texture: f.texture, icon: f.icon }); onClose(); }} className="btn primary q-main">Enregistrer</button></div>
       </div>
-      {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
-      {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
+      {(picker === 'look' || picker === 'icon' || picker === 'color') && <LookSheet look={f} name={f.title} textures start={picker === 'color' ? 'color' : 'icon'} onChange={set} onClose={() => setPicker(null)} />}
     </Sheet>
   );
   const mode = when !== 'jour' ? 'plus-tard' : f.start ? 'heure' : 'sans';
@@ -803,7 +798,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         )}
 
         <div className="task-title-row">
-          <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
+          <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('look')} aria-label="Changer l’icône et la couleur">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title || '+'} />
           </button>
           <input className="q-title grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de l’activité" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
@@ -850,10 +845,6 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         </section>
 
         <div className="q-group">
-          <button type="button" className="q-fold-head" onClick={() => setPicker('color')}>
-            <span className="q-ico"><PaintDot color={f.color} texture={f.texture} size={18} /></span>
-            <span className="q-fold-l">Couleur et icône</span><span className="q-fold-v" /><Icon name="right" size={15} />
-          </button>
           {!foreign && (
             <Fold icon={PEOPLE_ICON} label="Avec qui" value={peopleLabel}>
               <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
@@ -983,8 +974,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
         )}
         <Foot label={isNew ? 'Ajouter à la journée' : 'Enregistrer'} missing={!f.title.trim() ? 'Donne un nom à l’activité pour l’ajouter.' : null} />
       </form>
-      {picker === 'icon' && <IconPicker value={f.icon} color={f.color} onPick={(icon) => set({ icon })} onClose={() => setPicker(null)} />}
-      {picker === 'color' && <ColorPicker color={f.color} texture={f.texture} icon={f.icon} onChange={set} onClose={() => setPicker(null)} />}
+      {(picker === 'look' || picker === 'icon' || picker === 'color') && <LookSheet look={f} name={f.title} textures start={picker === 'color' ? 'color' : 'icon'} onChange={set} onClose={() => setPicker(null)} />}
     </Sheet>
   );
 }

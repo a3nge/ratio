@@ -4,7 +4,7 @@ import { FolderCard, FolderSheet, FolderShareSheet, MoveSheet, CreateChooser, Sm
 import { childFolders, folderPath, moveList, createFolder } from '../lib/folders.js';
 import { useSmart, hideBuiltin } from '../lib/smartLists.js';
 import { useStore, insert, update, toast } from '../lib/store.js';
-import { usePrefs, listColorOf, setPrefs } from '../lib/prefs.js';
+import { usePrefs, listColorOf, personalList, setPrefs } from '../lib/prefs.js';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { haptic } from '../lib/haptics.js';
@@ -32,7 +32,7 @@ function cardSummary(l, t, all) {
 export default function Lists({ query }) {
   const rawLists = useStore((s) => s.lists);
   const prefsC = usePrefs();
-  const lists = useMemo(() => rawLists.map((l) => (listColorOf(l, prefsC) === l.color ? l : { ...l, color: listColorOf(l, prefsC) })), [rawLists, prefsC]);
+  const lists = useMemo(() => rawLists.map((l) => personalList(l, prefsC)), [rawLists, prefsC]);
   const items = useStore((s) => s.list_items);
   const me = useStore((s) => s.session?.user?.id);
   const members = useStore((s) => s.list_members);

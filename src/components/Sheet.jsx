@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { lastPoint } from '../lib/motion.js';
 import { createPortal } from 'react-dom';
 
+let openSheets = 0;
 /** Feuille qui monte du bas de l'écran (centrée sur ordinateur) */
 export default function Sheet({ title, onClose, children, full = false }) {
   const overlay = useRef(null);
@@ -16,6 +17,10 @@ export default function Sheet({ title, onClose, children, full = false }) {
     origin.current = { x: lastPoint.x, y: lastPoint.y };
     sheet.style.transformOrigin = `${Math.round(lastPoint.x - r.left)}px ${Math.round(lastPoint.y - r.top)}px`;
     sheet.classList.add('from-origin');
+    // Filet de sécurité : si l'animation ne se joue pas (iPhone en arrière-plan, onglet caché…), la feuille
+    // restait invisible sur un fond flou. Une fois l'animation finie, on retire la classe : la feuille est là.
+    const t = setTimeout(() => { sheet.classList.remove('from-origin'); }, 700);
+    return () => clearTimeout(t);
   }, []);
   // Fermer en repartant vers ce point (fond, Échap, croix « Fermer »)
   const closing = useRef(false);
@@ -39,7 +44,8 @@ export default function Sheet({ title, onClose, children, full = false }) {
     return () => el.removeEventListener('click', onX, true);
   }, [onClose]);
   useEffect(() => {
-    const prev = document.body.style.overflow;
+    // Plusieurs feuilles peuvent être ouvertes : la page ne redevient défilable qu'à la fermeture de la dernière
+    openSheets += 1;
     document.body.style.overflow = 'hidden';
     // Clavier de l'iPhone : la feuille remonte au-dessus au lieu d'être recouverte
     const vv = window.visualViewport;
@@ -62,7 +68,8 @@ export default function Sheet({ title, onClose, children, full = false }) {
     vv?.addEventListener('resize', fit);
     vv?.addEventListener('scroll', fit);
     return () => {
-      document.body.style.overflow = prev;
+      openSheets = Math.max(0, openSheets - 1);
+      if (!openSheets) document.body.style.overflow = '';
       vv?.removeEventListener('resize', fit);
       vv?.removeEventListener('scroll', fit);
       overlay.current?.removeEventListener('focusin', onFocus);

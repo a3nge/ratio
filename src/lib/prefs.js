@@ -9,10 +9,14 @@ export { setPrefs } from './store.js';
 
 /** Couleur d'une liste pour soi : sur une liste partagée, chacun garde sa propre couleur (préférences du profil) */
 export const listColorOf = (list, prefs) => (list && prefs?.listColors?.[list.id]) || list?.color;
-/** La liste avec la couleur choisie par soi (ou celle d'origine) */
-export function usePersonalList(list) {
-  const prefs = usePrefs();
+/** Icône d'une liste pour soi (liste partagée : chacun garde la sienne) */
+export const listIconOf = (list, prefs) => (list && prefs?.listIcons && list.id in prefs.listIcons ? prefs.listIcons[list.id] : list?.icon);
+/** La liste avec la couleur et l'icône choisies par soi (ou celles d'origine) */
+export const personalList = (list, prefs) => {
   if (!list) return list;
-  const c = listColorOf(list, prefs);
-  return c === list.color ? list : { ...list, color: c };
+  const c = listColorOf(list, prefs), i = listIconOf(list, prefs);
+  return c === list.color && i === list.icon ? list : { ...list, color: c, icon: i };
+};
+export function usePersonalList(list) {
+  return personalList(list, usePrefs());
 }

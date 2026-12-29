@@ -62,7 +62,8 @@ export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = ''
   // Icône Iconify d'une seule couleur attendue : sa forme, remplie de la couleur demandée (même si le fichier a ses propres couleurs)
   if (icon && !failed && !isEmojiIcon(icon) && remote !== 'failed') {
     if (!remote || remote === 'loading') return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
-    return <span aria-hidden="true" className="painted-icon" style={{ width: size, height: size, background: color, WebkitMaskImage: remote, maskImage: remote }} />;
+    return <svg width={size} height={size} viewBox={remote.vb} aria-hidden="true" style={{ color, flexShrink: 0 }} fill="currentColor"
+      dangerouslySetInnerHTML={{ __html: tint(remote.body) }} />;
   }
   if (icon && !failed) {
     const [set, name] = icon.split(':');
@@ -94,7 +95,12 @@ function useRemoteSvg(icon) {
       const [set, name] = icon.split(':');
       fetch(`https://api.iconify.design/${set}/${name}.svg`)
         .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-        .then((txt) => REMOTE.set(icon, `url("data:image/svg+xml,${encodeURIComponent(txt)}")`))
+        .then((txt) => {
+          // On garde le dessin lui-même (pas de masque CSS : Safari affichait parfois un carré plein à la place)
+          const vb = (txt.match(/viewBox="([^"]+)"/) || [])[1] || '0 0 24 24';
+          const body = txt.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+          REMOTE.set(icon, { vb, body });
+        })
         .catch(() => REMOTE.set(icon, 'failed'))
         .finally(() => { remoteWaiters.get(icon)?.forEach((w) => w()); remoteWaiters.delete(icon); });
     }
@@ -104,23 +110,26 @@ function useRemoteSvg(icon) {
   return need ? v : null;
 }
 
+/** Couleurs figées d'un SVG (noir, blanc, #000…) ramenées à la couleur demandée */
+const tint = (body) => String(body || '').replace(/(fill|stroke)="(#000|#000000|black)"/gi, '$1="currentColor"');
+
 /** Icône peinte : la forme de l'icône remplie de la couleur et de sa texture (grain, dégradé…), sur fond neutre */
 export function PaintedIcon({ icon, color, texture, size = 24, fallback = '' }) {
   const local = !!icon && !BUNDLED[icon] && /^(ph|mdi):/.test(icon);
   useIconLib(local);
   const remote = useRemoteSvg(icon);
   const svg = iconSvg(icon);
-  const bg = paint(color, texture, 'icon');
-  let mask = null;
-  if (svg) mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${svg.vb} ${svg.vb}' fill='black'>${svg.body}</svg>`)}")`;
-  else if (remote && remote !== 'loading' && remote !== 'failed') mask = remote;
-  if (!mask && (remote === 'loading' || (local && !LIB))) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
+  if (!svg && (remote === 'loading' || (local && !LIB) || (!remote && icon && !isEmojiIcon(icon)))) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
   // Émojis et icônes en plusieurs couleurs : montrées telles quelles, un peu éteintes tant que l'activité n'est pas faite
-  if (mask && isEmojiIcon(icon)) {
+  if (icon && isEmojiIcon(icon)) {
     return <span aria-hidden="true" style={{ width: size, height: size, flexShrink: 0, filter: 'grayscale(.75)', opacity: 0.75, display: 'grid' }}><DayIcon icon={icon} size={size} /></span>;
   }
-  if (mask) {
-    return <span aria-hidden="true" className="painted-icon" style={{ width: size, height: size, background: bg, WebkitMaskImage: mask, maskImage: mask }} />;
+  // Le dessin est inséré tel quel, rempli de la couleur de l'activité (plus de masque CSS : carrés pleins sur iPhone)
+  const shape = svg ? { vb: `0 0 ${svg.vb} ${svg.vb}`, body: svg.body } : remote && remote !== 'failed' && remote !== 'loading' ? remote : null;
+  if (shape) {
+    const ink = String(color || '').startsWith('#') ? color : 'currentColor';
+    return <svg width={size} height={size} viewBox={shape.vb} aria-hidden="true" className="painted-svg" style={{ color: ink, flexShrink: 0 }} fill="currentColor"
+      dangerouslySetInnerHTML={{ __html: tint(shape.body) }} />;
   }
   return <span aria-hidden="true" className="painted-letter" style={{ width: size, height: size, fontSize: size * 0.6, background: bg }}>{(fallback || '•').slice(0, 1).toUpperCase()}</span>;
 }
@@ -185,6 +194,14 @@ const SETS = [
 
 /** Choix d'une icône : ≈ 1 450 icônes hors ligne, rangées par thème et cherchables en français, + Iconify */
 export function IconPicker({ value, color, onPick, onClose }) {
+  return (
+    <Sheet title="Icône" onClose={onClose} full>
+      <IconPickerBody value={value} color={color} onPick={(n) => { onPick(n); onClose(); }} onClose={onClose} withHead />
+    </Sheet>
+  );
+}
+/** Le contenu du choix d'icône, utilisable seul (IconPicker) ou dans le choix « Icône et couleur » */
+export function IconPickerBody({ value, color, onPick, onClose, withHead = false }) {
   const lib = useIconLib(true);
   const [q, setQ] = useState('');
   const [section, setSection] = useState('courant');
@@ -240,7 +257,7 @@ export function IconPicker({ value, color, onPick, onClose }) {
     return () => clearTimeout(timer.current);
   }, [f, set, more]);
   useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [section, f]);
-  const pick = (n) => { haptic(); onPick(n); onClose(); };
+  const pick = (n) => { haptic(); onPick(n); };
   const cell = (n) => (
     <button type="button" key={n} className={'icon-cell' + (value === n ? ' on' : '')} onClick={() => pick(n)} aria-label={n.split(':')[1].replace(/-fill$/, '').replace(/-/g, ' ')} title={n}>
       <DayIcon icon={n} color={color} size={26} />
@@ -248,14 +265,13 @@ export function IconPicker({ value, color, onPick, onClose }) {
   );
   const current = lib?.SECTIONS.find((x) => x.id === section);
   return (
-    <Sheet title="Icône" onClose={onClose} full>
       <div className="picker">
         <div className="picker-head">
-          <div className="between">
-            <button className="link" style={{ color: 'var(--muted)', minHeight: 40 }} onClick={() => { onPick(null); onClose(); }}>Aucune</button>
+          {withHead && <div className="between">
+            <button className="link" style={{ color: 'var(--muted)', minHeight: 40 }} onClick={() => onPick(null)}>Aucune</button>
             <b>Icône</b>
             <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
-          </div>
+          </div>}
           <label className="search-field">
             <Icon name="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" size={18} />
             <input className="input" type="search" enterKeyHint="search" value={q} onChange={(e) => { setQ(e.target.value); setMore(false); }}
@@ -294,7 +310,6 @@ export function IconPicker({ value, color, onPick, onClose }) {
           )}
         </div>
       </div>
-    </Sheet>
   );
 }
 
@@ -332,5 +347,72 @@ export function Avatar({ person, size = 22 }) {
     <span className="avatar" title={person.name} style={{ width: size, height: size, fontSize: size * 0.48, background: person.color, color: inkFor(person.color) }}>
       {person.name.slice(0, 1).toUpperCase()}
     </span>
+  );
+}
+
+/**
+ * Icône et couleur ensemble, toujours au même endroit : un aperçu en haut, puis « Icône » et « Couleur ».
+ * look = { icon, color, texture } ; onChange(patch) ; textures : proposer les textures (Journée).
+ */
+export function LookSheet({ look, onChange, onClose, textures = false, title = 'Icône et couleur', start = 'icon', name = '' }) {
+  const [tab, setTab] = useState(start);
+  const ink = inkFor(look.color);
+  return (
+    <Sheet title={title} onClose={onClose} full>
+      <div className="look-sheet">
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span /></div>
+        <div className="look-preview" style={{ background: textures ? paint(look.color, look.texture) : look.color }}>
+          {look.icon ? <DayIcon icon={look.icon} color={ink} size={34} fallback={name} /> : <span className="look-noicon" style={{ color: ink }}>{(name || '•').slice(0, 1).toUpperCase()}</span>}
+          {name && <b style={{ color: ink }}>{name}</b>}
+        </div>
+        <div className="segmented" role="tablist" aria-label="Icône ou couleur">
+          <button type="button" role="tab" aria-selected={tab === 'icon'} onClick={() => setTab('icon')}>Icône</button>
+          <button type="button" role="tab" aria-selected={tab === 'color'} onClick={() => setTab('color')}>Couleur</button>
+        </div>
+        {tab === 'icon' ? (
+          <div className="look-body">
+            <IconPickerBody value={look.icon} color={look.color && inkFor(look.color) === '#1A1214' ? look.color : look.color} onPick={(icon) => onChange({ icon })} onClose={onClose} />
+            {look.icon && <button type="button" className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={() => onChange({ icon: null })}>Retirer l’icône</button>}
+          </div>
+        ) : (
+          <div className="look-body stack" style={{ gap: 14, overflowY: 'auto' }}>
+            {textures && (
+              <div className="chips" role="radiogroup" aria-label="Texture" style={{ marginRight: 0 }}>
+                {TEXTURES.map((t) => (
+                  <button key={t.id} role="radio" aria-checked={(look.texture || 'uni') === t.id} aria-pressed={(look.texture || 'uni') === t.id} onClick={() => { haptic(); onChange({ texture: t.id }); }}>
+                    <PaintDot color={look.color} texture={t.id} size={16} />{t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ColorField label="Couleur" value={look.color} onChange={(c) => onChange({ color: c })} />
+          </div>
+        )}
+        <div className="q-foot"><button type="button" className="btn primary q-main" onClick={onClose}>Valider</button></div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** En tête de formulaire : la pastille icône + couleur (ouvre LookSheet), à côté du nom */
+export function LookButton({ icon, color, texture, name, onClick, size = 56, label = 'Changer l’icône et la couleur' }) {
+  const ink = inkFor(color || '#FCCCDC');
+  return (
+    <button type="button" className="look-btn" onClick={onClick} aria-label={label} style={{ width: size, height: size, background: texture ? paint(color, texture) : color }}>
+      {icon ? <DayIcon icon={icon} color={ink} size={Math.round(size * 0.48)} fallback={name} /> : <span className="look-noicon" style={{ color: ink, fontSize: size * 0.42 }}>{(name || '+').slice(0, 1).toUpperCase()}</span>}
+      <span className="look-btn-edit" aria-hidden="true"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={11} stroke={2.4} /></span>
+    </button>
+  );
+}
+
+/** Rangée de tête d'un formulaire : pastille icône + couleur, puis le champ du nom (enfants) */
+export function LookField({ icon, color, texture, name, onChange, textures = false, children, allowIcon = true }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="look-row">
+      <LookButton icon={allowIcon ? icon : null} color={color} texture={textures ? texture : null} name={name} onClick={() => setOpen(true)} />
+      {children}
+      {open && <LookSheet look={{ icon, color, texture }} name={name} textures={textures} start={allowIcon ? 'icon' : 'color'} onChange={onChange} onClose={() => setOpen(false)} />}
+    </div>
   );
 }

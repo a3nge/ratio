@@ -7,7 +7,7 @@ import PdfSheet from '../components/PdfSheet.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { useStore, insert, update, remove, removeWhere, getState, toast, shareList, unshareList, readLocalPrefs } from '../lib/store.js';
 import { ShareSheet, Faces } from '../components/People.jsx';
-import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { DayIcon, LookField } from '../components/DayParts.jsx';
 import { usePersonalList, usePrefs, setPrefs } from '../lib/prefs.js';
 import { go, href } from '../lib/router.js';
 import { kindOf, formatPrice, priceTotal, durationLabel, durationTotal, dueInfo, childrenOf, taskMinutes, normalizeLink, linkInfo, linkInput } from '../lib/lists.js';
@@ -563,6 +563,12 @@ export default function ListDetail({ id }) {
     await removeWhere('list_items', (i) => i.list_id === id && (gone.has(i.id) || gone.has(i.parent_id) || (i.parent_id && i.done)));
   }
   // Couleur : sur une liste partagée, elle reste personnelle ; sinon elle est enregistrée sur la liste
+  function setListIcon(icon) {
+    const own = { ...(prefsNow.listIcons || {}) };
+    if (faces.length) { own[id] = icon; setPrefs({ listIcons: own }); return; }
+    if (id in own) { delete own[id]; setPrefs({ listIcons: own }); }
+    update('lists', id, { icon });
+  }
   function setListColor(c) {
     const own = { ...(prefsNow.listColors || {}) };
     if (faces.length) { own[id] = c; setPrefs({ listColors: own }); return; }
@@ -621,10 +627,14 @@ export default function ListDetail({ id }) {
 
       {settings && (
         <div className="sheet">
-          <label className="field">
-            <span className="field-label">Nom de la liste</span>
-            <input className="input" defaultValue={list.name} onBlur={(e) => e.target.value.trim() && update('lists', id, { name: e.target.value.trim() })} />
-          </label>
+          <div className="field">
+            <span className="field-label">Nom, icône et couleur</span>
+            <LookField icon={iconsOk ? list.icon : null} allowIcon={iconsOk} color={list.color} name={list.name}
+              onChange={(p) => { if ('icon' in p) setListIcon(p.icon); if (p.color) setListColor(p.color); }}>
+              <input className="input" defaultValue={list.name} aria-label="Nom de la liste" onBlur={(e) => e.target.value.trim() && update('lists', id, { name: e.target.value.trim() })} />
+            </LookField>
+            {faces.length > 0 && <small className="muted" style={{ marginTop: 6 }}>Liste partagée : ton icône et ta couleur ne sont que pour toi, chacun choisit les siennes.</small>}
+          </div>
           {owner && (
             <div className="field">
               <span className="field-label">Type de liste</span>
@@ -644,21 +654,6 @@ export default function ListDetail({ id }) {
               </button>
             </div>
           )}
-          {iconsOk && (
-            <div className="field">
-              <span className="field-label">Icône</span>
-              <div className="row" style={{ gap: 10 }}>
-                <button type="button" className="icon-choice" onClick={() => setIconPick(true)} aria-label={list.icon ? 'Changer l’icône' : 'Choisir une icône'}
-                  style={{ background: list.color, color: inkFor(list.color) }}>
-                  {list.icon ? <DayIcon icon={list.icon} color={inkFor(list.color)} size={26} fallback={list.name} /> : <Icon name="plus" size={20} />}
-                </button>
-                {list.icon && <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={() => update('lists', id, { icon: null })}>Retirer l’icône</button>}
-              </div>
-            </div>
-          )}
-          {iconPick && <IconPicker value={list.icon} color={list.color} onPick={(icon) => update('lists', id, { icon })} onClose={() => setIconPick(false)} />}
-          <Swatches value={list.color} onChange={(c) => setListColor(c)} />
-          {faces.length > 0 && <p className="muted small" style={{ margin: '-4px 0 0' }}>Liste partagée : cette couleur n’est que pour toi, chacun choisit la sienne.</p>}
           {owner
             ? <button className="btn danger block" onClick={delList}><Icon name="trash" size={18} />Supprimer la liste</button>
             : <button className="btn block" onClick={() => setSharing(true)}><Icon name="logout" size={18} />Quitter la liste…</button>}

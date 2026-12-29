@@ -131,6 +131,11 @@ export default function App() {
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;
       default: content = <Home key={query.modifier || ''} query={query} />;
     }
+    // La barre de rubriques reste au même endroit sur tous les écrans (sous-rubriques comprises) ;
+    // seuls les éditeurs plein écran et la visionneuse d'image la masquent
+    const fullEditor = (parts[0] === 'evenement' && (parts[1] === 'nouveau' || parts[2] === 'modifier'))
+      || (parts[0] === 'routine' && parts[2] === 'modifier') || (parts[0] === 'personne' && parts[2] === 'image');
+    tabs = !fullEditor;
   }
 
   const inApp = !!session && mfa?.step === 'ok' && ready;

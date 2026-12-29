@@ -618,8 +618,8 @@ export default function Home({ query = {} }) {
           <div className="home-head-top">
             <p className="eyebrow">{home.greeting !== false ? cap(longDay(now)) : ''}</p>
             <div className="row" style={{ gap: 8 }}>
-              <button className="btn sm hw-edit-btn" onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : widgets, tuiles"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>
-              <a className="icon-btn sm" href={href('/reglages')} aria-label="Réglages"><Icon name="gear" size={18} /></a>
+              <button className="icon-btn sm hw-edit-btn" onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : modules et rubriques" title="Modifier l’accueil"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
+              <a className="icon-btn sm" href={href('/reglages')} aria-label="Réglages" title="Réglages"><Icon name="gear" size={18} /></a>
             </div>
           </div>
           {home.greeting !== false && <h1 className="home-greet">{greeting(now)}</h1>}

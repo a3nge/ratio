@@ -1987,7 +1987,7 @@ input[type="checkbox"]:not([role="switch"]):focus-visible { outline: 2px solid v
 .hc-more { align-self: flex-start; margin: 2px 0 8px; }
 .home-tools .tools { padding: 8px 0 10px; }
 .home-widget .hero, .home-widget .note-widget, .home-widget .bank-cta, .home-widget .now-card { height: 100%; }
-.hw-edit-btn { display: inline-flex; align-items: center; gap: 6px; }
+.hw-edit-btn { display: inline-grid; place-items: center; }
 /* Mode modification */
 .hw-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .hw-opts { display: grid; gap: 12px; }
@@ -2788,3 +2788,28 @@ html[data-design="pj"] .re-cond { background: color-mix(in oklab, var(--bg) 70%,
 .btn-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; display: inline-block; flex: none; }
 /* Petits écrans : les boutons PDF et Réglages de la liste passent en icône seule (libellé lu par VoiceOver) */
 @media (max-width: 379px) { .list-topbar .chip-lab { display: none; } .list-topbar .ag-chip:has(.chip-lab) { min-width: 44px; padding-left: 0; padding-right: 0; justify-content: center; } }
+/* Sous-rubriques : la barre de rubriques reste visible, le contenu et les boutons flottants passent au-dessus */
+@media (max-width: 899px) {
+  .app:has(> .tabbar:not(.hide-mobile)) .screen.no-tabs { padding-bottom: calc(var(--safe-bottom) + 110px); }
+  .app:has(> .tabbar:not(.hide-mobile)) .screen.no-tabs .q-fab { bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 96px); }
+  .app:has(> .tabbar:not(.hide-mobile)) .screen > .q-foot, .app:has(> .tabbar:not(.hide-mobile)) .screen form > .q-foot { bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 84px); }
+}
+/* Ordinateur : la barre « Ajouter » prend exactement la largeur de la colonne de contenu (elle était plus étroite que les cartes) */
+@media (min-width: 900px) {
+  .screen > .q-addbar { --side: max(0px, calc((100vw - 244px - 1000px) / 2)); left: calc(244px + var(--side) + 48px); right: calc(var(--side) + 48px); }
+  .screen.no-tabs > .q-addbar { --side: max(0px, calc((100vw - 244px - 760px) / 2)); }
+}
+.home-head-top .icon-btn.sm { width: 44px; height: 44px; border-radius: 14px; }
+/* Icône et couleur ensemble (LookSheet / LookButton) */
+.look-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.bottom-sheet.full:has(> .look-sheet) { display: flex; flex-direction: column; padding-bottom: 0; }
+.look-preview { flex: none; display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 0 20px; border-radius: 22px; }
+.look-preview b { font-family: var(--display); font-size: 20px; }
+.look-noicon { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; }
+.look-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.look-body .picker { flex: 1; min-height: 0; }
+.look-sheet > .q-foot { position: static; padding-bottom: calc(env(safe-area-inset-bottom) + 10px); }
+.look-btn { position: relative; flex: none; display: grid; place-items: center; border: 0; border-radius: 18px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.look-btn-edit { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--bg); box-shadow: 0 0 0 3px var(--surface); }
+.look-row { display: flex; align-items: center; gap: 14px; }
+.look-row .input, .look-row > .field { flex: 1; min-width: 0; }

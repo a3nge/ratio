@@ -305,7 +305,7 @@ html[data-design="pj"] .home-widget :is(.hero, .now-card) {
   border: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--text) 9%, transparent);
 }
 html[data-design="pj"] .bh-big { font-weight: 800; letter-spacing: -0.035em; font-size: 32px; }
-html[data-design="pj"] .home-head-top .hw-edit-btn { height: 36px; }
+html[data-design="pj"] .home-head-top .hw-edit-btn { }
 html[data-design="pj"] .group-card :is(.drag-row, .task-block, .check-row, .subtasks, .item-row2) {
   background: transparent !important; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }

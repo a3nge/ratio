@@ -200,9 +200,13 @@ const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', '
 export async function refreshShared() {
   if (isDemo || !supabase || !state.ready) return;
   await flushWrites();   // ne pas écraser à l'écran ce qui part encore vers le serveur
+  const startedAt = Date.now();
   try {
     const rows = await Promise.all(SHARED_TABLES.map((t) => fetchAll(t).catch(() => null)));
     const [members, shares] = await Promise.all([fetchMembers(), state.collabAvailable ? fetchShares() : null]);
+    // Une modification faite pendant le rechargement serait effacée par ces données déjà anciennes
+    // (elle disparaissait puis revenait) : on jette ce résultat et on recharge un peu plus tard.
+    if (lastWriteAt >= startedAt || pending > 0) { soon(); return; }
     const patch = {};
     rows.forEach((r, i) => { if (r) patch[SHARED_TABLES[i]] = r; });
     if (members) patch.list_members = members;
@@ -441,7 +445,9 @@ let pending = 0;
 const setPending = (n) => { pending = n; set({ pendingWrites: n }); };
 /** Attend que tout ce qui est en cours d'enregistrement soit arrivé au serveur */
 export const flushWrites = () => writeQueue;
+let lastWriteAt = 0;
 function remote(fn) {
+  lastWriteAt = Date.now();
   if (isDemo) { persistDemo(); return Promise.resolve(true); }
   setPending(pending + 1);
   const run = writeQueue.then(async () => {
