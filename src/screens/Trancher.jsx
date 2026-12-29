@@ -9,7 +9,7 @@ import Sheet from '../components/Sheet.jsx';
 import { Foot } from '../components/Quick.jsx';
 import { MBTI_TYPES, stackOf } from '../lib/typology.js';
 import { setValue, today, shortDate, v, val } from '../lib/people.js';
-import { posterior, rankLabel, nextObservations, contrastOf, obsById, obsText, optText, OTHER_ANSWERS, answerLabel, countAnswered, LEVELS, LETTERS, FNS, FN_POS, certText, TEST_LABEL } from '../lib/inquiry.js';
+import { posterior, rankLabel, nextObservations, contrastOf, obsById, obsText, optText, OTHER_ANSWERS, answerLabel, countAnswered, LEVELS, LETTERS, FNS, FN_POS, certText, doubtSet, widenOnNone, explainResult, openOnAnswer } from '../lib/inquiry.js';
 import { PersonFace } from '../components/PeopleParts.jsx';
 
 const Banner = () => <p className="banner soft">Pour utiliser cet outil, lance la migration 042_outils_trancher_simulations.sql dans Supabase.</p>;
@@ -140,35 +140,54 @@ function DoubtSheet({ inq, onClose }) {
     </Sheet>
   );
 }
-function ObsCard({ o, inq, person, onAnswer, current }) {
+function ObsCard({ o, shown, types, person, onAnswer, current }) {
   const [note, setNote] = useState('');
   const [noting, setNoting] = useState(false);
+  const idx = shown?.length ? shown : o.opts.map((_, i) => i);
   return (
     <div className="pp-obs">
-      <span className="pp-obs-lab">{TEST_LABEL[o.test]} · {contrastOf(o, inq)}</span>
+      <span className="pp-obs-lab">{contrastOf(o, idx, types)}</span>
       <span className="pp-obs-q">{obsText(o, person)}</span>
       <div className="stack" style={{ gap: 6 }} role="radiogroup" aria-label="Réaction la plus proche">
-        {o.opts.map((x, i) => (
-          <button key={i} type="button" role="radio" aria-checked={current === i} className="pp-scn" onClick={() => onAnswer(o, i, note)}>
-            <span className="pp-scn-l" aria-hidden="true">{String.fromCharCode(65 + i)}</span><span>{optText(x, person)}</span>
+        {idx.map((i, k) => (
+          <button key={i} type="button" role="radio" aria-checked={current === i} className="pp-scn" onClick={() => onAnswer(o, i, note, idx, types)}>
+            <span className="pp-scn-l" aria-hidden="true">{String.fromCharCode(65 + k)}</span><span>{optText(o.opts[i], person)}</span>
           </button>
         ))}
       </div>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{OTHER_ANSWERS.map((a) => <button key={a.id} type="button" className="ag-chip" onClick={() => onAnswer(o, a.id, note)}>{a.label}</button>)}</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{OTHER_ANSWERS.map((a) => <button key={a.id} type="button" className={'ag-chip' + (current === a.id ? ' on' : '')} onClick={() => onAnswer(o, a.id, note, idx, types)}>{a.label}</button>)}</div>
+      <small className="muted">« Aucune ne correspond » rouvre d’autres types : ce n’est pas une mauvaise réponse.</small>
       <span className="pp-obs-lab">Ne compte pas si</span><span className="muted small">{o.not}</span>
       {noting ? <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce que tu as vu, avant de choisir (facultatif)" aria-label="Note" autoFocus />
         : <button type="button" className="link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => setNoting(true)}>Ajouter une note avant de choisir</button>}
     </div>
   );
 }
-function AnswerSheet({ o, inq, person, onAnswer, onClose }) {
+function AnswerSheet({ o, shown, types, inq, person, onAnswer, onClose }) {
+  const prev = (inq.answers || []).find((a) => a.obs === o.id);
   return (
     <Sheet title="Observation" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Observation</b><span /></div>
-        <ObsCard o={o} inq={inq} person={person} current={(inq.answers || []).find((a) => a.obs === o.id)?.ans} onAnswer={(...x) => { onAnswer(...x); onClose(); }} />
+        <ObsCard o={o} shown={shown || prev?.shown} types={types} person={person} current={prev?.ans} onAnswer={(...x) => { onAnswer(...x); onClose(); }} />
       </div>
     </Sheet>
+  );
+}
+function Synthesis({ inq }) {
+  const x = explainResult(inq);
+  if (!x || !x.n) return null;
+  return (
+    <section className="pp-block pp-synth">
+      <span className="q-lab">Ce que montrent tes observations</span>
+      <p className="pp-synth-h">{x.headline}</p>
+      {x.pile && <p className="muted small" style={{ margin: 0 }}>{x.pile}</p>}
+      {x.strengths.length > 0 && <><b className="pp-synth-t">{x.pile ? 'Ce qui le montre' : 'Ce qui ressort'}</b><ul>{x.strengths.map((t) => <li key={t}>{t}</li>)}</ul></>}
+      {x.nuance.length > 0 && <><b className="pp-synth-t">Ce qui nuance</b><ul>{x.nuance.map((t) => <li key={t}>{t}</li>)}</ul></>}
+      {x.gap && <><b className="pp-synth-t">Ce qui reste à départager</b><p style={{ margin: 0 }}>{x.gap}</p></>}
+      {x.certs && <p className="muted small" style={{ margin: 0 }}>{x.certs}</p>}
+      <p className="muted small" style={{ margin: 0 }}>{x.reliability}</p>
+    </section>
   );
 }
 
@@ -180,13 +199,30 @@ export function TrancherDetail({ id }) {
   const post = posterior(inq);
   const alive = post.filter((r) => !r.ruled);
   const next = nextObservations(inq, 4);
+  const doubt = doubtSet(inq, post);
   const answered = (inq.answers || []).filter((a) => obsById(a.obs));
   const nAns = countAnswered(inq);
   const top = alive[0];
   const save = (patch) => update('people_inquiries', inq.id, { ...patch, updated_at: new Date().toISOString() });
-  function answer(o, ans, note) {
+  function answer(o, ans, note, shown, types) {
     const rest = (inq.answers || []).filter((a) => a.obs !== o.id);
-    save({ answers: [...rest, { obs: o.id, ans, note: note?.trim() || null, at: today() }] });
+    const patch = { answers: [...rest, { obs: o.id, ans, shown: shown || null, note: note?.trim() || null, at: today() }] };
+    if (ans === 'none') {
+      // La réponse ne correspond à aucune piste proposée : on rouvre les types qui l'expliqueraient
+      const w = widenOnNone(inq, o, shown || o.opts.map((_, i) => i));
+      if (w.fresh.length) patch.candidates = { ...(inq.candidates || {}), ...Object.fromEntries(w.fresh.map((t) => [t, w.fresh.length > 4 ? 1 : 2])) };
+      if (w.types.length) patch.doubts = [...(inq.doubts || []).filter((d) => d.text !== w.text), { text: w.text, fns: w.fns, auto: true }];
+      toast(w.fresh.length ? `Ratio rouvre ${w.fresh.length} type${w.fresh.length > 1 ? 's' : ''} : ${w.fresh.slice(0, 4).join(', ')}${w.fresh.length > 4 ? '…' : ''}.` : `Doute ouvert : ${w.fns.join(' ou ')}.`);
+    }
+    if (typeof ans === 'number') {
+      // Une réponse qui ne colle pas au type en tête ouvre un doute sur les types qu'elle soutient
+      const w = openOnAnswer(inq, o, shown || o.opts.map((_, i) => i), ans, types);
+      if (w) {
+        if (w.fresh.length) { patch.candidates = { ...(inq.candidates || {}), ...Object.fromEntries(w.fresh.map((t) => [t, 2])) }; toast(`Doute ouvert : ${w.fresh.join(', ')} ${w.fresh.length > 1 ? 'reviennent' : 'revient'} dans les hypothèses.`); }
+        patch.doubts = [...(inq.doubts || []).filter((d) => d.text !== w.text), { text: w.text, fns: w.fns, auto: true }];
+      }
+    }
+    save(patch);
     haptic(typeof ans === 'number' ? 'success' : 'light');
   }
   async function apply() {
@@ -213,6 +249,8 @@ export function TrancherDetail({ id }) {
         {inq.status === 'done' && v(person, 'mbti') === top?.t && <p className="muted small" style={{ margin: 0 }}>Tranché : {top.t} est inscrit sur la fiche. Tu peux continuer à observer.</p>}
       </section>
 
+      <Synthesis inq={inq} />
+
       <section className="pp-block">
         <div className="between"><span className="q-lab">Certitudes</span><button type="button" className="link" style={{ fontSize: 14 }} onClick={() => setSheet('cert')}>Ajouter</button></div>
         {(inq.certitudes || []).length ? <div className="q-chips">{inq.certitudes.map((c, i) => <button key={i} type="button" className="on" aria-label={`Retirer : ${certText(c)}`} onClick={() => save({ certitudes: inq.certitudes.filter((_, j) => j !== i) })}>{certText(c)} <Icon name="close" size={13} /></button>)}</div> : <p className="muted small" style={{ margin: 0 }}>Ce dont tu es sûr : une lettre ou une fonction. Les types incompatibles sont écartés.</p>}
@@ -220,15 +258,16 @@ export function TrancherDetail({ id }) {
 
       <section className="pp-block">
         <div className="between"><span className="q-lab">Doutes</span><button type="button" className="link" style={{ fontSize: 14 }} onClick={() => setSheet('doubt')}>Ajouter</button></div>
-        {(inq.doubts || []).length ? <div className="card-rows">{inq.doubts.map((d, i) => <div key={i} className="item-row" style={{ minHeight: 48 }}><span className="grow">{d.text}{d.fns?.length ? <small className="muted"> · {d.fns.join(', ')}</small> : null}</span><button type="button" className="icon-btn ghost" aria-label="Retirer ce doute" onClick={() => save({ doubts: inq.doubts.filter((_, j) => j !== i) })}><Icon name="close" size={16} /></button></div>)}</div> : <p className="muted small" style={{ margin: 0 }}>Ce qui te fait hésiter : les observations liées passeront en priorité.</p>}
+        {(inq.doubts || []).length ? <div className="card-rows">{inq.doubts.map((d, i) => <div key={i} className="item-row" style={{ minHeight: 48 }}><span className="grow">{d.auto && <small className="pp-kw" style={{ '--c': '#C9A2F0', marginRight: 6 }}>ouvert par Ratio</small>}{d.text}{!d.auto && d.fns?.length ? <small className="muted"> · {d.fns.join(', ')}</small> : null}</span><button type="button" className="icon-btn ghost" aria-label="Retirer ce doute" onClick={() => save({ doubts: inq.doubts.filter((_, j) => j !== i) })}><Icon name="close" size={16} /></button></div>)}</div> : <p className="muted small" style={{ margin: 0 }}>Ce qui te fait hésiter : les observations liées passeront en priorité.</p>}
       </section>
 
       {next.length > 0 ? <>
-        <span className="q-lab" style={{ marginTop: 6 }}>La situation la plus utile à observer maintenant</span>
-        <ObsCard key={next[0].o.id} o={next[0].o} inq={inq} person={person} onAnswer={answer} />
+        <span className="q-lab" style={{ marginTop: 6 }}>La question la plus utile maintenant</span>
+        <p className="muted small" style={{ margin: '-4px 0 0' }}>{next[0].verify ? `Vérification de ${next[0].types[0]} face à ses voisins (${next[0].types.slice(1).join(', ')}) : si une réponse va ailleurs, Ratio rouvre le doute.` : `Doute entre ${doubt.map((r) => r.t).join(', ')} : seules les réactions qui les départagent sont proposées.`}</p>
+        <ObsCard key={next[0].o.id} o={next[0].o} shown={next[0].shown} types={next[0].types} person={person} onAnswer={answer} />
         {next.length > 1 && <>
-          <span className="q-lab">Autres situations utiles</span>
-          <div className="card-rows">{next.slice(1).map(({ o }) => <button key={o.id} type="button" className="pp-fact" onClick={() => setSheet({ obs: o })}><b>{obsText(o, person)}</b><small>{TEST_LABEL[o.test]}</small></button>)}</div>
+          <span className="q-lab">Autres questions utiles</span>
+          <div className="card-rows">{next.slice(1).map((x) => <button key={x.o.id} type="button" className="pp-fact" onClick={() => setSheet({ obs: x.o, shown: x.shown, types: x.types })}><b>{obsText(x.o, person)}</b><small>{contrastOf(x.o, x.shown, x.types)}</small></button>)}</div>
         </>}
       </> : <p className="muted">{alive.length <= 1 ? 'Il ne reste qu’un type possible.' : 'Toutes les observations utiles ont reçu une réponse.'}</p>}
 
@@ -243,7 +282,7 @@ export function TrancherDetail({ id }) {
       {sheet === 'hyp' && <HypSheet inq={inq} onClose={() => setSheet(null)} />}
       {sheet === 'cert' && <CertSheet inq={inq} onClose={() => setSheet(null)} />}
       {sheet === 'doubt' && <DoubtSheet inq={inq} onClose={() => setSheet(null)} />}
-      {sheet?.obs && <AnswerSheet o={sheet.obs} inq={inq} person={person} onAnswer={answer} onClose={() => setSheet(null)} />}
+      {sheet?.obs && <AnswerSheet o={sheet.obs} shown={sheet.shown} types={sheet.types || doubt.map((r) => r.t)} inq={inq} person={person} onAnswer={answer} onClose={() => setSheet(null)} />}
     </main>
   );
 }

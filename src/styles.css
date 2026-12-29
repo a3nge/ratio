@@ -2777,3 +2777,6 @@ html[data-design="pj"] .re-cond { background: color-mix(in oklab, var(--bg) 70%,
 .re-between { gap: 8px; align-items: center; }
 .re-between .re-num { flex: 1; }
 .re-pick-row small { font-weight: 500; }
+.pp-synth ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; line-height: 1.45; }
+.pp-synth-h { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.35; }
+.pp-synth-t { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 4px; }
