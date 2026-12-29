@@ -16,7 +16,7 @@ export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'hou
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES]);
-const DEMO_KEY = 'ratio-demo-v22';
+const DEMO_KEY = 'ratio-demo-v23';
 
 let state = {
   ready: false,

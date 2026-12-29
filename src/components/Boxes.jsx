@@ -10,18 +10,44 @@ import { inkFor } from '../lib/colors.js';
 import { Icon, Swatches, DragHandle } from './ui.jsx';
 import { DayIcon, IconPicker } from './DayParts.jsx';
 import { BagSheet } from './Luggage.jsx';
-import { bagType, typeOf, guessType } from '../lib/luggage.js';
+import { bagType, typeOf, guessType, itemVolume, bagVolume, FILL, litres, recommend } from '../lib/luggage.js';
 
 export const BOX_PRESETS = [
-  { name: 'Trousse de toilette', icon: 'mdi:toothbrush-paste', color: '#7EC4EE' },
-  { name: 'Trousse à pharmacie', icon: 'mdi:medical-bag', color: '#F08A75' },
-  { name: 'Pochette à câbles', icon: 'mdi:power-plug-outline', color: '#A99BE8' },
-  { name: 'Pochette documents', icon: 'mdi:file-document-outline', color: '#F5C451' },
-  { name: 'Sac à chaussures', icon: 'mdi:shoe-sneaker', color: '#C9A27E' },
-  { name: 'Cube de rangement', icon: 'mdi:cube-outline', color: '#7FD1B2' },
-  { name: 'Sac à linge sale', icon: 'mdi:basket-outline', color: '#B39DDB' },
-  { name: 'Sac pour liquides', icon: 'mdi:water-outline', color: '#9FD3E8' },
+  { name: 'Trousse de toilette', icon: 'mdi:toothbrush-paste', color: '#7EC4EE', vol: 3 },
+  { name: 'Trousse à pharmacie', icon: 'mdi:medical-bag', color: '#F08A75', vol: 2 },
+  { name: 'Pochette à câbles', icon: 'mdi:power-plug-outline', color: '#A99BE8', vol: 1.5 },
+  { name: 'Pochette documents', icon: 'mdi:file-document-outline', color: '#F5C451', vol: 1 },
+  { name: 'Sac à chaussures', icon: 'mdi:shoe-sneaker', color: '#C9A27E', vol: 8 },
+  { name: 'Cube de rangement', icon: 'mdi:cube-outline', color: '#7FD1B2', vol: 10 },
+  { name: 'Sac à linge sale', icon: 'mdi:basket-outline', color: '#B39DDB', vol: 15 },
+  { name: 'Sac pour liquides', icon: 'mdi:water-outline', color: '#9FD3E8', vol: 1 },
 ];
+const CAP_CHOICES = [1, 2, 3, 5, 10, 20, 40];
+
+/* ---------- Contenance et remplissage ---------- */
+/** Contenance totale d'un contenant (litres) : celle du bagage relié, sinon celle indiquée */
+export function boxCapacity(box, bags = []) {
+  const bag = box.luggage_id && bags.find((b) => b.id === box.luggage_id);
+  if (bag && bagVolume(bag) > 0) return bagVolume(bag);
+  const v = Number(box.volume);
+  return v > 0 ? v : null;
+}
+/** Volume occupé dans un contenant : ses affaires, plus la place prise par ses sous-contenants */
+export function boxOccupied(items, id, bags = [], guard = 0) {
+  if (guard > 20) return 0;
+  return items.filter((i) => i.parent_id === id && i.id !== id).reduce((s, i) => {
+    if (!i.is_box) return s + itemVolume(i)[0];
+    return s + (boxCapacity(i, bags) ?? boxOccupied(items, i.id, bags, guard + 1));
+  }, 0);
+}
+/** { used, cap, pct } ou null si la contenance est inconnue */
+export function boxFill(items, box, bags = []) {
+  const cap = boxCapacity(box, bags);
+  if (!cap) return null;
+  const used = boxOccupied(items, box.id, bags);
+  return { used, cap, useful: cap * FILL, pct: Math.round((used / (cap * FILL)) * 100) };
+}
+const fillWord = (f) => (f.pct > 100 ? 'trop plein' : f.pct >= 90 ? 'presque plein' : f.pct === 0 ? 'vide' : `${f.pct} %`);
 const BOX_ICON = 'mdi:package-variant';
 const BOX_COLOR = '#A8A29E';
 const CAT_COLORS = { vetements: '#F29CB8', chaussures: '#C9A27E', toilette: '#7EC4EE', electronique: '#A99BE8', documents: '#F5C451', sante: '#F08A75', accessoires: '#7FD1B2', 'plein-air': '#5DB37E', bebe: '#FFB38A', nourriture: '#E8D07A', loisirs: '#B39DDB', taille: '#A8A29E', autre: '#8F8780' };
@@ -95,16 +121,18 @@ export function BoxSheet({ trip, owner = null, box, parent = null, onClose, onCr
   const bags = useStore((s) => s.luggage);
   const packing = useStore((s) => s.packing);
   const items = packing.filter((i) => i.trip_id === trip.id && (i.owner || null) === (owner || null));
-  const [f, setF] = useState(() => box ? { text: box.text, color: box.color || BOX_COLOR, icon: box.icon || null, luggage_id: box.luggage_id || null, parent_id: box.parent_id || null }
-    : { text: '', color: '#7EC4EE', icon: null, luggage_id: null, parent_id: parent });
+  const [f, setF] = useState(() => box ? { text: box.text, color: box.color || BOX_COLOR, icon: box.icon || null, luggage_id: box.luggage_id || null, parent_id: box.parent_id || null, volume: box.volume ?? '' }
+    : { text: '', color: '#7EC4EE', icon: null, luggage_id: null, parent_id: parent, volume: '' });
+  const linkedBag = f.luggage_id && bags.find((b) => b.id === f.luggage_id);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [picker, setPicker] = useState(false);
   const [newBag, setNewBag] = useState(false);
-  const fromBag = (b) => set({ text: b.name, color: b.color, icon: b.icon || bagType(b.kind).icon, luggage_id: b.id });
+  const fromBag = (b) => set({ text: b.name, color: b.color, icon: b.icon || bagType(b.kind).icon, luggage_id: b.id, volume: '' });
   async function save(e) {
     e.preventDefault();
     if (!f.text.trim()) { toast('Donne un nom au contenant.'); return; }
-    const row = { text: f.text.trim(), color: f.color, icon: f.icon || null, luggage_id: f.luggage_id || null, parent_id: f.parent_id || null };
+    const vol = Number(String(f.volume).replace(',', '.'));
+    const row = { text: f.text.trim(), color: f.color, icon: f.icon || null, luggage_id: f.luggage_id || null, parent_id: f.parent_id || null, ...(getState().packVolumeAvailable ? { volume: !linkedBag && vol > 0 ? vol : null } : {}) };
     haptic('success');
     if (box) await update('packing', box.id, row);
     else {
@@ -148,16 +176,23 @@ export function BoxSheet({ trip, owner = null, box, parent = null, onClose, onCr
             </div>
             <span className="q-lab" style={{ marginTop: 10 }}>Contenants courants</span>
             <div className="q-chips">
-              {BOX_PRESETS.map((p) => <button key={p.name} type="button" className={f.text === p.name ? 'on' : ''} onClick={() => set({ text: p.name, icon: p.icon, color: p.color, luggage_id: null })}><span className="dot" style={{ width: 9, height: 9, background: p.color }} />{p.name}</button>)}
+              {BOX_PRESETS.map((p) => <button key={p.name} type="button" className={f.text === p.name ? 'on' : ''} onClick={() => set({ text: p.name, icon: p.icon, color: p.color, luggage_id: null, volume: p.vol })}><span className="dot" style={{ width: 9, height: 9, background: p.color }} />{p.name}</button>)}
             </div>
           </div>
         )}
+        <div className="q-sec">
+          <span className="q-lab">Contenance</span>
+          {linkedBag ? <p className="muted small" style={{ margin: 0 }}>{litres(bagVolume(linkedBag))}, d’après les dimensions de « {linkedBag.name} ». Ratio compte {Math.round(FILL * 100)} % de place vraiment utilisable.</p> : <>
+            <div className="q-chips">{CAP_CHOICES.map((n) => <button key={n} type="button" className={Number(f.volume) === n ? 'on' : ''} onClick={() => set({ volume: n })}>{n} L</button>)}</div>
+            <label className="bx-cap"><input className="input" inputMode="decimal" value={f.volume} onChange={(e) => set({ volume: e.target.value.replace(/[^0-9.,]/g, '') })} placeholder="Autre" aria-label="Contenance en litres" /><span>litres</span></label>
+            <small className="muted">Facultatif : sert à calculer le pourcentage de remplissage.</small>
+          </>}
+        </div>
         <div className="q-sec">
           <span className="q-lab">Rangé dans</span>
           <BoxPicker items={items} value={f.parent_id} onChange={(parent_id) => set({ parent_id })} exclude={box ? [box.id] : []} />
         </div>
         <div className="q-sec">
-          <span className="q-lab">Couleur</span>
           <Swatches value={f.color} onChange={(color) => set({ color })} />
         </div>
         {box && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={17} />Supprimer le contenant</button>}
@@ -252,6 +287,7 @@ function useBoxDrag(items, onDrop) {
 /* ---------- La vue Rangement ---------- */
 export function BoxesBoard({ trip, owner = null, items, onAddItem, onEditItem }) {
   const ok = useStore((s) => s.packBoxesAvailable);
+  const bags = useStore((s) => s.luggage);
   const [sel, setSel] = useState(null); // Set d'ids en mode sélection
   const [move, setMove] = useState(null); // ids à ranger
   const [boxSheet, setBoxSheet] = useState(null); // { box } | { parent }
@@ -291,16 +327,20 @@ export function BoxesBoard({ trip, owner = null, items, onAddItem, onEditItem })
   const boxCard = (box) => {
     const inner = kids(box.id);
     const things = inner.filter((i) => !i.is_box), boxes = inner.filter((i) => i.is_box);
+    const fill = boxFill(items, box, bags);
     return (
       <section key={box.id} className="bx-box" data-box={box.id} data-drag data-id={box.id} style={{ '--c': box.color || BOX_COLOR }} aria-label={box.text}>
         <header className="bx-head">
           <BoxFace box={box} size={34} />
           <button type="button" className="bx-title" onClick={() => (selecting ? toggle(box.id) : setMove([box.id]))} aria-label={selecting ? `Sélectionner ${box.text}` : `Ranger ou modifier ${box.text}`}>
-            <b>{box.text}</b><small>{affaires(countIn(items, box.id))}</small>
+            <b>{box.text}</b><small>{affaires(countIn(items, box.id))}{fill ? ` · ${litres(fill.used)} sur ${litres(fill.useful)}` : ''}</small>
           </button>
+          {fill && <span className={'bx-pct' + (fill.pct > 100 ? ' over' : '')}>{fillWord(fill)}</span>}
           {selecting ? <span className={'bx-sel' + (sel.has(box.id) ? ' on' : '')} aria-hidden="true">{sel.has(box.id) && <Icon name="check" size={14} stroke={3} />}</span>
             : <DragHandle handlers={drag(box.id)} label={box.text} />}
         </header>
+        {fill && <span className={'bx-gauge' + (fill.pct > 100 ? ' over' : '')} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, fill.pct)} aria-label={`${box.text} rempli à ${fill.pct} %`}><i style={{ width: `${Math.min(100, fill.pct)}%` }} /></span>}
+        {fill && fill.pct > 100 && <small className="bx-warn">Il manque {litres(fill.used - fill.useful)} : sors une affaire ou prends un contenant plus grand.</small>}
         <div className="bx-body">
           {things.map(row)}
           {boxes.map(boxCard)}
@@ -316,8 +356,29 @@ export function BoxesBoard({ trip, owner = null, items, onAddItem, onEditItem })
     );
   };
 
+  const need = items.filter((i) => !i.is_box).reduce((t, i) => t + itemVolume(i)[0], 0);
+  const rec = !top.length && need > 0 ? recommend(need, [...bags].sort((a, b) => bagVolume(a) - bagVolume(b))) : null;
+  async function takeBags(list) {
+    haptic('success');
+    const all = getState().packing.filter((i) => i.trip_id === trip.id);
+    let pos = Math.max(0, ...all.map((i) => i.position || 0));
+    for (const b of list) await insert('packing', { text: b.name, color: b.color, icon: b.icon || bagType(b.kind).icon, luggage_id: b.id, parent_id: null, trip_id: trip.id, is_box: true, done: false, section: null, position: ++pos, ...(owner ? { owner } : {}) });
+    toast(list.length > 1 ? 'Bagages ajoutés : range tes affaires dedans.' : `« ${list[0].name} » ajouté : range tes affaires dedans.`);
+  }
   return (
     <section className="bx">
+      {!top.length && need > 0 && (
+        <div className="bx-rec">
+          <span className="q-lab">Meilleur contenant pour {litres(need)} d’affaires</span>
+          {rec?.enough ? <>
+            <div className="bx-rec-bags">{rec.bags.map((b) => <span key={b.id} className="row" style={{ gap: 8 }}><BoxFace box={{ ...b, text: b.name, icon: b.icon || bagType(b.kind).icon }} size={30} /><b>{b.name}</b><small className="muted">{litres(bagVolume(b))}</small></span>)}</div>
+            <span className="bx-gauge" aria-hidden="true"><i style={{ width: `${Math.min(100, rec.fill * 100)}%` }} /></span>
+            <small className="muted">{rec.bags.length > 1 ? 'Ensemble, ils seraient remplis' : 'Il serait rempli'} à {Math.round(rec.fill * 100)} %.</small>
+            <button type="button" className="btn" onClick={() => takeBags(rec.bags)}>{rec.bags.length > 1 ? `Prendre ces ${rec.bags.length} bagages` : `Prendre « ${rec.bags[0].name} »`}</button>
+          </> : rec ? <small>Même tous ensemble, tes bagages manquent de {litres(rec.missing)}. Enregistre un bagage plus grand ou retire des affaires.</small>
+            : <small className="muted">Enregistre tes bagages (bouton « Ajouter un contenant » › Enregistrer un bagage) : Ratio te dira lequel prendre.</small>}
+        </div>
+      )}
       <p className="muted small" style={{ margin: 0 }}>Fais glisser une affaire par ≡ dans un contenant, ou touche-la pour choisir où la ranger. Un contenant se range aussi dans un autre.</p>
       <div className="bx-tray" data-box="">
         <div className="between">

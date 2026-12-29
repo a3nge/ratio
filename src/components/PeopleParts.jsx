@@ -1,5 +1,5 @@
 /* Ratio — Outils d'autiste : éléments partagés (visage, source, champs, carte d'une personne) */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { decryptJson, useUnlocked } from '../lib/vault.js';
 import { usePrefs } from '../lib/prefs.js';
 import { avatarUri } from '../lib/avatars.js';
@@ -46,8 +46,15 @@ function MultiPicker({ f, value, onChange }) {
   const toggle = (id) => onChange(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   return (
     <div className="stack" style={{ gap: 10 }}>
-      {opts.length > 12 && <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher" aria-label={`Chercher dans ${f.label}`} />}
-      {sel.length > 0 && <span className="muted small">{sel.length} coché{sel.length > 1 ? 's' : ''}</span>}
+      <div className="pp-pickhead">
+        {opts.length > 12 && <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher" aria-label={`Chercher dans ${f.label}`} enterKeyHint="search" />}
+        {sel.length > 0 ? (
+          <div className="pp-selchips" aria-label="Cochés">
+            {sel.map((id) => <button key={id} type="button" className="pp-chip on" onClick={() => toggle(id)} aria-label={`Décocher ${opts.find((x) => x.id === id)?.label || id}`}>{opts.find((x) => x.id === id)?.label || id}<Icon name="close" size={12} stroke={2.6} /></button>)}
+          </div>
+        ) : <span className="muted small">Rien de coché pour l’instant.</span>}
+      </div>
+      {!shown.length && <p className="muted small" style={{ margin: 0 }}>Aucun résultat pour « {q} ».</p>}
       {groups.map((g) => (
         <div key={g} className="stack" style={{ gap: 6 }}>
           {g && <span className="q-lab">{g}</span>}
@@ -143,15 +150,21 @@ function SchemasPicker({ value, onChange }) {
 }
 
 /** Saisie d'une valeur selon le genre de champ */
+function useLateFocus(on) {
+  const ref = useRef(null);
+  useEffect(() => { if (!on) return undefined; const t = setTimeout(() => ref.current?.focus({ preventScroll: true }), 480); return () => clearTimeout(t); }, [on]);
+  return ref;
+}
 export function FieldInput({ f, value, onChange, autoFocus, pr }) {
+  const focusRef = useLateFocus(autoFocus);
   const [other, setOther] = useState(f.kind === 'choice' && value && !(f.options || []).includes(value));
   if (f.kind === 'multi') return <MultiPicker f={f} value={value} onChange={onChange} />;
   if (f.kind === 'causes') return <CausesPicker value={value} onChange={onChange} />;
   if (f.kind === 'schemas') return <SchemasPicker value={value} onChange={onChange} />;
-  if (f.kind === 'long') return <textarea className="input pp-area" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={f.ph || ''} aria-label={f.label} rows={4} autoFocus={autoFocus} />;
+  if (f.kind === 'long') return <textarea className="input pp-area" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={f.ph || ''} aria-label={f.label} rows={4} ref={focusRef} />;
   if (f.kind === 'number') {
     return (
-      <span className="price-input pp-num"><input className="input" type="text" inputMode="decimal" value={value ?? ''} onChange={(e) => onChange(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))} aria-label={f.label} autoFocus={autoFocus} />{f.unit && <span aria-hidden="true">{f.unit}</span>}</span>
+      <span className="price-input pp-num"><input className="input" type="text" inputMode="decimal" value={value ?? ''} onChange={(e) => onChange(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))} aria-label={f.label} ref={focusRef} />{f.unit && <span aria-hidden="true">{f.unit}</span>}</span>
     );
   }
   if (f.kind === 'date') return <input className="input" type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} aria-label={f.label} />;
@@ -166,7 +179,7 @@ export function FieldInput({ f, value, onChange, autoFocus, pr }) {
       </div>
     );
   }
-  return <input className="input" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={f.ph || ''} aria-label={f.label} autoFocus={autoFocus} />;
+  return <input className="input" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={f.ph || ''} aria-label={f.label} ref={focusRef} enterKeyHint="done" />;
 }
 
 /** Carte d'une personne dans la bibliothèque, avec les informations choisies dans les réglages */

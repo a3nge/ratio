@@ -4,6 +4,7 @@ import { stackOf, ENNEA } from './typology.js';
 import { v, val, linksOf, otherOf, ageOf } from './people.js';
 import { VALUES, VALUE_OPPOSITES, OPPRESSIONS, SCHEMAS } from './peopleLists.js';
 import { closestIdeologies, axesOf } from './ideology.js';
+import { specOf, specMatches, specTyped, specEmpty } from './ruleBuilder.js';
 const sv = (P, id) => P.sec?.[id]?.v ?? null;
 const arr = (x) => (Array.isArray(x) ? x : []);
 const lab = (list, id) => list.find((x) => x.id === id)?.label || id;
@@ -213,35 +214,13 @@ export const CUSTOM_FIELDS = [
   { id: 'relation', label: 'Ce qu’elle ou il est pour moi' }, { id: 'genre', label: 'Genre' }, { id: 'politique', label: 'Valeur (cochée)' },
   { id: 'causes', label: 'Lutte (cochée)' }, { id: 'aime', label: 'Ce qui lui plaît (contient)' }, { id: 'any', label: 'N’importe qui' },
 ];
-function fieldValue(P, f) {
-  const st = P.st;
-  switch (f) {
-    case 'mbti': return P.t || '';
-    case 'heros': return st[0] || '';
-    case 'parent': return st[1] || '';
-    case 'inferieure': return st[3] || '';
-    case 'demon': return st[7] || '';
-    case 'ennea': return String(v(P.p, 'ennea')?.type || '');
-    case 'instinct': return v(P.p, 'ennea')?.sub || '';
-    case 'politique': case 'causes': return arr(v(P.p, f)).join(' ');
-    default: return String(v(P.p, f) || '');
-  }
-}
-const condOk = (P, c) => {
-  if (!c || c.field === 'any') return true;
-  const x = fieldValue(P, c.field).toLowerCase(), y = String(c.value || '').toLowerCase().trim();
-  if (!y) return false;
-  if (c.field === 'politique' || c.field === 'causes') return x.split(' ').includes(y);
-  return c.field === 'aime' ? x.includes(y) : x === y;
-};
 function customRule(r) {
+  const spec = specOf(r);
   return {
-    id: r.id, title: r.name || 'Règle perso', src: 'Toi', custom: true, modes: r.modes?.length ? r.modes : null,
-    test: (A, B) => {
-      const hit = (condOk(A, r.a) && condOk(B, r.b)) || (condOk(B, r.a) && condOk(A, r.b));
-      if (!hit) return null;
-      const s = (r.sign === '-' ? -1 : 1) * [0, 5, 10, 15][r.strength || 2];
-      return { w: W(s, s, s), why: r.why ? r.why.replace(/\{A\}/g, A.n).replace(/\{B\}/g, B.n) : `${r.name} (${A.n}, ${B.n})` };
+    id: r.id, title: r.name || 'Règle perso', src: 'Toi', custom: true, typed: specTyped(spec), modes: null,
+    test: (A, B, c) => {
+      if (specEmpty(spec) || !specMatches(spec, A, B, c)) return null;
+      return { w: W(spec.w.amitie || 0, spec.w.couple || 0, spec.w.travail || 0), why: r.why ? r.why.replace(/\{A\}/g, A.n).replace(/\{B\}/g, B.n) : `${r.name} (${A.n} et ${B.n})`, strong: spec.strong };
     },
   };
 }
@@ -266,7 +245,7 @@ function prepTypes(p) {
 export function pairScore(pa, pb, mode, ctx) {
   const m = mode === 'groupe' ? 'amitie' : mode;
   const stats = ruleStats(ctx.notes || []);
-  const rules = [...BUILTIN_RULES.filter((r) => !(ctx.disabled || []).includes(r.id)), ...(ctx.custom || []).map(customRule)];
+  const rules = [...BUILTIN_RULES.filter((r) => !(ctx.disabled || []).includes(r.id)), ...(ctx.custom || []).filter((r) => !(ctx.disabled || []).includes(r.id)).map(customRule)];
   const link = ctx.links.find((l) => (l.a === pa.id && l.b === pb.id) || (l.a === pb.id && l.b === pa.id));
   const nb = (id) => new Set(linksOf(ctx.links, id).filter((l) => l.kind !== 'tension').map((l) => otherOf(l, id)));
   const A0 = nb(pa.id), B0 = nb(pb.id);
@@ -280,7 +259,7 @@ export function pairScore(pa, pb, mode, ctx) {
   const tw = ta.reduce((s, x) => s + x.w, 0) * tb.reduce((s, x) => s + x.w, 0) || 1;
   for (const r of rules) {
     if (r.modes && !r.modes.includes(m) && !(r.modes.includes('amitie') && mode === 'groupe')) continue;
-    const typed = ['Beebe', 'Jung'].includes(r.src);
+    const typed = ['Beebe', 'Jung'].includes(r.src) || !!r.typed;
     const combos = typed ? ta.flatMap((x) => tb.map((y) => [x, y])) : [[ta[0], tb[0]]];
     for (const [x, y] of combos) {
       if (typed && (!x.st.length || !y.st.length)) continue;
@@ -329,4 +308,21 @@ export function verdict(score) {
   if (score >= 35) return { kw: 'Ça frotte', sub: 'mais ça peut tenir', color: '#F5C451' };
   if (score >= 20) return { kw: 'Difficile', sub: 'beaucoup de points de friction', color: '#F08A75' };
   return { kw: 'Très difficile', sub: 'les raisons de friction dominent', color: '#FF6B6B' };
+}
+
+/** Duos auxquels une règle perso (même pas encore enregistrée) s'applique, tous modes confondus */
+export function ruleMatches(rule, people, links) {
+  const r = customRule(rule);
+  const out = [];
+  for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
+    const pa = people[i], pb = people[j];
+    const link = links.find((l) => (l.a === pa.id && l.b === pb.id) || (l.a === pb.id && l.b === pa.id));
+    const nb = (id) => new Set(linksOf(links, id).filter((l) => l.kind !== 'tension').map((l) => otherOf(l, id)));
+    const A0 = nb(pa.id), B0 = nb(pb.id);
+    const c = { link, common: [...A0].filter((x) => B0.has(x)).length };
+    const ta = prepTypes(pa), tb = prepTypes(pb);
+    const combos = r.typed ? ta.flatMap((x) => tb.map((y) => [x, y])).filter(([x, y]) => x.st.length && y.st.length) : [[ta[0], tb[0]]];
+    if (combos.some(([x, y]) => r.test({ p: pa, n: pa.name, t: x.t, st: x.st }, { p: pb, n: pb.name, t: y.t, st: y.st }, c))) out.push([pa, pb]);
+  }
+  return out;
 }

@@ -132,6 +132,7 @@ export function demoData() {
   packing.push(box('bx1', 'Valise cabine bleue', '#7EC4EE', 'mdi:bag-suitcase', null, 'lg1'), box('bx2', 'Trousse de toilette', '#9FD3E8', 'mdi:toothbrush-paste', 'bx1'), box('bx3', 'Sac à dos', '#8DB051', 'mdi:bag-personal', null, 'lg3'));
   const inBox = { 'Brosse à dents': 'bx2', Dentifrice: 'bx2', 'T-shirt': 'bx1', Jean: 'bx1', 'Chaussettes (paire)': 'bx1', 'Billets d’avion': 'bx3', 'Chargeur et batterie': 'bx3' };
   packing.forEach((p) => { if (inBox[p.text]) p.parent_id = id(inBox[p.text]); });
+  packing.find((p) => p.is_box && p.text === 'Trousse de toilette').volume = 3;
   // Outils d'autiste : quelques personnes (le coffre se crée à la première ouverture)
   const pat = d(-20);
   const pv = (v, src = 'dit', extra = {}) => ({ v, src, at: pat, ...extra });

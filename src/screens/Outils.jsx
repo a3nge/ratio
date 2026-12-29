@@ -39,7 +39,7 @@ function SetupVault() {
     setBusy(false);
   }
   return (
-    <main className="screen no-tabs pp-gate">
+    <main className="screen pp-gate">
       <span className="pp-lockicon"><LockIcon size={38} /></span>
       <h1 className="pp-gate-t">Protège tes Outils d’autiste</h1>
       <ul className="pp-perks">

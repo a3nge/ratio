@@ -41,44 +41,73 @@ function useSecret(person) {
 }
 
 /* ---------- Modifier une valeur ---------- */
-function ValueSheet({ field, value, onSave, onClose, person }) {
+const LONG_KINDS = ['multi', 'causes', 'schemas'];
+const prettyDate = (d) => { try { return new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return d; } };
+function ValueSheet({ field, value, onSave, onClose, person, onNext, nextLabel }) {
   const [x, setX] = useState(value?.v ?? (['multi', 'causes'].includes(field.kind) ? [] : field.kind === 'schemas' ? { central: null, secondary: [] } : ''));
   const title = labelOf(field, person);
   const [src, setSrc] = useState(value?.src || null);
   const [at, setAt] = useState(value?.at || today());
-  function save(e) {
-    e.preventDefault();
-    const empty = field.kind === 'schemas' && x && !x.central && !(x.secondary || []).length;
-    onSave({ v: empty ? '' : typeof x === 'string' ? x.trim() : x, src, at: at || today() });
+  const [dateOpen, setDateOpen] = useState(false);
+  const long = LONG_KINDS.includes(field.kind);
+  const typed = ['text', 'long', 'number'].includes(field.kind);
+  const pack = (v = x) => {
+    const empty = field.kind === 'schemas' && v && !v.central && !(v.secondary || []).length;
+    return { v: empty ? '' : typeof v === 'string' ? v.trim() : v, src, at: at || today() };
+  };
+  function save(e, then) {
+    e?.preventDefault();
+    onSave(pack());
     haptic();
-    onClose();
+    if (then) then(); else onClose();
   }
+  // Un choix unique s'enregistre dès qu'on le touche
+  const onChange = (v) => {
+    setX(v);
+    if (field.kind === 'choice' && v && (field.options || []).includes(v)) { onSave(pack(v)); haptic(); setTimeout(onClose, 160); }
+  };
+  const sourceRow = (
+    <div className="pp-meta">
+      <span className="q-lab">Source</span>
+      <SourcePicker value={src} onChange={setSrc} compact />
+      {dateOpen ? <input className="input pp-date" type="date" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Notée le" />
+        : <button type="button" className="pp-datebtn" onClick={() => setDateOpen(true)}>Notée le {prettyDate(at)} · <u>changer</u></button>}
+    </div>
+  );
   return (
-    <Sheet title={title} onClose={onClose}>
-      <form className="stack" style={{ gap: 14 }} onSubmit={save}>
+    <Sheet title={title} onClose={onClose} full={long}>
+      <form className={'stack pp-vsheet' + (long ? ' long' : '')} style={{ gap: 14 }} onSubmit={save}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span /></div>
-        <FieldInput pr={person?.data?.pronoms?.v} f={{ ...field, label: title }} value={x} onChange={setX} autoFocus={['text', 'long', 'number'].includes(field.kind)} />
-        <span className="q-lab">D’où vient cette information ?</span>
-        <SourcePicker value={src} onChange={setSrc} />
-        <label className="q-lab" htmlFor="pp-at">Notée le</label>
-        <input id="pp-at" className="input" type="date" value={at} onChange={(e) => setAt(e.target.value)} />
-        {!isEmpty(value?.v) && <button type="button" className="q-danger" onClick={() => { onSave({ v: '' }); onClose(); }}><Icon name="trash" size={17} />Effacer l’information</button>}
-        <Foot label="Enregistrer" />
+        {long && sourceRow}
+        <div className={long ? 'pp-vbody' : ''}>
+          <FieldInput pr={person?.data?.pronoms?.v} f={{ ...field, label: title }} value={x} onChange={onChange} autoFocus={typed} />
+        </div>
+        {field.kind === 'choice' && <small className="muted" style={{ marginTop: -6 }}>Touche un choix : il s’enregistre tout de suite.</small>}
+        {!long && sourceRow}
+        {!long && !isEmpty(value?.v) && <button type="button" className="q-danger" onClick={() => { onSave({ v: '' }); onClose(); }}><Icon name="trash" size={17} />Effacer l’information</button>}
+        <Foot label="Enregistrer">
+          {onNext && <button type="button" className="btn pp-next" onClick={() => save(null, onNext)}><span className="pp-next-t">Enregistrer, puis {nextLabel}</span><Icon name="right" size={16} /></button>}
+        </Foot>
       </form>
     </Sheet>
   );
 }
 
+/** Puces lisibles des engagements : la forme la plus précise seulement */
+function causeChips(list) {
+  const keep = list.filter((k) => !list.some((o) => o !== k && o.startsWith(k + '.')));
+  return keep.map(oppressionLabel);
+}
 function FieldRow({ f, value, onOpen, person }) {
   const pr = person?.data?.pronoms?.v;
   const text = agree(valueText(f, value), pr);
   let chips = null;
   if (Array.isArray(value?.v) && value.v.length && f.kind === 'multi') { const opts = optionsOf(f); chips = value.v.map((id) => opts.find((x) => x.id === id)?.label || id); }
-  if (Array.isArray(value?.v) && value.v.length && f.kind === 'causes') chips = value.v.filter((k) => k.split('.').length > 1).map(oppressionLabel).concat(value.v.filter((k) => !k.includes('.') && !value.v.some((x) => x.startsWith(k + '.'))).map(oppressionLabel));
+  if (Array.isArray(value?.v) && value.v.length && f.kind === 'causes') chips = causeChips(value.v);
   return (
-    <button type="button" className="pp-row" onClick={onOpen}>
+    <button type="button" className="pp-row" onClick={onOpen} aria-label={`${labelOf(f, person)} : ${chips ? chips.join(', ') : text || 'vide'}. Modifier`}>
       <span className="pp-row-k">{labelOf(f, person)}</span>
-      {value?.src && <SourcePill val={value} />}
+      {value?.src ? <SourcePill val={value} /> : <span className="pp-row-edit" aria-hidden="true"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} /></span>}
       {chips ? <span className="pp-row-chips">{chips.map((c) => <span key={c} className="pp-chip">{c}</span>)}</span>
         : <span className={'pp-row-v' + (text ? '' : ' pp-add')}>{text || 'Ajouter'}</span>}
     </button>
@@ -435,8 +464,8 @@ export default function Person({ id, sub, query }) {
           {(mb || en) && <div className="row" style={{ gap: 5, marginTop: 6 }}>{mb && <span className="pp-chip">{mb}</span>}{en && <span className="pp-chip">{en}</span>}</div>}
         </div>
       </div>
-      <div className="ag-tools" role="tablist" aria-label="Sections de la fiche">
-        {SECTIONS.map((s) => <button key={s.id} type="button" role="tab" aria-selected={tab === s.id} className={'ag-chip' + (tab === s.id ? ' on' : '')} onClick={() => setTab(s.id)}>{s.secret && <LockIcon size={13} />}{s.label}</button>)}
+      <div className="ag-tools pp-tabs" role="tablist" aria-label="Sections de la fiche">
+        {SECTIONS.map((s) => <button key={s.id} type="button" role="tab" aria-selected={tab === s.id} className={'ag-chip' + (tab === s.id ? ' on' : '')} onClick={(e) => { setTab(s.id); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }}>{s.secret && <LockIcon size={13} />}{s.label}</button>)}
       </div>
       {tab === 'personnalite' && <><MbtiBlock person={person} /><EnneaBlock person={person} /></>}
       {isSecret && <p className="muted small" style={{ margin: 0, display: 'flex', gap: 6, alignItems: 'center' }}><LockIcon size={14} />Chiffré sur ton téléphone : personne d’autre ne peut lire cette partie.</p>}
@@ -447,7 +476,12 @@ export default function Person({ id, sub, query }) {
       {tab === 'social' && !person.is_me && <AccountBlock person={person} />}
       {tab === 'social' && <LinksBlock person={person} />}
       <button type="button" className="q-danger" style={{ marginTop: 18 }} onClick={del}><Icon name="trash" size={17} />Supprimer la fiche</button>
-      {edit && <ValueSheet person={person} field={edit} value={getVal(edit)} onSave={(patch) => save(edit, patch)} onClose={() => setEdit(null)} />}
+      {edit && (() => {
+        const i = list.findIndex((f) => f.id === edit.id);
+        const nxt = list.slice(i + 1).find((f) => isEmpty(getVal(f)?.v)) || list[i + 1];
+        return <ValueSheet key={edit.id} person={person} field={edit} value={getVal(edit)} onSave={(patch) => save(edit, patch)} onClose={() => setEdit(null)}
+          onNext={nxt ? () => setEdit(nxt) : null} nextLabel={nxt ? labelOf(nxt, person) : ''} />;
+      })()}
       {rename && <RenameSheet person={person} onClose={() => setRename(false)} />}
     </main>
   );
