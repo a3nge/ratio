@@ -12,7 +12,7 @@ import { paint, suggestStart } from '../lib/day.js';
 import { ymd, parseYmd, addDays, mondayOf, JOURS_COURT, MOIS_COURT, cap, longDay } from '../lib/dates.js';
 import {
   UNITS, todayIso, daysBetween, shiftIso, windowOf, stateOf, lateDays, assigneeOf, nextTurnOf, nextDue,
-  occurrencesBetween, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel, WHOLE_HOUSE, PRODUCT_PROPS, SCENTS,
+  occurrencesBetween, plannedTurns, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel, WHOLE_HOUSE, PRODUCT_PROPS, SCENTS,
 } from '../lib/menage.js';
 import { Icon, BackButton, DragHandle, DateInput } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
@@ -91,11 +91,11 @@ function TaskPill({ t, color, faded, small }) {
   );
 }
 function Tabs({ tab }) {
-  const items = [['aujourdhui', 'Aujourd’hui'], ['semaine', 'Semaine'], ['pieces', 'Pièces']];
+  const items = [['aujourdhui', 'Aujourd’hui'], ['semaine', 'Semaine'], ['pieces', 'Pièces'], ['produits', 'Produits']];
   return (
     <div className="segmented light" role="tablist" aria-label="Vues du ménage">
       {items.map(([id, label]) => (
-        <button key={id} role="tab" aria-selected={tab === id} onClick={() => { haptic(); go('/menage' + (id === 'aujourdhui' ? '' : '?vue=' + id), { replace: true }); }}>{label}</button>
+        <button key={id} role="tab" aria-selected={tab === id} onClick={() => { haptic(); go(id === 'produits' ? '/menage/produits' : '/menage' + (id === 'aujourdhui' ? '' : '?vue=' + id), { replace: true }); }}>{label}</button>
       ))}
     </div>
   );
@@ -439,16 +439,17 @@ function Week({ H, onOpen }) {
   const today = todayIso();
   const days = Array.from({ length: 7 }, (_, i) => ymd(addDays(start, i)));
   const meId = H.mine?.id;
-  const mineTasks = H.tasks.filter((t) => meId && assigneeOf(t) === meId);
+  const [everyone, setEveryone] = useState(false);
   const byDay = new Map(days.map((d) => [d, []]));
   let total = 0;
-  for (const t of mineTasks) {
-    if (stateOf(t, today) === 'retard' && byDay.has(today)) { byDay.get(today).push({ t, late: true }); total += Number(t.duration) || 0; continue; }
-    for (const d of occurrencesBetween(t, days[0], days[6])) {
-      // Les fois suivantes ne sont pour soi que si la tâche nous est attribuée tout le temps
-      // (tour de rôle ou échange : seulement la prochaine fois)
-      if (d !== t.due && !(t.mode === 'membre' && t.assignee === meId && !t.next_assignee)) continue;
-      byDay.get(d).push({ t }); total += Number(t.duration) || 0;
+  // La récurrence s'affiche d'avance : chaque fois prévue, avec la personne dont ce sera le tour
+  for (const t of H.tasks) {
+    for (const o of plannedTurns(t, days[0], days[6], today)) {
+      const mine = meId && o.who === meId;
+      if (!everyone && !mine && !(o.who == null && t.mode === 'libre')) continue;
+      if (o.date < today && !o.late) continue;
+      byDay.get(o.date).push({ t, late: o.late, planned: o.k > 0, who: o.who, mine });
+      if (mine) total += Number(t.duration) || 0;
     }
   }
   for (const x of H.done) {
@@ -461,7 +462,7 @@ function Week({ H, onOpen }) {
   return (
     <>
       <div className="between">
-        <div><b style={{ fontFamily: 'var(--display)', fontSize: 21 }}>{heading}</b><div className="muted small">Ta semaine · {dur(total)} · {count} tâche{count > 1 ? 's' : ''}</div></div>
+        <div><b style={{ fontFamily: 'var(--display)', fontSize: 21 }}>{heading}</b><div className="muted small">{everyone ? 'Tout le foyer' : 'Ta semaine'} · {dur(total)} pour toi · {count} tâche{count > 1 ? 's' : ''}</div></div>
         <div className="row" style={{ gap: 6 }}>
           <button className="icon-btn ghost" aria-label="Semaine précédente" onClick={() => setStart(addDays(start, -7))}><Icon name="back" size={18} /></button>
           <button className="icon-btn ghost" aria-label="Semaine suivante" onClick={() => setStart(addDays(start, 7))}><Icon name="right" size={18} /></button>
@@ -475,11 +476,13 @@ function Week({ H, onOpen }) {
             <div key={d} className="week-row">
               <span className={'day' + (d === today ? ' today' : '')}><span>{JOURS_COURT[dd.getDay()]}</span><b>{dd.getDate()}</b></span>
               <span className="items wrap">
-                {list.map(({ t, late, done }, i) => {
+                {list.map(({ t, late, done, planned, who, mine }, i) => {
                   const c = late ? H.C.late : H.C.task(t);
+                  const person = !done && !mine && who ? H.members.find((m) => m.id === who)?.name : null;
                   return (
-                    <button key={t.id + i} className={'zone-w' + (done ? ' done' : '')} style={{ '--c': c }} onClick={() => onOpen(t)}>
-                      <b>{dur(t.duration)}{late ? ' · en retard' : ''}</b><span>{t.title}</span>
+                    <button key={t.id + i} className={'zone-w' + (done ? ' done' : '') + (planned ? ' planned' : '')} style={{ '--c': c }} onClick={() => onOpen(t)}
+                      aria-label={`${t.title}, ${dur(t.duration)}${late ? ', en retard' : ''}${planned ? ', prévue (récurrence)' : ''}${person ? ', tour de ' + person : ''}${done ? ', faite' : ''}`}>
+                      <b>{dur(t.duration)}{late ? ' · en retard' : planned ? ' · prévue' : ''}{person ? ' · ' + person : !mine && !done && t.mode === 'libre' ? ' · libre' : ''}</b><span>{t.title}</span>
                     </button>
                   );
                 })}
@@ -489,7 +492,11 @@ function Week({ H, onOpen }) {
           );
         })}
       </section>
-      <p className="muted small" style={{ margin: 0 }}>Seulement tes tâches. Celles des autres sont dans Aujourd’hui et dans chaque pièce.</p>
+      <div className="segmented light" role="tablist" aria-label="Tâches affichées">
+        <button role="tab" aria-selected={!everyone} onClick={() => setEveryone(false)}>Mes tâches</button>
+        <button role="tab" aria-selected={everyone} onClick={() => setEveryone(true)}>Tout le foyer</button>
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>Les fois suivantes de chaque tâche récurrente sont prévues d’avance (« prévue »), sans attendre qu’elle soit faite.</p>
     </>
   );
 }
@@ -528,14 +535,6 @@ function Rooms({ H, onAdd }) {
       </div>
       <p className="muted small" style={{ margin: 0 }}>La barre se vide au fil des jours et se remplit quand les tâches de la pièce sont faites.</p>
       <button className="btn dashed block" onClick={onAdd}>+ Ajouter une pièce</button>
-      <a className="mn-products-link" href={href('/menage/produits')}>
-        <span className="row">
-          {H.products.slice(0, 4).map((p) => <span key={p.id} className="mn-pill sm" style={{ background: paint(H.C.product(p), 'grain'), marginRight: -8, boxShadow: '0 0 0 2px var(--surface)' }}><DayIcon icon={p.icon} color={inkFor(H.C.product(p))} size={16} fallback={p.name} /></span>)}
-          {!H.products.length && <span className="mn-pill sm" style={{ background: 'var(--surface-2)' }}><Icon name="M9 3h6v4l2 3v11H7V10l2-3z" size={18} /></span>}
-        </span>
-        <span className="grow" style={{ marginLeft: 14 }}><b>Produits d’entretien</b><span className="muted small" style={{ display: 'block' }}>{H.products.length ? `${H.products.length} produit${H.products.length > 1 ? 's' : ''}` : 'Ajoute tes produits et relie-les aux tâches'}</span></span>
-        <Icon name="right" size={18} />
-      </a>
     </>
   );
 }
@@ -961,8 +960,11 @@ export function MenageProducts() {
   return (
     <main className="screen menage" style={{ gap: 12 }}>
       <header className="between">
-        <div className="row" style={{ gap: 8 }}><BackButton to="/menage?vue=pieces" /><h1 style={{ fontSize: 26 }}>Produits d’entretien</h1></div>
+        <h1 style={{ fontSize: 34 }}>Ménage</h1>
+        <RubriqueGear id="menage" />
       </header>
+      <Tabs tab="produits" />
+      <h2 style={{ margin: '4px 0 0', fontSize: 20 }}>Produits d’entretien</h2>
       {H.productsOk && <button className="q-fab" onClick={() => setSheet({})}><Icon name="plus" size={20} stroke={2.4} />Produit</button>}
       {!H.productsOk && <p className="banner">Pour ajouter des produits, lance la migration <b>030_menage_produits.sql</b> dans Supabase (étape R du README).</p>}
       {H.products.map((p) => {

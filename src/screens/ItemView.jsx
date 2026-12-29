@@ -15,7 +15,7 @@ import { AddSheet, EditSheet, toggleDone, LINK_ICON } from './ListDetail.jsx';
 const CLOCK = 'M12 7v5l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z';
 const MAIL = 'M4 6h16v12H4zM4 7l8 6 8-6';
 const FIELD_ICON = { text: 'M5 4h14v16H5zM8 9h8M8 13h8', longtext: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5', number: 'M5 9h14M5 15h14M10 4L8 20M16 4l-2 16', price: 'M15 8.5a4 4 0 1 0 0 7M6 11h7M6 13.5h7',
-  quantity: 'M6 6l12 12M18 6L6 18', date: 'calendar', duration: CLOCK, rating: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.3l1-6.2L3 9.7l6.2-.9z', choice: 'M4 6h16M4 12h16M4 18h10', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5' };
+  quantity: 'M6 6l12 12M18 6L6 18', date: 'calendar', duration: CLOCK, rating: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.3l1-6.2L3 9.7l6.2-.9z', choice: 'M4 6h16M4 12h16M4 18h10', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5', place: 'M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
 
 function Row({ icon, label, children }) {
   return (
@@ -140,6 +140,7 @@ export default function ItemView({ id }) {
           if (fd.kind === 'rating') body = <span className="meta-stars" style={{ fontSize: 18 }}>{'★'.repeat(Number(v))}<span style={{ opacity: 0.25 }}>{'★'.repeat(5 - Number(v))}</span></span>;
           if (fd.kind === 'longtext') body = <span style={{ whiteSpace: 'pre-wrap' }}>{v}</span>;
           if (fd.kind === 'link') body = <a className="a" href={/^https?:/.test(v) ? v : 'https://' + v} target="_blank" rel="noopener noreferrer">{valueText(fd, v)}</a>;
+          if (fd.kind === 'place') { const lab = valueText(fd, v); const q = v.lat != null ? `${v.lat},${v.lon}` : lab; body = <a className="a" href={'https://maps.apple.com/?q=' + encodeURIComponent(q)} target="_blank" rel="noopener noreferrer">{lab}</a>; }
           if (fd.kind === 'photo') body = <img src={v} alt="" style={{ maxWidth: '100%', borderRadius: 14, display: 'block' }} />;
           if (!body) continue;
           rows.push(<Row key={fd.id} icon={FIELD_ICON[fd.kind] || 'M5 6h14M5 12h14M5 18h9'} label={fd.label}>{body}</Row>);

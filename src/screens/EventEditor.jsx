@@ -6,7 +6,9 @@ import { go, back, href } from '../lib/router.js';
 import { ymd, toLocalInput } from '../lib/dates.js';
 import { isTripEvent, legsOf } from '../lib/events.js';
 import LegsEditor, { legToForm, legFromForm, legsError } from '../components/LegsEditor.jsx';
-import { inkFor } from '../lib/colors.js';
+import { inkFor, shadeOf } from '../lib/colors.js';
+import Sheet from '../components/Sheet.jsx';
+import ColorField from '../components/ColorField.jsx';
 import { Icon, Toggle } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { DateChips, TimeRange, Fold, More, Foot, useDraft, frDate } from '../components/Quick.jsx';
@@ -123,6 +125,7 @@ export default function EventEditor({ id, query }) {
   const trips = useStore((s) => s.trips);
   const ev = id && id !== 'nouveau' ? events.find((e) => e.id === id) : null;
   const [f, setF] = useState(() => initialForm(ev, query, categories));
+  const [newCat, setNewCat] = useState(null);
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const tripEvent = isTripEvent(ev || {});
   const recOk = useStore((s) => s.recurrenceAvailable);
@@ -317,10 +320,11 @@ export default function EventEditor({ id, query }) {
                   </button>
                 );
               })}
+              <button type="button" className="chip-add" onClick={() => setNewCat({ parent: null })}><Icon name="plus" size={14} stroke={2.6} />Nouvelle</button>
             </div>
-            {subs.length > 0 && (
+            {topId && (
               <div className="sub-chips chips" role="radiogroup" aria-label={`Sous-catégorie de ${categories.find((c) => c.id === topId)?.name}`} style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
-                <button type="button" role="radio" aria-checked={f.category_id === topId} aria-pressed={f.category_id === topId} onClick={() => set({ category_id: topId })}>Aucune</button>
+{subs.length > 0 && (<button type="button" role="radio" aria-checked={f.category_id === topId} aria-pressed={f.category_id === topId} onClick={() => set({ category_id: topId })}>Aucune</button>)}
                 {subs.map((c) => {
                   const on = f.category_id === c.id;
                   return (
@@ -331,9 +335,11 @@ export default function EventEditor({ id, query }) {
                     </button>
                   );
                 })}
+                <button type="button" className="chip-add" onClick={() => setNewCat({ parent: topId })}><Icon name="plus" size={14} stroke={2.6} />Sous-catégorie</button>
               </div>
             )}
           </Fold>
+          {newCat && <NewCategorySheet parent={categories.find((c) => c.id === newCat.parent) || null} onClose={() => setNewCat(null)} onDone={(c) => { setNewCat(null); set({ category_id: c.id }); }} />}
           <div style={{ padding: '0 14px' }}>
             <PlaceInput label="Lieu" value={f.place} allowFreeText placeholder="Adresse, lieu, ou un simple texte"
               onPick={(p) => set({ place: p })} onClear={() => set({ place: null })} />
@@ -396,3 +402,32 @@ export default function EventEditor({ id, query }) {
   );
 }
 
+/** Créer une catégorie (ou une sous-catégorie) sans quitter l'événement */
+function NewCategorySheet({ parent, onClose, onDone }) {
+  const categories = useStore((s) => s.categories);
+  const siblings = categories.filter((c) => (c.parent_id || null) === (parent?.id || null));
+  const [name, setName] = useState('');
+  const [color, setColor] = useState(parent ? shadeOf(parent.color, siblings.length) : '#C76B86');
+  const title = parent ? `Sous-catégorie de ${parent.name}` : 'Nouvelle catégorie';
+  async function save() {
+    if (!name.trim()) return;
+    const row = { name: name.trim(), color, position: siblings.length, ...(parent ? { parent_id: parent.id } : {}) };
+    const c = await insert('categories', row);
+    onDone(c);
+  }
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span style={{ width: 44 }} /></div>
+        <label className="stack" style={{ gap: 6 }}>
+          <span className="field-label">Nom</span>
+          <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={parent ? 'Réunions, sport…' : 'Travail, amis, santé…'} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        </label>
+        <ColorField value={color} onChange={setColor} />
+        <div className="q-foot">
+          <button type="button" className="btn primary block q-main" disabled={!name.trim()} onClick={save}>{name.trim() ? 'Créer et choisir' : 'Donne un nom pour créer'}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

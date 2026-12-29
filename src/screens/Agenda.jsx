@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { haptic } from '../lib/haptics.js';
 import { useStore, update } from '../lib/store.js';
@@ -127,6 +128,28 @@ export default function Agenda({ query }) {
     return { y: d.getFullYear(), m: d.getMonth() };
   });
 
+  const shift = (k) => (view === 'mois' ? shiftMonth(k) : view === 'jour' ? shiftDay(k) : shiftWeek(k));
+  /** Aller directement à une période (depuis la liste déroulante) */
+  const goTo = (d) => {
+    setDir('');
+    setSel(d);
+    setCursor({ y: d.getFullYear(), m: d.getMonth() });
+    setWeek(mondayOf(d));
+  };
+  const [picking, setPicking] = useState(false);
+  // Balayage horizontal : période suivante ou précédente (remplace les flèches au toucher)
+  const touch = useRef(null);
+  const swipe = {
+    onTouchStart: (e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY, at: Date.now() }; },
+    onTouchEnd: (e) => {
+      const s0 = touch.current; touch.current = null;
+      if (!s0) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - s0.x, dy = t.clientY - s0.y;
+      if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - s0.at < 800) { haptic(); shift(dx < 0 ? 1 : -1); }
+    },
+  };
+
   const cells = useMemo(() => monthCells(cursor.y, cursor.m), [cursor]);
   const selInfo = eventsOnDay(events, sel, lookup);
   const [dayPick, setDayPick] = useState(null);
@@ -151,12 +174,19 @@ export default function Agenda({ query }) {
       {filtering && <FilterSheet categories={categories} calendars={calendars} filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} />}
       <header className="stack" style={{ gap: 10 }}>
         <div className="between">
-          <h1 style={{ fontSize: view === 'jour' ? 26 : 30, minWidth: 0, flex: 1 }}>{view === 'jour' && sameDay(sel, today) ? 'Aujourd’hui' : heading}</h1>
+          <h1 style={{ fontSize: view === 'jour' ? 26 : 30, minWidth: 0, flex: 1 }}>
+            <button type="button" className="ag-title" aria-haspopup="dialog" aria-label={`${view === 'jour' && sameDay(sel, today) ? 'Aujourd’hui' : heading} : choisir une autre période`} onClick={() => { haptic(); setPicking(true); }}>
+              <span className="ellipsis">{view === 'jour' && sameDay(sel, today) ? 'Aujourd’hui' : heading}</span><Icon name="M6 9l6 6 6-6" size={20} stroke={2.4} />
+            </button>
+          </h1>
           <div className="row" style={{ gap: 4, flex: 'none' }}>
+            <span className="ag-arrows row" style={{ gap: 4 }}>
             <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois précédent' : view === 'jour' ? 'Jour précédent' : 'Semaine précédente'}
               onClick={() => (view === 'mois' ? shiftMonth(-1) : view === 'jour' ? shiftDay(-1) : shiftWeek(-1))}><Icon name="left" /></button>
             <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois suivant' : view === 'jour' ? 'Jour suivant' : 'Semaine suivante'}
               onClick={() => (view === 'mois' ? shiftMonth(1) : view === 'jour' ? shiftDay(1) : shiftWeek(1))}><Icon name="right" /></button>
+            </span>
+            <RubriqueGear id="agenda" className="icon-btn ghost" />
           </div>
         </div>
         <div className="segmented light ag-views" role="tablist" aria-label="Vue">
@@ -176,6 +206,8 @@ export default function Agenda({ query }) {
       </header>
       <CalendarToggles calendars={calendars} />
 
+      {picking && <PeriodPicker view={view} sel={sel} cursor={cursor} week={week} onPick={(d) => { goTo(d); setPicking(false); }} onClose={() => setPicking(false)} />}
+      <div className="ag-swipe" {...swipe}>
       {view === 'jour' ? (
         <div className={dir} key={ymd(sel)}><AgendaDay day={sel} lookup={lookup} /></div>
       ) : view === 'mois' ? (
@@ -303,6 +335,7 @@ export default function Agenda({ query }) {
           })}
         </section>
       )}
+      </div>
       {dayPick && (
         <Sheet title={cap(longDay(dayPick.d))} onClose={() => setDayPick(null)}>
           <div className="stack" style={{ gap: 8 }}>
@@ -321,4 +354,67 @@ export default function Agenda({ query }) {
       <a className="q-fab" href={href('/evenement/nouveau?jour=' + ymd(sel))}><Icon name="plus" size={20} stroke={2.4} />Événement</a>
     </main>
   );
+}
+
+/** Liste déroulante des périodes : mois, semaines ou jours, centrée sur la période affichée */
+function PeriodPicker({ view, sel, cursor, week, onPick, onClose }) {
+  const today = new Date();
+  const items = useMemo(() => {
+    const out = [];
+    if (view === 'mois') {
+      for (let k = -36; k <= 36; k++) {
+        const d = new Date(cursor.y, cursor.m + k, 1);
+        out.push({ key: `${d.getFullYear()}-${d.getMonth()}`, d, label: cap(MOIS[d.getMonth()]), sub: String(d.getFullYear()), cur: k === 0, now: d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth(), group: String(d.getFullYear()) });
+      }
+    } else if (view === 'semaine') {
+      for (let k = -52; k <= 52; k++) {
+        const a = addDays(week, 7 * k), b = addDays(a, 6);
+        out.push({ key: ymd(a), d: a, label: `${a.getDate()}${a.getMonth() !== b.getMonth() ? ' ' + MOIS_COURT[a.getMonth()] : ''} – ${b.getDate()} ${MOIS_COURT[b.getMonth()]}`, sub: `Semaine ${isoWeek(a)}`, cur: k === 0, now: sameDay(mondayOf(today), a), group: `${cap(MOIS[a.getMonth()])} ${a.getFullYear()}` });
+      }
+    } else {
+      for (let k = -120; k <= 120; k++) {
+        const d = addDays(sel, k);
+        out.push({ key: ymd(d), d, label: cap(longDay(d)), sub: '', cur: k === 0, now: sameDay(d, today), group: `${cap(MOIS[d.getMonth()])} ${d.getFullYear()}` });
+      }
+    }
+    return out;
+  }, [view, sel, cursor, week]); // eslint-disable-line react-hooks/exhaustive-deps
+  const box = useRef(null);
+  useEffect(() => {
+    const t = setTimeout(() => box.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' }), 60);
+    return () => clearTimeout(t);
+  }, []);
+  const title = view === 'mois' ? 'Choisir un mois' : view === 'semaine' ? 'Choisir une semaine' : 'Choisir un jour';
+  let lastGroup = null;
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div className="stack" style={{ gap: 10 }}>
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span style={{ width: 44 }} /></div>
+        <button type="button" className="ag-chip" style={{ alignSelf: 'flex-start' }} onClick={() => { haptic(); onPick(today); }}><Icon name="timer" size={16} />Revenir à aujourd’hui</button>
+        <div className="period-list" ref={box}>
+          {items.map((it) => {
+            const head = view !== 'mois' && it.group !== lastGroup ? it.group : view === 'mois' && it.group !== lastGroup ? it.group : null;
+            lastGroup = it.group;
+            return (
+              <div key={it.key}>
+                {head && <span className="caps muted period-group">{head}</span>}
+                <button type="button" className={'period-row' + (it.cur ? ' cur' : '')} aria-current={it.cur ? 'true' : undefined} onClick={() => { haptic(); onPick(it.d); }}>
+                  <span className="grow">{it.label}</span>
+                  {it.now && <span className="period-now">{view === 'jour' ? 'Aujourd’hui' : 'En cours'}</span>}
+                  {it.sub && view === 'semaine' && <span className="muted small">{it.sub}</span>}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const n = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - n);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 86400000 + 1) / 7);
 }

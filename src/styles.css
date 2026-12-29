@@ -2841,3 +2841,16 @@ html[data-design="pj"] .re-cond { background: color-mix(in oklab, var(--bg) 70%,
 .hm-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 0 8px; }
 .hm-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; border-radius: 16px; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
 .hm-lock { display: flex; align-items: center; gap: 6px; padding: 0 0 10px; }
+
+/* ---------- Agenda : titre qui ouvre la liste des périodes, balayage ---------- */
+.ag-title { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.ag-title svg { flex: none; opacity: .6; }
+.ag-swipe { touch-action: pan-y; display: contents; }
+@media (hover: none) and (pointer: coarse) { .ag-arrows { display: none !important; } }
+.period-list { max-height: 62vh; overflow-y: auto; margin: 0 -6px; padding: 0 6px; -webkit-overflow-scrolling: touch; }
+.period-group { display: block; padding: 14px 4px 6px; }
+.period-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.period-row.cur { background: var(--surface-2); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent, var(--pink)); }
+.period-now { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--accent, var(--pink)) 30%, transparent); }
+.chips .chip-add { border-style: dashed !important; color: var(--muted); gap: 4px; }
+.zone-w.planned { background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--c) 18%, transparent) 6px 8px); opacity: .85; }

@@ -19,7 +19,7 @@ export const FOLDER_ICON = 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1
 const SHARE_ICON = 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5';
 
 /** Carte d'un dossier */
-export function FolderCard({ folder, folders, lists, items, onOpen, dropTarget, dataId }) {
+export function FolderCard({ folder, folders, lists, items, onOpen, dropTarget, dataId, ...rest }) {
   const ids = subtreeIds(folders, folder.id);
   const inside = lists.filter((l) => ids.includes(l.folder_id));
   const direct = lists.filter((l) => l.folder_id === folder.id).length;
@@ -28,7 +28,7 @@ export function FolderCard({ folder, folders, lists, items, onOpen, dropTarget, 
   const c = folder.color;
   const shared = (folder.share_emails || []).length > 0 || inside.some((l) => l.__shared);
   return (
-    <button type="button" className={'list-card folder2' + (dropTarget ? ' drop' : '')} data-folder={folder.id} data-id={dataId} onClick={onOpen} style={{ '--c': c || '#8D8D93' }}
+    <button type="button" className={'list-card folder2' + (dropTarget ? ' drop' : '')} data-folder={folder.id} data-id={dataId} onClick={onOpen} {...rest} style={{ '--c': c || '#8D8D93' }}
       aria-label={`Dossier ${folder.name} : ${direct} liste${direct > 1 ? 's' : ''}${subs ? `, ${subs} dossier${subs > 1 ? 's' : ''}` : ''}`}>
       <span className="folder2-tab" aria-hidden="true" />
       <span className="folder2-k">

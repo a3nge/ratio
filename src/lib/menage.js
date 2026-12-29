@@ -90,6 +90,32 @@ export function occurrencesBetween(t, from, to) {
   return out;
 }
 
+/**
+ * Toutes les fois prévues entre deux jours, avec qui s'en charge, même avant que la tâche soit faite :
+ * une tâche en retard est comptée comme faite aujourd'hui pour projeter les suivantes.
+ * Renvoie [{ date, who, k, late }] (k = 0 pour la prochaine fois, puis 1, 2… pour les suivantes, projetées).
+ */
+export function plannedTurns(t, from, to, today = todayIso()) {
+  if (!t.due) return [];
+  const out = [];
+  const late = stateOf(t, today) === 'retard';
+  const whoAt = (k) => {
+    if (k === 0) return assigneeOf(t);
+    if (t.mode === 'tour' && t.rotation?.length) return t.rotation[((t.turn || 0) + k) % t.rotation.length];
+    if (t.mode === 'libre') return null;
+    return t.assignee || null;
+  };
+  let d = late ? today : t.due;
+  if (d >= from && d <= to) out.push({ date: d, who: whoAt(0), k: 0, late });
+  if (!t.every) return out;
+  d = late ? nextDue(t, today) : (t.from_done ? nextDue(t, t.due) : addPeriod(t.due, t.every, t.unit));
+  for (let k = 1; k < 400 && d && d <= to; k++) {
+    if (d >= from) out.push({ date: d, who: whoAt(k), k, late: false });
+    d = addPeriod(d, t.every, t.unit);
+  }
+  return out;
+}
+
 /** Dernière fois que la tâche a été faite */
 export function lastDoneOf(taskId, done) {
   let best = null;

@@ -9,6 +9,7 @@ import { haptic } from '../lib/haptics.js';
 import { useTags, tagColor, cleanTag, ensureTag } from '../lib/tags.js';
 import { statusOf } from '../lib/listTypes.js';
 import { fuzzyFilter } from '../lib/fuzzy.js';
+import PlaceInput from './PlaceInput.jsx';
 
 /** Saisie d'un champ perso selon son genre */
 export function FieldInput({ field, value, onChange }) {
@@ -56,6 +57,13 @@ export function FieldInput({ field, value, onChange }) {
       );
     case 'link':
       return <label className="field">{label}<input className="input" value={value || ''} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="exemple.fr" onChange={(e) => onChange(e.target.value || null)} /></label>;
+    case 'place':
+      return (
+        <div className="field">
+          <PlaceInput label={f.label} allowFreeText placeholder="Adresse, ville, lieu…" value={value && typeof value === 'object' ? value : value ? { label: value } : null}
+            onPick={(p) => onChange(p ? { label: p.label, lat: p.lat ?? null, lon: p.lon ?? null } : null)} onClear={() => onChange(null)} />
+        </div>
+      );
     case 'photo':
       return <PhotoInput label={f.label} value={value} onChange={onChange} />;
     default:

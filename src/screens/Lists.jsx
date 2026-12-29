@@ -84,7 +84,16 @@ export default function Lists({ query }) {
     : sorted.filter((l) => (inFolder ? l.kind === 'courses' : (filter === 'toutes' ? l.kind !== 'courses' : typeRefOf(l) === filter)));
   const folderAt = filter === 'toutes' && courses.length ? Math.max(0, sorted.filter((l) => l.kind !== 'courses' && l.position < courses[0].position).length) : -1;
   const subFolders = fOk && filter === 'toutes' ? childFolders(folders, cur) : [];
-  const shown = order ? order.map((id) => filtered.find((l) => l.id === id)).filter(Boolean) : filtered;
+  // Dossiers et listes rangés ensemble, dans l'ordre choisi (gardé par dossier, dans tes préférences)
+  const mixKey = cur || 'root';
+  const mixable = fOk && filter === 'toutes';
+  const natural = mixable ? [...subFolders.map((f) => 'f:' + f.id), ...filtered.map((l) => l.id)] : filtered.map((l) => l.id);
+  const savedMix = mixable ? (prefsC.listOrder?.[mixKey] || []) : [];
+  const naturalSorted = savedMix.length
+    ? natural.map((t, i) => [t, savedMix.indexOf(t) >= 0 ? savedMix.indexOf(t) : savedMix.length + i]).sort((a, b) => a[1] - b[1]).map((x) => x[0])
+    : natural;
+  const tokens = order ? order.filter((t) => natural.includes(t)) : naturalSorted;
+  const shown = tokens.filter((t) => !t.startsWith('f:')).map((id) => filtered.find((l) => l.id === id)).filter(Boolean);
 
   // Carte-dossier des listes de courses
   const courseLeft = items.filter((i) => courses.some((c) => c.id === i.list_id) && !i.parent_id && !i.done).length;
@@ -126,7 +135,7 @@ export default function Lists({ query }) {
     el.setPointerCapture?.(e.pointerId);
     drag.current = { id, el, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY };
     el.classList.add('dragging');
-    setOrder(filtered.map((l) => l.id));
+    setOrder(tokens);
     haptic();
   }
   function move(e) {
@@ -134,14 +143,16 @@ export default function Lists({ query }) {
     if (!d) return;
     d.x = e.clientX; d.y = e.clientY;
     place();
-    const fold = [...grid.current.querySelectorAll(':scope > [data-folder]')].find((c) => {
+    // Ranger dans un dossier : il faut viser le cœur de la carte ; ses bords servent à se placer avant ou après
+    const fold = d.id.startsWith('f:') ? null : [...grid.current.querySelectorAll(':scope > [data-folder]')].find((c) => {
       const r = c.getBoundingClientRect();
-      return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+      const mx = r.width * 0.22, my = r.height * 0.22;
+      return e.clientX > r.left + mx && e.clientX < r.right - mx && e.clientY > r.top + my && e.clientY < r.bottom - my;
     });
     const fid = fold?.dataset.folder || null;
     if (fid !== d.folder) { d.folder = fid; setDropFolder(fid); if (fid) haptic(); }
     if (fid) return;
-    const cards = [...grid.current.querySelectorAll(':scope > .list-card[data-id]')];
+    const cards = [...grid.current.querySelectorAll(':scope > [data-id]')];
     const over = cards.find((c) => {
       if (c === d.el) return false;
       const r = c.getBoundingClientRect();
@@ -172,8 +183,12 @@ export default function Lists({ query }) {
       if (l && f) { moveList(l, f.id); toast(`« ${l.name} » rangée dans « ${f.name} ».`); }
       return;
     }
+    if (mixable && order) {
+      setPrefs({ listOrder: { ...(prefsC.listOrder || {}), [mixKey]: order } });
+      order.filter((t) => t.startsWith('f:')).forEach((t, n) => { const f = folders.find((x) => 'f:' + x.id === t); if (f && (f.position ?? 0) !== n) update('list_folders', f.id, { position: n }); });
+    }
     // Les listes masquées par le filtre gardent leur place : on ne permute que les emplacements visibles
-    const ids = order || [];
+    const ids = (order || []).filter((t) => !t.startsWith('f:'));
     const slots = sorted.map((l, n) => (ids.includes(l.id) ? n : -1)).filter((n) => n >= 0);
     const next = [...sorted];
     slots.forEach((slot, n) => { next[slot] = sorted.find((l) => l.id === ids[n]); });
@@ -276,12 +291,18 @@ export default function Lists({ query }) {
         ))}
       </div>
       </div>
-      {arranging && <p className="banner" style={{ margin: 0 }}>Fais glisser les listes pour changer leur ordre{fOk ? ', ou sur un dossier pour l’y ranger' : ''}, puis touche ✓.</p>}
+      {arranging && <p className="banner" style={{ margin: 0 }}>Fais glisser les listes{fOk ? ' et les dossiers' : ''} pour changer leur ordre{fOk ? ' ; pour ranger une liste dans un dossier, lâche-la au centre du dossier' : ''}, puis touche ✓.</p>}
 
       <div ref={grid} className={'list-grid' + (arranging ? ' arranging' : '')}>
-        {subFolders.map((f) => <FolderCard key={f.id} folder={f} folders={folders} lists={lists} items={items} dropTarget={dropFolder === f.id} onOpen={() => { if (!arranging) { haptic(); go('/listes?dossier=' + f.id); } }} />)}
-        {shown.flatMap((l, idx) => [idx === folderAt ? folderCard : null, l]).concat(folderAt >= shown.length ? [folderCard] : []).filter(Boolean).map((l) => {
+        {(mixable ? tokens.map((t) => (t.startsWith('f:') ? { __folder: subFolders.find((f) => 'f:' + f.id === t) } : filtered.find((l) => l.id === t))).filter((x) => x && (!('__folder' in x) || x.__folder))
+          : shown.flatMap((l, idx) => [idx === folderAt ? folderCard : null, l]).concat(folderAt >= shown.length ? [folderCard] : []).filter(Boolean)).map((l) => {
           if (l === folderCard) return l;
+          if (l.__folder) {
+            const f = l.__folder;
+            return <FolderCard key={f.id} folder={f} folders={folders} lists={lists} items={items} dataId={'f:' + f.id} dropTarget={dropFolder === f.id}
+              onPointerDown={(e) => down(e, 'f:' + f.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+              onOpen={() => { if (!arranging) { haptic(); go('/listes?dossier=' + f.id); } }} />;
+          }
           const all = items.filter((i) => i.list_id === l.id);
           const its = all.filter((i) => !i.parent_id);
           const ink = inkFor(l.color);

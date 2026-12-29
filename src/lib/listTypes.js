@@ -16,6 +16,7 @@ export const FIELD_KINDS = [
   { id: 'duration', label: 'Durée', glyph: '⏱' },
   { id: 'rating', label: 'Note', glyph: '★' },
   { id: 'link', label: 'Lien', glyph: '↗' },
+  { id: 'place', label: 'Lieu', glyph: '⌖' },
   { id: 'photo', label: 'Photo', glyph: '▣' },
 ];
 export const fieldKind = (id) => FIELD_KINDS.find((k) => k.id === id) || FIELD_KINDS[0];
@@ -176,6 +177,7 @@ export function valueText(f, v) {
     case 'choice': return f.options?.find((o) => o.id === v)?.label || '';
     case 'link': return String(v).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
     case 'photo': return '';
+    case 'place': return typeof v === 'object' ? (v.label || '') : String(v);
     case 'number': return /s$/i.test(f.label) ? `${v} ${f.label.toLowerCase()}` : `${f.label} ${v}`;
     default: return String(v);
   }

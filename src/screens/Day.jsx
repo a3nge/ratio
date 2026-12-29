@@ -287,8 +287,9 @@ function Branches({ c, date, now, today, people, lists, onOpen }) {
   );
 }
 
-/* ---------- Frise : une vraie échelle de temps ----------
-   Chaque capsule a exactement la hauteur de sa durée et commence à son heure ; les heures pleines sont marquées.
+/* ---------- Frise ----------
+   Les capsules ne sont pas à l'échelle : leur hauteur croît doucement avec la durée, juste assez pour leur texte.
+   Les activités en parallèle qui commencent ou finissent en même temps restent alignées ; les heures pleines sont marquées.
    Seuls les longs temps libres (plus de 2 h) sont raccourcis, avec une coupure bien visible et leur durée écrite.
    Les textes ne déforment jamais l'échelle : s'ils se chevauchent, ils se décalent avec un petit trait de rappel. */
 const GAP_CAP = 90;       // un temps libre plus long que 1 h 30 est raccourci…
@@ -336,9 +337,32 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
       y += px;
     }
     const cy = y;
-    segs.push({ from: c.start, to: c.end, y, k: PPM }); y += (c.end - c.start) * PPM;
     const laneW = n > 1 ? Math.max(96, (Math.max(width, 300) - X_RAIL) / n) : Math.max(width, 300) - X_RAIL;
-    const Yc = (m) => cy + (m - c.start) * PPM;
+    // Hauteurs non proportionnelles : chaque intervalle entre deux débuts ou fins d'activité reçoit une hauteur qui croît
+    // doucement avec sa durée, puis chaque activité est agrandie si son texte n'y tient pas. Comme la frise passe par
+    // les mêmes repères, deux activités en parallèle qui commencent (ou finissent) à la même heure restent alignées.
+    const bps = [...new Set([c.start, c.end, ...c.tasks.flatMap((t) => [toMin(t.start), endOf(t)])])].sort((a, b) => a - b);
+    const hs = bps.slice(1).map((b, i) => { const m = b - bps[i]; return m <= 0 ? 0 : 14 + 13 * Math.log2(1 + m / 10); });
+    const needOf = (t) => (n > 1 ? LABEL_SPACE + 10 + (laneW < 160 ? 34 : 0) : lineH(t));
+    [...c.tasks].sort((a, b) => toMin(a.start) - toMin(b.start)).forEach((t) => {
+      const a = bps.indexOf(toMin(t.start)), b = bps.indexOf(endOf(t));
+      if (b <= a) return;
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += hs[i];
+      const need = needOf(t);
+      if (sum < need) for (let i = a; i < b; i++) hs[i] += (need - sum) * (sum ? hs[i] / sum : 1 / (b - a));
+    });
+    const cSegs = [];
+    bps.slice(1).forEach((b, i) => {
+      const len = b - bps[i];
+      if (len <= 0) return;
+      const sg = { from: bps[i], to: b, y, k: hs[i] / len };
+      segs.push(sg); cSegs.push(sg); y += hs[i];
+    });
+    const Yc = (m) => {
+      const sg = cSegs.find((x) => m >= x.from && m <= x.to) || (m < c.start ? cSegs[0] : cSegs[cSegs.length - 1]);
+      return sg ? sg.y + (Math.min(Math.max(m, sg.from), sg.to) - sg.from) * sg.k : cy;
+    };
     let bottom = y;
     lanes.forEach((l, k) => {
       let prevBottom = -1;
@@ -1178,7 +1202,7 @@ function Backlog({ items, monday, date, all, onOpen }) {
       <form className="mm-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <Icon name="plus" size={18} stroke={2} />
         <input className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
-          placeholder={tab === 'semaine' ? 'Pour cette semaine…' : 'Pour plus tard…'} aria-label={tab === 'semaine' ? 'Ajouter pour cette semaine' : 'Ajouter pour plus tard'} />
+          placeholder="Ajouter…" aria-label={tab === 'semaine' ? 'Ajouter pour cette semaine' : 'Ajouter pour plus tard'} />
         {text.trim() && <button className="btn sm primary">Ajouter</button>}
       </form>
       {shown.length > 0 && <p className="muted small mm-help" style={{ margin: 0 }}>« → {shortDay(date)} » la met dans le méli-mélo du jour affiché ; touche-la pour choisir un autre jour.</p>}
