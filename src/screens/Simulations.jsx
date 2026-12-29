@@ -26,7 +26,8 @@ function useCtx(sel = []) {
   const custom = useStore((s) => s.people_rules);
   const prefs = usePrefs();
   const secrets = useSecrets(sel);
-  return useMemo(() => ({ links, notes, custom, secrets, disabled: prefs.simDisabled || [] }), [links, notes, custom, secrets, prefs.simDisabled]);
+  const people = useStore((s) => s.people);
+  return useMemo(() => ({ links, notes, custom, secrets, people, disabled: prefs.simDisabled || [] }), [links, notes, custom, secrets, people, prefs.simDisabled]);
 }
 
 function Reason({ r }) {
@@ -146,17 +147,18 @@ export function RulesScreen() {
   const stats = ruleStats(notes);
   const people = useStore((s) => s.people);
   const links = useStore((s) => s.people_links);
+  const secrets = useSecrets(people);
   /* Combien de duos chaque règle touche, tous modes confondus (sans tenir compte des désactivations) */
   const usage = useMemo(() => {
     const u = {}; let total = 0;
     for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
       total += 1;
       const seen = new Set();
-      for (const mode of ['amitie', 'couple', 'travail']) for (const r of pairScore(people[i], people[j], mode, { links, notes: [], custom, disabled: [] }).reasons) seen.add(r.id);
+      for (const mode of ['amitie', 'couple', 'travail']) for (const r of pairScore(people[i], people[j], mode, { links, people, secrets, notes: [], custom, disabled: [] }).reasons) seen.add(r.id);
       seen.forEach((id) => { u[id] = (u[id] || 0) + 1; });
     }
     return { u, total };
-  }, [people, links, custom]);
+  }, [people, links, custom, secrets]);
   return (
     <main className="screen no-tabs" style={{ gap: 14 }}>
       <nav className="crumb" aria-label="Chemin"><a href={href('/outils/simulations')}><Icon name="left" size={18} />Simulations</a></nav>

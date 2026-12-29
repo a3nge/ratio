@@ -13,26 +13,29 @@ import { LINK_KINDS } from '../lib/people.js';
 import { ruleMatches } from '../lib/simulate.js';
 import { PersonFace } from './PeopleParts.jsx';
 import {
-  RULE_FIELDS, ruleField, optionLabel, OPS, needsValue, multiValue, defaultOp, condComplete, condText,
-  PAIR_TYPES, pairType, pairComplete, pairText, specOf, rowOf, specText, effectText, specEmpty, TEMPLATES, autoName,
+  allRuleFields, ruleField, optionLabel, opsOf, needsValue, multiValue, countOp, defaultOp, condComplete,
+  PAIR_TYPES, pairType, pairFields, pairComplete, POS_OPTS, SRC_OPTS, specOf, rowOf, specText, effectText, specEmpty, TEMPLATES, autoName,
 } from '../lib/ruleBuilder.js';
+import { useSecrets } from './PeopleParts.jsx';
 
 const MODES3 = [['amitie', 'Amitié'], ['couple', 'Couple'], ['travail', 'Travail']];
 const stepLabel = (x) => (x === 0 ? '0' : (x > 0 ? '+' : '−') + Math.abs(x));
 const LEVEL_WORDS = [[5, 'Un peu'], [10, 'Moyennement'], [15, 'Beaucoup'], [20, 'Énormément']];
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const blankSpec = () => ({ A: { match: 'all', conds: [] }, B: { match: 'all', conds: [] }, sameAsA: false, pair: [], w: { amitie: 10, couple: 10, travail: 10 }, strong: false });
+const blankSpec = () => ({ A: { match: 'all', conds: [] }, B: { match: 'all', conds: [] }, sameAsA: false, ordered: false, pair: [], pairMatch: 'all', w: { amitie: 10, couple: 10, travail: 10 }, strong: false });
 
 /* ---------- Choisir une information ---------- */
 function FieldPickerSheet({ allowed, onPick, onClose, title = 'Sur quoi porte la condition ?' }) {
   const [q, setQ] = useState('');
-  const list = RULE_FIELDS.filter((f) => (!allowed || allowed.includes(f.id)) && (!q.trim() || fuzzyMatch(q, `${f.label} ${f.group}`)));
+  const all = useMemo(() => allRuleFields(), []);
+  const list = all.filter((f) => (!allowed || allowed.includes(f.id)) && (!q.trim() || fuzzyMatch(q, `${f.label} ${f.group}`)));
   const groups = [...new Set(list.map((f) => f.group))];
   return (
     <Sheet title={title} onClose={onClose} full>
       <div className="stack re-pick">
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span /></div>
         <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher : MBTI, valeurs, âge…" aria-label="Chercher une information" enterKeyHint="search" />
+        <small className="muted">{list.length} information{list.length > 1 ? 's' : ''} : toutes celles de la fiche, tes champs ajoutés, et des données calculées (fonctions, groupes de la carte, position politique…).</small>
         <div className="re-pick-list">
           {groups.map((g) => (
             <div key={g} className="stack" style={{ gap: 6 }}>
@@ -89,8 +92,12 @@ function OptionsSheet({ f, value, multiple, onChange, onClose }) {
 function ValuePicker({ f, op, value, onChange }) {
   const [open, setOpen] = useState(false);
   if (!needsValue(op)) return null;
-  if (f.kind === 'number') return <span className="price-input re-num"><input className="input" type="text" inputMode="decimal" value={value ?? ''} onChange={(e) => onChange(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))} placeholder="0" aria-label={`${f.label} : valeur`} /><span aria-hidden="true">{f.unit}</span></span>;
-  if (f.kind === 'text') return <input className="input" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder="Un mot, par exemple « musique »" aria-label={`${f.label} : mot`} />;
+  if (op === 'src') return <div className="q-chips" role="radiogroup" aria-label="Source">{SRC_OPTS.map(([id, l]) => <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? 'on' : ''} onClick={() => onChange(id)}>{l}</button>)}</div>;
+  const numInput = (v0, set, aria, unit) => <span className="price-input re-num"><input className="input" type="text" inputMode="decimal" value={v0 ?? ''} onChange={(e) => set(e.target.value.replace(',', '.').replace(/[^0-9.-]/g, ''))} placeholder="0" aria-label={aria} />{unit && <span aria-hidden="true">{unit}</span>}</span>;
+  if (countOp(op)) return numInput(value, onChange, 'Nombre de choix', 'choix');
+  if (op === 'between') { const [a, b] = Array.isArray(value) ? value : ['', '']; return <div className="row re-between">{numInput(a, (x) => onChange([x, b]), 'Minimum', f.unit)}<span>et</span>{numInput(b, (x) => onChange([a, x]), 'Maximum', f.unit)}</div>; }
+  if (f.kind === 'number') return numInput(value, onChange, `${f.label} : valeur`, f.unit);
+  if (f.kind === 'text') return <><input className="input" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={op === 'containsany' ? 'musique, cinéma, jeux' : 'Un mot, par exemple « musique »'} aria-label={`${f.label} : mot`} />{op === 'containsany' && <small className="muted">Sépare les mots par des virgules.</small>}</>;
   const opts = f.options();
   const multiple = multiValue(op);
   const sel = multiple ? (Array.isArray(value) ? value : []) : value;
@@ -123,8 +130,10 @@ function CondCard({ c, onChange, onRemove }) {
   const setField = (field) => { const nf = ruleField(field); onChange({ field, op: defaultOp(nf.kind), value: '' }); };
   const setOp = (op) => {
     let value = c.value;
-    if (multiValue(op) && !Array.isArray(value)) value = value ? [value] : [];
-    if (!multiValue(op) && Array.isArray(value)) value = value[0] || '';
+    if (op === 'src' || countOp(op) || c.op === 'src' || countOp(c.op)) value = '';
+    if (op === 'between') value = ['', ''];
+    else if (multiValue(op) && !Array.isArray(value)) value = value ? [value] : [];
+    else if (!multiValue(op) && Array.isArray(value)) value = value[0] || '';
     onChange({ ...c, op, value });
   };
   return (
@@ -135,10 +144,11 @@ function CondCard({ c, onChange, onRemove }) {
       </div>
       {f && <>
         <div className="q-chips re-ops" role="radiogroup" aria-label="Condition">
-          {OPS[f.kind].map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={c.op === id} className={c.op === id ? 'on' : ''} onClick={() => setOp(id)}>{label}</button>)}
+          {opsOf(f).map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={c.op === id} className={c.op === id ? 'on' : ''} onClick={() => setOp(id)}>{label}</button>)}
         </div>
         <ValuePicker f={f} op={c.op} value={c.value} onChange={(value) => onChange({ ...c, value })} />
         {f.typed && <small className="muted">Si le type n’est pas tranché, Ratio tient compte des hypothèses.</small>}
+        {f.secret && <small className="muted">Partie Santé chiffrée : lue seulement sur ton téléphone, quand les outils sont déverrouillés.</small>}
       </>}
       {picking && <FieldPickerSheet onPick={setField} onClose={() => setPicking(false)} />}
     </div>
@@ -170,29 +180,43 @@ function GroupEditor({ g, onChange, who }) {
 }
 
 /* ---------- Conditions entre les deux ---------- */
+function Chips({ value, options, onChange, label }) {
+  return <div className="q-chips" role="radiogroup" aria-label={label}>{options.map(([id, l]) => <button key={id} type="button" role="radio" aria-checked={value === id} className={value === id ? 'on' : ''} onClick={() => onChange(id)}>{l}</button>)}</div>;
+}
 function PairCard({ c, onChange, onRemove }) {
   const [picking, setPicking] = useState(false);
   const t = pairType(c.type);
   const f = ruleField(c.field);
+  const fields = pairFields(t);
   const n = (label, unit) => (
     <label className="re-n"><span>{label}</span><span className="price-input re-num"><input className="input" type="text" inputMode="numeric" value={c.n ?? ''} onChange={(e) => onChange({ ...c, n: e.target.value.replace(/[^0-9]/g, '') })} aria-label={label} />{unit && <span aria-hidden="true">{unit}</span>}</span></label>
   );
   return (
-    <div className={'re-cond' + (pairComplete(c) ? '' : ' todo')}>
+    <div className={'re-cond' + (pairComplete(c) ? '' : ' todo') + (c.neg ? ' neg' : '')}>
       <div className="re-cond-head"><b className="grow re-ptitle">{t?.label}</b><button type="button" className="icon-btn ghost re-x" aria-label="Retirer la condition" onClick={onRemove}><Icon name="close" size={16} /></button></div>
-      {t?.fields && <button type="button" className="re-field" onClick={() => setPicking(true)}><span className="grow">{f?.label || 'Choisir l’information'}</span><Icon name="M6 9l6 6 6-6" size={16} /></button>}
+      {fields && <button type="button" className="re-field" onClick={() => setPicking(true)}><span className="grow">{f?.label || 'Choisir l’information'}</span><Icon name="M6 9l6 6 6-6" size={16} /></button>}
       {c.type === 'common' && n('Au moins', 'en commun')}
       {c.type === 'gap' && f && <>
-        <div className="q-chips"><button type="button" className={c.op !== 'lte' ? 'on' : ''} aria-pressed={c.op !== 'lte'} onClick={() => onChange({ ...c, op: 'gte' })}>Au moins</button><button type="button" className={c.op === 'lte' ? 'on' : ''} aria-pressed={c.op === 'lte'} onClick={() => onChange({ ...c, op: 'lte' })}>Au plus</button></div>
+        <Chips label="Écart" value={c.op === 'lte' ? 'lte' : 'gte'} options={[['gte', 'Au moins'], ['lte', 'Au plus']]} onChange={(op) => onChange({ ...c, op })} />
         {n('Écart', f.unit)}
       </>}
       {c.type === 'friends' && n('Au moins', 'proche(s)')}
-      {c.type === 'link' && (
-        <div className="q-chips" role="radiogroup" aria-label="Lien">
-          {[['any', 'N’importe quel lien'], ...LINK_KINDS.map((k) => [k.id, k.label]), ['none', 'Aucun lien']].map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={c.value === id} className={c.value === id ? 'on' : ''} onClick={() => onChange({ ...c, value: id })}>{label}</button>)}
-        </div>
-      )}
-      {picking && <FieldPickerSheet allowed={t.fields} onPick={(field) => onChange({ ...c, field })} onClose={() => setPicking(false)} title="Quelle information comparer ?" />}
+      {c.type === 'opposed' && n('Au moins', 'paire(s) opposée(s)')}
+      {c.type === 'cross' && <>
+        <span className="q-lab">La fonction en position…</span>
+        <Chips label="Position chez l’un" value={c.pa} options={POS_OPTS} onChange={(pa) => onChange({ ...c, pa })} />
+        <span className="q-lab">…de l’un est, chez l’autre, en position…</span>
+        <Chips label="Position chez l’autre" value={c.pb} options={POS_OPTS} onChange={(pb) => onChange({ ...c, pb })} />
+        <small className="muted">Exemple : la dominante de l’un est le démon de l’autre.</small>
+      </>}
+      {c.type === 'ennea' && <Chips label="Lien" value={c.value} options={[['growth', 'Point de croissance'], ['stress', 'Point de stress'], ['arrow', 'L’un ou l’autre'], ['wing', 'Types voisins (ailes)']]} onChange={(value) => onChange({ ...c, value })} />}
+      {c.type === 'group' && <Chips label="Groupes" value={c.value} options={[['same', 'Même groupe'], ['diff', 'Groupes différents'], ['outside', 'Au moins l’un hors groupe']]} onChange={(value) => onChange({ ...c, value })} />}
+      {c.type === 'link' && <>
+        <Chips label="Lien" value={c.value} options={[['any', 'N’importe quel lien'], ...LINK_KINDS.map((k) => [k.id, k.label]), ['none', 'Aucun lien']]} onChange={(value) => onChange({ ...c, value })} />
+        {c.value !== 'none' && <><span className="q-lab">Intensité du lien</span><Chips label="Intensité" value={c.min || 1} options={[[1, 'Peu importe'], [2, 'Moyenne ou forte'], [3, 'Forte']]} onChange={(min) => onChange({ ...c, min })} /></>}
+      </>}
+      <Toggle checked={!!c.neg} onChange={(neg) => onChange({ ...c, neg })} label="Inverser : il ne faut PAS que ce soit vrai" />
+      {picking && <FieldPickerSheet allowed={fields} onPick={(field) => onChange({ ...c, field })} onClose={() => setPicking(false)} title="Quelle information comparer ?" />}
     </div>
   );
 }
@@ -256,6 +280,7 @@ function EffectEditor({ w, onChange }) {
 export function RuleSheet({ rule, onClose }) {
   const people = useStore((s) => s.people);
   const links = useStore((s) => s.people_links);
+  const secrets = useSecrets(people);
   const [spec, setSpec] = useState(() => (rule ? clone(specOf(rule)) : blankSpec()));
   const [name, setName] = useState(rule?.name || '');
   const [why, setWhy] = useState(rule?.why || '');
@@ -264,7 +289,7 @@ export function RuleSheet({ rule, onClose }) {
   const auto = specText(spec);
   const finalName = name.trim() || autoName(spec);
   const draft = useMemo(() => ({ id: rule?.id || 'brouillon', ...rowOf(spec, finalName, why) }), [spec, finalName, why, rule?.id]);
-  const hits = useMemo(() => (specEmpty(spec) ? [] : ruleMatches(draft, people, links)), [draft, people, links, spec]);
+  const hits = useMemo(() => (specEmpty(spec) ? [] : ruleMatches(draft, people, links, secrets)), [draft, people, links, spec, secrets]);
   const total = (people.length * (people.length - 1)) / 2;
   const todo = [...spec.A.conds, ...(spec.sameAsA ? [] : spec.B.conds)].some((c) => !condComplete(c)) || spec.pair.some((c) => !pairComplete(c));
   const missing = specEmpty(spec) ? 'Ajoute au moins une condition.' : todo ? 'Termine les conditions encadrées en pointillés, ou retire-les.' : Object.values(spec.w).every((x) => !x) ? 'Choisis un effet.' : null;
@@ -298,14 +323,23 @@ export function RuleSheet({ rule, onClose }) {
           <section className="re-sec">
             <h3 className="re-h"><span className="re-step">2</span>…et l’autre…</h3>
             <Toggle checked={spec.sameAsA} onChange={(on) => set({ sameAsA: on })} label="Remplit les mêmes conditions" />
-            {!spec.sameAsA && <GroupEditor g={spec.B} onChange={(B) => set({ B })} who="l’autre" />}
+            {!spec.sameAsA && <>
+              <GroupEditor g={spec.B} onChange={(B) => set({ B })} who="l’autre" />
+              <Toggle checked={!!spec.ordered} onChange={(ordered) => set({ ordered })} label="Dans cet ordre seulement (la personne 1 doit remplir les conditions 1)" />
+            </>}
           </section>
 
           <section className="re-sec">
             <h3 className="re-h"><span className="re-step">3</span>Entre les deux <small className="muted">facultatif</small></h3>
+            {spec.pair.length > 1 && (
+              <div className="segmented light" role="tablist" aria-label="Combien de conditions entre les deux">
+                <button type="button" role="tab" aria-selected={spec.pairMatch !== 'any'} onClick={() => set({ pairMatch: 'all' })}>Toutes</button>
+                <button type="button" role="tab" aria-selected={spec.pairMatch === 'any'} onClick={() => set({ pairMatch: 'any' })}>Au moins une</button>
+              </div>
+            )}
             {spec.pair.map((c, i) => (
               <div key={i} className="stack" style={{ gap: 6 }}>
-                {i > 0 && <span className="re-join">et</span>}
+                {i > 0 && <span className="re-join">{spec.pairMatch === 'any' ? 'ou' : 'et'}</span>}
                 <PairCard c={c} onChange={(x) => set({ pair: spec.pair.map((y, k) => (k === i ? x : y)) })} onRemove={() => set({ pair: spec.pair.filter((_, k) => k !== i) })} />
               </div>
             ))}
@@ -347,7 +381,7 @@ export function RuleSheet({ rule, onClose }) {
           <Foot label={rule ? 'Enregistrer' : 'Ajouter la règle'} missing={missing} />
         </div>
       </form>
-      {pairAdd && <PairTypeSheet onPick={(type) => set({ pair: [...spec.pair, type === 'link' ? { type, value: 'any' } : type === 'friends' ? { type, n: 1 } : type === 'gap' ? { type, op: 'gte', n: '' } : type === 'common' ? { type, n: 1 } : { type }] })} onClose={() => setPairAdd(false)} />}
+      {pairAdd && <PairTypeSheet onPick={(type) => set({ pair: [...spec.pair, ({ link: { type, value: 'any' }, friends: { type, n: 1 }, gap: { type, op: 'gte', n: '' }, common: { type, n: 1 }, opposed: { type, n: 1 }, cross: { type, pa: 0, pb: 7 }, ennea: { type, value: 'growth' }, group: { type, value: 'same' } })[type] || { type }] })} onClose={() => setPairAdd(false)} />}
     </Sheet>
   );
 }

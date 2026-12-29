@@ -249,7 +249,7 @@ export function pairScore(pa, pb, mode, ctx) {
   const nb = (id) => new Set(linksOf(ctx.links, id).filter((l) => l.kind !== 'tension').map((l) => otherOf(l, id)));
   const A0 = nb(pa.id), B0 = nb(pb.id);
   const c = {
-    link, common: [...A0].filter((x) => B0.has(x)).length,
+    link, common: [...A0].filter((x) => B0.has(x)).length, links: ctx.links, people: ctx.people,
     ea: v(pa, 'ennea')?.type || null, eb: v(pb, 'ennea')?.type || null,
     ia: (v(pa, 'ennea')?.stack || v(pa, 'ennea')?.sub || '').slice(0, 2) || null, ib: (v(pb, 'ennea')?.stack || v(pb, 'ennea')?.sub || '').slice(0, 2) || null,
   };
@@ -310,7 +310,7 @@ export function verdict(score) {
 }
 
 /** Duos auxquels une règle perso (même pas encore enregistrée) s'applique, tous modes confondus */
-export function ruleMatches(rule, people, links) {
+export function ruleMatches(rule, people, links, secrets = {}) {
   const r = customRule(rule);
   const out = [];
   for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
@@ -318,10 +318,10 @@ export function ruleMatches(rule, people, links) {
     const link = links.find((l) => (l.a === pa.id && l.b === pb.id) || (l.a === pb.id && l.b === pa.id));
     const nb = (id) => new Set(linksOf(links, id).filter((l) => l.kind !== 'tension').map((l) => otherOf(l, id)));
     const A0 = nb(pa.id), B0 = nb(pb.id);
-    const c = { link, common: [...A0].filter((x) => B0.has(x)).length };
+    const c = { link, common: [...A0].filter((x) => B0.has(x)).length, links, people };
     const ta = prepTypes(pa), tb = prepTypes(pb);
     const combos = r.typed ? ta.flatMap((x) => tb.map((y) => [x, y])).filter(([x, y]) => x.st.length && y.st.length) : [[ta[0], tb[0]]];
-    if (combos.some(([x, y]) => r.test({ p: pa, n: pa.name, t: x.t, st: x.st }, { p: pb, n: pb.name, t: y.t, st: y.st }, c))) out.push([pa, pb]);
+    if (combos.some(([x, y]) => r.test({ p: pa, n: pa.name, t: x.t, st: x.st, sec: secrets[pa.id] }, { p: pb, n: pb.name, t: y.t, st: y.st, sec: secrets[pb.id] }, c))) out.push([pa, pb]);
   }
   return out;
 }

@@ -60,7 +60,7 @@ export function fieldsOf(prefs) {
 }
 export const useFields = () => fieldsOf(usePrefs());
 export const sectionFields = (fields, sec, all = false) => fields.filter((f) => f.section === sec && (all || !f.hidden));
-const prefsNow = () => { const p = getState().profile?.prefs; return p && Object.keys(p).length ? p : readLocalPrefs() || {}; };
+export const prefsNow = () => { const p = getState().profile?.prefs; return p && Object.keys(p).length ? p : readLocalPrefs() || {}; };
 export function setFieldCfg(id, patch) {
   const prefs = prefsNow();
   const cfg = { ...(prefs.peopleFields || {}) };

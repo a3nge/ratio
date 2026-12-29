@@ -13,6 +13,7 @@ import { oppressionLabel } from '../lib/peopleLists.js';
 import { closestIdeologies, politicalSummary, politicalInsights } from '../lib/ideology.js';
 import { encryptJson, decryptJson, useUnlocked } from '../lib/vault.js';
 import { MBTI_TYPES, stackOf, ROLES, roleFull, FUNCTIONS, FN_COLORS, ENNEA, INSTINCTS, INSTINCT_TEXT, STACKS, wingsOf, WING_TEXT, enneaLabel } from '../lib/typology.js';
+import { fnInPos } from '../lib/fnPositions.js';
 import { PersonFace, SourcePill, SourcePicker, FieldInput, LockIcon } from '../components/PeopleParts.jsx';
 import { AvatarEditor } from '../components/AvatarEditor.jsx';
 import { useLiveError, FieldError, checkEmail } from '../components/LiveError.jsx';
@@ -152,21 +153,26 @@ function MbtiSheet({ value, onSave, onClose }) {
     </Sheet>
   );
 }
-function FunctionSheet({ fn, role, onClose }) {
+function FunctionSheet({ fn, role, onClose, person }) {
   const F = FUNCTIONS[fn], R = ROLES[role];
+  const here = fnInPos(fn, role);
+  const who = person?.is_me ? 'toi' : person?.name;
+  const title = `${fn}, ${roleFull(role)}`;
   return (
-    <Sheet title={`${fn} en ${roleFull(role)}`} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{fn}, {roleFull(role)}</b><span /></div>
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span /></div>
         <div className="row" style={{ gap: 12 }}><span className="pp-fn-big" style={{ color: FN_COLORS[fn] }}>{fn}</span><span><b style={{ display: 'block' }}>{F.name}</b><small className="muted">Position {R.n} · {roleFull(role)}{R.shadow ? ` · ${R.pos}` : ''} · archétype de Beebe : {R.beebe}</small></span></div>
         <div className="pp-desc">
-          <p><b>Ce que c’est.</b> {F.what}</p>
-          <p><b>En {roleFull(role)}.</b> {R.text}</p>
-          <p><b>Marqueurs de {fn}.</b></p><ul>{F.signs.map((s) => <li key={s}>{s}</li>)}</ul>
-          <p><b>Dans ce rôle, on le repère à…</b></p><ul>{R.signs.map((s) => <li key={s}>{s}</li>)}</ul>
-          <p><b>À ne pas confondre avec…</b></p><ul>{F.fakes.map((s) => <li key={s}>{s}</li>)}</ul>
+          {here && <>
+            <p className="pp-here"><b>{fn} en {R.name.toLowerCase()}{who ? `, chez ${who}` : ''}.</b> {agree(here.text, person?.data?.pronoms?.v)}</p>
+            <p><b>Ce qu’on observe.</b></p><ul>{here.signs.map((x) => <li key={x}>{agree(x, person?.data?.pronoms?.v)}</li>)}</ul>
+          </>}
+          <p><b>{fn} en général.</b> {F.what}</p>
+          <p><b>La position {R.name.toLowerCase()}, quelle que soit la fonction.</b> {R.text}</p>
+          <p><b>À ne pas confondre avec…</b></p><ul>{F.fakes.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
-        <p className="muted small" style={{ margin: 0 }}>Sources : C. G. Jung, Types psychologiques ; J. Beebe, modèle à 8 fonctions ; Wikisocion. Texte rédigé pour Ratio.</p>
+        <p className="muted small" style={{ margin: 0 }}>Sources : C. G. Jung, Types psychologiques ; J. Beebe, modèle à 8 fonctions ; descriptions de la communauté MBTI. Texte rédigé pour Ratio.</p>
         <div className="q-foot"><button type="button" className="btn primary q-main" onClick={onClose}>Fermer</button></div>
       </div>
     </Sheet>
@@ -197,7 +203,7 @@ function MbtiBlock({ person }) {
         <div className="pp-stack">{stack.slice(4).map((f, i) => <button key={f} type="button" className="pp-fn sh" style={{ '--c': FN_COLORS[f] }} onClick={() => setFnOpen([f, i + 4])}><span className="pp-fn-f">{f}</span><span className="pp-fn-r">{ROLES[i + 4].n} · {ROLES[i + 4].name}<small>{ROLES[i + 4].pos}</small></span></button>)}</div>
       </>}
       {sheet && <MbtiSheet value={value} onSave={(patch) => setValue(person, 'mbti', patch)} onClose={() => setSheet(false)} />}
-      {fnOpen && <FunctionSheet fn={fnOpen[0]} role={fnOpen[1]} onClose={() => setFnOpen(null)} />}
+      {fnOpen && <FunctionSheet person={person} fn={fnOpen[0]} role={fnOpen[1]} onClose={() => setFnOpen(null)} />}
     </section>
   );
 }
