@@ -102,7 +102,7 @@ export default function App() {
       case 'menus': content = <Menus />; break;
       case 'comptes': content = <Suspense fallback={<Loading />}><Bank query={query} /></Suspense>; break;
       case 'partage': content = <Suspense fallback={<Loading />}><Split key={parts[1] || ''} id={parts[1]} query={query} /></Suspense>; break;
-      case 'beneficiaires': content = <Suspense fallback={<Loading />}><Payees key={query.vue || ''} query={query} /></Suspense>; tabs = false; break;
+      case 'beneficiaires': content = <Suspense fallback={<Loading />}><Gate area="rib"><Payees key={query.vue || ''} query={query} /></Gate></Suspense>; tabs = false; break;
       case 'compte': content = <Suspense fallback={<Loading />}><BankAccount key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
       case 'operation': content = <Suspense fallback={<Loading />}><Transaction key={parts[1]} id={parts[1]} /></Suspense>; tabs = false; break;
       case 'routines': content = <Suspense fallback={<Loading />}><Routines key={query.onglet || ''} query={query} /></Suspense>; break;

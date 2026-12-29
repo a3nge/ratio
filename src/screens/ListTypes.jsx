@@ -9,7 +9,7 @@ import { haptic } from '../lib/haptics.js';
 import { ask } from '../lib/ask.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { BackButton, Icon, Toggle, DragHandle, Swatches } from '../components/ui.jsx';
-import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, NameLook } from '../components/DayParts.jsx';
 import { Foot } from '../components/Quick.jsx';
 import { useAllTypes, resolveType, saveType, createType, FIELD_KINDS, fieldKind, newFieldId, MAX_LINE, countLists, DEFAULT_STATUSES } from '../lib/listTypes.js';
 import { useTags, renameTag, setTagColor, deleteTag, ensureTag, cleanTag } from '../lib/tags.js';
@@ -116,17 +116,8 @@ export function TypeEditor({ typeRef }) {
     <main className="screen no-tabs" style={{ gap: 16 }}>
       <header className="row" style={{ gap: 8 }}><BackButton to="/listes/types" /><span className="muted">Types de listes</span></header>
       {!typed && <p className="banner" style={{ margin: 0 }}>{NEED}</p>}
-      <div className="row" style={{ gap: 12 }}>
-        <button type="button" className="type-ico big" style={{ '--c': t.color }} onClick={() => setIconPick(true)} aria-label="Changer l’icône du type">
-          <TypeIcon icon={t.icon} color={`color-mix(in oklab, ${t.color} 65%, white)`} size={26} fallback={t.name} />
-        </button>
-        <div className="grow" style={{ minWidth: 0 }}>
-          <input className="type-name" defaultValue={t.name} key={t.name} aria-label="Nom du type"
-            onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) save({ name: v }); }} />
-          <div className="row" style={{ gap: 8, marginTop: 4 }}><ColorButton size={22} label="Couleur du type" value={t.color} onChange={(c) => save({ color: c })} /><span className="muted small">Couleur du type</span></div>
-          <div className="muted small">{n ? `${n} liste${n > 1 ? 's' : ''} utilise${n > 1 ? 'nt' : ''} ce type` : 'Aucune liste ne l’utilise encore'}{t.builtin ? ' · type intégré' : ''}</div>
-        </div>
-      </div>
+      <TypeNameLook t={t} save={save} />
+      <div className="muted small" style={{ marginTop: -8 }}>{n ? `${n} liste${n > 1 ? 's' : ''} utilise${n > 1 ? 'nt' : ''} ce type` : 'Aucune liste ne l’utilise encore'}{t.builtin ? ' · type intégré' : ''}</div>
       {iconPick && <IconPicker value={t.icon} color={t.color} onPick={(icon) => save({ icon })} onClose={() => setIconPick(false)} />}
 
       <section className="stack" style={{ gap: 8 }}>
@@ -362,12 +353,20 @@ function TagSheet({ tag, onClose }) {
     <Sheet title="Étiquette" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Étiquette</b><span /></div>
-        <label className="field"><span className="field-label">Nom</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} autoCapitalize="none" /></label>
-        <Swatches value={color} onChange={setColor} />
+        <NameLook label="Nom" value={name} onName={setName} allowIcon={false} color={color} onLook={(p) => p.color && setColor(p.color)} inputProps={{ autoCapitalize: 'none' }} />
         <div className="row" style={{ gap: 8 }}><span className="tag-chip big" style={{ '--c': color }}>#{cleanTag(name) || tag.name}</span><span className="muted small">Aperçu</span></div>
         <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={17} />Supprimer l’étiquette</button>
         <Foot label="Enregistrer" missing={!cleanTag(name) ? 'Donne un nom à l’étiquette.' : null} />
       </form>
     </Sheet>
+  );
+}
+
+/** Nom, icône et couleur d'un type : même en-tête que les autres fiches */
+function TypeNameLook({ t, save }) {
+  const [name, setName] = useState(t.name);
+  return (
+    <NameLook label="Nom du type" value={name} onName={setName} onBlur={() => { const v = name.trim(); if (v && v !== t.name) save({ name: v }); }}
+      icon={t.icon} color={t.color} onLook={(p) => save(p)} />
   );
 }

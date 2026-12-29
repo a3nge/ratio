@@ -9,7 +9,7 @@ import { inkFor } from '../lib/colors.js';
 import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
-import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, NameLook } from '../components/DayParts.jsx';
 import { paint } from '../lib/day.js';
 
 const COPY = 'M9 9h10v12H9zM5 15V3h10';
@@ -213,13 +213,8 @@ function PayeeSheet({ payee, mine, onClose }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{isNew ? 'Nouveau bénéficiaire' : 'Modifier'}</b><span />
         </div>
-        <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
-          <button type="button" className="py-avatar" style={{ width: 56, height: 56, border: 'none', background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
-            <DayIcon icon={f.icon} color={inkFor(f.color)} size={26} fallback={f.name || 'B'} />
-          </button>
-          <label className="field grow"><span className="field-label">{mine ? 'Titulaire (toi)' : 'Titulaire du compte'}</span>
-            <input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nom, entreprise, organisme…" autoFocus={isNew} autoComplete="off" /></label>
-        </div>
+        <NameLook label={mine ? 'Titulaire (toi)' : 'Titulaire du compte'} value={f.name} onName={(v) => set({ name: v })} placeholder="Nom, entreprise, organisme…" autoFocus={isNew}
+          icon={f.icon} color={f.color} onLook={(p) => set(p)} inputProps={{ autoComplete: 'off' }} />
         <label className="field"><span className="field-label">IBAN</span>
           <input className="input py-mono" value={f.iban} onChange={(e) => onIban(e.target.value)} placeholder="FR76 3000 6000 0112 3456 7890 189" inputMode="text" autoCapitalize="characters" autoComplete="off" spellCheck={false} style={{ fontSize: 17, letterSpacing: '.02em' }} />
           {iban.length > 4 && <span className={'small ' + (valid ? 'py-ok' : 'py-ko')}>{valid ? '✓ IBAN valide' : 'IBAN incomplet ou erroné : vérifie chaque chiffre'}{guess && valid ? ` · ${guess}` : ''}</span>}
@@ -238,7 +233,6 @@ function PayeeSheet({ payee, mine, onClose }) {
           <label className="field" style={{ width: 120 }}><span className="field-label">Montant habituel</span>
             <input className="input" value={f.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="0,00 €" inputMode="decimal" /></label>
         </div>
-        <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
         <label className="form-row card"><span>Favori, en tête de liste</span>
           <input type="checkbox" checked={!!f.favorite} onChange={(e) => set({ favorite: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--pink)' }} /></label>
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer le bénéficiaire</button>}
@@ -388,8 +382,8 @@ function CardSheet({ card, accounts, count, onClose }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{isNew ? 'Nouvelle carte' : 'Modifier'}</b><span />
         </div>
-        <label className="field"><span className="field-label">Nom de la carte</span>
-          <input className="input" value={f.label} onChange={(e) => set({ label: e.target.value })} placeholder="Carte perso, carte du compte joint…" autoFocus={isNew} /></label>
+        <NameLook label="Nom de la carte" value={f.label} onName={(v) => set({ label: v })} placeholder="Carte perso, carte du compte joint…" autoFocus={isNew}
+          allowIcon={false} color={f.color} onLook={(p) => p.color && set({ color: p.color })} />
         <label className="field"><span className="field-label between">Numéro de carte
           <button type="button" className="link small" onClick={() => setPeek((x) => !x)}>{peek ? 'Masquer' : 'Afficher'}</button></span>
           <input className={'input py-mono' + (peek ? '' : ' masked-input')} value={f.number} onChange={(e) => onNumber(e.target.value)} placeholder="1234 5678 9012 3456" inputMode="numeric" autoComplete="off" name="ratio-card-number" /></label>
@@ -416,7 +410,6 @@ function CardSheet({ card, accounts, count, onClose }) {
             </select>
           </label>
         )}
-        <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
         <p className="muted small" style={{ margin: 0 }}>Visibles par toi seul, derrière ta connexion à deux facteurs. Ils ne sont jamais envoyés ailleurs.</p>
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la carte</button>}
       

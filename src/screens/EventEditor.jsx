@@ -1,3 +1,4 @@
+import { NameLook } from '../components/DayParts.jsx';
 import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast, getState, readLocalPrefs } from '../lib/store.js';
@@ -8,7 +9,6 @@ import { isTripEvent, legsOf } from '../lib/events.js';
 import LegsEditor, { legToForm, legFromForm, legsError } from '../components/LegsEditor.jsx';
 import { inkFor, shadeOf } from '../lib/colors.js';
 import Sheet from '../components/Sheet.jsx';
-import ColorField from '../components/ColorField.jsx';
 import { Icon, Toggle } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { DateChips, TimeRange, Fold, More, Foot, useDraft, frDate } from '../components/Quick.jsx';
@@ -419,11 +419,8 @@ function NewCategorySheet({ parent, onClose, onDone }) {
     <Sheet title={title} onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span style={{ width: 44 }} /></div>
-        <label className="stack" style={{ gap: 6 }}>
-          <span className="field-label">Nom</span>
-          <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={parent ? 'Réunions, sport…' : 'Travail, amis, santé…'} onKeyDown={(e) => e.key === 'Enter' && save()} />
-        </label>
-        <ColorField value={color} onChange={setColor} />
+        <NameLook label="Nom" value={name} onName={setName} autoFocus placeholder={parent ? 'Réunions, sport…' : 'Travail, amis, santé…'}
+          allowIcon={false} color={color} onLook={(p) => p.color && setColor(p.color)} inputProps={{ onKeyDown: (e) => e.key === 'Enter' && save() }} />
         <div className="q-foot">
           <button type="button" className="btn primary block q-main" disabled={!name.trim()} onClick={save}>{name.trim() ? 'Créer et choisir' : 'Donne un nom pour créer'}</button>
         </div>

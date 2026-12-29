@@ -1,8 +1,9 @@
 /* Dossiers et listes intelligentes : cartes, feuilles de création, de déplacement et de partage. */
+import { isSharedRow, saveLook } from '../lib/store.js';
 import { useState } from 'react';
 import Sheet from './Sheet.jsx';
 import { Icon, Swatches } from './ui.jsx';
-import { DayIcon, IconPicker } from './DayParts.jsx';
+import { DayIcon, IconPicker, NameLook } from './DayParts.jsx';
 import { Foot } from './Quick.jsx';
 import { TypeIcon } from './ListFields.jsx';
 import { useStore, toast, update } from '../lib/store.js';
@@ -55,7 +56,10 @@ export function FolderSheet({ folder, parentId = null, onClose, onCreated }) {
   async function submit(e) {
     e.preventDefault();
     if (!name.trim()) return;
-    if (folder) await update('list_folders', folder.id, { name: name.trim(), color, icon });
+    if (folder) {
+      if (isSharedRow('list_folders', folder)) { await update('list_folders', folder.id, { name: name.trim() }); await saveLook('list_folders', folder, { color, icon }); }
+      else await update('list_folders', folder.id, { name: name.trim(), color, icon });
+    }
     else { const f = await createFolder({ name: name.trim(), color, icon, parent_id: parentId }); onCreated?.(f); }
     haptic();
     onClose();
@@ -69,18 +73,9 @@ export function FolderSheet({ folder, parentId = null, onClose, onCreated }) {
     <Sheet title={folder ? 'Dossier' : 'Nouveau dossier'} onClose={() => onClose()}>
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => onClose()}><Icon name="close" size={18} /></button><b>{folder ? 'Dossier' : 'Nouveau dossier'}</b><span /></div>
-        <span className="field-label" style={{ marginBottom: -10 }}>Nom du dossier</span>
-        <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Courses, maison, travail…" aria-label="Nom du dossier" autoFocus={!folder} />
-        <div className="field"><span className="field-label">Icône</span>
-          <div className="row" style={{ gap: 10 }}>
-            <button type="button" className="icon-choice" style={{ background: color, color: inkFor(color) }} onClick={() => setPick(true)} aria-label="Choisir l’icône du dossier">
-              {icon ? <DayIcon icon={icon} color={inkFor(color)} size={26} fallback={name} /> : <Icon name={FOLDER_ICON} size={24} />}
-            </button>
-            {icon && <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={() => setIcon(null)}>Retirer l’icône</button>}
-          </div>
-        </div>
-        {pick && <IconPicker value={icon} color={color} onPick={setIcon} onClose={() => setPick(false)} />}
-        <Swatches value={color} onChange={setColor} />
+        <NameLook label="Nom du dossier" value={name} onName={setName} placeholder="Courses, maison, travail…" autoFocus={!folder}
+          icon={icon} color={color} onLook={(p) => { if ('icon' in p) setIcon(p.icon); if (p.color) setColor(p.color); }} />
+        {folder && isSharedRow('list_folders', folder) && <small className="muted">Dossier partagé : ton icône et ta couleur ne sont que pour toi.</small>}
         {folder && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={17} />Supprimer le dossier</button>}
         <Foot label={folder ? 'Enregistrer' : 'Créer le dossier'} color={color} onColor={inkFor(color)} missing={!name.trim() ? 'Donne un nom au dossier.' : null} />
       </form>
@@ -254,14 +249,8 @@ export function SmartSheet({ smart, onClose, onSaved }) {
     <Sheet title={smart ? 'Liste intelligente' : 'Nouvelle liste intelligente'} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{smart ? 'Liste intelligente' : 'Nouvelle liste intelligente'}</b><span /></div>
-        <span className="field-label" style={{ marginBottom: -10 }}>Nom de la liste intelligente</span>
-        <div className="task-title-row">
-          <button type="button" className="task-big-pill" style={{ background: color, border: 'none' }} onClick={() => setPicker(true)} aria-label="Changer l’icône">
-            <TypeIcon icon={icon} color={inkFor(color)} size={28} fallback={name || 'L'} />
-          </button>
-          <input className="q-title grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Week-end, urgent, à acheter…" aria-label="Nom" autoFocus={!smart} />
-        </div>
-        <button type="button" className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => setPicker(true)}>Changer l’icône</button>
+        <NameLook label="Nom de la liste intelligente" value={name} onName={setName} placeholder="Week-end, urgent, à acheter…" autoFocus={!smart}
+          icon={icon} color={color} onLook={(p) => { if ('icon' in p) setIcon(p.icon); if (p.color) setColor(p.color); }} />
         <div className="field"><span className="field-label">Afficher les éléments qui…</span>
           <div className="stack" style={{ gap: 8 }}>
             {rules.map((r, i) => {
@@ -306,7 +295,6 @@ export function SmartSheet({ smart, onClose, onSaved }) {
             {folders.map((f) => <button key={f.id} type="button" aria-pressed={scope.folder_id === f.id} onClick={() => setScope({ folder_id: f.id })} style={{ gap: 6 }}><Icon name={FOLDER_ICON} size={14} />{f.name}</button>)}
           </div>
         </div>
-        <Swatches value={color} onChange={setColor} />
         <div className="smart-preview" aria-live="polite"><b>{preview.length}</b> élément{preview.length > 1 ? 's' : ''} correspond{preview.length > 1 ? 'ent' : ''}{preview.length ? ' : ' + [...new Set(preview.map((p) => p.list.name))].slice(0, 3).join(', ') + (new Set(preview.map((p) => p.list.name)).size > 3 ? '…' : '') : ''}</div>
         <Foot label={smart ? 'Enregistrer' : 'Créer la liste intelligente'} missing={!name.trim() ? 'Donne un nom à la liste intelligente.' : !rules.some(complete) ? 'Complète au moins une règle.' : null} />
       </form>

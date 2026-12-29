@@ -1,3 +1,5 @@
+import { NameLook } from '../components/DayParts.jsx';
+import { isSharedRow, saveLook } from '../lib/store.js';
 import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { useState } from 'react';
 import { useStore, insert, update, toast } from '../lib/store.js';
@@ -54,7 +56,14 @@ export function TripForm({ trip, onDone }) {
     // Coordonnées OpenStreetMap (colonnes de 011_listes_voyages.sql) : envoyées seulement si utiles
     if (destination?.lat != null || trip?.destination_lat != null) { row.destination_lat = destination?.lat ?? null; row.destination_lon = destination?.lon ?? null; }
     let saved;
-    if (trip) { await update('trips', trip.id, row); saved = { ...trip, ...row }; }
+    if (trip) {
+      // Voyage partagé : la couleur reste personnelle
+      const shared = isSharedRow('trips', trip);
+      const { color: c, ...rest } = row;
+      await update('trips', trip.id, shared ? rest : row);
+      if (shared) await saveLook('trips', trip, { color: c });
+      saved = { ...trip, ...row };
+    }
     else saved = await insert('trips', row);
     await syncTripEvent(saved, cat);
     onDone(saved);
@@ -73,8 +82,8 @@ export function TripForm({ trip, onDone }) {
           <PlaceInput label="Lieu" value={destination} allowFreeText placeholder="Ville, pays"
             onPick={(p) => { setDestination(p); if (!nameTouched || !name.trim()) setName(p.name || p.label?.split(',')[0] || ''); }} onClear={() => setDestination(null)} />
         </div>
-        <label className="field"><span className="q-lab">Nom du voyage</span>
-          <input className="input" value={name} onChange={(e) => { setName(e.target.value); setNameTouched(true); }} placeholder="Lisbonne, Week-end à Lyon…" /></label>
+        <NameLook label="Nom du voyage" value={name} onName={(v) => { setName(v); setNameTouched(true); }} placeholder="Lisbonne, Week-end à Lyon…"
+          allowIcon={false} color={color} onLook={(p) => p.color && setColor(p.color)} />
       </div>
       <div className="q-sec">
         {isNew ? <h3 className="q-q">Quand ?</h3> : <span className="q-lab">Dates</span>}
@@ -87,7 +96,6 @@ export function TripForm({ trip, onDone }) {
       {isNew && <div className="q-sec"><h3 className="q-q">Quelques détails</h3><span className="q-why" style={{ textAlign: 'left' }}>Facultatif : tout se change plus tard depuis la page du voyage.</span></div>}
       <label className="field"><span className="q-lab">Budget total</span>
         <span className="price-input"><input className="input" type="number" inputMode="decimal" min="0" step="1" value={budget} placeholder="0" onChange={(e) => setBudget(e.target.value)} /><span aria-hidden="true">€</span></span></label>
-      <Swatches value={color} onChange={setColor} />
       <div className="q-group">
         <Fold icon="layers" label="Dans l’agenda" value={<><span className="dot" style={{ background: agendaCat?.color || agendaColor, width: 9, height: 9 }} />{agendaCat?.name || 'Voyages'}</>}>
           <div className="chips" role="radiogroup" aria-label="Catégorie dans l’agenda" style={{ flexWrap: 'wrap', marginRight: 0 }}>

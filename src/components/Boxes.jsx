@@ -8,7 +8,7 @@ import { ask } from '../lib/ask.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import { Icon, Swatches, DragHandle } from './ui.jsx';
-import { DayIcon, IconPicker } from './DayParts.jsx';
+import { DayIcon, IconPicker, NameLook } from './DayParts.jsx';
 import { BagSheet } from './Luggage.jsx';
 import { bagType, typeOf, guessType, itemVolume, bagVolume, FILL, litres, recommend } from '../lib/luggage.js';
 
@@ -158,15 +158,8 @@ export function BoxSheet({ trip, owner = null, box, parent = null, onClose, onCr
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{title}</b><span />
         </div>
-        <div className="q-sec">
-          <span className="q-lab">Nom</span>
-          <div className="task-title-row">
-            <button type="button" className="task-big-pill" style={{ background: f.color, border: 'none' }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
-              <DayIcon icon={f.icon || BOX_ICON} color={inkFor(f.color)} size={30} fallback={f.text || 'C'} />
-            </button>
-            <input className="q-title grow" value={f.text} onChange={(e) => set({ text: e.target.value, luggage_id: box ? f.luggage_id : null })} placeholder="Trousse de toilette" aria-label="Nom du contenant" autoFocus={!box} />
-          </div>
-        </div>
+        <NameLook label="Nom" value={f.text} onName={(v) => set({ text: v, luggage_id: box ? f.luggage_id : null })} placeholder="Trousse de toilette"
+          icon={f.icon || BOX_ICON} color={f.color} onLook={(p) => set(p)} />
         {!box && (
           <div className="q-sec">
             <span className="q-lab">Mes bagages</span>
@@ -191,9 +184,6 @@ export function BoxSheet({ trip, owner = null, box, parent = null, onClose, onCr
         <div className="q-sec">
           <span className="q-lab">Rangé dans</span>
           <BoxPicker items={items} value={f.parent_id} onChange={(parent_id) => set({ parent_id })} exclude={box ? [box.id] : []} />
-        </div>
-        <div className="q-sec">
-          <Swatches value={f.color} onChange={(color) => set({ color })} />
         </div>
         {box && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={17} />Supprimer le contenant</button>}
         <Foot label={box ? 'Enregistrer' : 'Ajouter le contenant'} color={f.color} onColor={inkFor(f.color)} missing={!f.text.trim() ? 'Donne un nom au contenant pour l’ajouter.' : null} />

@@ -2854,3 +2854,17 @@ html[data-design="pj"] .re-cond { background: color-mix(in oklab, var(--bg) 70%,
 .period-now { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--accent, var(--pink)) 30%, transparent); }
 .chips .chip-add { border-style: dashed !important; color: var(--muted); gap: 4px; }
 .zone-w.planned { background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--c) 18%, transparent) 6px 8px); opacity: .85; }
+.pp-gate { position: relative; }
+.pp-gate-back { position: absolute; top: calc(var(--safe-top) + 12px); left: 12px; }
+.mn-editor { min-width: 0; max-width: 100%; }
+.mn-editor .form-row { min-width: 0; }
+.mn-strip { min-width: 0; overflow: hidden; }
+/* Écrans étroits (320 px) : rien ne déborde */
+.tlx { overflow-x: clip; }
+.tlx-gap { right: 0; overflow: hidden; }
+.tlx-gap > span { overflow: hidden; text-overflow: ellipsis; }
+.screen > header.between { flex-wrap: wrap; row-gap: 8px; }
+.screen > header.between > .row { flex-wrap: wrap; }
+@media (max-width: 360px) {
+  .menage .segmented button { padding-left: 6px; padding-right: 6px; font-size: 14px; }
+}

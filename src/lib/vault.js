@@ -22,6 +22,8 @@ export function useUnlocked() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, isUnlocked);
 }
 export function lock() { key = null; emit(); }
+/** Être prévenu quand le coffre s'ouvre ou se ferme */
+export function onVaultChange(f) { subs.add(f); return () => subs.delete(f); }
 export const touch = () => { lastActive = Date.now(); };
 /** Verrouillage automatique : après N minutes sans activité, ou en revenant sur l'appli après N minutes */
 export function startAutoLock() {

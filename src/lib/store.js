@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { isSealedTable, sealRow, openRow, setSealedAvailable, sealing, SEALED } from './sealed.js';
+import { onVaultChange, isUnlocked as vaultUnlocked } from './vault.js';
 import { supabase, isDemo } from './supabase.js';
 import { demoData } from './demo.js';
 import { haptic } from './haptics.js';
@@ -56,8 +58,47 @@ function subscribe(l) {
   return () => listeners.delete(l);
 }
 /** Lecture réactive d'une partie de l'état (le sélecteur doit renvoyer une référence stable). */
+/*
+ * Couleur et icône personnelles des éléments partagés (voyages, dossiers, groupes de dépenses) :
+ * chacun garde les siennes dans ses préférences (prefs.looks), superposées ici aux lignes partagées.
+ */
+export const LOOK_TABLES = ['trips', 'list_folders', 'split_groups'];
+let viewOf = null, viewState = null;
+function view() {
+  const looks = state.profile?.prefs?.looks;
+  if (!looks) return state;
+  if (viewOf === state) return viewState;
+  const patch = {};
+  for (const t of LOOK_TABLES) {
+    const m = looks[t];
+    if (!m || !state[t]?.length) continue;
+    patch[t] = state[t].map((r) => (m[r.id] ? { ...r, ...m[r.id], __look: true } : r));
+  }
+  viewOf = state; viewState = { ...state, ...patch };
+  return viewState;
+}
 export function useStore(selector) {
-  return useSyncExternalStore(subscribe, () => selector(state));
+  return useSyncExternalStore(subscribe, () => selector(view()));
+}
+/** Est-ce un élément partagé avec d'autres (ou appartenant à quelqu'un d'autre) ? */
+export function isSharedRow(table, row) {
+  const me = state.session?.user?.id;
+  if (!row) return false;
+  if (row.user_id && me && row.user_id !== me) return true;
+  if (table === 'trips') return (state.shares || []).some((x) => x.kind === 'trip' && x.trip_id === row.id);
+  if (table === 'list_folders') return (row.share_emails || []).length > 0;
+  if (table === 'split_groups') return (state.split_members || []).filter((m) => m.group_id === row.id && m.user_id).length > 1;
+  return false;
+}
+/** Change couleur et icône : pour soi seul sur un élément partagé, pour tout le monde sinon */
+export async function saveLook(table, row, look) {
+  const clean = Object.fromEntries(Object.entries(look).filter(([k]) => k === 'color' || k === 'icon'));
+  if (!Object.keys(clean).length) return;
+  if (isSharedRow(table, row)) {
+    const looks = { ...(state.profile?.prefs?.looks || {}) };
+    looks[table] = { ...(looks[table] || {}), [row.id]: { ...(looks[table]?.[row.id] || {}), ...clean } };
+    await setPrefs({ looks });
+  } else await update(table, row.id, clean);
 }
 export const getState = () => state;
 
@@ -320,6 +361,10 @@ export async function loadAll() {
     const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t)).then(tick)));
     const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null, payeesAvailable: results[TABLES.indexOf('payees')] !== null, cardsAvailable: results[TABLES.indexOf('bank_cards')] !== null, splitAvailable: results[TABLES.indexOf('split_expenses')] !== null, reimbAvailable: results[TABLES.indexOf('reimbursements')] !== null, luggageAvailable: results[TABLES.indexOf('luggage')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
+    // Tables scellées : déchiffrées tout de suite si le coffre est ouvert, sinon au déverrouillage
+    patch.sealedAvailable = !(await supabase.from('payees').select('sealed').limit(1)).error && !(await supabase.from('people').select('sealed').limit(1)).error;
+    setSealedAvailable(patch.sealedAvailable);
+    for (const t of Object.keys(SEALED)) if (patch[t]?.length && vaultUnlocked()) patch[t] = await Promise.all(patch[t].map(openRow));
     // Calendriers partagés : un événement déjà présent (le sien renvoyé par un autre, ou importé deux fois) n'apparaît qu'une fois
     const { kept, hidden } = dedupeEvents(patch.events);
     patch.events = kept;
@@ -472,19 +517,37 @@ export async function insert(table, row) {
   set({ [table]: [...state[table], full] });
   const clean = { ...full };
   delete clean.created_at;
+  if (isSealedTable(table) && sealing(table)) { remoteSealed(table, () => sealRow(table, full), (payload) => supabase.from(table).insert(payload)); return full; }
   remote(() => supabase.from(table).insert(clean));
   return full;
+}
+
+/** Écriture d'une ligne scellée : chiffrée juste avant l'envoi ; rien ne part si le coffre est verrouillé */
+function remoteSealed(table, build, send) {
+  return remote(async () => {
+    const payload = await build();
+    if (!payload) { toast('Déverrouille avec ton code pour enregistrer.'); return { error: null }; }
+    return send(payload);
+  });
 }
 
 export async function insertMany(table, rows) {
   const full = rows.map((r) => ({ id: uuid(), created_at: new Date().toISOString(), ...r }));
   set({ [table]: [...state[table], ...full] });
+  if (isSealedTable(table) && sealing(table)) {
+    remoteSealed(table, async () => { const rows = await Promise.all(full.map((r) => sealRow(table, r))); return rows.some((r) => !r) ? null : rows; }, (payload) => supabase.from(table).insert(payload));
+    return full;
+  }
   remote(() => supabase.from(table).insert(full.map(({ created_at, ...r }) => r)));
   return full;
 }
 
 export async function update(table, id, patch) {
   set({ [table]: state[table].map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+  if (isSealedTable(table) && sealing(table)) {
+    const row = state[table].find((r) => r.id === id);
+    if (row) { remoteSealed(table, async () => { const p = await sealRow(table, row); if (p) delete p.id; return p; }, (payload) => supabase.from(table).update(payload).eq('id', id)); return true; }
+  }
   remote(() => supabase.from(table).update(patch).eq('id', id));
   return true;
 }
@@ -565,3 +628,24 @@ export async function callFunction(name, body) {
   if (isDemo) return { error: { message: 'Indisponible en mode démo' } };
   return supabase.functions.invoke(name, { body });
 }
+
+/* ---------- Coffre : déchiffrer au déverrouillage, puis sceller ce qui est encore lisible sur le serveur ---------- */
+let sealingOld = false;
+// Inscription différée : vault.js et store.js s'importent l'un l'autre
+setTimeout(() => onVaultChange(async () => {
+  if (!vaultUnlocked() || !state.ready) return;
+  const patch = {};
+  for (const t of Object.keys(SEALED)) {
+    if (!state[t]?.some((r) => r.sealed && r.__sealed !== false)) continue;
+    patch[t] = await Promise.all(state[t].map((r) => (r.sealed && r.__sealed !== false ? openRow(r) : r)));
+  }
+  if (Object.keys(patch).length) set(patch);
+  if (isDemo || sealingOld || !state.sealedAvailable) return;
+  sealingOld = true;
+  for (const t of Object.keys(SEALED)) {
+    for (const r of state[t] || []) {
+      if (r.sealed) continue;
+      remoteSealed(t, async () => { const p = await sealRow(t, r); if (p) delete p.id; return p; }, (payload) => supabase.from(t).update(payload).eq('id', r.id));
+    }
+  }
+}), 0);

@@ -17,7 +17,7 @@ import {
 import { Icon, BackButton, DragHandle, DateInput } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
-import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, NameLook } from '../components/DayParts.jsx';
 import { useUserPhoto } from '../components/People.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { GrainQuick } from '../components/GrainSettings.jsx';
@@ -148,7 +148,6 @@ export default function Menage({ query }) {
           <a className="mn-faces" href={href('/menage/foyer')} aria-label="Le foyer">
             {H.members.slice(0, 3).map((m) => <Bubble key={m.id} member={m} color={H.C.member(m)} size={30} />)}
           </a>
-          <a className="ag-chip" href={href('/menage/couleurs')}><Icon name={PALETTE} size={16} />Couleurs</a>
           <RubriqueGear id="menage" />
           <button className="q-fab" onClick={() => setSheet({ type: 'task' })}><Icon name="plus" size={20} stroke={2.4} />Tâche</button>
         </div>
@@ -613,13 +612,9 @@ function RoomSheet({ H, room, onClose }) {
   return (
     <Sheet title={room ? 'Modifier la pièce' : 'Nouvelle pièce'} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={save}>
-        <div className="row" style={{ gap: 12 }}>
-          <button type="button" className="mn-pill" style={{ background: paint(color, 'grain'), width: 56, height: 56, borderRadius: 18, border: 'none' }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
-            <DayIcon icon={icon} color={inkFor(color)} size={28} fallback={name || 'P'} />
-          </button>
-          <label className="field grow"><span className="field-label">Nom</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Cuisine, Bureau…" autoFocus={!room} /></label>
-        </div>
-        <ColorField label={room ? 'Couleur (chez toi)' : 'Couleur'} value={color} onChange={setColor} />
+        <NameLook label="Nom" value={name} onName={setName} placeholder="Cuisine, Bureau…" autoFocus={!room}
+          icon={icon} color={color} onLook={(p) => { if ('icon' in p) setIcon(p.icon); if (p.color) setColor(p.color); }} />
+        {room && <small className="muted" style={{ marginTop: -6 }}>Foyer partagé : la couleur n’est que pour toi.</small>}
         <div className="q-foot"><button className="btn primary block q-main" type="submit">{room ? 'Enregistrer' : 'Ajouter la pièce'}</button></div>
         {room && <button type="button" className="btn danger block" onClick={del}>Supprimer la pièce</button>}
       </form>
@@ -752,13 +747,8 @@ function TaskSheet({ H, task, roomId, noRoom, onClose }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{isNew ? 'Nouvelle tâche' : 'Modifier la tâche'}</b><span />
         </div>
-        <div className="row" style={{ gap: 12 }}>
-          <button type="button" className="mn-pill big" style={{ background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
-            <DayIcon icon={f.icon} color={inkFor(f.color)} size={28} fallback={f.title || 'T'} />
-          </button>
-          <label className="field grow"><span className="field-label">Tâche</span>
-            <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Nettoyer la douche…" autoFocus={isNew} style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 18 }} /></label>
-        </div>
+        <NameLook label="Tâche" value={f.title} onName={(v) => set({ title: v })} placeholder="Nettoyer la douche…" autoFocus={isNew}
+          icon={f.icon} color={f.color} onLook={(p) => set(p)} />
 
         <span className="field-label">Quand</span>
         <div className="card-rows">
@@ -835,7 +825,6 @@ function TaskSheet({ H, task, roomId, noRoom, onClose }) {
             </div>
           </>
         )}
-        <ColorField label={isNew ? 'Couleur' : 'Couleur (chez toi)'} value={f.color} onChange={(c) => set({ color: c })} />
         {!isNew && <span className="muted small">{everyLabel(f)}{f.due ? ` · prochaine fois ${dayLong(f.due).toLowerCase()}` : ''}</span>}
         {!isNew && <button type="button" className="btn block" onClick={() => placeInDay(task, H.C.task(task))}><Icon name="M12 3v18M8 7h8M8 12h8M8 17h8" size={18} />Placer dans ma Journée</button>}
         {!isNew && <button type="button" className="q-danger" style={{ display: 'flex', margin: '0 auto' }} onClick={del}><Icon name="trash" size={17} />Supprimer la tâche</button>}
@@ -902,15 +891,9 @@ function ProductSheet({ H, product, onClose, onCreated }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{isNew ? 'Nouveau produit' : 'Modifier le produit'}</b><span />
         </div>
-        <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
-          <button type="button" className="mn-pill big" style={{ background: paint(f.color, 'grain') }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
-            <DayIcon icon={f.icon} color={inkFor(f.color)} size={28} fallback={f.name || 'P'} />
-          </button>
-          <div className="stack grow" style={{ gap: 8 }}>
-            <label className="field"><span className="field-label">Marque</span><input className="input" value={f.brand || ''} onChange={(e) => set({ brand: e.target.value })} placeholder="Briochin, La Croix…" /></label>
-          </div>
-        </div>
-        <label className="field"><span className="field-label">Nom</span><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Savon noir, Javel…" autoFocus={isNew} style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 18 }} /></label>
+        <NameLook label="Nom" value={f.name} onName={(v) => set({ name: v })} placeholder="Savon noir, Javel…" autoFocus={isNew}
+          icon={f.icon} color={f.color} onLook={(p) => set(p)} />
+        <label className="field"><span className="field-label">Marque</span><input className="input" value={f.brand || ''} onChange={(e) => set({ brand: e.target.value })} placeholder="Briochin, La Croix…" /></label>
         {H.scentOk && (
           <div className="stack" style={{ gap: 8 }}>
             <label className="field"><span className="field-label">Odeur</span>
@@ -931,7 +914,6 @@ function ProductSheet({ H, product, onClose, onCreated }) {
           <input className="input grow" value={prop} onChange={(e) => setProp(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addProp(prop); } }} placeholder="Autre propriété (dosage, surface…)" aria-label="Autre propriété" />
           <button type="button" className="btn sm" onClick={() => addProp(prop)}>Ajouter</button>
         </div>
-        <ColorField label={isNew ? 'Couleur' : 'Couleur (chez toi)'} value={f.color} onChange={(c) => set({ color: c })} />
         {H.tasks.length > 0 && (
           <>
             <span className="field-label">Pour les tâches</span>

@@ -9,7 +9,7 @@ import { paint, durLabel, DEFAULT_PRESETS, DURATIONS, DAY_COLORS, dayColorName }
 import { BackButton, Icon, DragHandle } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
-import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, NameLook } from '../components/DayParts.jsx';
 import { usePresets, groupPresets } from './Day.jsx';
 import { GrainQuick } from '../components/GrainSettings.jsx';
 import { NotifLink } from '../components/NotificationSettings.jsx';
@@ -94,11 +94,7 @@ function PersonSheet({ person, onClose }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{person ? 'Modifier' : 'Nouvelle personne'}</b><span />
         </div>
-        <div className="row" style={{ gap: 12 }}>
-          <Avatar person={{ name: name || '?', color }} size={44} />
-          <input className="title-input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Prénom" aria-label="Prénom" autoFocus={!person} />
-        </div>
-        <ColorField label="Couleur" value={color} onChange={setColor} />
+        <NameLook label="Prénom" value={name} onName={setName} placeholder="Prénom" autoFocus={!person} allowIcon={false} color={color} onLook={(p) => p.color && setColor(p.color)} />
         {person && (
           <button type="button" className="btn block danger" onClick={async () => {
             if (!await ask(`Retirer ${person.name} ? Ses tâches restent, sans attribution.`)) return;

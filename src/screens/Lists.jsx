@@ -13,7 +13,7 @@ import { inkFor } from '../lib/colors.js';
 import { summary } from '../lib/lists.js';
 import { useAllTypes, typeRefOf, resolveType, listColumns, isStatusMode, statusOf } from '../lib/listTypes.js';
 import { Icon, Grain, Swatches } from '../components/ui.jsx';
-import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, NameLook } from '../components/DayParts.jsx';
 import { Foot } from '../components/Quick.jsx';
 
 /** Résumé de la carte : statuts pour les listes à statuts, sinon le résumé habituel */
@@ -391,17 +391,9 @@ function NewListSheet({ types, typed, name, setName, kind, setKind, color, setCo
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>Nouvelle liste</b><span />
         </div>
-        <div className="q-sec">
-          <label className="q-lab" htmlFor="nl-name">Nom</label>
-          <div className="task-title-row">
-            <button type="button" className="task-big-pill" style={{ background: color, border: 'none' }} onClick={() => (iconsOk ? setPicker(true) : null)} aria-label={iconsOk ? (icon ? 'Changer l’icône' : 'Choisir une icône') : `Liste ${cur.name}`}>
-              {icon ? <DayIcon icon={icon} color={ink} size={28} fallback={name || 'L'} /> : <TypeIcon icon={cur.icon} color={ink} size={26} fallback={cur.name} />}
-            </button>
-            <input id="nl-name" className="q-title grow" value={name} onChange={(e) => onName(e.target.value)} placeholder="Courses de la semaine" enterKeyHint="done"
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
-          </div>
-          {iconsOk && <button type="button" className="link nl-icon-link" onClick={() => setPicker(true)}>{icon ? 'Changer l’icône' : 'Choisir une icône'}</button>}
-        </div>
+        <NameLook label="Nom" value={name} onName={onName} placeholder="Courses de la semaine" allowIcon={iconsOk}
+          icon={iconsOk ? icon : null} color={color} onLook={(p) => { if ('icon' in p) setIcon(p.icon); if (p.color) { setColor(p.color); touchedColor.current = true; } }}
+          inputProps={{ id: 'nl-name', enterKeyHint: 'done', onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } } }} />
         <div className="q-sec">
           <span className="q-lab">Type de liste</span>
           <div className="nl-types" role="radiogroup" aria-label="Type de liste">
@@ -414,7 +406,6 @@ function NewListSheet({ types, typed, name, setName, kind, setKind, color, setCo
             ))}
           </div>
         </div>
-        <Swatches value={color} onChange={(c) => { setColor(c); touchedColor.current = true; }} />
         <Foot label={name.trim() ? `Créer « ${name.trim()} »` : 'Créer la liste'} color={color} onColor={ink} missing={!name.trim() ? 'Donne un nom à la liste pour la créer.' : null} />
       </form>
       {picker && <IconPicker value={icon} color={color} onPick={(v) => setIcon(v)} onClose={() => setPicker(false)} />}

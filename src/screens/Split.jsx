@@ -1,3 +1,4 @@
+import { saveLook } from '../lib/store.js';
 import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import ColorButton from '../components/ColorButton.jsx';
@@ -13,7 +14,7 @@ import { paint } from '../lib/day.js';
 import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
-import { DayIcon, IconPicker } from '../components/DayParts.jsx';
+import { DayIcon, IconPicker, NameLook } from '../components/DayParts.jsx';
 import { useUserPhoto } from '../components/People.jsx';
 import { GrainQuick } from '../components/GrainSettings.jsx';
 import { NotifLink } from '../components/NotificationSettings.jsx';
@@ -521,15 +522,8 @@ function CategorySheet({ G, item, onClose }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>{isNew ? 'Nouvelle catégorie' : 'Catégorie'}</b><span />
         </div>
-        <div className="row" style={{ gap: 12, alignItems: 'flex-end' }}>
-          <button type="button" className="sp-ico-btn" onClick={() => setPicker(true)} aria-label="Choisir une icône"><CatIco cat={{ ...f, name: f.name || '?' }} size={56} /></button>
-          <label className="field grow"><span className="field-label">Nom</span>
-            <input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Courses, loyer, vacances…" autoFocus={isNew} /></label>
-        </div>
-        <div className="row" style={{ gap: 12 }}>
-          <button type="button" className="link small" onClick={() => setPicker(true)}>{f.icon ? 'Changer l’icône' : 'Choisir une icône'}</button>
-          {f.icon && <button type="button" className="link small muted" onClick={() => set({ icon: null })}>Retirer l’icône</button>}
-        </div>
+        <NameLook label="Nom" value={f.name} onName={(v) => set({ name: v })} placeholder="Courses, loyer, vacances…" autoFocus={isNew}
+          icon={f.icon} color={f.color} onLook={(p) => set(p)} />
         <span className="field-label">Participation visée</span>
         <div className="segmented light" role="radiogroup" aria-label="Participation visée">
           <button type="button" role="radio" aria-checked={!f.shares} onClick={() => set({ shares: null })}>Comme le groupe</button>
@@ -538,7 +532,6 @@ function CategorySheet({ G, item, onClose }) {
         {f.shares
           ? <SharesEditor members={G.members} value={f.shares} onChange={(v) => set({ shares: v })} nameOf={G.name} />
           : <p className="muted small" style={{ margin: 0 }}>{G.members.map((m) => `${G.name(m.id)} ${pct(groupShares(G.members)[m.id])}`).join(' · ')}</p>}
-        <ColorField label="Couleur" value={f.color} onChange={(c) => set({ color: c })} />
         {!isNew && <button type="button" className="btn danger block" onClick={del}>Supprimer la catégorie</button>}
       
         <div className="q-foot"><button type="submit" className="btn primary q-main">{isNew ? 'Ajouter la catégorie' : 'Enregistrer'}</button></div>
@@ -598,7 +591,7 @@ function GroupSettings({ G, onCat }) {
       <section className="card stack" style={{ gap: 10 }}>
         <label className="field"><span className="field-label">Nom du groupe</span>
           <input className="input" value={G.group.name} onChange={(e) => update('split_groups', G.group.id, { name: e.target.value })} /></label>
-        <ColorField label="Couleur" value={G.group.color} onChange={(c) => update('split_groups', G.group.id, { color: c })} />
+        <ColorField label="Couleur" value={G.group.color} onChange={(c) => saveLook('split_groups', G.group, { color: c })} />
       </section>
 
       <span className="caps">Participation visée par défaut</span>

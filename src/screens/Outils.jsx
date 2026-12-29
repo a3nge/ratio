@@ -23,7 +23,7 @@ function CodeInput({ value, onChange, label, autoFocus, onEnter }) {
   );
 }
 
-function SetupVault() {
+function SetupVault({ area = 'outils' }) {
   const [code, setCode] = useState('');
   const [code2, setCode2] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,12 +40,13 @@ function SetupVault() {
   }
   return (
     <main className="screen pp-gate">
+      <span className="pp-gate-back"><BackButton to={area === 'rib' ? '/comptes' : '/'} /></span>
       <span className="pp-lockicon"><LockIcon size={38} /></span>
-      <h1 className="pp-gate-t">Protège tes Outils d’autiste</h1>
+      <h1 className="pp-gate-t">{area === 'rib' ? 'Protège tes RIB et cartes' : 'Protège tes Outils d’autiste'}</h1>
       <ul className="pp-perks">
-        <li><Icon name="check" size={16} stroke={2.6} />Les fiches ne sont visibles que par toi, jamais partagées.</li>
-        <li><Icon name="check" size={16} stroke={2.6} />La partie Santé est chiffrée sur ton téléphone : même le serveur ne peut pas la lire.</li>
-        <li><Icon name="check" size={16} stroke={2.6} />Ensuite, tu pourras ouvrir l’onglet avec Face ID.</li>
+        <li><Icon name="check" size={16} stroke={2.6} />Tout est chiffré sur ton téléphone avant d’être enregistré : même le serveur ne peut pas le lire.</li>
+        <li><Icon name="check" size={16} stroke={2.6} />Un seul code protège les Outils d’autiste, tes RIB, tes bénéficiaires et tes cartes.</li>
+        <li><Icon name="check" size={16} stroke={2.6} />Ensuite, tu pourras ouvrir ces espaces avec Face ID.</li>
       </ul>
       <form className="stack pp-gate-form" style={{ gap: 12 }} onSubmit={submit}>
         <label className="q-lab" htmlFor="pp-c1">Choisis un code (6 chiffres ou plus)</label>
@@ -54,14 +55,14 @@ function SetupVault() {
         <label className="q-lab" htmlFor="pp-c2">Confirme le code</label>
         <CodeInput value={code2} onChange={setCode2} label="Confirmer le code" />
         {mismatch && <span className="field-err" role="alert">⚠︎ {mismatch}</span>}
-        <p className="muted small" style={{ margin: 0 }}>Si tu oublies ce code et que Face ID n’est pas activé, la partie Santé ne pourra pas être récupérée. Un code de 8 chiffres ou plus est plus sûr.</p>
+        <p className="muted small" style={{ margin: 0 }}>Si tu oublies ce code et que Face ID n’est pas activé, tes fiches et tes RIB ne pourront pas être récupérés. Un code de 8 chiffres ou plus est plus sûr.</p>
         <Foot label={busy ? 'Création…' : 'Créer mon code'} missing={busy ? null : missing} />
       </form>
     </main>
   );
 }
 
-function LockScreen() {
+function LockScreen({ area = 'outils' }) {
   const vault = useVault();
   const hasFace = (vault?.passkeys || []).length > 0;
   const [withCode, setWithCode] = useState(!hasFace);
@@ -84,9 +85,10 @@ function LockScreen() {
   }
   return (
     <main className="screen pp-gate">
+      <span className="pp-gate-back"><BackButton to={area === 'rib' ? '/comptes' : '/'} /></span>
       <span className="pp-lockicon"><LockIcon size={38} /></span>
-      <h1 className="pp-gate-t">Outils d’autiste est verrouillé</h1>
-      <p className="muted" style={{ textAlign: 'center', margin: 0, maxWidth: 320, lineHeight: 1.45 }}>Tes fiches sont privées. La partie Santé est chiffrée sur ton téléphone.</p>
+      <h1 className="pp-gate-t">{area === 'rib' ? 'RIB et cartes sont verrouillés' : 'Outils d’autiste est verrouillé'}</h1>
+      <p className="muted" style={{ textAlign: 'center', margin: 0, maxWidth: 320, lineHeight: 1.45 }}>{area === 'rib' ? 'Tes RIB, bénéficiaires et cartes' : 'Tes fiches'} sont chiffrés sur ton téléphone : personne d’autre, pas même le serveur, ne peut les lire.</p>
       <div className="stack pp-gate-form" style={{ gap: 10 }}>
         {withCode && (
           <form className="stack" style={{ gap: 10 }} onSubmit={submit}>
@@ -104,14 +106,14 @@ function LockScreen() {
 }
 
 /** Tout ce qui est derrière le verrou */
-export function Gate({ children }) {
+export function Gate({ children, area = 'outils' }) {
   const ok = useStore((s) => s.peopleAvailable);
   const vault = useVault();
   const unlocked = useUnlocked();
   useEffect(() => { startAutoLock(); }, []);
-  if (!ok) return <main className="screen"><h1 className="h1">Outils d’autiste</h1><p className="banner soft">Pour utiliser les Outils d’autiste, lance la migration 041_outils_autiste.sql dans Supabase.</p></main>;
-  if (!vault) return <SetupVault />;
-  if (!unlocked) return <LockScreen />;
+  if (!ok) return <main className="screen"><h1 className="h1">{area === 'rib' ? 'RIB et cartes' : 'Outils d’autiste'}</h1><p className="banner soft">Pour protéger cet espace par un code, lance la migration 041_outils_autiste.sql dans Supabase.</p></main>;
+  if (!vault) return <SetupVault area={area} />;
+  if (!unlocked) return <LockScreen area={area} />;
   return children;
 }
 

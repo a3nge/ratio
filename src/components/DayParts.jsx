@@ -46,6 +46,11 @@ export function iconSvg(icon) {
 
 /** Icône d'une tâche : hors ligne (instantanée), sinon chargée depuis Iconify ; à défaut, l'initiale */
 export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = '' }) {
+  // Tracé SVG brut (« M… ») : icônes d'origine des types et listes intelligentes
+  if (typeof icon === 'string' && /^M[\d.\s-]/.test(icon)) return <span style={{ color, display: 'inline-flex', flexShrink: 0 }} aria-hidden="true"><Icon name={icon} size={size} /></span>;
+  return <DayIconInner icon={icon} color={color} size={size} fallback={fallback} />;
+}
+function DayIconInner({ icon, color, size, fallback }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [icon]);
   const local = !!icon && !BUNDLED[icon] && /^(ph|mdi):/.test(icon);
@@ -354,8 +359,9 @@ export function Avatar({ person, size = 22 }) {
  * Icône et couleur ensemble, toujours au même endroit : un aperçu en haut, puis « Icône » et « Couleur ».
  * look = { icon, color, texture } ; onChange(patch) ; textures : proposer les textures (Journée).
  */
-export function LookSheet({ look, onChange, onClose, textures = false, title = 'Icône et couleur', start = 'icon', name = '' }) {
-  const [tab, setTab] = useState(start);
+export function LookSheet({ look, onChange, onClose, textures = false, title, start = 'icon', name = '', icons = true }) {
+  const [tab, setTab] = useState(icons ? start : 'color');
+  title = title || (icons ? 'Icône et couleur' : 'Couleur');
   const ink = inkFor(look.color);
   return (
     <Sheet title={title} onClose={onClose} full>
@@ -365,10 +371,12 @@ export function LookSheet({ look, onChange, onClose, textures = false, title = '
           {look.icon ? <DayIcon icon={look.icon} color={ink} size={34} fallback={name} /> : <span className="look-noicon" style={{ color: ink }}>{(name || '•').slice(0, 1).toUpperCase()}</span>}
           {name && <b style={{ color: ink }}>{name}</b>}
         </div>
+        {icons && (
         <div className="segmented" role="tablist" aria-label="Icône ou couleur">
           <button type="button" role="tab" aria-selected={tab === 'icon'} onClick={() => setTab('icon')}>Icône</button>
           <button type="button" role="tab" aria-selected={tab === 'color'} onClick={() => setTab('color')}>Couleur</button>
         </div>
+        )}
         {tab === 'icon' ? (
           <div className="look-body">
             <IconPickerBody value={look.icon} color={look.color && inkFor(look.color) === '#1A1214' ? look.color : look.color} onPick={(icon) => onChange({ icon })} onClose={onClose} />
@@ -410,9 +418,21 @@ export function LookField({ icon, color, texture, name, onChange, textures = fal
   const [open, setOpen] = useState(false);
   return (
     <div className="look-row">
-      <LookButton icon={allowIcon ? icon : null} color={color} texture={textures ? texture : null} name={name} onClick={() => setOpen(true)} />
+      <LookButton icon={allowIcon ? icon : null} color={color} texture={textures ? texture : null} name={name} onClick={() => setOpen(true)} label={allowIcon ? 'Changer l’icône et la couleur' : 'Changer la couleur'} />
       {children}
-      {open && <LookSheet look={{ icon, color, texture }} name={name} textures={textures} start={allowIcon ? 'icon' : 'color'} onChange={onChange} onClose={() => setOpen(false)} />}
+      {open && <LookSheet look={{ icon, color, texture }} name={name} textures={textures} icons={allowIcon} start={allowIcon ? 'icon' : 'color'} onChange={onChange} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** En-tête commun des fiches de création et d'édition : libellé, pastille icône + couleur, nom */
+export function NameLook({ label = 'Nom', value, onName, placeholder, icon, color, texture, onLook, allowIcon = true, textures = false, autoFocus = false, onBlur, inputProps = {} }) {
+  return (
+    <div className="field name-look">
+      <span className="field-label">{label}</span>
+      <LookField icon={icon} color={color} texture={texture} name={value} allowIcon={allowIcon} textures={textures} onChange={onLook}>
+        <input className="input" value={value} onChange={(e) => onName(e.target.value)} onBlur={onBlur} placeholder={placeholder} aria-label={label} autoFocus={autoFocus} {...inputProps} />
+      </LookField>
     </div>
   );
 }

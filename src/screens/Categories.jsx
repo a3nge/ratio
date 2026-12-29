@@ -1,3 +1,4 @@
+import { NameLook } from '../components/DayParts.jsx';
 import { ask } from '../lib/ask.js';
 import { useState } from 'react';
 import { useStore, insert, update, remove, removeWhere, toast } from '../lib/store.js';
@@ -125,11 +126,8 @@ export default function Categories() {
             <h2>{editing ? 'Modifier' : parent ? 'Nouvelle sous-catégorie' : 'Nouvelle catégorie'}</h2>
             <span className="chip pop" style={{ background: color, color: inkFor(color) }}><Grain />{name || 'Aperçu'}</span>
           </div>
-          <label className="field">
-            <span className="field-label">Nom</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus
-              placeholder={parent ? 'Réunions, Sport, Amis…' : 'Famille, Sport, Études…'} />
-          </label>
+          <NameLook label="Nom" value={name} onName={setName} autoFocus placeholder={parent ? 'Réunions, Sport, Amis…' : 'Famille, Sport, Études…'}
+            allowIcon={false} color={color} onLook={(p) => p.color && setColor(p.color)} />
           <div className="field">
             <span className="field-label">Range dans</span>
             <div className="chips" role="radiogroup" aria-label="Catégorie parente" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
@@ -153,7 +151,6 @@ export default function Categories() {
               </div>
             </div>
           )}
-          <Swatches value={color} onChange={setColor} />
           <div className="q-foot"><button className="btn primary block q-main">{editing ? 'Enregistrer' : 'Créer la catégorie'}</button></div>
           <div className="between">
             <button type="button" className="link" style={{ color: 'var(--muted)' }} onClick={reset}>Annuler</button>
