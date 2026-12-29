@@ -13,7 +13,7 @@ import {
   UNITS, todayIso, daysBetween, shiftIso, windowOf, stateOf, lateDays, assigneeOf, nextTurnOf, nextDue,
   occurrencesBetween, lastDoneOf, roomFreshness, planSwap, owed, myColors, everyLabel, WHOLE_HOUSE, PRODUCT_PROPS, SCENTS,
 } from '../lib/menage.js';
-import { Icon, BackButton, DragHandle } from '../components/ui.jsx';
+import { Icon, BackButton, DragHandle, DateInput } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker } from '../components/DayParts.jsx';
@@ -761,7 +761,7 @@ function TaskSheet({ H, task, roomId, noRoom, onClose }) {
 
         <span className="field-label">Quand</span>
         <div className="card-rows">
-          <label className="form-row"><span>{once ? 'Date' : 'Prochaine fois'}</span><input className="input" type="date" value={f.due || ''} onChange={(e) => set({ due: e.target.value })} style={{ width: 'auto' }} /></label>
+          <label className="form-row"><span>{once ? 'Date' : 'Prochaine fois'}</span><DateInput value={f.due || ''} onChange={(v) => set({ due: v || '' })} label={once ? 'Date' : 'Prochaine fois'} style={{ width: 'auto', maxWidth: 210 }} /></label>
           <div className="form-row"><span>Au plus tôt</span><Stepper label="jours avant" value={f.before_days || 0} max={30} onChange={(v) => set({ before_days: v })} format={(v) => (v ? `${v} j avant` : 'le jour même')} /></div>
           <div className="form-row"><span>Au plus tard</span><Stepper label="jours après" value={f.after_days || 0} max={30} onChange={(v) => set({ after_days: v })} format={(v) => (v ? `${v} j après` : 'le jour même')} /></div>
           {strip.length > 0 && (

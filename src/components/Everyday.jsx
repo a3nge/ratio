@@ -8,7 +8,7 @@ import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import { paint } from '../lib/day.js';
 import { href } from '../lib/router.js';
-import { Icon, Grain } from './ui.jsx';
+import { Icon, Grain, DateInput } from './ui.jsx';
 import Sheet from './Sheet.jsx';
 import { TodayCard, AheadCard } from './PlanDashboard.jsx';
 
@@ -335,9 +335,9 @@ export function ReimbSheet({ item, prefill, txs = [], taken = new Set(), onClose
         </div>
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow"><span className="field-label">Payé le</span>
-            <input className="input" type="date" value={f.spent_on || ''} onChange={(e) => set({ spent_on: e.target.value })} /></label>
+            <DateInput value={f.spent_on || ''} onChange={(v) => set({ spent_on: v || '' })} label="Payé le" /></label>
           <label className="field grow"><span className="field-label">Attendu avant le</span>
-            <input className="input" type="date" value={f.expected_on || ''} onChange={(e) => set({ expected_on: e.target.value })} /></label>
+            <DateInput value={f.expected_on || ''} onChange={(v) => set({ expected_on: v || '' })} label="Attendu avant le" /></label>
         </div>
         {f.expense_tx && txOf(f.expense_tx) && <a className="link small" href={href('/operation/' + f.expense_tx)}>Dépense d’origine : {txOf(f.expense_tx).label} · {eur(-Number(txOf(f.expense_tx).amount))}</a>}
 

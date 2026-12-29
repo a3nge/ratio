@@ -12,7 +12,7 @@ import { SECTIONS, useFields, sectionFields, valueText, setValue, today, isEmpty
 import { oppressionLabel } from '../lib/peopleLists.js';
 import { closestIdeologies, politicalSummary, politicalInsights } from '../lib/ideology.js';
 import { encryptJson, decryptJson, useUnlocked } from '../lib/vault.js';
-import { MBTI_TYPES, stackOf, ROLES, FUNCTIONS, FN_COLORS, ENNEA, INSTINCTS, INSTINCT_TEXT, STACKS, wingsOf, WING_TEXT, enneaLabel } from '../lib/typology.js';
+import { MBTI_TYPES, stackOf, ROLES, roleFull, FUNCTIONS, FN_COLORS, ENNEA, INSTINCTS, INSTINCT_TEXT, STACKS, wingsOf, WING_TEXT, enneaLabel } from '../lib/typology.js';
 import { PersonFace, SourcePill, SourcePicker, FieldInput, LockIcon } from '../components/PeopleParts.jsx';
 import { AvatarEditor } from '../components/AvatarEditor.jsx';
 import { useLiveError, FieldError, checkEmail } from '../components/LiveError.jsx';
@@ -155,13 +155,13 @@ function MbtiSheet({ value, onSave, onClose }) {
 function FunctionSheet({ fn, role, onClose }) {
   const F = FUNCTIONS[fn], R = ROLES[role];
   return (
-    <Sheet title={`${fn} en ${R.name}`} onClose={onClose}>
+    <Sheet title={`${fn} en ${roleFull(role)}`} onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{fn} en {R.name}</b><span /></div>
-        <div className="row" style={{ gap: 12 }}><span className="pp-fn-big" style={{ color: FN_COLORS[fn] }}>{fn}</span><span><b style={{ display: 'block' }}>{F.name}</b><small className="muted">Position {R.n} · {R.name} ({R.pos})</small></span></div>
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{fn}, {roleFull(role)}</b><span /></div>
+        <div className="row" style={{ gap: 12 }}><span className="pp-fn-big" style={{ color: FN_COLORS[fn] }}>{fn}</span><span><b style={{ display: 'block' }}>{F.name}</b><small className="muted">Position {R.n} · {roleFull(role)}{R.shadow ? ` · ${R.pos}` : ''} · archétype de Beebe : {R.beebe}</small></span></div>
         <div className="pp-desc">
           <p><b>Ce que c’est.</b> {F.what}</p>
-          <p><b>En {R.name}.</b> {R.text}</p>
+          <p><b>En {roleFull(role)}.</b> {R.text}</p>
           <p><b>Marqueurs de {fn}.</b></p><ul>{F.signs.map((s) => <li key={s}>{s}</li>)}</ul>
           <p><b>Dans ce rôle, on le repère à…</b></p><ul>{R.signs.map((s) => <li key={s}>{s}</li>)}</ul>
           <p><b>À ne pas confondre avec…</b></p><ul>{F.fakes.map((s) => <li key={s}>{s}</li>)}</ul>
@@ -192,7 +192,7 @@ function MbtiBlock({ person }) {
       </button>
       {stack.length > 0 && <>
         <span className="q-lab">Fonctions conscientes</span>
-        <div className="pp-stack">{stack.slice(0, 4).map((f, i) => <button key={f} type="button" className="pp-fn" style={{ '--c': FN_COLORS[f] }} onClick={() => setFnOpen([f, i])}><span className="pp-fn-f">{f}</span><span className="pp-fn-r">{ROLES[i].n} · {ROLES[i].name}<small>{ROLES[i].pos}</small></span></button>)}</div>
+        <div className="pp-stack">{stack.slice(0, 4).map((f, i) => <button key={f} type="button" className="pp-fn" style={{ '--c': FN_COLORS[f] }} onClick={() => setFnOpen([f, i])}><span className="pp-fn-f">{f}</span><span className="pp-fn-r">{ROLES[i].n} · {ROLES[i].name}<small>{ROLES[i].short}</small></span></button>)}</div>
         <span className="q-lab">Fonctions d’ombre</span>
         <div className="pp-stack">{stack.slice(4).map((f, i) => <button key={f} type="button" className="pp-fn sh" style={{ '--c': FN_COLORS[f] }} onClick={() => setFnOpen([f, i + 4])}><span className="pp-fn-f">{f}</span><span className="pp-fn-r">{ROLES[i + 4].n} · {ROLES[i + 4].name}<small>{ROLES[i + 4].pos}</small></span></button>)}</div>
       </>}

@@ -303,7 +303,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, peopleAccountAvailable: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
+    set({ ...data, ready: true, restockDateAvailable: true, peopleAccountAvailable: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
     remapNuancier();
     return;
   }
@@ -335,6 +335,8 @@ export async function loadAll() {
     patch.recurrenceAvailable = !(await supabase.from('events').select('recurrence').limit(1)).error;
     patch.splitShopAvailable = !(await supabase.from('split_expenses').select('shop').limit(1)).error;
     patch.packVolumeAvailable = !(await supabase.from('packing').select('type_id,qty,volume,luggage_id').limit(1)).error;
+    // Date de rachat des produits de soin (044_soin_date_rachat.sql)
+    patch.restockDateAvailable = patch.routinesAvailable && !(await supabase.from('routine_products').select('restock_on').limit(1)).error;
     // Contenants de la valise (040_valise_contenants.sql)
     patch.packBoxesAvailable = !(await supabase.from('packing').select('is_box,parent_id,color,icon').limit(1)).error;
     patch.dayHouseAvailable = !(await supabase.from('day_tasks').select('house_task_ids').limit(1)).error;

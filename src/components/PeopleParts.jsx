@@ -6,7 +6,7 @@ import { avatarUri } from '../lib/avatars.js';
 import { SOURCES, sourceOf, shortDate, CARD_OPTIONS, cardOf, optionsOf, agree } from '../lib/people.js';
 import { OPPRESSIONS, SCHEMAS, MAX_SECONDARY_SCHEMAS } from '../lib/peopleLists.js';
 import { fuzzyMatch } from '../lib/fuzzy.js';
-import { Icon } from './ui.jsx';
+import { Icon, DateInput } from './ui.jsx';
 
 export const avatarStyleOf = (prefs) => prefs?.peopleAvatarStyle || 'avataaars';
 export function PersonFace({ person, size = 48, round = false, ring }) {
@@ -167,7 +167,7 @@ export function FieldInput({ f, value, onChange, autoFocus, pr }) {
       <span className="price-input pp-num"><input className="input" type="text" inputMode="decimal" value={value ?? ''} onChange={(e) => onChange(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))} aria-label={f.label} ref={focusRef} />{f.unit && <span aria-hidden="true">{f.unit}</span>}</span>
     );
   }
-  if (f.kind === 'date') return <input className="input" type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} aria-label={f.label} />;
+  if (f.kind === 'date') return <DateInput value={value ?? ''} onChange={(v) => onChange(v || '')} label={f.label} />;
   if (f.kind === 'choice') {
     return (
       <div className="stack" style={{ gap: 8 }}>

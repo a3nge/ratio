@@ -1,6 +1,6 @@
 /* Briques des listes typées : saisie d'un champ perso, étiquettes, statuts. */
 import { useRef, useState } from 'react';
-import { Icon } from './ui.jsx';
+import { Icon, DateInput } from './ui.jsx';
 import { DayIcon } from './DayParts.jsx';
 import { DurationField } from './ListParts.jsx';
 import { fileToCover } from '../lib/image.js';
@@ -29,7 +29,7 @@ export function FieldInput({ field, value, onChange }) {
         </label>
       );
     case 'date':
-      return <label className="field">{label}<input className="input" type="date" value={value || ''} onChange={(e) => onChange(e.target.value || null)} /></label>;
+      return <label className="field">{label}<DateInput value={value || ''} onChange={(v) => onChange(v || null)} label={f.label} /></label>;
     case 'duration':
       return <DurationField label={f.label} value={value ?? null} onChange={onChange} />;
     case 'rating':

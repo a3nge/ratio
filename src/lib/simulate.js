@@ -11,7 +11,6 @@ const lab = (list, id) => list.find((x) => x.id === id)?.label || id;
 const schemasOf = (P) => { const x = sv(P, 'schemas'); return x ? [x.central, ...(x.secondary || [])].filter(Boolean) : []; };
 
 export const MODES = [{ id: 'amitie', label: 'Amitié' }, { id: 'couple', label: 'Couple' }, { id: 'travail', label: 'Travail' }, { id: 'groupe', label: 'Groupe' }];
-const ROLE = ['héros', 'parent', 'enfant éternel', 'inférieure', 'opposant', 'senex', 'trickster', 'démon'];
 
 /** Types possibles d'une personne, avec leur poids (un type tranché compte plein, des hypothèses moins) */
 function typesOf(p) {
@@ -28,17 +27,17 @@ const HORNEVIAN = { 3: 'affirmatif', 7: 'affirmatif', 8: 'affirmatif', 4: 'retra
 /* Chaque règle : id, titre, et un test (a, b, ctx) qui renvoie null ou { w: { amitie, couple, travail }, why } */
 const W = (amitie, couple, travail) => ({ amitie, couple, travail });
 export const BUILTIN_RULES = [
-  { id: 'meme-heros', title: 'Même fonction héros', src: 'Beebe',
-    test: (A, B) => A.st[0] === B.st[0] && { w: W(8, 3, 4), why: `Même fonction héros (${A.st[0]}) : ${A.n} et ${B.n} se comprennent vite, mais partagent les mêmes angles morts.` } },
-  { id: 'heros-demon', title: 'Le héros de l’un tombe sur le démon de l’autre', src: 'Beebe',
-    test: (A, B) => (A.st[0] === B.st[7] && { w: W(-14, -14, -10), why: `Le ${A.st[0]} héros de ${A.n} touche le démon de ${B.n} : ce que ${A.n} fait le plus naturellement met ${B.n} profondément mal à l’aise.` })
-      || (B.st[0] === A.st[7] && { w: W(-14, -14, -10), why: `Le ${B.st[0]} héros de ${B.n} touche le démon de ${A.n} : ce que ${B.n} fait le plus naturellement met ${A.n} profondément mal à l’aise.` }) },
-  { id: 'heros-inferieure', title: 'Le héros de l’un est l’inférieure de l’autre', src: 'Beebe',
-    test: (A, B) => (A.st[0] === B.st[3] || B.st[0] === A.st[3]) && { w: W(4, 10, -2), why: A.st[0] === B.st[3] ? `${A.n} a en héros (${A.st[0]}) ce qui est le point faible de ${B.n} : attirance et admiration, mais aussi des incompréhensions sous stress.` : `${B.n} a en héros (${B.st[0]}) ce qui est le point faible de ${A.n} : attirance et admiration, mais aussi des incompréhensions sous stress.` } },
+  { id: 'meme-heros', title: 'Même fonction dominante', src: 'Beebe',
+    test: (A, B) => A.st[0] === B.st[0] && { w: W(8, 3, 4), why: `Même fonction dominante (${A.st[0]} dom) : ${A.n} et ${B.n} se comprennent vite, mais partagent les mêmes angles morts.` } },
+  { id: 'heros-demon', title: 'La dominante de l’un tombe sur le démon de l’autre', src: 'Beebe',
+    test: (A, B) => (A.st[0] === B.st[7] && { w: W(-14, -14, -10), why: `La dominante de ${A.n} (${A.st[0]}) est la fonction démon de ${B.n} : ce que ${A.n} fait le plus naturellement met ${B.n} profondément mal à l’aise.` })
+      || (B.st[0] === A.st[7] && { w: W(-14, -14, -10), why: `La dominante de ${B.n} (${B.st[0]}) est la fonction démon de ${A.n} : ce que ${B.n} fait le plus naturellement met ${A.n} profondément mal à l’aise.` }) },
+  { id: 'heros-inferieure', title: 'La dominante de l’un est l’inférieure de l’autre', src: 'Beebe',
+    test: (A, B) => (A.st[0] === B.st[3] || B.st[0] === A.st[3]) && { w: W(4, 10, -2), why: A.st[0] === B.st[3] ? `${A.n} a en dominante (${A.st[0]}) la fonction inférieure de ${B.n} : attirance et admiration, mais aussi des incompréhensions sous stress.` : `${B.n} a en dominante (${B.st[0]}) la fonction inférieure de ${A.n} : attirance et admiration, mais aussi des incompréhensions sous stress.` } },
   { id: 'heros-opposant', title: 'Même terrain, sens contraire', src: 'Beebe',
-    test: (A, B) => (A.st[0] === B.st[4] || B.st[0] === A.st[4]) && { w: W(-8, -6, -8), why: `Le héros de l’un (${A.st[0] === B.st[4] ? A.st[0] : B.st[0]}) est l’opposant de l’autre : ils se disputent sur le terrain même où chacun se sent fort.` } },
-  { id: 'parent-enfant', title: 'Le parent de l’un rassure l’enfant de l’autre', src: 'Beebe',
-    test: (A, B) => (A.st[1] === B.st[2] || B.st[1] === A.st[2]) && { w: W(6, 6, 3), why: `La fonction parent de l’un (${A.st[1] === B.st[2] ? A.st[1] : B.st[1]}) est l’enfant éternel de l’autre : une relation protectrice et rassurante.` } },
+    test: (A, B) => (A.st[0] === B.st[4] || B.st[0] === A.st[4]) && { w: W(-8, -6, -8), why: `La dominante de l’un (${A.st[0] === B.st[4] ? A.st[0] : B.st[0]}) est la fonction opposante de l’autre : ils se disputent sur le terrain même où chacun se sent fort.` } },
+  { id: 'parent-enfant', title: 'L’auxiliaire de l’un rassure la tertiaire de l’autre', src: 'Beebe',
+    test: (A, B) => (A.st[1] === B.st[2] || B.st[1] === A.st[2]) && { w: W(6, 6, 3), why: `La fonction auxiliaire de l’un (${A.st[1] === B.st[2] ? A.st[1] : B.st[1]}) est la tertiaire de l’autre : une relation protectrice et rassurante.` } },
   { id: 'axe-perception', title: 'Façon de percevoir', src: 'Jung',
     test: (A, B) => {
       const pa = A.st.slice(0, 2).find((f) => 'NS'.includes(f[0])), pb = B.st.slice(0, 2).find((f) => 'NS'.includes(f[0]));
@@ -209,7 +208,7 @@ export const BUILTIN_RULES = [
 /* ---------- Règles ajoutées par soi ---------- */
 export const CUSTOM_FIELDS = [
   { id: 'mbti', label: 'Type MBTI' },
-  { id: 'heros', label: 'Fonction héros' }, { id: 'parent', label: 'Fonction parent' }, { id: 'inferieure', label: 'Fonction inférieure' }, { id: 'demon', label: 'Fonction démon' },
+  { id: 'heros', label: 'Fonction dominante' }, { id: 'parent', label: 'Fonction auxiliaire' }, { id: 'inferieure', label: 'Fonction inférieure' }, { id: 'demon', label: 'Fonction démon' },
   { id: 'ennea', label: 'Type d’ennéagramme' }, { id: 'instinct', label: 'Sous-type instinctif' },
   { id: 'relation', label: 'Ce qu’elle ou il est pour moi' }, { id: 'genre', label: 'Genre' }, { id: 'politique', label: 'Valeur (cochée)' },
   { id: 'causes', label: 'Lutte (cochée)' }, { id: 'aime', label: 'Ce qui lui plaît (contient)' }, { id: 'any', label: 'N’importe qui' },
@@ -298,7 +297,7 @@ export function groupScore(people, ctx) {
   const fe = people.filter((p) => prepTypes(p).some((x) => x.st.slice(0, 2).includes('Fe')));
   if (people.length >= 3 && fe.length) reasons.push({ id: 'g-fe', why: `${fe.map((p) => p.name).join(', ')} ${fe.length > 1 ? 'veillent' : 'veille'} à l’ambiance (Fe) : ça aide le groupe à rester soudé.`, pts: 4 });
   const te = people.filter((p) => prepTypes(p).some((x) => x.st[0] === 'Te'));
-  if (te.length >= 2) reasons.push({ id: 'g-te', why: `${te.map((p) => p.name).join(' et ')} veulent tous deux mener (Te héros) : qui décide ?`, pts: -5 });
+  if (te.length >= 2) reasons.push({ id: 'g-te', why: `${te.map((p) => p.name).join(' et ')} veulent tous deux mener (Te dominante) : qui décide ?`, pts: -5 });
   return { score: Math.round(Math.max(2, Math.min(98, avg + reasons.reduce((s, r) => s + r.pts, 0) / 2))), reasons: [...reasons, ...pairs.flatMap((x) => x.r.reasons.slice(0, 1).map((r) => ({ ...r, id: r.id + x.a.id + x.b.id, why: `${x.a.name} · ${x.b.name} : ${r.why}` })))].slice(0, 6), pairs };
 }
 export function verdict(score) {

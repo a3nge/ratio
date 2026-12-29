@@ -1,15 +1,15 @@
 import { ask } from '../lib/ask.js';
 import { useRef, useState } from 'react';
-import { useStore, insert, update, remove, toast } from '../lib/store.js';
+import { useStore, insert, update, remove, toast, getState } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { fileToCover } from '../lib/image.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import {
   ROUTINE_KINDS, MOMENTS, kindOf, momentOf, daysLabel, isPlannedOn, progress, streak, expiryInfo, ymd, TEMPLATES, newStepId,
-  euro, parsePrice, priceTotal, toRestock,
+  euro, parsePrice, priceTotal, toRestock, restockDue, restockLabel,
 } from '../lib/routines.js';
-import { Icon, Grain, Toggle } from '../components/ui.jsx';
+import { Icon, Grain, Toggle, DateInput } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 
 const FLAME = 'M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z';
@@ -19,12 +19,13 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
     name: product?.name || '', brand: product?.brand || '', kind: product?.kind || kind || 'soin', photo: product?.photo || null,
     notes: product?.notes || '', opened_on: product?.opened_on || '', expires_on: product?.expires_on || '',
-    price: product?.price != null ? String(product.price).replace('.', ',') : '', restock: !!product?.restock,
+    price: product?.price != null ? String(product.price).replace('.', ',') : '', restock: !!product?.restock, restock_on: product?.restock_on || '',
   }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
   const routines = useStore((s) => s.routines);
+  const dateOk = useStore((s) => s.restockDateAvailable);
   const usedIn = product ? routines.filter((r) => (r.steps || []).some((s) => s.product_id === product.id)) : [];
 
   async function pick(e) {
@@ -38,7 +39,7 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
   async function save(e) {
     e.preventDefault();
     if (!f.name.trim()) { toast('Donne un nom au produit.'); return; }
-    const row = { name: f.name.trim(), brand: f.brand.trim() || null, kind: f.kind, photo: f.photo, notes: f.notes.trim() || null, opened_on: f.opened_on || null, expires_on: f.expires_on || null, price: parsePrice(f.price), restock: f.restock };
+    const row = { name: f.name.trim(), brand: f.brand.trim() || null, kind: f.kind, photo: f.photo, notes: f.notes.trim() || null, opened_on: f.opened_on || null, expires_on: f.expires_on || null, price: parsePrice(f.price), restock: f.restock, ...(getState().restockDateAvailable ? { restock_on: f.restock_on || null } : {}) };
     if (f.price.trim() && row.price == null) { toast('Le prix n’est pas un nombre valide.'); return; }
     let saved;
     if (product) { await update('routine_products', product.id, row); saved = { ...product, ...row }; }
@@ -74,11 +75,16 @@ export function ProductSheet({ product, kind, onClose, onSaved }) {
             <span className="price-input"><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set({ price: e.target.value })} placeholder="0,00" aria-label="Prix" /><span aria-hidden="true">€</span></span></label>
           <div className="grow"><Toggle label="À racheter" checked={f.restock} onChange={(v) => set({ restock: v })} /></div>
         </div>
+        {dateOk && (
+          <label className="field"><span className="field-label">Date de rachat (facultatif)</span>
+            <DateInput value={f.restock_on} onChange={(v) => set({ restock_on: v || '' })} label="Date de rachat" />
+            <small className="muted" style={{ marginTop: 4 }}>Le produit passe dans « À racheter » une semaine avant.</small></label>
+        )}
         <div className="row" style={{ gap: 8 }}>
           <label className="field grow"><span className="field-label">Ouvert le</span>
-            <input className="input" type="date" value={f.opened_on} onChange={(e) => set({ opened_on: e.target.value })} /></label>
+            <DateInput value={f.opened_on} onChange={(v) => set({ opened_on: v || '' })} label="Ouvert le" /></label>
           <label className="field grow"><span className="field-label">À utiliser avant</span>
-            <input className="input" type="date" value={f.expires_on} onChange={(e) => set({ expires_on: e.target.value })} /></label>
+            <DateInput value={f.expires_on} onChange={(v) => set({ expires_on: v || '' })} label="À utiliser avant" /></label>
         </div>
         <label className="field"><span className="field-label">Notes (facultatif)</span>
           <textarea className="input" rows={2} value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Ingrédients, conseils du médecin, où le racheter…" /></label>
@@ -297,7 +303,8 @@ export default function Routines({ query }) {
                     <b className="ellipsis" style={{ display: 'block' }}>{p.name}</b>
                     <span className="muted small ellipsis" style={{ display: 'block' }}>{p.brand || kindOf(p.kind).one}</span>
                     {p.price != null && <b className="product-price">{euro(p.price)}</b>}
-                    {p.restock && <span className="meta-chip restock">À racheter</span>}
+                    {p.restock && !p.restock_on && <span className="meta-chip restock">À racheter</span>}
+                    {p.restock_on && <span className={'meta-chip' + (restockDue(p) ? ' restock' : '')}>{restockLabel(p)}</span>}
                     {ex && <span className={'meta-chip due ' + (ex.tone === 'late' ? 'late' : ex.tone === 'soon' ? 'today' : '')}>{ex.text}</span>}
                   </span>
                 </button>

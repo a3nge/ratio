@@ -144,7 +144,7 @@ export function PeopleStats() {
   const ages = others.map((p) => ageOf(v(p, 'naissance'))).filter((a) => a != null);
   const decades = [...new Set(ages.map((a) => Math.floor(a / 10) * 10))].sort((a, b) => a - b).map((d) => ({ label: `${d}–${d + 9} ans`, n: ages.filter((a) => Math.floor(a / 10) * 10 === d).length }));
   const types = MBTI_TYPES.map((t) => ({ label: t, n: others.filter((p) => v(p, 'mbti') === t).length })).filter((r) => r.n).sort((a, b) => b.n - a.n);
-  const doms = ['Ni', 'Ne', 'Si', 'Se', 'Ti', 'Te', 'Fi', 'Fe'].map((f) => ({ label: f + ' héros', n: others.filter((p) => stackOf(v(p, 'mbti'))[0] === f).length, color: FN_COLORS[f] })).filter((r) => r.n);
+  const doms = ['Ni', 'Ne', 'Si', 'Se', 'Ti', 'Te', 'Fi', 'Fe'].map((f) => ({ label: f + ' dom', n: others.filter((p) => stackOf(v(p, 'mbti'))[0] === f).length, color: FN_COLORS[f] })).filter((r) => r.n);
   const ennea = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((t) => ({ label: `${t} · ${ENNEA[t].name.replace(/^L[’e] ?/, '')}`, n: others.filter((p) => v(p, 'ennea')?.type === t).length })).filter((r) => r.n);
   const rels = RELATIONS.map((r) => ({ label: r, n: others.filter((p) => v(p, 'relation') === r).length })).filter((r) => r.n);
   const heights = others.map((p) => Number(v(p, 'taille'))).filter((x) => x > 30);
@@ -165,7 +165,7 @@ export function PeopleStats() {
       <div className="stack" style={{ gap: 6 }}><span className="q-lab">Ce que tu sais vraiment</span><Bars rows={srcRows.map((r) => ({ ...r, n: Math.round((r.n / srcTotal) * 100) }))} unit=" %" /><p className="muted small" style={{ margin: 0 }}>Part des informations dites, observées ou supposées.</p></div>
       {rels.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Relations</span><Bars rows={rels} /></div>}
       {types.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Types MBTI tranchés</span><Bars rows={types} color="#C9A2F0" /></div>}
-      {doms.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Fonctions héros</span><Bars rows={doms} /></div>}
+      {doms.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Fonctions dominantes</span><Bars rows={doms} /></div>}
       {ennea.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Ennéagramme</span><Bars rows={ennea} color="#F5C451" /></div>}
       {decades.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Âges</span><Bars rows={decades} color="#7EC4EE" /></div>}
       {valuesRows.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="q-lab">Valeurs les plus présentes</span><Bars rows={valuesRows} color="#7FD1B2" /></div>}

@@ -25,33 +25,36 @@ export function stackOf(type) {
 }
 export const FN_COLORS = { Ni: '#C9A2F0', Ne: '#E0B3F5', Si: '#E8D07A', Se: '#F5C451', Ti: '#7EC4EE', Te: '#9FD3E8', Fi: '#F5A3BD', Fe: '#F29CB8' };
 
-/* ---------- Les 8 rôles (archétypes) de Beebe ---------- */
+/* ---------- Les 8 positions du modèle à 8 fonctions (Beebe) ----------
+   name : nom de la position ; short : abréviation ; beebe : archétype correspondant chez Beebe */
 export const ROLES = [
-  { n: 1, id: 'heros', name: 'Héros', pos: 'dominante', shadow: false,
+  { n: 1, id: 'dom', name: 'Dominante', short: 'dom', beebe: 'Héros', pos: 'fonction dominante', shadow: false,
     text: 'La fonction la plus développée, celle que la personne utilise sans y penser et à laquelle elle s’identifie. C’est par elle qu’elle aborde d’abord toute situation, avec assurance. Revers : elle peut l’utiliser en excès, ou mépriser les manières de faire qui ne passent pas par elle.',
     signs: ['Ce qu’elle fait spontanément quand rien ne la contraint', 'Ce sur quoi elle est fière ou reconnue', 'Elle s’y épuise rarement'] },
-  { n: 2, id: 'parent', name: 'Parent', pos: 'auxiliaire', shadow: false,
-    text: 'La fonction mise au service des autres : c’est avec elle que la personne aide, conseille, protège, prend des responsabilités. Elle équilibre le héros (si le héros perçoit, le parent juge, et inversement). Revers : elle peut devenir paternaliste ou étouffante.',
+  { n: 2, id: 'aux', name: 'Auxiliaire', short: 'aux', beebe: 'Parent', pos: 'fonction auxiliaire', shadow: false,
+    text: 'La fonction mise au service des autres : c’est avec elle que la personne aide, conseille, protège, prend des responsabilités. Elle équilibre la dominante (si la dominante perçoit, l’auxiliaire juge, et inversement). Revers : elle peut devenir paternaliste ou étouffante.',
     signs: ['Ce qu’elle fait pour soutenir quelqu’un', 'Le registre de ses conseils', 'Elle s’en sert avec sérieux et sens du devoir'] },
-  { n: 3, id: 'enfant', name: 'Enfant éternel', pos: 'tertiaire', shadow: false,
-    text: 'Puer ou puella aeternus : une fonction ludique, inventive, attachante mais peu fiable sous pression. La personne s’y amuse et s’y sent légère, mais la défend avec susceptibilité quand on la critique. C’est souvent par elle qu’elle se relâche et se ressource.',
+  { n: 3, id: 'ter', name: 'Tertiaire', short: 'ter', beebe: 'Enfant éternel', pos: 'fonction tertiaire', shadow: false,
+    text: 'Une fonction ludique, inventive, attachante mais peu fiable sous pression. La personne s’y amuse et s’y sent légère, mais la défend avec susceptibilité quand on la critique. C’est souvent par elle qu’elle se relâche et se ressource.',
     signs: ['Ce qu’elle fait pour s’amuser, avec maladresse charmante', 'Une vexation inattendue quand on se moque de ce domaine', 'Des élans irréguliers'] },
-  { n: 4, id: 'anima', name: 'Anima / Animus', pos: 'inférieure', shadow: false,
+  { n: 4, id: 'inf', name: 'Inférieure', short: 'inf', beebe: 'Anima / Animus', pos: 'fonction inférieure', shadow: false,
     text: 'La fonction la plus faible des quatre conscientes, point de vulnérabilité et d’aspiration. Sous stress fort, la personne bascule dedans de façon caricaturale (le « grip ») : elle n’est plus elle-même. C’est aussi ce qui l’attire chez les autres, et une porte vers sa maturité.',
-    signs: ['Ce qui la met en échec sous la fatigue', 'Une réaction disproportionnée, inhabituelle chez elle', 'Une fascination pour les gens qui ont cette fonction en héros'] },
-  { n: 5, id: 'opposant', name: 'Opposant', pos: 'ombre du héros', shadow: true,
-    text: 'La fonction du héros avec l’attitude inverse. La personne s’en sert pour résister, argumenter, se défendre : de façon têtue, parfois sournoise. Elle se heurte souvent aux gens qui ont cette fonction en héros, sur le terrain même où elle se sent forte.',
-    signs: ['Des disputes répétées avec un même genre de personnes', 'Une obstination soudaine, défensive', 'Elle fait la même chose que son héros, mais « contre »'] },
-  { n: 6, id: 'senex', name: 'Senex / Sorcière', pos: 'ombre du parent', shadow: true,
-    text: 'Le parent critique : une fonction froide, dévalorisante, qui juge et rabaisse, tournée vers les autres ou vers soi. Elle limite et pose des interdits. Avec la maturité, elle peut devenir une forme de sagesse ou de discernement.',
+    signs: ['Ce qui la met en échec sous la fatigue', 'Une réaction disproportionnée, inhabituelle chez elle', 'Une fascination pour les gens qui ont cette fonction en dominante'] },
+  { n: 5, id: 'opp', name: 'Opposante', short: 'opp', beebe: 'Opposant', pos: 'ombre de la dominante', shadow: true,
+    text: 'La fonction dominante avec l’attitude inverse. La personne s’en sert pour résister, argumenter, se défendre : de façon têtue, parfois sournoise. Elle se heurte souvent aux gens qui ont cette fonction en dominante, sur le terrain même où elle se sent forte.',
+    signs: ['Des disputes répétées avec un même genre de personnes', 'Une obstination soudaine, défensive', 'Elle fait la même chose que sa dominante, mais « contre »'] },
+  { n: 6, id: 'crit', name: 'Critique', short: 'crit', beebe: 'Senex / Sorcière', pos: 'ombre de l’auxiliaire', shadow: true,
+    text: 'Une fonction froide, dévalorisante, qui juge et rabaisse, tournée vers les autres ou vers soi. Elle limite et pose des interdits. Avec la maturité, elle peut devenir une forme de sagesse ou de discernement.',
     signs: ['Des critiques sèches, parfois blessantes, dans ce domaine', 'Une autocritique sévère', 'Un rejet catégorique de certaines façons de faire'] },
-  { n: 7, id: 'trickster', name: 'Trickster', pos: 'ombre de l’enfant', shadow: true,
-    text: 'Le décepteur : la personne y trompe et s’y trompe. Elle crée des malentendus, des pièges, des doubles contraintes, ou s’y fait piéger. Paradoxes, mauvaise foi, ruses. Bien vécu, il devient humour et capacité à déjouer les impasses.',
+  { n: 7, id: 'blind', name: 'Blind', short: 'blind', beebe: 'Trickster', pos: 'ombre de la tertiaire', shadow: true,
+    text: 'L’angle mort : la personne y trompe et s’y trompe. Elle crée des malentendus, des pièges, des doubles contraintes, ou s’y fait piéger, sans le voir. Paradoxes, mauvaise foi, ruses. Bien vécue, elle devient humour et capacité à déjouer les impasses.',
     signs: ['Des malentendus qui se répètent dans ce domaine', 'Elle se sent manipulée, ou manipule sans le voir', 'Des retournements surprenants'] },
-  { n: 8, id: 'demon', name: 'Démon', pos: 'ombre de l’inférieure', shadow: true,
+  { n: 8, id: 'demon', name: 'Démon', short: 'démon', beebe: 'Démon', pos: 'ombre de l’inférieure', shadow: true,
     text: 'La fonction la plus inconsciente et la plus redoutée. Sous un stress extrême, elle peut surgir de façon destructrice, honteuse, incontrôlable : la personne « ne se reconnaît plus ». Selon Beebe, c’est aussi elle qui peut transformer en profondeur.',
-    signs: ['Des épisodes rares et violents qui la laissent honteuse', 'Un domaine qu’elle évite complètement', 'Un malaise net face aux gens qui l’ont en héros'] },
+    signs: ['Des épisodes rares et violents qui la laissent honteuse', 'Un domaine qu’elle évite complètement', 'Un malaise net face aux gens qui l’ont en dominante'] },
 ];
+/** « fonction dominante (dom) », « fonction critique »… */
+export const roleFull = (i) => `fonction ${ROLES[i].name.toLowerCase()}${i < 4 ? ` (${ROLES[i].short})` : ''}`;
 
 /* ---------- Les 8 fonctions ---------- */
 export const FUNCTIONS = {

@@ -19,7 +19,7 @@ import { ymd, parseYmd, hhmm, cap, longDay, shortDay, JOURS_COURT } from '../lib
 import { inkFor, readableOnDark } from '../lib/colors.js';
 import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
 import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines, syncTripEvent } from '../lib/trips.js';
-import { Icon, Grain, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
+import { Icon, Grain, BackButton, Toggle, DragHandle, DateInput } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 import { PackAddSheet, PackEditSheet, itemVolume, litres } from '../components/Luggage.jsx';
 import { BoxesBoard, BoxSheet, BoxFace, parentOf, countIn, affaires } from '../components/Boxes.jsx';
@@ -281,7 +281,7 @@ function BookingForm({ trip, booking, onDone }) {
         <>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <label className="field grow" style={{ minWidth: 160 }}><span className="field-label">{lodging ? 'Arrivée le' : 'Date'}</span>
-              <input className="input" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
+              <DateInput value={f.date} onChange={(v) => set({ date: v || '' })} label={lodging ? 'Arrivée le' : 'Date'} /></label>
             <div className="field"><span className="field-label">{lodging ? 'Check-in' : 'Heure'}</span>
               <TimeField compact allowEmpty label={lodging ? 'Check-in' : 'Heure'} value={f.time} onChange={(v) => set({ time: v })} /></div>
           </div>
@@ -303,7 +303,7 @@ function BookingForm({ trip, booking, onDone }) {
       </div>
       {f.status === 'a_reserver' && (
         <label className="field"><span className="field-label">À réserver avant le (facultatif)</span>
-          <input className="input" type="date" value={f.deadline} onChange={(e) => set({ deadline: e.target.value })} /></label>
+          <DateInput value={f.deadline} onChange={(v) => set({ deadline: v || '' })} label="À réserver avant le" /></label>
       )}
       <label className="field"><span className="field-label">Montant en € (facultatif, compté dans le budget)</span>
         <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></label>

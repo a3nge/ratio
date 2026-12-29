@@ -4,7 +4,7 @@
 import { MBTI_TYPES, stackOf } from './typology.js';
 import { agree } from './people.js';
 
-/* Affinité d'une réaction avec une fonction selon son rôle (0 = héros … 7 = démon) */
+/* Affinité d'une réaction avec une fonction selon sa position (0 = dominante … 7 = démon) */
 const LIK = {
   hero: [0.85, 0.45, 0.3, 0.15, 0.3, 0.15, 0.12, 0.08],
   top2: [0.8, 0.75, 0.4, 0.2, 0.3, 0.2, 0.15, 0.1],
@@ -130,7 +130,7 @@ export const LEVELS = [{ id: 3, label: 'Probable' }, { id: 2, label: 'Possible' 
 /* ---------- Certitudes ---------- */
 export const LETTERS = [['E', 'Extraversion'], ['I', 'Introversion'], ['S', 'Sensation'], ['N', 'Intuition'], ['T', 'Pensée'], ['F', 'Sentiment'], ['J', 'Jugement'], ['P', 'Perception']];
 export const FNS = ['Ni', 'Ne', 'Si', 'Se', 'Ti', 'Te', 'Fi', 'Fe'];
-export const FN_POS = [['hero', 'en héros'], ['top2', 'dans les deux premières'], ['inf', 'en inférieure']];
+export const FN_POS = [['hero', 'en dominante (dom)'], ['top2', 'en dom ou aux'], ['inf', 'en inférieure (inf)']];
 function fits(type, c) {
   if (c.k === 'letter') return type.includes(c.v);
   const st = stackOf(type), i = st.indexOf(c.v);

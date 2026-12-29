@@ -156,6 +156,16 @@ export function Chip({ color, children }) {
   );
 }
 
+/** Champ de date facultative : une croix permet de la retirer (l'iPhone n'offre pas toujours « Effacer ») */
+export function DateInput({ value, onChange, label, clearLabel, min, max, className = '', style, id }) {
+  return (
+    <span className={'date-input' + (value ? ' has' : '')} style={style}>
+      <input id={id} className={'input ' + className} type="date" value={value || ''} min={min} max={max} aria-label={label} onChange={(e) => onChange(e.target.value || null)} />
+      {value && <button type="button" className="date-clear" aria-label={clearLabel || `Retirer la date${label ? ` : ${label}` : ''}`} onClick={() => onChange(null)}><Icon name="close" size={15} stroke={2.4} /></button>}
+    </span>
+  );
+}
+
 export function Toggle({ checked, onChange, label, hideLabel = false }) {
   return (
     // L'apparence suit directement l'état (classe « on ») : Safari sur iPhone ne redessinait pas toujours

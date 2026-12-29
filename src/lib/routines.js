@@ -90,8 +90,20 @@ const hasPrice = (p) => p?.price != null && p.price !== '';
 export function priceTotal(products) {
   return { total: products.filter(hasPrice).reduce((a, p) => a + Number(p.price), 0), missing: products.filter((p) => !hasPrice(p)).length, count: products.length };
 }
-/** Produits à racheter : marqués « à racheter », périmés ou qui expirent dans le mois */
-export const toRestock = (products, now = new Date()) => products.filter((p) => p.restock || expiryInfo(p, now)?.tone);
+const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Date de rachat atteinte (ou dans les 7 jours) */
+export const restockDue = (p, now = new Date()) => { if (!p.restock_on) return false; const d = new Date(now); d.setDate(d.getDate() + 7); return p.restock_on <= ymdOf(d); };
+/** Libellé de la date de rachat : « à racheter le 12 janv. », « à racheter depuis le… » */
+export function restockLabel(p, now = new Date()) {
+  if (!p.restock_on) return null;
+  const t = ymdOf(now);
+  const d = new Date(p.restock_on + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  if (p.restock_on < t) return `À racheter depuis le ${d}`;
+  if (p.restock_on === t) return 'À racheter aujourd’hui';
+  return `À racheter le ${d}`;
+}
+/** Produits à racheter : marqués « à racheter », date de rachat proche, périmés ou qui expirent dans le mois */
+export const toRestock = (products, now = new Date()) => products.filter((p) => p.restock || restockDue(p, now) || expiryInfo(p, now)?.tone);
 /** Produits utilisés par une routine (une seule fois chacun) */
 export function routineProducts(routine, products) {
   const ids = [...new Set((routine.steps || []).map((s) => s.product_id).filter(Boolean))];
