@@ -200,6 +200,20 @@ function groupOf(ctx, id) {
 /* ---------- Conditions entre les deux personnes ---------- */
 const POS_NAMES = ['dominante (dom)', 'auxiliaire (aux)', 'tertiaire (ter)', 'inférieure (inf)', 'opposante', 'critique', 'blind', 'démon'];
 export const POS_OPTS = POS_NAMES.map((n, i) => [i, n]);
+/** Positions ou groupes de positions */
+export const POS_SETS = [...POS_OPTS, ['top2', 'dom ou aux'], ['conscientes', 'consciente (dom à inf)'], ['ombre', 'd’ombre (opposante à démon)'], ['any', 'n’importe quelle position']];
+const SET_IDX = { top2: [0, 1], conscientes: [0, 1, 2, 3], ombre: [4, 5, 6, 7], any: [0, 1, 2, 3, 4, 5, 6, 7] };
+const posSet = (x) => (Number.isInteger(x) ? [x] : SET_IDX[x] || []);
+const posName = (x) => (Number.isInteger(x) ? POS_NAMES[x] : (POS_SETS.find((o) => o[0] === x)?.[1] || '…'));
+export const INST_POS = [[0, 'dominant'], [1, 'secondaire'], [2, 'aveugle (dernier)']];
+export const DIRS = [['either', 'Dans un sens ou dans l’autre'], ['ordered', 'De la personne 1 vers la personne 2'], ['mutual', 'Dans les deux sens à la fois']];
+export const FIELD_RELS = [['eq', 'est le même que'], ['neq', 'est différent de'], ['overlap', 'a au moins un choix en commun avec'], ['in', 'fait partie de'], ['gt', 'est plus grand que'], ['lt', 'est plus petit que']];
+/** La fonction (ou une fonction) en position pa chez X est en position pb chez Y */
+function crossOne(X, Y, c) {
+  const fns = c.fn ? [c.fn] : FN;
+  return fns.some((f) => posSet(c.pa).includes(X.st.indexOf(f)) && posSet(c.pb).includes(Y.st.indexOf(f)));
+}
+const dirOk = (c, one) => (c.dir === 'ordered' ? one(false) : c.dir === 'mutual' ? one(false) && one(true) : one(false) || one(true));
 const GROWTH = { 1: 7, 2: 4, 3: 6, 4: 1, 5: 8, 6: 9, 7: 5, 8: 2, 9: 3 };
 const STRESS = { 1: 4, 2: 8, 3: 9, 4: 2, 5: 7, 6: 3, 7: 1, 8: 5, 9: 6 };
 const fieldsWhere = (fn) => () => allRuleFields().filter(fn).map((f) => f.id);
@@ -208,7 +222,9 @@ export const PAIR_TYPES = [
   { id: 'diff', label: 'Les deux ont un… différent', fields: fieldsWhere((f) => ['choice', 'text', 'number'].includes(f.kind)) },
   { id: 'common', label: 'Ils ont des choix en commun', fields: fieldsWhere((f) => f.kind === 'multi') },
   { id: 'gap', label: 'Écart entre les deux', fields: fieldsWhere((f) => f.kind === 'number') },
-  { id: 'cross', label: 'Une fonction de l’un est à telle position chez l’autre', typed: true },
+  { id: 'cross', label: 'Une fonction à telle position chez la personne 1 est à telle position chez la personne 2', typed: true },
+  { id: 'icross', label: 'Un instinct de la personne 1 est à telle place chez la personne 2' },
+  { id: 'fields', label: 'Une information de la personne 1 comparée à une autre de la personne 2' },
   { id: 'opposed', label: 'Ils ont des valeurs opposées' },
   { id: 'ennea', label: 'Leurs types d’ennéagramme sont liés' },
   { id: 'link', label: 'Le lien que tu as noté entre eux' },
@@ -221,7 +237,9 @@ export function pairComplete(c) {
   switch (c.type) {
     case 'link': return !!c.value;
     case 'friends': case 'opposed': return num(c.n) != null;
-    case 'cross': return Number.isInteger(c.pa) && Number.isInteger(c.pb);
+    case 'cross': return c.pa != null && c.pb != null && posSet(c.pa).length > 0 && posSet(c.pb).length > 0;
+    case 'icross': return Number.isInteger(c.pa) && Number.isInteger(c.pb);
+    case 'fields': return !!ruleField(c.fa) && !!ruleField(c.fb) && !!c.rel;
     case 'ennea': case 'group': return !!c.value;
     default:
       if (!ruleField(c.field)) return false;
@@ -254,7 +272,29 @@ function pairRaw(A, B, c, ctx) {
     }
     case 'cross': {
       if (!A.st?.length || !B.st?.length) return false;
-      return A.st[c.pa] === B.st[c.pb] || B.st[c.pa] === A.st[c.pb];
+      return dirOk(c, (rev) => (rev ? crossOne(B, A, c) : crossOne(A, B, c)));
+    }
+    case 'icross': {
+      const one = (X, Y) => { const a = instincts(X), b = instincts(Y); return !!a[c.pa] && a[c.pa] === b[c.pb] && (!c.inst || a[c.pa] === c.inst); };
+      return dirOk(c, (rev) => (rev ? one(B, A) : one(A, B)));
+    }
+    case 'fields': {
+      const fa = ruleField(c.fa), fb = ruleField(c.fb);
+      const one = (X, Y) => {
+        const a = fa.get(X, ctx), b = fb.get(Y, ctx);
+        if (empty(a) || empty(b)) return false;
+        const la = Array.isArray(a) ? a.map(String) : [String(a)], lb = Array.isArray(b) ? b.map(String) : [String(b)];
+        switch (c.rel) {
+          case 'eq': return Array.isArray(a) || Array.isArray(b) ? la.length === lb.length && la.every((x) => lb.includes(x)) : norm(a).trim() === norm(b).trim();
+          case 'neq': return !(Array.isArray(a) || Array.isArray(b) ? la.length === lb.length && la.every((x) => lb.includes(x)) : norm(a).trim() === norm(b).trim());
+          case 'overlap': return la.some((x) => lb.includes(x));
+          case 'in': return la.every((x) => lb.includes(x));
+          case 'gt': return num(a) != null && num(b) != null && num(a) > num(b);
+          case 'lt': return num(a) != null && num(b) != null && num(a) < num(b);
+          default: return false;
+        }
+      };
+      return dirOk(c, (rev) => (rev ? one(B, A) : one(A, B)));
     }
     case 'opposed': {
       const a = arr(v(A.p, 'politique')), b = arr(v(B.p, 'politique'));
@@ -263,8 +303,8 @@ function pairRaw(A, B, c, ctx) {
     case 'ennea': {
       const a = Number(en(A).type), b = Number(en(B).type);
       if (!a || !b) return false;
-      if (c.value === 'growth') return GROWTH[a] === b || GROWTH[b] === a;
-      if (c.value === 'stress') return STRESS[a] === b || STRESS[b] === a;
+      if (c.value === 'growth') return dirOk(c, (rev) => (rev ? GROWTH[b] === a : GROWTH[a] === b));
+      if (c.value === 'stress') return dirOk(c, (rev) => (rev ? STRESS[b] === a : STRESS[a] === b));
       if (c.value === 'arrow') return GROWTH[a] === b || GROWTH[b] === a || STRESS[a] === b || STRESS[b] === a;
       if (c.value === 'wing') return wingsOf(a).includes(b);
       return false;
@@ -319,18 +359,20 @@ export function rowOf(spec, name, why) {
     modes: ['amitie', 'couple', 'travail'].filter((m) => spec.w[m] !== 0),
   };
 }
-export const specTyped = (spec) => [...arr(spec.A.conds), ...arr(spec.B.conds), ...arr(spec.pair)].some((c) => ruleField(c.field)?.typed || c.type === 'cross');
+export const specTyped = (spec) => [...arr(spec.A.conds), ...arr(spec.B.conds), ...arr(spec.pair)].some((c) => ruleField(c.field)?.typed || ruleField(c.fa)?.typed || ruleField(c.fb)?.typed || c.type === 'cross');
 
 /** La règle s'applique-t-elle à ce duo (dans un sens ou dans l'autre) ? */
 export function specMatches(spec, A, B, ctx) {
   const Bg = spec.sameAsA ? spec.A : spec.B;
   const pairs = arr(spec.pair).filter(pairComplete);
-  if (pairs.length) {
-    const ok = spec.pairMatch === 'any' ? pairs.some((c) => pairOk(A, B, c, ctx)) : pairs.every((c) => pairOk(A, B, c, ctx));
-    if (!ok) return false;
-  }
-  if (groupOk(A, spec.A, ctx) && groupOk(B, Bg, ctx)) return true;
-  return !spec.ordered && groupOk(B, spec.A, ctx) && groupOk(A, Bg, ctx);
+  // La personne 1 remplit les conditions de l'étape 1, la personne 2 celles de l'étape 2 ; les comparaisons
+  // orientées (« de la personne 1 vers la personne 2 ») suivent ce même sens. Chacun des deux peut être la personne 1.
+  const orient = (X, Y) => {
+    if (!groupOk(X, spec.A, ctx) || !groupOk(Y, Bg, ctx)) return false;
+    if (!pairs.length) return true;
+    return spec.pairMatch === 'any' ? pairs.some((c) => pairOk(X, Y, c, ctx)) : pairs.every((c) => pairOk(X, Y, c, ctx));
+  };
+  return orient(A, B) || orient(B, A);
 }
 /** Une règle doit avoir au moins une condition complète */
 export const specEmpty = (spec) => ![...arr(spec.A.conds), ...(spec.sameAsA ? [] : arr(spec.B.conds))].some(condComplete) && !arr(spec.pair).some(pairComplete);
@@ -372,9 +414,26 @@ export function pairText(c) {
     case 'gap': return `ils ont ${c.op === 'lte' ? 'au plus' : 'au moins'} ${c.n || 0} ${f?.unit || ''} d’écart de ${lab}`.replace(/\s+/g, ' ');
     case 'link': return (c.value === 'none' ? 'tu n’as noté aucun lien entre eux' : c.value === 'any' ? 'tu as noté un lien entre eux' : `tu as noté un lien « ${LINK_KINDS.find((k) => k.id === c.value)?.label || c.value} » entre eux`) + (c.value !== 'none' && c.min > 1 ? ` (intensité ${c.min === 3 ? 'forte' : 'moyenne ou forte'})` : '');
     case 'friends': return `ils ont au moins ${pl(c.n, 'proche')} en commun`;
-    case 'cross': return `la fonction ${POS_NAMES[c.pa] || '…'} de l’un est la fonction ${POS_NAMES[c.pb] || '…'} de l’autre`;
+    case 'cross': {
+      const what = c.fn ? `${c.fn}` : 'une fonction';
+      const core = `${what} en position ${posName(c.pa)} chez ${c.dir === 'either' || !c.dir ? 'l’un' : 'la personne 1'} est en position ${posName(c.pb)} chez ${c.dir === 'either' || !c.dir ? 'l’autre' : 'la personne 2'}`;
+      return c.dir === 'mutual' ? `${core}, et inversement` : core;
+    }
+    case 'icross': {
+      const n = (i) => INST_POS.find((o) => o[0] === i)?.[1] || '…';
+      const core = `l’instinct ${n(c.pa)}${c.inst ? ` (${c.inst})` : ''} de ${c.dir === 'either' || !c.dir ? 'l’un' : 'la personne 1'} est l’instinct ${n(c.pb)} de ${c.dir === 'either' || !c.dir ? 'l’autre' : 'la personne 2'}`;
+      return c.dir === 'mutual' ? `${core}, et inversement` : core;
+    }
+    case 'fields': {
+      const la = ruleField(c.fa)?.label?.toLowerCase() || '…', lb = ruleField(c.fb)?.label?.toLowerCase() || '…';
+      const rel = FIELD_RELS.find((o) => o[0] === c.rel)?.[1] || '…';
+      const core = `« ${la} » de ${c.dir === 'either' || !c.dir ? 'l’un' : 'la personne 1'} ${rel} « ${lb} » de ${c.dir === 'either' || !c.dir ? 'l’autre' : 'la personne 2'}`;
+      return c.dir === 'mutual' ? `${core}, et inversement` : core;
+    }
     case 'opposed': return `ils ont au moins ${pl(c.n, 'valeur')} ${Number(c.n) > 1 ? 'opposées' : 'opposée'}`;
-    case 'ennea': return { growth: 'l’un est le point de croissance de l’autre (ennéagramme)', stress: 'l’un est le point de stress de l’autre (ennéagramme)', arrow: 'leurs types d’ennéagramme sont reliés par une flèche', wing: 'leurs types d’ennéagramme sont voisins' }[c.value] || '…';
+    case 'ennea': if (c.dir === 'ordered' && ['growth', 'stress'].includes(c.value)) return `le type de la personne 2 est le point de ${c.value === 'growth' ? 'croissance' : 'stress'} de la personne 1 (ennéagramme)`;
+      if (c.dir === 'mutual' && ['growth', 'stress'].includes(c.value)) return `chacun est le point de ${c.value === 'growth' ? 'croissance' : 'stress'} de l’autre (ennéagramme)`;
+      return { growth: 'l’un est le point de croissance de l’autre (ennéagramme)', stress: 'l’un est le point de stress de l’autre (ennéagramme)', arrow: 'leurs types d’ennéagramme sont reliés par une flèche', wing: 'leurs types d’ennéagramme sont voisins' }[c.value] || '…';
     case 'group': return { same: 'ils sont dans le même groupe de la carte', diff: 'ils sont dans deux groupes différents', outside: 'au moins l’un est hors des groupes' }[c.value] || '…';
     default: return '…';
   }
@@ -390,7 +449,10 @@ export function specText(spec) {
   const parts = [];
   const a = groupText(spec.A), b = groupText(spec.sameAsA ? spec.A : spec.B);
   if (spec.sameAsA) parts.push(a === 'n’importe qui' ? 'pour tous les duos' : `si les deux : ${a}`);
-  else parts.push(`si ${spec.ordered ? 'la première personne' : 'l’une des personnes'} : ${a}`, `et ${spec.ordered ? 'la seconde' : 'l’autre'} : ${b}`);
+  else if (a === 'n’importe qui' && b === 'n’importe qui') parts.push('pour tous les duos');
+  else if (b === 'n’importe qui') parts.push(`si la personne 1 : ${a}`);
+  else if (a === 'n’importe qui') parts.push(`si la personne 2 : ${b}`);
+  else parts.push(`si la personne 1 : ${a}`, `et la personne 2 : ${b}`);
   const p = arr(spec.pair).filter(pairComplete).map(pairFullText);
   if (p.length) parts.push(`quand ${p.join(spec.pairMatch === 'any' ? ', ou quand ' : ', et quand ')}`);
   return parts.join(', ');

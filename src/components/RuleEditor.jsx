@@ -14,7 +14,7 @@ import { ruleMatches } from '../lib/simulate.js';
 import { PersonFace } from './PeopleParts.jsx';
 import {
   allRuleFields, ruleField, optionLabel, opsOf, needsValue, multiValue, countOp, defaultOp, condComplete,
-  PAIR_TYPES, pairType, pairFields, pairComplete, POS_OPTS, SRC_OPTS, specOf, rowOf, specText, effectText, specEmpty, TEMPLATES, autoName,
+  PAIR_TYPES, pairType, pairFields, pairComplete, POS_SETS, INST_POS, DIRS, FIELD_RELS, SRC_OPTS, specOf, rowOf, specText, effectText, specEmpty, TEMPLATES, autoName,
 } from '../lib/ruleBuilder.js';
 import { useSecrets } from './PeopleParts.jsx';
 
@@ -203,20 +203,47 @@ function PairCard({ c, onChange, onRemove }) {
       {c.type === 'friends' && n('Au moins', 'proche(s)')}
       {c.type === 'opposed' && n('Au moins', 'paire(s) opposée(s)')}
       {c.type === 'cross' && <>
-        <span className="q-lab">La fonction en position…</span>
-        <Chips label="Position chez l’un" value={c.pa} options={POS_OPTS} onChange={(pa) => onChange({ ...c, pa })} />
-        <span className="q-lab">…de l’un est, chez l’autre, en position…</span>
-        <Chips label="Position chez l’autre" value={c.pb} options={POS_OPTS} onChange={(pb) => onChange({ ...c, pb })} />
-        <small className="muted">Exemple : la dominante de l’un est le démon de l’autre.</small>
+        <span className="q-lab">Quelle fonction</span>
+        <Chips label="Fonction" value={c.fn || ''} options={[['', 'N’importe laquelle'], ...['Ni', 'Ne', 'Si', 'Se', 'Ti', 'Te', 'Fi', 'Fe'].map((f) => [f, f])]} onChange={(fn) => onChange({ ...c, fn: fn || null })} />
+        <span className="q-lab">Sa position chez la personne 1</span>
+        <Chips label="Position chez la personne 1" value={c.pa} options={POS_SETS} onChange={(pa) => onChange({ ...c, pa })} />
+        <span className="q-lab">Sa position chez la personne 2</span>
+        <Chips label="Position chez la personne 2" value={c.pb} options={POS_SETS} onChange={(pb) => onChange({ ...c, pb })} />
+        <span className="q-lab">Sens</span>
+        <Chips label="Sens" value={c.dir || 'either'} options={DIRS} onChange={(dir) => onChange({ ...c, dir })} />
+        <small className="muted">Exemples : la dominante de 1 est le démon de 2 ; Fi est consciente chez 1 et d’ombre chez 2 ; la dom de chacun est l’inf de l’autre (dans les deux sens).</small>
       </>}
-      {c.type === 'ennea' && <Chips label="Lien" value={c.value} options={[['growth', 'Point de croissance'], ['stress', 'Point de stress'], ['arrow', 'L’un ou l’autre'], ['wing', 'Types voisins (ailes)']]} onChange={(value) => onChange({ ...c, value })} />}
+      {c.type === 'icross' && <>
+        <span className="q-lab">Quel instinct</span>
+        <Chips label="Instinct" value={c.inst || ''} options={[['', 'N’importe lequel'], ['sp', 'sp'], ['so', 'so'], ['sx', 'sx']]} onChange={(inst) => onChange({ ...c, inst: inst || null })} />
+        <span className="q-lab">Sa place chez la personne 1</span>
+        <Chips label="Place chez la personne 1" value={c.pa} options={INST_POS} onChange={(pa) => onChange({ ...c, pa })} />
+        <span className="q-lab">Sa place chez la personne 2</span>
+        <Chips label="Place chez la personne 2" value={c.pb} options={INST_POS} onChange={(pb) => onChange({ ...c, pb })} />
+        <span className="q-lab">Sens</span>
+        <Chips label="Sens" value={c.dir || 'either'} options={DIRS} onChange={(dir) => onChange({ ...c, dir })} />
+      </>}
+      {c.type === 'fields' && <>
+        <span className="q-lab">Chez la personne 1</span>
+        <button type="button" className="re-field" onClick={() => setPicking('fa')}><span className="grow">{ruleField(c.fa)?.label || 'Choisir l’information'}</span><Icon name="M6 9l6 6 6-6" size={16} /></button>
+        <Chips label="Comparaison" value={c.rel} options={FIELD_RELS} onChange={(rel) => onChange({ ...c, rel })} />
+        <span className="q-lab">Chez la personne 2</span>
+        <button type="button" className="re-field" onClick={() => setPicking('fb')}><span className="grow">{ruleField(c.fb)?.label || 'Choisir l’information'}</span><Icon name="M6 9l6 6 6-6" size={16} /></button>
+        <span className="q-lab">Sens</span>
+        <Chips label="Sens" value={c.dir || 'either'} options={DIRS} onChange={(dir) => onChange({ ...c, dir })} />
+        <small className="muted">Exemples : la dominante de 1 est dans les fonctions d’ombre de 2 ; l’âge de 1 est plus grand que celui de 2.</small>
+      </>}
+      {c.type === 'ennea' && <>
+        <Chips label="Lien" value={c.value} options={[['growth', 'Point de croissance'], ['stress', 'Point de stress'], ['arrow', 'L’un ou l’autre'], ['wing', 'Types voisins (ailes)']]} onChange={(value) => onChange({ ...c, value })} />
+        {['growth', 'stress'].includes(c.value) && <><span className="q-lab">Sens</span><Chips label="Sens" value={c.dir || 'either'} options={[['either', 'Dans un sens ou l’autre'], ['ordered', 'Le type de 2 est celui de 1'], ['mutual', 'Réciproque']]} onChange={(dir) => onChange({ ...c, dir })} /></>}
+      </>}
       {c.type === 'group' && <Chips label="Groupes" value={c.value} options={[['same', 'Même groupe'], ['diff', 'Groupes différents'], ['outside', 'Au moins l’un hors groupe']]} onChange={(value) => onChange({ ...c, value })} />}
       {c.type === 'link' && <>
         <Chips label="Lien" value={c.value} options={[['any', 'N’importe quel lien'], ...LINK_KINDS.map((k) => [k.id, k.label]), ['none', 'Aucun lien']]} onChange={(value) => onChange({ ...c, value })} />
         {c.value !== 'none' && <><span className="q-lab">Intensité du lien</span><Chips label="Intensité" value={c.min || 1} options={[[1, 'Peu importe'], [2, 'Moyenne ou forte'], [3, 'Forte']]} onChange={(min) => onChange({ ...c, min })} /></>}
       </>}
       <Toggle checked={!!c.neg} onChange={(neg) => onChange({ ...c, neg })} label="Inverser : il ne faut PAS que ce soit vrai" />
-      {picking && <FieldPickerSheet allowed={fields} onPick={(field) => onChange({ ...c, field })} onClose={() => setPicking(false)} title="Quelle information comparer ?" />}
+      {picking && <FieldPickerSheet allowed={picking === true ? fields : null} onPick={(f0) => onChange(picking === true ? { ...c, field: f0 } : { ...c, [picking]: f0 })} onClose={() => setPicking(false)} title={picking === 'fb' ? 'Information de la personne 2' : picking === 'fa' ? 'Information de la personne 1' : 'Quelle information comparer ?'} />}
     </div>
   );
 }
@@ -316,21 +343,21 @@ export function RuleSheet({ rule, onClose }) {
           )}
 
           <section className="re-sec">
-            <h3 className="re-h"><span className="re-step">1</span>Si une personne…</h3>
-            <GroupEditor g={spec.A} onChange={(A) => set({ A })} who="elle" />
+            <h3 className="re-h"><span className="re-step">1</span>Personne 1</h3>
+            <small className="muted" style={{ marginTop: -6 }}>Dans chaque duo, Ratio essaie les deux sens : la personne 1 est celle qui remplit ces conditions.</small>
+            <GroupEditor g={spec.A} onChange={(A) => set({ A })} who="la personne 1" />
           </section>
 
           <section className="re-sec">
-            <h3 className="re-h"><span className="re-step">2</span>…et l’autre…</h3>
-            <Toggle checked={spec.sameAsA} onChange={(on) => set({ sameAsA: on })} label="Remplit les mêmes conditions" />
+            <h3 className="re-h"><span className="re-step">2</span>Personne 2</h3>
+            <Toggle checked={spec.sameAsA} onChange={(on) => set({ sameAsA: on })} label="Mêmes conditions que la personne 1" />
             {!spec.sameAsA && <>
-              <GroupEditor g={spec.B} onChange={(B) => set({ B })} who="l’autre" />
-              <Toggle checked={!!spec.ordered} onChange={(ordered) => set({ ordered })} label="Dans cet ordre seulement (la personne 1 doit remplir les conditions 1)" />
+              <GroupEditor g={spec.B} onChange={(B) => set({ B })} who="la personne 2" />
             </>}
           </section>
 
           <section className="re-sec">
-            <h3 className="re-h"><span className="re-step">3</span>Entre les deux <small className="muted">facultatif</small></h3>
+            <h3 className="re-h"><span className="re-step">3</span>Entre la personne 1 et la personne 2 <small className="muted">facultatif</small></h3>
             {spec.pair.length > 1 && (
               <div className="segmented light" role="tablist" aria-label="Combien de conditions entre les deux">
                 <button type="button" role="tab" aria-selected={spec.pairMatch !== 'any'} onClick={() => set({ pairMatch: 'all' })}>Toutes</button>
@@ -381,7 +408,7 @@ export function RuleSheet({ rule, onClose }) {
           <Foot label={rule ? 'Enregistrer' : 'Ajouter la règle'} missing={missing} />
         </div>
       </form>
-      {pairAdd && <PairTypeSheet onPick={(type) => set({ pair: [...spec.pair, ({ link: { type, value: 'any' }, friends: { type, n: 1 }, gap: { type, op: 'gte', n: '' }, common: { type, n: 1 }, opposed: { type, n: 1 }, cross: { type, pa: 0, pb: 7 }, ennea: { type, value: 'growth' }, group: { type, value: 'same' } })[type] || { type }] })} onClose={() => setPairAdd(false)} />}
+      {pairAdd && <PairTypeSheet onPick={(type) => set({ pair: [...spec.pair, ({ link: { type, value: 'any' }, friends: { type, n: 1 }, gap: { type, op: 'gte', n: '' }, common: { type, n: 1 }, opposed: { type, n: 1 }, cross: { type, pa: 0, pb: 7, dir: 'either', fn: null }, icross: { type, pa: 0, pb: 2, dir: 'either' }, fields: { type, fa: 'heros', fb: 'ombre', rel: 'in', dir: 'ordered' }, ennea: { type, value: 'growth' }, group: { type, value: 'same' } })[type] || { type }] })} onClose={() => setPairAdd(false)} />}
     </Sheet>
   );
 }

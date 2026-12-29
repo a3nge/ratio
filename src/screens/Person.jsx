@@ -13,7 +13,7 @@ import { oppressionLabel } from '../lib/peopleLists.js';
 import { closestIdeologies, politicalSummary, politicalInsights } from '../lib/ideology.js';
 import { encryptJson, decryptJson, useUnlocked } from '../lib/vault.js';
 import { MBTI_TYPES, stackOf, ROLES, roleFull, FUNCTIONS, FN_COLORS, ENNEA, INSTINCTS, INSTINCT_TEXT, STACKS, wingsOf, WING_TEXT, enneaLabel } from '../lib/typology.js';
-import { fnInPos } from '../lib/fnPositions.js';
+import { fnInPos, agreeTo } from '../lib/fnPositions.js';
 import { PersonFace, SourcePill, SourcePicker, FieldInput, LockIcon } from '../components/PeopleParts.jsx';
 import { AvatarEditor } from '../components/AvatarEditor.jsx';
 import { useLiveError, FieldError, checkEmail } from '../components/LiveError.jsx';
@@ -157,6 +157,8 @@ function FunctionSheet({ fn, role, onClose, person }) {
   const F = FUNCTIONS[fn], R = ROLES[role];
   const here = fnInPos(fn, role);
   const who = person?.is_me ? 'toi' : person?.name;
+  const pr = person?.data?.pronoms?.v;
+  const A = (t) => agreeTo(t, pr);
   const title = `${fn}, ${roleFull(role)}`;
   return (
     <Sheet title={title} onClose={onClose}>
@@ -165,11 +167,12 @@ function FunctionSheet({ fn, role, onClose, person }) {
         <div className="row" style={{ gap: 12 }}><span className="pp-fn-big" style={{ color: FN_COLORS[fn] }}>{fn}</span><span><b style={{ display: 'block' }}>{F.name}</b><small className="muted">Position {R.n} · {roleFull(role)}{R.shadow ? ` · ${R.pos}` : ''} · archétype de Beebe : {R.beebe}</small></span></div>
         <div className="pp-desc">
           {here && <>
-            <p className="pp-here"><b>{fn} en {R.name.toLowerCase()}{who ? `, chez ${who}` : ''}.</b> {agree(here.text, person?.data?.pronoms?.v)}</p>
-            <p><b>Ce qu’on observe.</b></p><ul>{here.signs.map((x) => <li key={x}>{agree(x, person?.data?.pronoms?.v)}</li>)}</ul>
+            <p className="pp-here"><b>{fn} en {R.name.toLowerCase()}{who ? `, chez ${who}` : ''}.</b> {A(here.text)}</p>
+            <p><b>Ce qu’on observe.</b></p><ul>{here.signs.map((x) => <li key={x}>{A(x)}</li>)}</ul>
           </>}
           <p><b>{fn} en général.</b> {F.what}</p>
-          <p><b>La position {R.name.toLowerCase()}, quelle que soit la fonction.</b> {R.text}</p>
+          <p><b>La position {R.name.toLowerCase()}, quelle que soit la fonction.</b> {A(R.text)}</p>
+          <ul>{R.signs.map((x) => <li key={x}>{A(x)}</li>)}</ul>
           <p><b>À ne pas confondre avec…</b></p><ul>{F.fakes.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
         <p className="muted small" style={{ margin: 0 }}>Sources : C. G. Jung, Types psychologiques ; J. Beebe, modèle à 8 fonctions ; descriptions de la communauté MBTI. Texte rédigé pour Ratio.</p>
