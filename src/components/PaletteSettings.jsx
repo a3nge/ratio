@@ -3,7 +3,7 @@
    de texte lisible et badge de lisibilité. Les palettes sont des suites de combos, construites à la main et réordonnables. */
 import { useRef, useState } from 'react';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
-import { palettesOf, uid, inkSuggestions, readability, sameHex } from '../lib/combos.js';
+import { palettesOf, uid, inkSuggestions, readability, sameHex, GENERATORS, generatePalette, colorWord } from '../lib/combos.js';
 import { haptic } from '../lib/haptics.js';
 import { ask } from '../lib/ask.js';
 import Sheet from './Sheet.jsx';
@@ -11,11 +11,11 @@ import ColorField from './ColorField.jsx';
 import { Icon, Grain } from './ui.jsx';
 
 /** Pastille « Aa » d'un combo */
-export function ComboTile({ bg, ink, size = 48, onClick, label, pressed, children }) {
+export function ComboTile({ bg, ink, size = 48, onClick, label, pressed, children, name }) {
   const { auto } = inkSuggestions(bg);
   const Tag = onClick ? 'button' : 'span';
   return (
-    <Tag type={onClick ? 'button' : undefined} className={'combo-tile' + (pressed ? ' on' : '')} onClick={onClick} aria-label={label} aria-pressed={onClick ? !!pressed : undefined}
+    <Tag type={onClick ? 'button' : undefined} className={'combo-tile' + (pressed ? ' on' : '')} onClick={onClick} aria-label={label || name} title={name} aria-pressed={onClick ? !!pressed : undefined}
       style={{ width: size, height: size, background: bg, color: ink || auto }}>
       <Grain /><b>{children || 'Aa'}</b>
     </Tag>
@@ -44,9 +44,14 @@ export function ComboPicker({ bg, ink, onChange, preview }) {
   return (
     <div className="stack" style={{ gap: 12 }}>
       {preview && preview(bg, shown)}
-      <div className="segmented combo-target" role="tablist" aria-label="Couleur à régler">
-        <button type="button" role="tab" aria-selected={target === 'bg'} onClick={() => setTarget('bg')}><i style={{ background: bg }} />Fond</button>
-        <button type="button" role="tab" aria-selected={target === 'ink'} onClick={() => setTarget('ink')}><i style={{ background: shown }} />Texte{ink ? '' : ' · auto'}</button>
+      <div className="combo-target-row">
+        <div className="segmented combo-target" role="tablist" aria-label="Couleur à régler">
+          <button type="button" role="tab" aria-selected={target === 'bg'} onClick={() => setTarget('bg')}><i style={{ background: bg }} />Fond</button>
+          <button type="button" role="tab" aria-selected={target === 'ink'} onClick={() => setTarget('ink')}><i style={{ background: shown }} />Texte{ink ? '' : ' · auto'}</button>
+        </div>
+        <button type="button" className="combo-swap" onClick={() => { haptic(); onChange({ bg: shown, ink: bg }); }} aria-label="Inverser le fond et le texte" title="Inverser le fond et le texte">
+          <Icon name="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" size={20} stroke={2.2} /><span>Inverser</span>
+        </button>
       </div>
       <div className="between" style={{ gap: 8, flexWrap: 'wrap' }}>
         <span className="muted small">{target === 'bg' ? 'Le texte suit tout seul, sauf si tu le choisis.' : 'Le texte et l’icône posés sur ce fond.'}</span>
@@ -89,6 +94,7 @@ export default function PaletteSettings() {
   const prefs = usePrefs();
   const palettes = palettesOf(prefs);
   const [edit, setEdit] = useState(null);
+  const [gen, setGen] = useState(false);
   return (
     <section className="stack" style={{ gap: 14 }}>
       <p className="muted" style={{ margin: 0 }}>Une palette regroupe des combos fond + texte. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.</p>
@@ -97,7 +103,7 @@ export default function PaletteSettings() {
           <span className="grow stack" style={{ gap: 8, minWidth: 0 }}>
             <b>{p.name}</b>
             <span className="palette-tiles">
-              {p.combos.slice(0, 7).map((c) => <ComboTile key={c.id} bg={c.bg} ink={c.ink} size={34} />)}
+              {p.combos.slice(0, 7).map((c) => <ComboTile key={c.id} bg={c.bg} ink={c.ink} name={c.name} size={34} />)}
               {p.combos.length > 7 && <span className="muted small">+{p.combos.length - 7}</span>}
               {!p.combos.length && <span className="muted small">Vide</span>}
             </span>
@@ -105,8 +111,12 @@ export default function PaletteSettings() {
           <Icon name="right" size={16} />
         </button>
       ))}
-      <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setEdit({ id: uid(), name: '', combos: [], isNew: true })}><Icon name="plus" size={16} />Nouvelle palette</button>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="btn primary" onClick={() => setGen(true)}><Icon name="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" size={16} />Créer depuis une couleur</button>
+        <button type="button" className="btn" onClick={() => setEdit({ id: uid(), name: '', combos: [], isNew: true })}><Icon name="plus" size={16} />Palette vide</button>
+      </div>
       {edit && <PaletteSheet palette={edit} onClose={() => setEdit(null)} />}
+      {gen && <GeneratorSheet onClose={() => setGen(false)} onDone={(p) => { setGen(false); setEdit(p); }} />}
     </section>
   );
 }
@@ -141,11 +151,11 @@ function PaletteSheet({ palette, onClose }) {
           <div className="combo-list">
             {combos.map((c, i) => (
               <div key={c.id} className="combo-row">
-                <button type="button" className="combo-row-main" onClick={() => setEditing({ combo: c, index: i })} aria-label={`Modifier le combo ${i + 1}`}>
+                <button type="button" className="combo-row-main" onClick={() => setEditing({ combo: c, index: i })} aria-label={`Modifier le combo ${c.name || i + 1}`}>
                   <ComboTile bg={c.bg} ink={c.ink} size={44} />
                   <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
-                    <span style={{ display: 'block' }}>Fond {c.bg}</span>
-                    <span className="muted small">Texte {c.ink || 'automatique'}</span>
+                    <b className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{c.name || colorWord(c.bg)}</b>
+                    <span className="muted small">Fond {c.bg} · texte {c.ink || 'auto'}</span>
                   </span>
                 </button>
                 <span className="combo-handle" role="button" tabIndex={0} aria-label={`Déplacer le combo ${i + 1} (flèches haut et bas)`}
@@ -184,9 +194,58 @@ function ComboSheet({ combo, isNew, onSave, onDelete, onClose }) {
     <Sheet title={title} onClose={onClose} full>
       <div className="stack" style={{ gap: 14 }}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span style={{ width: 44 }} /></div>
-        <ComboPicker bg={c.bg} ink={c.ink} onChange={(p) => setC({ ...c, ...p })} preview={(bg, ink) => <ComboPreview bg={bg} ink={ink} />} />
-        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={() => onSave(c)}>{isNew ? 'Ajouter à la palette' : 'Enregistrer le combo'}</button></div>
+        <label className="field"><span className="field-label">Nom du combo</span>
+          <input className="input" value={c.name || ''} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={colorWord(c.bg)} /></label>
+        <ComboPicker bg={c.bg} ink={c.ink} onChange={(p) => setC({ ...c, ...p })} preview={(bg, ink) => <ComboPreview bg={bg} ink={ink} name={c.name || colorWord(bg)} />} />
+        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={() => onSave({ ...c, name: (c.name || '').trim() || colorWord(c.bg) })}>{isNew ? 'Ajouter à la palette' : 'Enregistrer le combo'}</button></div>
         {!isNew && <button type="button" className="q-danger" onClick={onDelete}><Icon name="trash" size={17} />Retirer de la palette</button>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Créer une palette à partir d'une seule couleur : on choisit la couleur et un style, la palette se remplit toute seule */
+function GeneratorSheet({ onClose, onDone }) {
+  const [color, setColor] = useState('#C76B86');
+  const [kind, setKind] = useState('nuances');
+  const [text, setText] = useState('meme');
+  const combos = generatePalette(color, kind, text);
+  const g = GENERATORS.find((x) => x.id === kind);
+  const create = () => {
+    const pal = { id: uid(), name: `${colorWord(color)} · ${g.label.toLowerCase()}`, combos, isNew: true };
+    onDone(pal);
+  };
+  return (
+    <Sheet title="Créer depuis une couleur" onClose={onClose} full>
+      <div className="stack" style={{ gap: 16 }}>
+        <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Créer depuis une couleur</b><span style={{ width: 44 }} /></div>
+        <div className="gen-preview" aria-label="Aperçu de la palette">
+          {combos.map((c) => (
+            <span key={c.id} className="gen-swatch" style={{ background: c.bg, color: c.ink || inkSuggestions(c.bg).auto }}>
+              <Grain /><b>Aa</b><small>{c.name}</small>
+            </span>
+          ))}
+        </div>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="field-label">Style</span>
+          <div className="gen-kinds" role="radiogroup" aria-label="Style de palette">
+            {GENERATORS.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={kind === x.id} onClick={() => { haptic(); setKind(x.id); }}>
+                <b>{x.label}</b><span className="muted small">{x.desc}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="field-label">Texte des combos</span>
+          <div className="segmented light" role="radiogroup" aria-label="Texte des combos">
+            <button type="button" role="radio" aria-checked={text === 'meme'} onClick={() => setText('meme')}>Même teinte</button>
+            <button type="button" role="radio" aria-checked={text === 'auto'} onClick={() => setText('auto')}>Automatique</button>
+          </div>
+        </div>
+        <ColorField label="Ta couleur de départ" value={color} onChange={setColor} />
+        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={create}>Créer cette palette ({combos.length} combos)</button></div>
+        <span className="muted small" style={{ textAlign: 'center' }}>Tu pourras ensuite renommer, modifier, retirer ou réordonner chaque combo.</span>
       </div>
     </Sheet>
   );

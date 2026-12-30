@@ -81,3 +81,70 @@ export function migrateOldPairs(prefs) {
   pals.push({ id: uid(), name: 'Mes combos', combos: old.map((p) => ({ id: uid(), bg: p.bg, ink: p.ink })) });
   setPrefs({ palettes: pals, inkPairs: (prefs.inkPairs || []).filter((p) => p.el) });
 }
+
+/* ---------- Générateur de palette à partir d'une seule couleur ---------- */
+function hexToHsl(hex) {
+  const [r, g, b] = toRgb(hex).map((x) => x / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l * 100];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s * 100, l * 100];
+}
+export function hslToHex(h, s, l) {
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)) / 100; l = Math.max(0, Math.min(100, l)) / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return toHex(Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255));
+}
+const HUES = [[12, 'Rouge'], [40, 'Orange'], [65, 'Jaune'], [160, 'Vert'], [195, 'Turquoise'], [250, 'Bleu'], [285, 'Violet'], [352, 'Rose'], [360, 'Rouge']];
+export function colorWord(hex) {
+  const [h, s, l] = hexToHsl(hex);
+  let base = s < 12 ? (l > 80 ? 'Blanc cassé' : l < 22 ? 'Noir' : 'Gris') : HUES.find(([lim]) => h <= lim)[1];
+  if (s >= 12 && l >= 78) base += ' pâle';
+  else if (s >= 12 && l <= 38) base += ' profond';
+  return base;
+}
+/** Texte de la même teinte, lisible (4,5:1 si possible) */
+export function sameHueInkOf(bg) {
+  const [h, s, l] = hexToHsl(bg);
+  const dark = l > 55;
+  for (let step = 0; step <= 12; step++) {
+    const ink = hslToHex(h, Math.min(s, 70), dark ? 26 - step * 2 : 88 + step);
+    if (contrastOf(bg, ink) >= 4.5) return ink;
+  }
+  return dark ? '#1A1214' : '#FFFFFF';
+}
+export const GENERATORS = [
+  { id: 'nuances', label: 'Nuances', desc: 'La même couleur, du plus clair au plus foncé' },
+  { id: 'voisines', label: 'Couleurs voisines', desc: 'Des teintes proches, harmonieuses' },
+  { id: 'opposee', label: 'Couleur opposée', desc: 'Ta couleur et son contraire, pour faire ressortir' },
+  { id: 'triade', label: 'Trio', desc: 'Trois couleurs bien réparties' },
+  { id: 'douces', label: 'Tons doux', desc: 'Des pastels autour de ta couleur' },
+];
+/** Combos générés depuis une couleur ; text = 'auto' | 'meme' */
+export function generatePalette(hex, kind, text = 'meme') {
+  const [h, s0, l0] = hexToHsl(hex);
+  const s = Math.max(s0, 18);
+  let cols = [];
+  if (kind === 'nuances') {
+    const names = ['Très clair', 'Clair', 'Moyen', 'Soutenu', 'Foncé', 'Très foncé'];
+    cols = [90, 78, 64, 50, 36, 22].map((l, i) => ({ bg: hslToHex(h, l > 80 ? s * 0.7 : s, l), name: names[i] }));
+  } else if (kind === 'voisines') {
+    cols = [-50, -25, 0, 25, 50].map((d) => hslToHex(h + d, s, l0)).map((bg) => ({ bg }));
+    cols.push({ bg: hslToHex(h, s * 0.5, 90) });
+  } else if (kind === 'opposee') {
+    cols = [hslToHex(h, s, l0), hslToHex(h, s * 0.7, 88), hslToHex(h, s, Math.max(18, l0 - 28)),
+      hslToHex(h + 180, s, l0), hslToHex(h + 180, s * 0.7, 88), hslToHex(h + 180, s, Math.max(18, l0 - 28))].map((bg) => ({ bg }));
+  } else if (kind === 'triade') {
+    cols = [0, 120, 240].flatMap((d) => [hslToHex(h + d, s, l0), hslToHex(h + d, s * 0.6, 88)]).map((bg) => ({ bg }));
+  } else {
+    cols = [0, 30, 60, 180, 210, 300].map((d) => hslToHex(h + d, 45, 82)).map((bg) => ({ bg }));
+  }
+  const seen = new Set();
+  return cols.filter((c) => { const k = c.bg; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((c, i) => ({ id: uid() + i, bg: c.bg, ink: text === 'meme' ? sameHueInkOf(c.bg) : null, name: c.name || colorWord(c.bg) }));
+}

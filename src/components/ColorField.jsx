@@ -146,7 +146,7 @@ export default function ColorField({ value, onChange, label = 'Couleur', onCombo
               <div className="swatches">
                 {pl.combos.map((c) => (
                   <button key={c.id} type="button" className={'swatch pair-swatch' + (same(c.bg, value) ? ' on' : '')} style={{ background: c.bg, color: c.ink || inkFor(c.bg) }}
-                    aria-label={`Fond ${c.bg}, texte ${c.ink || 'automatique'} (${pl.name})`} aria-pressed={same(c.bg, value)}
+                    aria-label={`${c.name || c.bg} (${pl.name})`} title={c.name || c.bg} aria-pressed={same(c.bg, value)}
                     onClick={() => { haptic(); if (onCombo) onCombo(c); else onChange(c.bg); }}><Grain /><b>Aa</b></button>
                 ))}
               </div>
