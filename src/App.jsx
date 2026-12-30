@@ -79,7 +79,7 @@ export default function App() {
     content = <TwoFactor />;
     tabs = false;
   } else if (passwordReset && mfa?.step === 'ok') {
-    content = <NewPassword mode={passwordReset} />;
+    content = <NewPassword />;
     tabs = false;
   } else if (!mfa || !ready) {
     content = <LoadScreen route={parts[0] || ''} />;

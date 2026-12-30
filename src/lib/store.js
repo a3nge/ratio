@@ -451,7 +451,6 @@ export async function initAuth() {
     await loadAll();
     return;
   }
-  await takeRecoveryLink();
   const { data } = await supabase.auth.getSession();
   set({ session: data.session });
   await gate(data.session);
@@ -464,61 +463,10 @@ export async function initAuth() {
   });
 }
 
-/*
- * Lien « mot de passe oublié » reçu par e-mail : Supabase revient sur Ratio avec les jetons dans l'adresse
- * (#access_token=…&type=recovery, ou ?code=…). On ouvre la session, on nettoie l'adresse pour le routeur,
- * puis Ratio affiche « Choisis ton nouveau mot de passe » (après la double authentification si elle est active).
- */
-async function takeRecoveryLink() {
-  if (typeof location === 'undefined') return;
-  const hash = new URLSearchParams(location.hash.replace(/^#\/?/, ''));
-  const search = new URLSearchParams(location.search);
-  // Adresse nettoyée (jetons retirés), puis le routeur est prévenu
-  const clean = () => {
-    history.replaceState(history.state, '', location.pathname + '#/');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
-  };
-  const errDesc = hash.get('error_description') || search.get('error_description');
-  if (errDesc) {
-    clean();
-    set({ authNotice: /expired|invalid/i.test(errDesc) ? 'Ce lien a expiré ou a déjà servi. Demande un nouveau lien « Mot de passe oublié ».' : 'Le lien n’a pas pu être ouvert : ' + errDesc });
-    return;
-  }
-  try {
-    if (hash.get('access_token') && hash.get('refresh_token')) {
-      const recovery = hash.get('type') === 'recovery';
-      const { error } = await supabase.auth.setSession({ access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token') });
-      clean();
-      if (error) set({ authNotice: 'Ce lien a expiré ou a déjà servi. Demande un nouveau lien « Mot de passe oublié ».' });
-      else if (recovery) set({ passwordReset: 'recovery' });
-    } else if (search.get('code')) {
-      const { error } = await supabase.auth.exchangeCodeForSession(search.get('code'));
-      const recovery = search.get('reinit') === '1';
-      clean();
-      if (error) set({ authNotice: 'Ce lien a expiré ou a déjà servi. Demande un nouveau lien « Mot de passe oublié ».' });
-      else if (recovery) set({ passwordReset: 'recovery' });
-    }
-  } catch (e) {
-    console.error(e);
-    clean();
-    set({ authNotice: 'Le lien n’a pas pu être ouvert. Demande un nouveau lien « Mot de passe oublié ».' });
-  }
-}
-
-/** Envoie le lien « mot de passe oublié » ; renvoie un message d'erreur ou null */
-export async function sendPasswordReset(email) {
-  const redirectTo = location.origin + location.pathname.replace(/[^/]*$/, '') + '?reinit=1';
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-  if (!error) return null;
-  if (/rate limit|seconds/i.test(error.message)) return 'Trop de demandes d’un coup : réessaie dans quelques minutes.';
-  if (/fetch|network/i.test(error.message)) return 'Pas de connexion à internet : réessaie dans un instant.';
-  return 'L’e-mail n’a pas pu partir : ' + error.message;
-}
-
 /** Enregistre le nouveau mot de passe ; renvoie un message d'erreur ou null */
 export async function setNewPassword(password) {
   const { error } = await supabase.auth.updateUser({ password });
-  if (!error) { set({ passwordReset: null, authNotice: null }); toast('Mot de passe enregistré.'); return null; }
+  if (!error) { set({ passwordReset: null }); toast('Mot de passe enregistré.'); return null; }
   const m = error.message || '';
   if (/different from the old|same/i.test(m)) return 'Choisis un mot de passe différent de l’ancien.';
   if (/aal2|AAL2/.test(m)) return 'Valide d’abord ton code de double authentification, puis recommence.';
