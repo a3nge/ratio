@@ -1,11 +1,13 @@
 // Préférences de l'utilisateur, lues depuis le profil (ou la copie locale)
-import { useStore, readLocalPrefs } from './store.js';
+import { useStore, readLocalPrefs, getState } from './store.js';
 
 export function usePrefs() {
   const prefs = useStore((s) => s.profile?.prefs);
   return prefs && Object.keys(prefs).length ? prefs : readLocalPrefs();
 }
 export { setPrefs } from './store.js';
+/** Préférences actuelles, hors composant */
+export const getPrefs = () => { const p = getState().profile?.prefs; return p && Object.keys(p).length ? p : readLocalPrefs(); };
 
 /** Couleur d'une liste pour soi : sur une liste partagée, chacun garde sa propre couleur (préférences du profil) */
 export const listColorOf = (list, prefs) => (list && prefs?.listColors?.[list.id]) || list?.color;

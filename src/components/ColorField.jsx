@@ -1,7 +1,8 @@
 /* Ratio — choix d'une couleur, partout dans l'appli :
    Couleurs de Ratio · Nuancier (celui de la Journée) · Personnalisée (grille, spectre, curseurs, HEX, couleurs enregistrées). */
 import { useEffect, useRef, useState } from 'react';
-import { POP } from '../lib/colors.js';
+import { POP, inkFor } from '../lib/colors.js';
+import { palettesOf } from '../lib/combos.js';
 import { DAY_COLORS, NUANCIER } from '../lib/day.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { haptic } from '../lib/haptics.js';
@@ -44,7 +45,7 @@ const GRID = [
 
 const SITE = POP;
 const tabOf = (v) => (SITE.some((x) => same(x.c, v)) ? 'ratio' : DAY_COLORS.some((x) => same(x.c, v)) ? 'nuancier' : 'perso');
-const tabOfP = (v, prefs) => { const t = tabOf(v); return t === 'perso' && ((prefs.palettes || []).some((p) => p.colors.some((c) => same(c, v))) || (prefs.inkPairs || []).some((p) => same(p.bg, v))) ? 'palettes' : t; };
+const tabOfP = (v, prefs) => { const t = tabOf(v); return t === 'perso' && palettesOf(prefs).some((p) => p.combos.some((c) => same(c.bg, v))) ? 'palettes' : t; };
 
 /** Spectre : teinte de gauche à droite, du clair (haut) au sombre (bas) */
 function Spectrum({ value, onPick }) {
@@ -86,10 +87,11 @@ function Sliders({ value, onPick }) {
   );
 }
 
-export default function ColorField({ value, onChange, label = 'Couleur' }) {
+export default function ColorField({ value, onChange, label = 'Couleur', onCombo, noPalettes = false }) {
   const prefs = usePrefs();
+  const palettes = palettesOf(prefs);
   const saved = prefs.colors || [];
-  const [tab, setTab] = useState(() => tabOfP(value, prefs));
+  const [tab, setTab] = useState(() => { const t = tabOfP(value, prefs); return noPalettes && t === 'palettes' ? 'perso' : t; });
   const [mode, setMode] = useState('grille');
   const [hex, setHex] = useState(value || '');
   const [naming, setNaming] = useState(null);
@@ -116,7 +118,7 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
     <div className="field color-field">
       <span className="field-label">{label}</span>
       <div className="segmented light cf-tabs" role="tablist" aria-label="Type de couleurs">
-        {[['ratio', 'Ratio'], ['nuancier', 'Nuancier'], ['palettes', 'Palettes'], ['perso', 'Perso']].map(([id, l]) => (
+        {[['ratio', 'Ratio'], ['nuancier', 'Nuancier'], ...(noPalettes ? [] : [['palettes', 'Palettes']]), ['perso', 'Perso']].filter(Boolean).map(([id, l]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>
@@ -138,24 +140,19 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
       )}
       {tab === 'palettes' && (
         <div className="cf-themes">
-          {(prefs.palettes || []).map((pl) => (
+          {palettes.map((pl) => (
             <div key={pl.id} className="cf-theme">
               <span className="cf-theme-name">{pl.name}</span>
-              <div className="swatches">{pl.colors.map((c) => swatch(c, `${c} (${pl.name})`))}</div>
-            </div>
-          ))}
-          {(prefs.inkPairs || []).length > 0 && (
-            <div className="cf-theme">
-              <span className="cf-theme-name">Ensembles fond / texte</span>
               <div className="swatches">
-                {prefs.inkPairs.map((pr) => (
-                  <button key={pr.bg} type="button" className={'swatch pair-swatch' + (same(pr.bg, value) ? ' on' : '')} style={{ background: pr.bg, color: pr.ink }}
-                    aria-label={`Fond ${pr.bg}, texte ${pr.ink}`} aria-pressed={same(pr.bg, value)} onClick={() => pick(pr.bg)}><Grain /><b>Aa</b></button>
+                {pl.combos.map((c) => (
+                  <button key={c.id} type="button" className={'swatch pair-swatch' + (same(c.bg, value) ? ' on' : '')} style={{ background: c.bg, color: c.ink || inkFor(c.bg) }}
+                    aria-label={`Fond ${c.bg}, texte ${c.ink || 'automatique'} (${pl.name})`} aria-pressed={same(c.bg, value)}
+                    onClick={() => { haptic(); if (onCombo) onCombo(c); else onChange(c.bg); }}><Grain /><b>Aa</b></button>
                 ))}
               </div>
             </div>
-          )}
-          {!(prefs.palettes || []).length && !(prefs.inkPairs || []).length && <p className="muted small" style={{ margin: 0 }}>Aucune palette pour l’instant.</p>}
+          ))}
+          {!palettes.length && <p className="muted small" style={{ margin: 0 }}>Aucune palette pour l’instant.</p>}
           <a className="link small" href="#/reglages/palettes" style={{ alignSelf: 'flex-start', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>Créer et gérer mes palettes</a>
         </div>
       )}

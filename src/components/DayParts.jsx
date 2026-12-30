@@ -6,7 +6,8 @@ import { DAY_COLORS, TEXTURES, paint, dayColorName } from '../lib/day.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
 import { Icon, AutoText } from './ui.jsx';
-import { InkPicker } from './PaletteSettings.jsx';
+import { ComboPicker } from './PaletteSettings.jsx';
+import { applyCombo, baseOf, elementInk } from '../lib/combos.js';
 import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 
@@ -394,8 +395,8 @@ export function LookSheet({ look, onChange, onClose, textures = false, title, st
                 ))}
               </div>
             )}
-            <ColorField label="Couleur du fond" value={look.color} onChange={(c) => onChange({ color: c })} />
-            {look.color && <InkPicker bg={look.color} />}
+            <ComboPicker bg={baseOf(look.color || '#FCCCDC')} ink={elementInk(look.color)}
+              onChange={({ bg, ink: k }) => onChange({ color: applyCombo(look.color, bg, k) })} />
           </div>
         )}
         <div className="q-foot"><button type="button" className="btn primary q-main" onClick={onClose}>Valider</button></div>

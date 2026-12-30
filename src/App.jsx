@@ -14,6 +14,7 @@ import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
 import Login, { NewPassword } from './screens/Login.jsx';
+import { migrateOldPairs } from './lib/combos.js';
 import TwoFactor from './screens/TwoFactor.jsx';
 import Home from './screens/Home.jsx';
 import Agenda from './screens/Agenda.jsx';
@@ -170,6 +171,7 @@ export default function App() {
   setTripAgendaColor(tripAgendaColor);
   setSameHueInk(pj ? sameHueInk : null);
   setInkPairs(allPrefs.inkPairs);
+  useEffect(() => { if (ready) migrateOldPairs(allPrefs); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const root = document.documentElement.style;
     const html = document.documentElement;

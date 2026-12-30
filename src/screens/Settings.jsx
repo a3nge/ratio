@@ -370,7 +370,7 @@ const GROUPS = [
     { id: 'grain', label: 'Grain', desc: 'Intensité, par type d’élément et par rubrique', icon: 'M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01' },
     { id: 'apparence', label: 'Apparence', desc: 'Couleur d’accent, texte sur l’accent', icon: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
     { id: 'police', label: 'Police des titres', desc: '17 styles au choix', icon: 'M4 20l6-16h1l6 16M7 14h8' },
-    { id: 'palettes', label: 'Palettes et ensembles', desc: 'Tes couleurs, et la couleur du texte sur chaque fond', icon: 'M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.2-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
+    { id: 'palettes', label: 'Palettes', desc: 'Tes combos fond + texte, à retrouver partout', icon: 'M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.2-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
     { id: 'onglets', label: 'Barre de rubriques', desc: 'Rubriques en bas de l’écran, ordre, icônes', icon: 'M3 17h18M6 20h.01M12 20h.01M18 20h.01M5 4h14v10H5z' },
     { id: 'accueil', label: 'Écran d’accueil', desc: 'Modules, tuiles, compte à rebours', icon: 'home', to: '/?modifier=1' },
   ] },

@@ -1,92 +1,112 @@
-/* Ratio — palettes de couleurs et ensembles fond / texte.
-   Une palette regroupe des couleurs à retrouver dans tous les choix de couleur.
-   Un ensemble fixe la couleur du texte (et des icônes) posée sur un fond : il s'applique partout où ce fond est utilisé. */
-import { useState } from 'react';
+/* Ratio — combos fond + texte et palettes.
+   ComboPicker : un seul sélecteur de couleur, qu'on bascule entre « Fond » et « Texte », avec aperçu, suggestions
+   de texte lisible et badge de lisibilité. Les palettes sont des suites de combos, construites à la main et réordonnables. */
+import { useRef, useState } from 'react';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
-import { autoInkFor, contrastOf, inkFor } from '../lib/colors.js';
+import { palettesOf, uid, inkSuggestions, readability, sameHex } from '../lib/combos.js';
 import { haptic } from '../lib/haptics.js';
 import { ask } from '../lib/ask.js';
 import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 import { Icon, Grain } from './ui.jsx';
 
-const uid = () => Math.random().toString(36).slice(2, 10);
-const same = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
-
-/** Petit aperçu « Aa » d'un fond avec sa couleur de texte */
-export function PairChip({ bg, ink, size = 44, onClick, label, pressed }) {
+/** Pastille « Aa » d'un combo */
+export function ComboTile({ bg, ink, size = 48, onClick, label, pressed, children }) {
+  const { auto } = inkSuggestions(bg);
   const Tag = onClick ? 'button' : 'span';
   return (
-    <Tag type={onClick ? 'button' : undefined} className="pair-chip" onClick={onClick} aria-label={label} aria-pressed={pressed}
-      style={{ width: size, height: size, background: bg, color: ink || inkFor(bg) }}>
-      <Grain /><b>Aa</b>
+    <Tag type={onClick ? 'button' : undefined} className={'combo-tile' + (pressed ? ' on' : '')} onClick={onClick} aria-label={label} aria-pressed={onClick ? !!pressed : undefined}
+      style={{ width: size, height: size, background: bg, color: ink || auto }}>
+      <Grain /><b>{children || 'Aa'}</b>
     </Tag>
   );
 }
 
-/** Choix de la couleur du texte et de l'icône sur un fond (automatique ou personnalisée) */
-export function InkPicker({ bg }) {
-  const prefs = usePrefs();
-  const list = prefs.inkPairs || [];
-  const mine = list.find((p) => same(p.bg, bg));
-  const auto = autoInkFor(bg);
-  const ink = mine?.ink || auto;
-  const ratio = contrastOf(bg, ink);
-  const setInk = (v) => {
-    haptic();
-    const rest = list.filter((p) => !same(p.bg, bg));
-    setPrefs({ inkPairs: v ? [...rest, { id: mine?.id || uid(), bg, ink: v }] : rest });
-  };
+/** Badge de lisibilité (contraste texte / fond) */
+export function ReadBadge({ bg, ink }) {
+  const r = readability(bg, ink);
   return (
-    <div className="stack" style={{ gap: 10 }}>
-      <span className="field-label">Couleur du texte et de l’icône</span>
-      <div className="segmented light" role="radiogroup" aria-label="Couleur du texte">
-        <button type="button" role="radio" aria-checked={!mine} onClick={() => setInk(null)}>Automatique</button>
-        <button type="button" role="radio" aria-checked={!!mine} onClick={() => !mine && setInk(auto)}>Personnalisée</button>
+    <span className={'read-badge ' + (r.ok ? 'ok' : r.big ? 'mid' : 'bad')} role="status">
+      <Icon name={r.ok ? 'check' : 'M12 8v5M12 16.5h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'} size={14} stroke={2.4} />
+      {r.label} · {r.text}:1
+    </span>
+  );
+}
+
+/**
+ * Choix d'un combo : un seul sélecteur, pour le fond ou pour le texte.
+ * ink = null → texte automatique (une variante lisible du fond).
+ */
+export function ComboPicker({ bg, ink, onChange, preview }) {
+  const [target, setTarget] = useState('bg');
+  const { auto, list } = inkSuggestions(bg);
+  const shown = ink || auto;
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      {preview && preview(bg, shown)}
+      <div className="segmented combo-target" role="tablist" aria-label="Couleur à régler">
+        <button type="button" role="tab" aria-selected={target === 'bg'} onClick={() => setTarget('bg')}><i style={{ background: bg }} />Fond</button>
+        <button type="button" role="tab" aria-selected={target === 'ink'} onClick={() => setTarget('ink')}><i style={{ background: shown }} />Texte{ink ? '' : ' · auto'}</button>
       </div>
-      {!mine && <span className="muted small">Une variante de la couleur du fond, assez contrastée pour être lisible.</span>}
-      {mine && (
-        <>
-          <ColorField label="Texte et icône" value={mine.ink} onChange={(c) => setInk(c)} />
-          <span className="muted small">S’applique partout où ce fond est utilisé. Tu retrouves tes ensembles dans Réglages › Palettes.</span>
-        </>
+      <div className="between" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <span className="muted small">{target === 'bg' ? 'Le texte suit tout seul, sauf si tu le choisis.' : 'Le texte et l’icône posés sur ce fond.'}</span>
+        <ReadBadge bg={bg} ink={shown} />
+      </div>
+      {target === 'ink' && (
+        <div className="combo-sugg" role="radiogroup" aria-label="Suggestions de texte">
+          <button type="button" role="radio" aria-checked={!ink} onClick={() => { haptic(); onChange({ bg, ink: null }); }}>
+            <span className="combo-sugg-dot" style={{ background: bg, color: auto }}>Aa</span>Automatique
+          </button>
+          {list.map((s) => (
+            <button key={s.id} type="button" role="radio" aria-checked={!!ink && sameHex(ink, s.ink)} onClick={() => { haptic(); onChange({ bg, ink: s.ink }); }}>
+              <span className="combo-sugg-dot" style={{ background: bg, color: s.ink }}>Aa</span>{s.label}
+            </button>
+          ))}
+        </div>
       )}
-      {ratio < 4.5 && <p className="banner soft" style={{ margin: 0 }} role="status">Contraste faible ({ratio.toFixed(1).replace('.', ',')}:1) : le texte risque d’être difficile à lire. Vise 4,5:1 au moins.</p>}
+      {target === 'bg'
+        ? <ColorField label="Fond" value={bg} onChange={(c) => onChange({ bg: c, ink })} onCombo={(c) => onChange({ bg: c.bg, ink: c.ink || null })} />
+        : <ColorField label="Texte sur mesure" value={shown} onChange={(c) => onChange({ bg, ink: c })} noPalettes />}
     </div>
   );
 }
 
+/** Aperçu générique d'un combo sur de vrais objets de Ratio */
+export function ComboPreview({ bg, ink, name = 'Maison' }) {
+  return (
+    <div className="combo-preview" aria-label="Aperçu">
+      <div className="combo-prev-card" style={{ background: bg, color: ink }}><Grain /><span className="caps" style={{ color: ink }}>À faire</span><b>{name}</b><span className="small">1 sur 4</span></div>
+      <div className="stack" style={{ gap: 6 }}>
+        <span className="combo-prev-pill" style={{ background: bg, color: ink }}><Icon name="check" size={14} stroke={2.4} />Activité</span>
+        <span className="combo-prev-tag" style={{ background: bg, color: ink }}>Étiquette</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Réglages › Palettes ---------- */
 export default function PaletteSettings() {
   const prefs = usePrefs();
-  const palettes = prefs.palettes || [];
-  const pairs = prefs.inkPairs || [];
-  const [editPal, setEditPal] = useState(null);
-  const [editPair, setEditPair] = useState(null);
+  const palettes = palettesOf(prefs);
+  const [edit, setEdit] = useState(null);
   return (
-    <section className="stack" style={{ gap: 22 }}>
-      <div className="stack" style={{ gap: 10 }}>
-        <div className="between"><span className="caps">Mes palettes</span></div>
-        <p className="muted small" style={{ margin: 0 }}>Des groupes de couleurs à retrouver dans chaque choix de couleur (onglet « Palettes »).</p>
-        {palettes.map((p) => (
-          <button key={p.id} type="button" className="card palette-row" onClick={() => setEditPal(p)}>
-            <span className="grow" style={{ minWidth: 0 }}><b style={{ display: 'block' }}>{p.name}</b><span className="muted small">{p.colors.length} couleur{p.colors.length > 1 ? 's' : ''}</span></span>
-            <span className="palette-dots" aria-hidden="true">{p.colors.slice(0, 8).map((c) => <i key={c} style={{ background: c }} />)}</span>
-            <Icon name="right" size={16} />
-          </button>
-        ))}
-        <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setEditPal({ id: uid(), name: '', colors: [], isNew: true })}><Icon name="plus" size={16} />Nouvelle palette</button>
-      </div>
-
-      <div className="stack" style={{ gap: 10 }}>
-        <span className="caps">Ensembles fond / texte</span>
-        <p className="muted small" style={{ margin: 0 }}>La couleur du texte et des icônes posés sur un fond. Sans ensemble, Ratio choisit une variante lisible du fond.</p>
-        <div className="pair-grid">
-          {pairs.map((p) => <PairChip key={p.bg} bg={p.bg} ink={p.ink} size={56} label={`Ensemble ${p.bg} / ${p.ink}, modifier`} onClick={() => setEditPair(p)} />)}
-          <button type="button" className="pair-add" onClick={() => setEditPair({ id: uid(), bg: '#702F3B', ink: '#FCCCDC', isNew: true })} aria-label="Nouvel ensemble"><Icon name="plus" size={20} /></button>
-        </div>
-      </div>
-      {editPal && <PaletteSheet palette={editPal} onClose={() => setEditPal(null)} />}
-      {editPair && <PairSheet pair={editPair} onClose={() => setEditPair(null)} />}
+    <section className="stack" style={{ gap: 14 }}>
+      <p className="muted" style={{ margin: 0 }}>Une palette regroupe des combos fond + texte. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.</p>
+      {palettes.map((p) => (
+        <button key={p.id} type="button" className="card palette-row" onClick={() => setEdit(p)}>
+          <span className="grow stack" style={{ gap: 8, minWidth: 0 }}>
+            <b>{p.name}</b>
+            <span className="palette-tiles">
+              {p.combos.slice(0, 7).map((c) => <ComboTile key={c.id} bg={c.bg} ink={c.ink} size={34} />)}
+              {p.combos.length > 7 && <span className="muted small">+{p.combos.length - 7}</span>}
+              {!p.combos.length && <span className="muted small">Vide</span>}
+            </span>
+          </span>
+          <Icon name="right" size={16} />
+        </button>
+      ))}
+      <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setEdit({ id: uid(), name: '', combos: [], isNew: true })}><Icon name="plus" size={16} />Nouvelle palette</button>
+      {edit && <PaletteSheet palette={edit} onClose={() => setEdit(null)} />}
     </section>
   );
 }
@@ -94,18 +114,20 @@ export default function PaletteSettings() {
 function PaletteSheet({ palette, onClose }) {
   const prefs = usePrefs();
   const [name, setName] = useState(palette.name);
-  const [colors, setColors] = useState(palette.colors);
-  const [cur, setCur] = useState(palette.colors[0] || '#F29CB8');
-  const list = prefs.palettes || [];
+  const [combos, setCombos] = useState(palette.combos);
+  const [editing, setEditing] = useState(null); // { combo, index } ; index -1 = nouveau
+  const drag = useRef(null);
+  const move = (from, to) => setCombos((cs) => { const a = [...cs]; const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; });
   const save = () => {
     if (!name.trim()) return;
-    const row = { id: palette.id, name: name.trim(), colors };
-    setPrefs({ palettes: palette.isNew ? [...list, row] : list.map((p) => (p.id === palette.id ? row : p)) });
+    const all = palettesOf(prefs);
+    const row = { id: palette.id, name: name.trim(), combos };
+    setPrefs({ palettes: palette.isNew ? [...all, row] : all.map((p) => (p.id === palette.id ? row : p)) });
     onClose();
   };
   const del = async () => {
     if (!await ask(`Supprimer la palette « ${palette.name} » ?`, { ok: 'Supprimer', danger: true })) return;
-    setPrefs({ palettes: list.filter((p) => p.id !== palette.id) });
+    setPrefs({ palettes: palettesOf(prefs).filter((p) => p.id !== palette.id) });
     onClose();
   };
   const title = palette.isNew ? 'Nouvelle palette' : 'Modifier la palette';
@@ -115,51 +137,56 @@ function PaletteSheet({ palette, onClose }) {
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span style={{ width: 44 }} /></div>
         <label className="field"><span className="field-label">Nom</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Automne, travail, chambre…" autoFocus={palette.isNew} /></label>
         <div className="stack" style={{ gap: 8 }}>
-          <span className="field-label">Couleurs de la palette</span>
-          <div className="swatches">
-            {colors.map((c) => (
-              <button key={c} type="button" className="swatch palette-del" style={{ background: c }} aria-label={`Retirer ${c}`} onClick={() => setColors(colors.filter((x) => x !== c))}>
-                <Icon name="close" size={14} stroke={2.6} />
-              </button>
+          <div className="between"><span className="field-label">Combos</span>{combos.length > 1 && <span className="muted small">Fais glisser ⠿ pour changer l’ordre</span>}</div>
+          <div className="combo-list">
+            {combos.map((c, i) => (
+              <div key={c.id} className="combo-row">
+                <button type="button" className="combo-row-main" onClick={() => setEditing({ combo: c, index: i })} aria-label={`Modifier le combo ${i + 1}`}>
+                  <ComboTile bg={c.bg} ink={c.ink} size={44} />
+                  <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
+                    <span style={{ display: 'block' }}>Fond {c.bg}</span>
+                    <span className="muted small">Texte {c.ink || 'automatique'}</span>
+                  </span>
+                </button>
+                <span className="combo-handle" role="button" tabIndex={0} aria-label={`Déplacer le combo ${i + 1} (flèches haut et bas)`}
+                  onKeyDown={(e) => { if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); move(i, i - 1); } if (e.key === 'ArrowDown' && i < combos.length - 1) { e.preventDefault(); move(i, i + 1); } }}
+                  onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); const h = e.currentTarget.closest('.combo-row').offsetHeight + 8; drag.current = { i, y: e.clientY, h }; haptic(); }}
+                  onPointerMove={(e) => {
+                    const d = drag.current; if (!d) return;
+                    const k = Math.round((e.clientY - d.y) / d.h);
+                    if (!k) return;
+                    const j = Math.max(0, Math.min(combos.length - 1, d.i + k));
+                    if (j !== d.i) { move(d.i, j); d.y += (j - d.i) * d.h; d.i = j; }
+                  }}
+                  onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>⠿</span>
+              </div>
             ))}
-            {!colors.length && <span className="muted small">Aucune couleur pour l’instant.</span>}
+            {!combos.length && <p className="muted small" style={{ margin: 0 }}>Aucun combo pour l’instant.</p>}
           </div>
+          <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setEditing({ combo: { id: uid(), bg: combos[combos.length - 1]?.bg || '#702F3B', ink: null }, index: -1 })}><Icon name="plus" size={16} />Ajouter un combo</button>
         </div>
-        <ColorField label="Couleur à ajouter" value={cur} onChange={setCur} />
-        <button type="button" className="btn" disabled={colors.some((c) => same(c, cur))} onClick={() => setColors([...colors, cur])}>
-          {colors.some((c) => same(c, cur)) ? 'Déjà dans la palette' : 'Ajouter cette couleur'}
-        </button>
-        <div className="q-foot"><button type="button" className="btn primary block q-main" disabled={!name.trim()} onClick={save}>{name.trim() ? 'Enregistrer la palette' : 'Donne un nom à la palette'}</button></div>
+        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={save}>{name.trim() ? 'Enregistrer la palette' : 'Donne un nom à la palette'}</button></div>
         {!palette.isNew && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={17} />Supprimer la palette</button>}
       </div>
+      {editing && (
+        <ComboSheet combo={editing.combo} isNew={editing.index < 0} onClose={() => setEditing(null)}
+          onSave={(c) => { setCombos((cs) => (editing.index < 0 ? [...cs, c] : cs.map((x, k) => (k === editing.index ? c : x)))); setEditing(null); }}
+          onDelete={() => { setCombos((cs) => cs.filter((_, k) => k !== editing.index)); setEditing(null); }} />
+      )}
     </Sheet>
   );
 }
 
-function PairSheet({ pair, onClose }) {
-  const prefs = usePrefs();
-  const [bg, setBg] = useState(pair.bg);
-  const [ink, setInk] = useState(pair.ink);
-  const list = prefs.inkPairs || [];
-  const ratio = contrastOf(bg, ink);
-  const save = () => {
-    const rest = list.filter((p) => !same(p.bg, pair.bg) && !same(p.bg, bg));
-    setPrefs({ inkPairs: [...rest, { id: pair.id, bg, ink }] });
-    onClose();
-  };
-  const del = () => { setPrefs({ inkPairs: list.filter((p) => !same(p.bg, pair.bg)) }); onClose(); };
-  const title = pair.isNew ? 'Nouvel ensemble' : 'Modifier l’ensemble';
+function ComboSheet({ combo, isNew, onSave, onDelete, onClose }) {
+  const [c, setC] = useState(combo);
+  const title = isNew ? 'Nouveau combo' : 'Modifier le combo';
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} onClose={onClose} full>
       <div className="stack" style={{ gap: 14 }}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span style={{ width: 44 }} /></div>
-        <div className="pair-preview" style={{ background: bg, color: ink }}><Grain /><Icon name="check" size={26} stroke={2.4} /><b>Texte et icône</b></div>
-        <ColorField label="Fond" value={bg} onChange={setBg} />
-        <ColorField label="Texte et icône" value={ink} onChange={setInk} />
-        <button type="button" className="link small" style={{ alignSelf: 'flex-start', minHeight: 44 }} onClick={() => setInk(autoInkFor(bg))}>Reprendre la couleur automatique</button>
-        {ratio < 4.5 && <p className="banner soft" style={{ margin: 0 }} role="status">Contraste faible ({ratio.toFixed(1).replace('.', ',')}:1) : vise 4,5:1 au moins pour que le texte reste lisible.</p>}
-        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={save}>Enregistrer l’ensemble</button></div>
-        {!pair.isNew && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={17} />Supprimer l’ensemble</button>}
+        <ComboPicker bg={c.bg} ink={c.ink} onChange={(p) => setC({ ...c, ...p })} preview={(bg, ink) => <ComboPreview bg={bg} ink={ink} />} />
+        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={() => onSave(c)}>{isNew ? 'Ajouter à la palette' : 'Enregistrer le combo'}</button></div>
+        {!isNew && <button type="button" className="q-danger" onClick={onDelete}><Icon name="trash" size={17} />Retirer de la palette</button>}
       </div>
     </Sheet>
   );
