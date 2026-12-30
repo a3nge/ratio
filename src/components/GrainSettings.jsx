@@ -1,6 +1,6 @@
 /* Ratio — réglages du grain : intensité générale, niveau par type d'élément et par rubrique, aperçu en direct. */
 import { usePrefs, setPrefs } from '../lib/prefs.js';
-import { GRAIN_DEFAULT, GRAIN_KINDS, GRAIN_LEVELS, GRAIN_SECTIONS, SECTION_KINDS, grainLayers, sectionGrain, sectionZones, mixHex } from '../lib/day.js';
+import { GRAIN_DEFAULT, GRAIN_KINDS, GRAIN_LEVELS, GRAIN_SECTIONS, SECTION_KINDS, GRAIN_OBJECTS, grainLayers, sectionGrain, sectionZones, sectionObjects, mixHex } from '../lib/day.js';
 import { useState } from 'react';
 import { inkFor } from '../lib/colors.js';
 import { href } from '../lib/router.js';
@@ -39,13 +39,20 @@ function setZone(prefs, section, kind, lvl) {
   all[section] = { ...(all[section] || {}), [kind]: lvl };
   setPrefs({ grainZones: all });
 }
-/** Réglage du grain d'une rubrique : toute la rubrique, puis chaque zone séparément (bandeaux, capsules, étiquettes…) */
+function setObject(prefs, section, id, lvl) {
+  const all = { ...(prefs.grainObjects || {}) };
+  all[section] = { ...(all[section] || {}), [id]: lvl };
+  setPrefs({ grainObjects: all });
+}
+/** Réglage du grain d'une rubrique : toute la rubrique, puis chaque type d'objet séparément (ex. événements courts / longs) */
 export function GrainQuick({ section, title = 'Grain dans cette rubrique' }) {
   const prefs = usePrefs();
   const k = prefs.grain ?? GRAIN_DEFAULT;
+  const objs = sectionObjects(prefs, section);
+  const objects = GRAIN_OBJECTS[section] || [];
   const zones = sectionZones(prefs, section);
-  const kinds = (SECTION_KINDS[section] || []).map((id) => GRAIN_KINDS.find((x) => x.id === id)).filter(Boolean);
-  const [open, setOpen] = useState(Object.keys(zones).length > 0);
+  const kinds = objects.length ? [] : (SECTION_KINDS[section] || []).map((id) => GRAIN_KINDS.find((x) => x.id === id)).filter(Boolean);
+  const [open, setOpen] = useState(Object.keys(objects.length ? objs : zones).length > 0);
   return (
     <section className="card stack" style={{ gap: 10 }} aria-label={title}>
       <div className="between">
@@ -53,6 +60,16 @@ export function GrainQuick({ section, title = 'Grain dans cette rubrique' }) {
         <a className="link small" href={href('/reglages/grain')}>Tout le site <Icon name="right" size={12} /></a>
       </div>
       <LevelSeg label={title} value={sectionGrain(prefs, section)} onChange={(lvl) => setSection(prefs, section, lvl)} />
+      {objects.length > 0 && (open ? (
+        <div className="stack" style={{ gap: 0, margin: '0 -14px' }}>
+          {objects.map((o) => (
+            <div key={o.id} className="grain-row">
+              <span><b style={{ display: 'block' }}>{o.label}</b><span className="muted small">{o.desc}</span></span>
+              <LevelSeg label={`Grain : ${o.label}`} value={objs[o.id] || 'normal'} onChange={(lvl) => setObject(prefs, section, o.id, lvl)} />
+            </div>
+          ))}
+        </div>
+      ) : <button type="button" className="link small" style={{ alignSelf: 'flex-start', minHeight: 44 }} onClick={() => setOpen(true)}>Régler chaque type d’objet séparément</button>)}
       {kinds.length > 0 && (open ? (
         <div className="stack" style={{ gap: 0, margin: '0 -14px' }}>
           {kinds.map((x) => (
@@ -128,7 +145,7 @@ export default function GrainSettings() {
         ))}
       </div>
       <p className="muted small" style={{ margin: 0 }}>Chaque activité garde aussi sa propre texture (Uni, Grain, Dégradé, Aurore), choisie dans sa couleur. Tu retrouves le réglage de la rubrique dans les réglages de la Journée, du Ménage, de l’Agenda et du Partage.</p>
-      {changed && <button className="btn block" onClick={() => { haptic(); setPrefs({ grain: null, grainKinds: {}, grainSections: {}, grainOff: [], grainZones: {} }); }}>Revenir aux réglages par défaut</button>}
+      {changed && <button className="btn block" onClick={() => { haptic(); setPrefs({ grain: null, grainKinds: {}, grainSections: {}, grainOff: [], grainZones: {}, grainObjects: {} }); }}>Revenir aux réglages par défaut</button>}
     </section>
   );
 }

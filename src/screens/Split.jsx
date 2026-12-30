@@ -11,7 +11,7 @@ import { inkFor } from '../lib/colors.js';
 import { money, ymdOf } from '../lib/bank.js';
 import { splitSummary, sharesFor, groupShares, SPLIT_PERIODS, inPeriod } from '../lib/split.js';
 import { paint } from '../lib/day.js';
-import { Icon, BackButton } from '../components/ui.jsx';
+import { Icon, BackButton, AutoText } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker, NameLook } from '../components/DayParts.jsx';
@@ -433,7 +433,7 @@ function ExpenseSheet({ G, item, onClose }) {
         </div>
         {!isRemb && <div className="row" style={{ gap: 10 }}>
           <label className="field grow" style={{ flex: 3 }}><span className="field-label">Quoi ?</span>
-            <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Courses, loyer, resto…" autoFocus={isNew} /></label>
+            <AutoText className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Courses, loyer, resto…" autoFocus={isNew} /></label>
           {shopOk && <label className="field grow" style={{ flex: 2 }}><span className="field-label">Où ?</span>
             <input className="input" list="sp-shops" value={f.shop || ''} placeholder="Magasin"
               onChange={(e) => { const v = e.target.value; const known = shops.find((x) => x.name.toLowerCase() === v.trim().toLowerCase()); set({ shop: v, ...(isNew && known?.cat ? { category_id: known.cat } : {}) }); }} />

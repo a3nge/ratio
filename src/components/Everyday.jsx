@@ -8,7 +8,7 @@ import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import { paint } from '../lib/day.js';
 import { href } from '../lib/router.js';
-import { Icon, Grain, DateInput } from './ui.jsx';
+import { Icon, Grain, DateInput, AutoText } from './ui.jsx';
 import Sheet from './Sheet.jsx';
 import { TodayCard, AheadCard } from './PlanDashboard.jsx';
 
@@ -326,7 +326,7 @@ export function ReimbSheet({ item, prefill, txs = [], taken = new Set(), onClose
           {REIMB_KINDS.map((k) => <button key={k.id} type="button" role="radio" aria-checked={f.kind === k.id} aria-pressed={f.kind === k.id} onClick={() => set({ kind: k.id })}>{k.label}</button>)}
         </div>
         <label className="field"><span className="field-label">Pour quoi ?</span>
-          <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Consultation, billets avancés, colis renvoyé…" autoFocus={isNew && !prefill} /></label>
+          <AutoText className="input" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Consultation, billets avancés, colis renvoyé…" autoFocus={isNew && !prefill} /></label>
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow"><span className="field-label">Montant attendu</span>
             <input className="input" value={f.amount} onChange={(e) => set({ amount: e.target.value.replace(/[^0-9.,]/g, '') })} placeholder="0,00" inputMode="decimal" /></label>

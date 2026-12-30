@@ -83,16 +83,23 @@ function WheelCol({ values, value, onChange, label }) {
   );
 }
 const HOURS = Array.from({ length: 24 }, (_, h) => pad(h));
-const MINS = Array.from({ length: 12 }, (_, i) => pad(i * 5));
-/** Roue heures : minutes (de 5 en 5 ; une minute hors pas reste proposée) */
+const MINS = Array.from({ length: 60 }, (_, i) => pad(i));
+/** Roue heures : minutes, à la minute près, avec raccourcis (00, 15, 30, 45) et ± 1 minute */
 export function TimeWheel({ value, onChange, label = 'Heure' }) {
   const [h, m] = (value || '09:00').split(':');
-  const mins = MINS.includes(m) ? MINS : [...MINS, m].sort();
+  const nudge = (k) => { const t = (Number(h) * 60 + Number(m) + k + 1440) % 1440; onChange(`${pad(Math.floor(t / 60))}:${pad(t % 60)}`); };
   return (
-    <div className="q-wheel" role="group" aria-label={label}>
-      <WheelCol values={HOURS} value={h} label={`${label} : heure`} onChange={(v) => onChange(`${v}:${m}`)} />
-      <b aria-hidden="true">:</b>
-      <WheelCol values={mins} value={m} label={`${label} : minutes`} onChange={(v) => onChange(`${h}:${v}`)} />
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="q-wheel" role="group" aria-label={label}>
+        <WheelCol values={HOURS} value={h} label={`${label} : heure`} onChange={(v) => onChange(`${v}:${m}`)} />
+        <b aria-hidden="true">:</b>
+        <WheelCol values={MINS} value={m} label={`${label} : minutes`} onChange={(v) => onChange(`${h}:${v}`)} />
+      </div>
+      <div className="q-wquick" role="group" aria-label={`${label} : raccourcis`}>
+        <button type="button" onClick={() => nudge(-1)} aria-label="Une minute plus tôt">−1</button>
+        {['00', '15', '30', '45'].map((x) => <button key={x} type="button" aria-pressed={m === x} onClick={() => onChange(`${h}:${x}`)}>:{x}</button>)}
+        <button type="button" onClick={() => nudge(1)} aria-label="Une minute plus tard">+1</button>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Ratio — design « Plein Jour » (facultatif) : noir et blanc, Liquid Glass, couleurs par onglet.
 // Ses réglages vivent dans prefs.pj et ne touchent jamais à ceux du design d'origine (accent, police, grain…).
 import { usePrefs } from './prefs.js';
+import { customInkOf } from './colors.js';
 
 /* ---------- Couleurs : OKLCH, contraste ---------- */
 const hx = (h) => { const s = String(h || '').replace('#', ''); const f = s.length === 3 ? s.split('').map((c) => c + c).join('') : s; return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255); };
@@ -35,6 +36,8 @@ function fit(L, C, h) {
 /** Texte sur une couleur : même teinte, plus foncé si la couleur est claire, plus clair si elle est foncée (≥ 4.5:1) */
 const INK_CACHE = new Map();
 export function sameHueInk(hex) {
+  const custom = customInkOf(hex);
+  if (custom) return custom;
   const key = String(hex || '').toLowerCase();
   if (INK_CACHE.has(key)) return INK_CACHE.get(key);
   const v = sameHueInk0(hex); INK_CACHE.set(key, v); return v;

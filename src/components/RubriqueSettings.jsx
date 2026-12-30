@@ -20,8 +20,8 @@ export const RUBRIQUES = [
   { id: 'menage', label: 'Ménage', module: 'menage', notif: 'menage', links: [['/menage/foyer', 'Foyer, membres, échanges'], ['/menage/produits', 'Produits d’entretien'], ['/menage/couleurs', 'Couleurs des pièces et des tâches']] },
   { id: 'partage', label: 'Partage', module: 'partage', notif: 'partage', links: [] },
   { id: 'voyages', label: 'Voyages', module: 'voyages', notif: 'voyages', links: [] },
-  { id: 'comptes', label: 'Comptes', module: 'budget', notif: 'prevues', links: [] },
-  { id: 'outils', label: 'Outils d’autiste', module: 'outils-autiste', links: [['/outils/reglages', 'Code, Face ID, sauvegarde']] },
+  { id: 'comptes', label: 'Comptes', module: 'budget', notif: 'prevues', links: [['/outils/reglages', 'Code et Face ID des RIB et cartes']] },
+  { id: 'outils', label: 'Outils d’autiste', module: 'outils-autiste', links: [['/outils/reglages', 'Code et Face ID, sauvegarde']] },
 ];
 
 export default function RubriqueSettings({ id }) {

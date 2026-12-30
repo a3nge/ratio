@@ -44,6 +44,7 @@ const GRID = [
 
 const SITE = POP;
 const tabOf = (v) => (SITE.some((x) => same(x.c, v)) ? 'ratio' : DAY_COLORS.some((x) => same(x.c, v)) ? 'nuancier' : 'perso');
+const tabOfP = (v, prefs) => { const t = tabOf(v); return t === 'perso' && ((prefs.palettes || []).some((p) => p.colors.some((c) => same(c, v))) || (prefs.inkPairs || []).some((p) => same(p.bg, v))) ? 'palettes' : t; };
 
 /** Spectre : teinte de gauche à droite, du clair (haut) au sombre (bas) */
 function Spectrum({ value, onPick }) {
@@ -88,7 +89,7 @@ function Sliders({ value, onPick }) {
 export default function ColorField({ value, onChange, label = 'Couleur' }) {
   const prefs = usePrefs();
   const saved = prefs.colors || [];
-  const [tab, setTab] = useState(() => tabOf(value));
+  const [tab, setTab] = useState(() => tabOfP(value, prefs));
   const [mode, setMode] = useState('grille');
   const [hex, setHex] = useState(value || '');
   const [naming, setNaming] = useState(null);
@@ -115,7 +116,7 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
     <div className="field color-field">
       <span className="field-label">{label}</span>
       <div className="segmented light cf-tabs" role="tablist" aria-label="Type de couleurs">
-        {[['ratio', 'Ratio'], ['nuancier', 'Nuancier'], ['perso', 'Personnalisée']].map(([id, l]) => (
+        {[['ratio', 'Ratio'], ['nuancier', 'Nuancier'], ['palettes', 'Palettes'], ['perso', 'Perso']].map(([id, l]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>
@@ -133,6 +134,29 @@ export default function ColorField({ value, onChange, label = 'Couleur' }) {
               <div className="cf-ramp">{t.colors.map((x) => swatch(x.c, `${x.name} (${t.theme})`))}</div>
             </div>
           ))}
+        </div>
+      )}
+      {tab === 'palettes' && (
+        <div className="cf-themes">
+          {(prefs.palettes || []).map((pl) => (
+            <div key={pl.id} className="cf-theme">
+              <span className="cf-theme-name">{pl.name}</span>
+              <div className="swatches">{pl.colors.map((c) => swatch(c, `${c} (${pl.name})`))}</div>
+            </div>
+          ))}
+          {(prefs.inkPairs || []).length > 0 && (
+            <div className="cf-theme">
+              <span className="cf-theme-name">Ensembles fond / texte</span>
+              <div className="swatches">
+                {prefs.inkPairs.map((pr) => (
+                  <button key={pr.bg} type="button" className={'swatch pair-swatch' + (same(pr.bg, value) ? ' on' : '')} style={{ background: pr.bg, color: pr.ink }}
+                    aria-label={`Fond ${pr.bg}, texte ${pr.ink}`} aria-pressed={same(pr.bg, value)} onClick={() => pick(pr.bg)}><Grain /><b>Aa</b></button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!(prefs.palettes || []).length && !(prefs.inkPairs || []).length && <p className="muted small" style={{ margin: 0 }}>Aucune palette pour l’instant.</p>}
+          <a className="link small" href="#/reglages/palettes" style={{ alignSelf: 'flex-start', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>Créer et gérer mes palettes</a>
         </div>
       )}
       {tab === 'perso' && (

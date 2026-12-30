@@ -15,7 +15,7 @@ import { fileToCover } from '../lib/image.js';
 import { guessAisle, aisleContext, aisleKey } from '../lib/aisles.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
-import { BackButton, Icon, Swatches, Grain, Toggle, DragHandle } from '../components/ui.jsx';
+import { BackButton, Icon, Swatches, Grain, Toggle, DragHandle, AutoText } from '../components/ui.jsx';
 import { GroupPicker, PriceField, DurationField, DueField } from '../components/ListParts.jsx';
 import { FieldInput, TagPicker, TagChip, StatusPill, StatusPicker, TypeIcon } from '../components/ListFields.jsx';
 import { MoveSheet, FOLDER_ICON } from '../components/ListFolders.jsx';
@@ -104,7 +104,7 @@ function ItemFields({ list, type, groups, f, set, section, onSection, inputRef, 
   return (
     <>
       <label className="field"><span className="field-label">{parent ? `Sous-tâche de « ${parent.text} »` : itemNoun(list, type)}</span>
-        <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done"
+        <AutoText ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done"
           onChange={(e) => set({ text: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }}
           placeholder={placeholderOf(list, type)} />
@@ -223,8 +223,8 @@ export function AddSheet({ list, items, groups, parent = null, onClose }) {
           {added.length > 0 && <span className="small" style={{ fontWeight: 700, color: list.color }}>{added.length} ajouté{added.length > 1 ? 's' : ''}</span>}
         </div>
         {added.length > 0 && <div className="q-added" aria-live="polite">{added.slice(-6).map((t, i) => <span key={i}><Icon name="check" size={13} stroke={2.6} />{t}</span>)}</div>}
-        <div className="q-addrow">
-          <input ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done" aria-label={itemNoun(list, type)}
+        <div className={'q-addrow' + (!parent && courses && section && grouping ? ' has-auto' : '')}>
+          <AutoText ref={inputRef} className="input big-input" value={f.text} enterKeyHint="done" aria-label={itemNoun(list, type)}
             onChange={(e) => setText({ text: e.target.value })} placeholder={placeholderOf(list, type)} autoComplete="off" />
           {!parent && courses && section && grouping && (
             <button type="button" className="q-auto" onClick={() => setPickGroup(!pickGroup)} aria-label={`Rayon : ${section}. Changer`}>{section}{!manual && <small> · auto</small>}</button>

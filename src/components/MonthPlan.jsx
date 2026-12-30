@@ -8,7 +8,7 @@ import {
 } from '../lib/monthPlan.js';
 import { accountColor } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
-import { Icon, Toggle } from './ui.jsx';
+import { Icon, Toggle, AutoText } from './ui.jsx';
 import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 
@@ -274,7 +274,7 @@ function BlockSheet({ block, color: autoColor, colorOnly = false, onSave, onDele
         </div>
         {colorOnly && <p className="muted small" style={{ margin: 0 }}>Plan validé : seule la couleur se change ici. Pour le reste, touche « Ajuster le plan ».</p>}
         {!colorOnly && <label className="field"><span className="field-label">Nom du bloc</span>
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
+          <AutoText className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
         {!colorOnly && <label className="field"><span className="field-label">Plafond du mois (€, facultatif)</span>
           <input className="input" type="number" inputMode="decimal" min="0" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Sans plafond : la somme des lignes" /></label>}
         <ColorField label="Couleur du bloc" value={color || autoColor} onChange={setColor} />

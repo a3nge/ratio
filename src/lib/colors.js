@@ -45,7 +45,34 @@ export function readableOnDark(hex, bg = '#2A2526', min = 3) {
 // Design Plein Jour : le texte sur une couleur garde sa teinte (plus foncé ou plus clair)
 let sameHue = null;
 export const setSameHueInk = (fn) => { sameHue = fn; };
+/* Ensembles fond / texte choisis par l'utilisateur : la couleur du texte (et de l'icône) posée sur un fond donné */
+let pairs = {};
+let pairsKey = '';
+export function setInkPairs(list) {
+  const key = JSON.stringify(list || []);
+  if (key === pairsKey) return;
+  pairsKey = key;
+  pairs = Object.fromEntries((list || []).filter((p) => p?.bg && p?.ink).map((p) => [String(p.bg).toUpperCase(), p.ink]));
+}
+export const customInkOf = (hex) => (hex ? pairs[String(hex).toUpperCase()] || null : null);
+/** Rapport de contraste WCAG entre deux couleurs */
+export function contrastOf(a, b) {
+  try {
+    const x = luminance(a), y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  } catch { return 21; }
+}
+/** Couleur de texte par défaut (sans ensemble personnalisé) */
+export function autoInkFor(hex) {
+  if (sameHue && hex) return sameHue(hex);
+  try {
+    if (hex.toUpperCase() === '#702F3B' || hex.toUpperCase() === '#4A1F28') return '#FCCCDC';
+    return luminance(hex) > 0.22 ? '#1A1214' : '#FFFFFF';
+  } catch { return '#1A1214'; }
+}
 export function inkFor(hex) {
+  const custom = customInkOf(hex);
+  if (custom) return custom;
   if (sameHue && hex) return sameHue(hex);
   try {
     if (hex.toUpperCase() === '#702F3B' || hex.toUpperCase() === '#4A1F28') return '#FCCCDC';

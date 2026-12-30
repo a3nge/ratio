@@ -20,7 +20,7 @@ import { ymd, parseYmd, hhmm, cap, longDay, shortDay, JOURS_COURT } from '../lib
 import { inkFor, readableOnDark } from '../lib/colors.js';
 import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
 import { BOOKING_KINDS, kindOf, isTransportBooking, EXPENSE_CATS, catOf, PACKING_TEMPLATES, guessPackingGroup, eur, tripDays, isSpanEvent, budgetLines, syncTripEvent } from '../lib/trips.js';
-import { Icon, Grain, BackButton, Toggle, DragHandle, DateInput } from '../components/ui.jsx';
+import { Icon, Grain, BackButton, Toggle, DragHandle, DateInput, AutoText } from '../components/ui.jsx';
 import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 import { PackAddSheet, PackEditSheet, itemVolume, litres } from '../components/Luggage.jsx';
 import { BoxesBoard, BoxSheet, BoxFace, parentOf, countIn, affaires } from '../components/Boxes.jsx';
@@ -72,7 +72,7 @@ function TripMenus({ trip }) {
                       </span>
                     ) : adding === k ? (
                       <form className="grow row" style={{ gap: 6 }} onSubmit={(e) => add(e, key, slot)}>
-                        <input className="input" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Pique-nique, resto…" onBlur={() => !text.trim() && setAdding(null)} style={{ height: 36 }} />
+                        <AutoText className="input" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Pique-nique, resto…" onBlur={() => !text.trim() && setAdding(null)} style={{ height: 36 }} />
                         {text.trim() && <button className="btn sm primary">Ajouter</button>}
                       </form>
                     ) : (
@@ -106,7 +106,7 @@ function DayActivityAdd({ trip, day }) {
   return (
     <form className="mm-add day-act-form" onSubmit={add}>
       <Icon name="plus" size={18} stroke={2} />
-      <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Musée, marché, plage… (sans heure)" aria-label="Activité dans la journée" autoFocus enterKeyHint="done" onBlur={() => !title.trim() && setOpen(false)} />
+      <AutoText className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Musée, marché, plage… (sans heure)" aria-label="Activité dans la journée" autoFocus enterKeyHint="done" onBlur={() => !title.trim() && setOpen(false)} />
       {title.trim() && <button className="btn sm primary">Ajouter</button>}
     </form>
   );
@@ -270,7 +270,7 @@ function BookingForm({ trip, booking, onDone }) {
         {BOOKING_KINDS.map((x) => <button type="button" key={x.id} role="radio" aria-checked={f.kind === x.id} aria-pressed={f.kind === x.id} onClick={() => set({ kind: x.id })}>{x.label}</button>)}
       </div>
       <label className="field"><span className="field-label">{k.legs ? 'Titre (facultatif, sinon « départ → arrivée »)' : 'Titre'}</span>
-        <input className="input" value={f.title} onChange={(e) => set({ title: e.target.value })}
+        <AutoText className="input" value={f.title} onChange={(e) => set({ title: e.target.value })}
           placeholder={k.legs ? (autoTitle(mapLegs) || `Paris → ${trip.destination?.split(',')[0] || trip.name}`) : lodging ? 'Hôtel, appartement…' : 'Visite, location…'} /></label>
 
       {k.legs ? (

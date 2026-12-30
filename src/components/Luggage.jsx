@@ -8,7 +8,7 @@ import { useStore, insert, update, remove, getState, toast } from '../lib/store.
 import { ask } from '../lib/ask.js';
 import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
-import { Icon, Swatches } from './ui.jsx';
+import { Icon, Swatches, AutoText } from './ui.jsx';
 import { DayIcon, IconPicker } from './DayParts.jsx';
 import { GroupPicker } from './ListParts.jsx';
 import { LIBRARY, SIZES, typeOf, catOf, searchItems, guessType, itemVolume, BAG_TYPES, bagType, bagVolume, FILL, litres } from '../lib/luggage.js';
@@ -62,7 +62,7 @@ export function BagSheet({ bag, onClose }) {
           <button type="button" className="task-big-pill" style={{ background: f.color, border: 'none' }} onClick={() => setPicker(true)} aria-label="Choisir une icône">
             <DayIcon icon={f.icon || bagType(f.kind).icon} color={inkFor(f.color)} size={30} fallback={f.name || 'V'} />
           </button>
-          <input className="q-title grow" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Valise cabine bleue" aria-label="Nom du bagage" autoFocus={!bag} />
+          <AutoText className="q-title grow" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Valise cabine bleue" aria-label="Nom du bagage" autoFocus={!bag} />
         </div>
         <div className="q-sec">
           <span className="q-lab">Type</span>
@@ -221,7 +221,7 @@ export function PackEditSheet({ item, groups, onClose }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <b>Modifier l’objet</b><span />
         </div>
-        <input className="q-title" value={text} onChange={(e) => setText(e.target.value)} aria-label="Nom de l’objet" />
+        <AutoText className="q-title" value={text} onChange={(e) => setText(e.target.value)} aria-label="Nom de l’objet" />
         {volOk && <>
           <div className="between">
             <span className="q-lab">Quantité</span>

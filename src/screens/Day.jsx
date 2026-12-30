@@ -18,7 +18,7 @@ import {
 } from '../lib/day.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { BUNDLED } from '../lib/dayIcons.js';
-import { Icon, BackButton, Toggle, DragHandle } from '../components/ui.jsx';
+import { Icon, BackButton, Toggle, DragHandle, AutoText } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import PdfExport from '../components/PdfSheet.jsx';
 import { DateChips, TimeRange, Fold, More, Foot } from '../components/Quick.jsx';
@@ -342,8 +342,8 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
     // doucement avec sa durée, puis chaque activité est agrandie si son texte n'y tient pas. Comme la frise passe par
     // les mêmes repères, deux activités en parallèle qui commencent (ou finissent) à la même heure restent alignées.
     const bps = [...new Set([c.start, c.end, ...c.tasks.flatMap((t) => [toMin(t.start), endOf(t)])])].sort((a, b) => a - b);
-    const hs = bps.slice(1).map((b, i) => { const m = b - bps[i]; return m <= 0 ? 0 : 14 + 13 * Math.log2(1 + m / 10); });
-    const needOf = (t) => (n > 1 ? LABEL_SPACE + 10 + (laneW < 160 ? 34 : 0) : lineH(t));
+    const hs = bps.slice(1).map((b, i) => { const m = b - bps[i]; return m <= 0 ? 0 : 34 + 24 * Math.log2(1 + m / 10); });
+    const needOf = (t) => Math.max(64, n > 1 ? LABEL_SPACE + 10 + (laneW < 160 ? 34 : 0) : lineH(t) + 12);
     [...c.tasks].sort((a, b) => toMin(a.start) - toMin(b.start)).forEach((t) => {
       const a = bps.indexOf(toMin(t.start)), b = bps.indexOf(endOf(t));
       if (b <= a) return;
@@ -825,7 +825,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
           <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('look')} aria-label="Changer l’icône et la couleur">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title || '+'} />
           </button>
-          <input className="q-title grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de l’activité" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+          <AutoText className="q-title grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Que fais-tu ?" aria-label="Nom de l’activité" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
         </div>
 
         <section className="q-sec">
@@ -1064,7 +1064,7 @@ function Melimelo({ items, date, onOpen, onPlace, onPlan }) {
       )}
       <form className="mm-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <Icon name="plus" size={18} stroke={2} />
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
+        <AutoText className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
           placeholder={items.length ? 'Ajouter…' : 'En vrac, sans horaire…'} aria-label="Ajouter au méli-mélo" />
         {text.trim() && <button className="btn sm primary">Ajouter</button>}
       </form>
@@ -1201,7 +1201,7 @@ function Backlog({ items, monday, date, all, onOpen }) {
       )}
       <form className="mm-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <Icon name="plus" size={18} stroke={2} />
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
+        <AutoText className="input" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done"
           placeholder="Ajouter…" aria-label={tab === 'semaine' ? 'Ajouter pour cette semaine' : 'Ajouter pour plus tard'} />
         {text.trim() && <button className="btn sm primary">Ajouter</button>}
       </form>

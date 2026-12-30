@@ -5,7 +5,8 @@ import { BUNDLED } from '../lib/dayIcons.js';
 import { DAY_COLORS, TEXTURES, paint, dayColorName } from '../lib/day.js';
 import { inkFor } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
-import { Icon } from './ui.jsx';
+import { Icon, AutoText } from './ui.jsx';
+import { InkPicker } from './PaletteSettings.jsx';
 import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 
@@ -393,7 +394,8 @@ export function LookSheet({ look, onChange, onClose, textures = false, title, st
                 ))}
               </div>
             )}
-            <ColorField label="Couleur" value={look.color} onChange={(c) => onChange({ color: c })} />
+            <ColorField label="Couleur du fond" value={look.color} onChange={(c) => onChange({ color: c })} />
+            {look.color && <InkPicker bg={look.color} />}
           </div>
         )}
         <div className="q-foot"><button type="button" className="btn primary q-main" onClick={onClose}>Valider</button></div>
@@ -431,7 +433,7 @@ export function NameLook({ label = 'Nom', value, onName, placeholder, icon, colo
     <div className="field name-look">
       <span className="field-label">{label}</span>
       <LookField icon={icon} color={color} texture={texture} name={value} allowIcon={allowIcon} textures={textures} onChange={onLook}>
-        <input className="input" value={value} onChange={(e) => onName(e.target.value)} onBlur={onBlur} placeholder={placeholder} aria-label={label} autoFocus={autoFocus} {...inputProps} />
+        <AutoText className="input" value={value} onChange={(e) => onName(e.target.value)} onBlur={onBlur} placeholder={placeholder} aria-label={label} autoFocus={autoFocus} {...inputProps} />
       </LookField>
     </div>
   );

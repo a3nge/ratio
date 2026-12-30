@@ -5,7 +5,7 @@ import { go, back } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { ROUTINE_KINDS, MOMENTS, DAYS, kindOf, newStepId, SIMPLE_STEPS, SIMPLE_ICON } from '../lib/routines.js';
-import { BackButton, Icon, Swatches, Toggle, DragHandle } from '../components/ui.jsx';
+import { BackButton, Icon, Swatches, Toggle, DragHandle, AutoText } from '../components/ui.jsx';
 import { ProductSheet, ProductThumb } from './Routines.jsx';
 
 function DayPicker({ value, onChange, label }) {
@@ -78,7 +78,7 @@ export default function RoutineEditor({ id }) {
           <BackButton to={'/routine/' + routine.id} />
           <b>Modifier la routine</b><span style={{ width: 44 }} />
         </header>
-        <input className="q-title" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nom de la routine" aria-label="Nom de la routine" />
+        <AutoText className="q-title" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nom de la routine" aria-label="Nom de la routine" />
 
         <section className="sheet" style={{ gap: 12 }}>
           <div className="chips" role="radiogroup" aria-label="Type" style={{ flexWrap: 'wrap', marginRight: 0 }}>

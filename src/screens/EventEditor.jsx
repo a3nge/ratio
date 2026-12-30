@@ -9,7 +9,7 @@ import { isTripEvent, legsOf } from '../lib/events.js';
 import LegsEditor, { legToForm, legFromForm, legsError } from '../components/LegsEditor.jsx';
 import { inkFor, shadeOf } from '../lib/colors.js';
 import Sheet from '../components/Sheet.jsx';
-import { Icon, Toggle } from '../components/ui.jsx';
+import { Icon, Toggle, AutoText } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { DateChips, TimeRange, Fold, More, Foot, useDraft, frDate } from '../components/Quick.jsx';
 import { lazy, Suspense } from 'react';
@@ -280,7 +280,7 @@ export default function EventEditor({ id, query }) {
 
       <label>
         <span className="sr-only">Titre</span>
-        <input className="q-title" value={f.title} placeholder="Nom de l’événement" readOnly={readOnly} onChange={(e) => set({ title: e.target.value })} autoFocus={!ev} enterKeyHint="done"
+        <AutoText className="q-title" value={f.title} placeholder="Nom de l’événement" readOnly={readOnly} onChange={(e) => set({ title: e.target.value })} autoFocus={!ev} enterKeyHint="done"
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
       </label>
       <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>

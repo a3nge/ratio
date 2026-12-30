@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { usePrefs } from '../lib/prefs.js';
 import { inkFor } from '../lib/colors.js';
 import { href, back } from '../lib/router.js';
@@ -181,4 +181,38 @@ export function Toggle({ checked, onChange, label, hideLabel = false, disabled =
 
 export function Empty({ children }) {
   return <p className="empty">{children}</p>;
+}
+
+/**
+ * Champ de texte d'une ligne qui grandit avec son contenu : le texte reste toujours visible en entier pendant la saisie.
+ * S'utilise comme un <input> (value, onChange, placeholder, onKeyDown, ref…). Entrée valide comme dans un champ normal
+ * (envoie le formulaire, ne passe jamais à la ligne) ; Maj + Entrée passe à la ligne si multiline.
+ */
+export function AutoText({ ref, className = 'input', multiline = false, onKeyDown, value, style, ...rest }) {
+  const inner = useRef(null);
+  const setRef = (el) => { inner.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; };
+  const fit = () => {
+    const el = inner.current; if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 2 + 'px';
+  };
+  useLayoutEffect(fit, [value]);
+  useEffect(() => {
+    const el = inner.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; fit(); } });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <textarea ref={setRef} rows={1} className={className + ' autotext'} value={value ?? ''} style={style} {...rest}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        if (e.key !== 'Enter' || e.defaultPrevented || e.nativeEvent.isComposing) return;
+        if (multiline && e.shiftKey) return;
+        e.preventDefault();
+        const form = e.currentTarget.form;
+        if (form) form.requestSubmit();
+      }} />
+  );
 }

@@ -4,7 +4,7 @@ import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { href, go, back } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { ask } from '../lib/ask.js';
-import { Icon } from '../components/ui.jsx';
+import { Icon, AutoText } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import { Foot } from '../components/Quick.jsx';
 import { MBTI_TYPES, stackOf } from '../lib/typology.js';
@@ -131,7 +131,7 @@ function DoubtSheet({ inq, onClose }) {
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; update('people_inquiries', inq.id, { doubts: [...(inq.doubts || []), { text: text.trim(), fns }], updated_at: new Date().toISOString() }); onClose(); }}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Ajouter un doute</b><span /></div>
         <label className="q-lab" htmlFor="dt">Ce qui te fait hésiter</label>
-        <input id="dt" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Parfois très logique, parfois très émotif" autoFocus />
+        <AutoText id="dt" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Parfois très logique, parfois très émotif" autoFocus />
         <span className="q-lab">Fonctions concernées (facultatif)</span>
         <div className="q-chips">{FNS.map((f) => <button key={f} type="button" aria-pressed={fns.includes(f)} className={fns.includes(f) ? 'on' : ''} onClick={() => setFns((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))}>{f}</button>)}</div>
         <p className="muted small" style={{ margin: 0 }}>Les observations sur ces fonctions passeront en priorité.</p>

@@ -8,7 +8,7 @@ import { useStore, insert, insertMany, update, remove, toast, getState, shareIte
 import { ShareSheet, Faces, PEOPLE_ICON } from '../components/People.jsx';
 import { href } from '../lib/router.js';
 import { JOURS_COURT, MOIS_COURT, ymd, parseYmd, addDays, startOfDay, sameDay, cap, longDay } from '../lib/dates.js';
-import { Icon, Grain } from '../components/ui.jsx';
+import { Icon, Grain, AutoText } from '../components/ui.jsx';
 import { DurationField } from '../components/ListParts.jsx';
 import { durationLabel } from '../lib/lists.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
@@ -205,7 +205,7 @@ function MealForm({ meal, date, slot, onDone, onToPool, ownerId }) {
     <form className="sheet" onSubmit={save}>
       <h2>{slot === POOL ? 'Menu de la semaine, sans jour' : `${SLOTS.find((s) => s.id === slot).label} · ${longDay(date)}`}</h2>
       <label className="field"><span className="field-label">Plat</span>
-        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Soupe de potimarron" autoFocus /></label>
+        <AutoText className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Soupe de potimarron" autoFocus /></label>
       {extras && (
         <>
           <div className="field">

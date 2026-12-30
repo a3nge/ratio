@@ -6,7 +6,7 @@ import { haptic } from '../lib/haptics.js';
 import { inkFor } from '../lib/colors.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { paint, durLabel, DEFAULT_PRESETS, DURATIONS, DAY_COLORS, dayColorName } from '../lib/day.js';
-import { BackButton, Icon, DragHandle } from '../components/ui.jsx';
+import { BackButton, Icon, DragHandle, AutoText } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
 import { DayIcon, IconPicker, ColorPicker, PaintDot, Avatar, NameLook } from '../components/DayParts.jsx';
@@ -40,7 +40,7 @@ function PresetSheet({ preset, kind = 'action', categories = [], parentId = null
           <button type="button" className="task-big-pill" style={{ background: paint(f.color, f.texture) }} onClick={() => setPicker('icon')} aria-label="Choisir une icône">
             <DayIcon icon={f.icon} color={inkFor(f.color)} size={30} fallback={f.title || '+'} />
           </button>
-          <input className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder={isCat ? 'Sport, Maison, Travail…' : 'Nom de l’action'} aria-label={isCat ? 'Nom de la catégorie' : 'Nom de l’action'} autoFocus={!preset} />
+          <AutoText className="title-input grow" value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder={isCat ? 'Sport, Maison, Travail…' : 'Nom de l’action'} aria-label={isCat ? 'Nom de la catégorie' : 'Nom de l’action'} autoFocus={!preset} />
         </div>
         {isCat && <p className="muted small" style={{ margin: '-6px 0 0' }}>Les actions dérivées de cette catégorie prennent sa couleur, son icône et sa durée. Si tu les changes ici, elles suivent (sauf celles que tu as personnalisées).</p>}
         {!isCat && catsOk && categories.length > 0 && (

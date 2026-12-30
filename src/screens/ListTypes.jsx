@@ -8,7 +8,7 @@ import { href, go } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
 import { ask } from '../lib/ask.js';
 import { useDragSort } from '../lib/dragSort.js';
-import { BackButton, Icon, Toggle, DragHandle, Swatches } from '../components/ui.jsx';
+import { BackButton, Icon, Toggle, DragHandle, Swatches, AutoText } from '../components/ui.jsx';
 import { DayIcon, IconPicker, NameLook } from '../components/DayParts.jsx';
 import { Foot } from '../components/Quick.jsx';
 import { useAllTypes, resolveType, saveType, createType, FIELD_KINDS, fieldKind, newFieldId, MAX_LINE, countLists, DEFAULT_STATUSES } from '../lib/listTypes.js';
@@ -72,7 +72,7 @@ function NewTypeSheet({ types, onClose }) {
       <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Nouveau type</b><span /></div>
         <span className="field-label" style={{ marginBottom: -10 }}>Nom du type</span>
-        <input className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Vins, livres, plantes…" aria-label="Nom du type" autoFocus />
+        <AutoText className="q-title" value={name} onChange={(e) => setName(e.target.value)} placeholder="Vins, livres, plantes…" aria-label="Nom du type" autoFocus />
         <div className="field"><span className="field-label">Partir de</span>
           <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
             <button type="button" aria-pressed={!from} onClick={() => setFrom('')}>Type vide</button>

@@ -9,7 +9,7 @@ import { Icon, Toggle, BackButton, DragHandle } from '../components/ui.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import Sheet from '../components/Sheet.jsx';
 import { Foot } from '../components/Quick.jsx';
-import { useVault, useUnlocked, startAutoLock, createVault, unlockWithCode, unlockWithPasskey, addPasskey, removePasskeys, passkeySupported, lock, changeCode } from '../lib/vault.js';
+import { useVault, useUnlocked, startAutoLock, createVault, unlockWithCode, unlockWithPasskey, addPasskey, removePasskeys, passkeySupported, faceReadyHere, lock, changeCode } from '../lib/vault.js';
 import { SECTIONS, FIELD_KINDS, useFields, sectionFields, setFieldCfg, addCustomField, removeCustomField, CARD_OPTIONS, cardOf, MAX_CARD, daysToBirthday, v, syncAllBirthdays } from '../lib/people.js';
 import { AVATAR_STYLES, avatarUri } from '../lib/avatars.js';
 import { PersonFace, PersonCard, LockIcon, PEOPLE_ICON, FACEID_ICON, avatarStyleOf } from '../components/PeopleParts.jsx';
@@ -81,7 +81,7 @@ function LockScreen({ area = 'outils' }) {
     setBusy(true);
     const ok = await unlockWithCode(code);
     setBusy(false);
-    if (!ok) { setErr('Code incorrect.'); setCode(''); haptic('error'); } else haptic('success');
+    if (!ok) { setErr('Code incorrect.'); setCode(''); haptic('error'); } else { haptic('success'); try { sessionStorage.setItem('ratio-offer-face', '1'); } catch { /* */ } }
   }
   return (
     <main className="screen pp-gate">
@@ -114,7 +114,42 @@ export function Gate({ children, area = 'outils' }) {
   if (!ok) return <main className="screen"><h1 className="h1">{area === 'rib' ? 'RIB et cartes' : 'Outils d’autiste'}</h1><p className="banner soft">Pour protéger cet espace par un code, lance la migration 041_outils_autiste.sql dans Supabase.</p></main>;
   if (!vault) return <SetupVault area={area} />;
   if (!unlocked) return <LockScreen area={area} />;
-  return children;
+  return <>{children}<FaceOffer /></>;
+}
+
+/** Après un déverrouillage par code : proposer Face ID sur cet appareil, s'il le permet */
+function FaceOffer() {
+  const [show, setShow] = useState(() => {
+    try {
+      return sessionStorage.getItem('ratio-offer-face') === '1' && passkeySupported() && !faceReadyHere() && localStorage.getItem('ratio-faceid-later') !== '1';
+    } catch { return false; }
+  });
+  const [busy, setBusy] = useState(false);
+  if (!show) return null;
+  const close = (forever) => {
+    try { sessionStorage.removeItem('ratio-offer-face'); if (forever) localStorage.setItem('ratio-faceid-later', '1'); } catch { /* */ }
+    setShow(false);
+  };
+  async function on() {
+    setBusy(true);
+    const err = await addPasskey();
+    setBusy(false);
+    if (err) toast(err); else { haptic('success'); toast('Face ID est activé sur cet appareil.'); close(false); }
+  }
+  return (
+    <div className="face-offer" role="dialog" aria-label="Activer Face ID">
+      <span className="face-offer-ico"><Icon name={FACEID_ICON} size={22} /></span>
+      <div className="grow" style={{ minWidth: 0 }}>
+        <b style={{ display: 'block' }}>Ouvrir avec Face ID ?</b>
+        <span className="muted small">Plus besoin de taper ton code sur cet appareil. Le code reste valable.</span>
+        <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn primary sm" onClick={on} disabled={busy}>{busy ? 'Activation…' : 'Activer Face ID'}</button>
+          <button type="button" className="btn sm" onClick={() => close(false)}>Plus tard</button>
+          <button type="button" className="link small" style={{ minHeight: 44 }} onClick={() => close(true)}>Ne plus proposer</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /* ---------- Accueil des outils ---------- */
@@ -314,9 +349,9 @@ function LockSettings() {
       <h2 className="pp-h2">Verrou</h2>
       <div className="card-rows">
         <div className="item-row" style={{ minHeight: 56 }}>
-          <span className="grow"><b style={{ display: 'block' }}>Face ID</b><small className="muted">{has ? 'Activé : ouvre l’onglet et la partie Santé' : passkeySupported() ? 'Ouvrir sans taper le code' : 'Non disponible sur cet appareil'}</small></span>
-          {has ? <button type="button" className="ag-chip" onClick={async () => { if (await ask('Désactiver Face ID ? Il faudra taper ton code.')) removePasskeys(); }}>Désactiver</button>
-            : passkeySupported() && <button type="button" className="ag-chip" onClick={face}>Activer</button>}
+          <span className="grow"><b style={{ display: 'block' }}>Face ID</b><small className="muted">{!passkeySupported() ? 'Non disponible sur cet appareil' : faceReadyHere() ? 'Activé sur cet appareil' : has ? 'Activé sur un autre appareil : active-le aussi ici' : 'Ouvrir sans taper le code'}</small></span>
+          {passkeySupported() && !faceReadyHere() && <button type="button" className="ag-chip" onClick={face}>{has ? 'Activer ici' : 'Activer'}</button>}
+          {has && <button type="button" className="ag-chip" onClick={async () => { if (await ask('Désactiver Face ID sur tous tes appareils ? Il faudra taper ton code.')) { removePasskeys(); try { localStorage.removeItem('ratio-passkeys'); } catch { /* */ } } }}>Désactiver</button>}
         </div>
         <button type="button" className="item-row pp-row-btn" style={{ minHeight: 52 }} onClick={() => setCodeSheet(true)}><span className="grow" style={{ textAlign: 'left' }}>Changer le code</span><Icon name="right" size={16} /></button>
       </div>

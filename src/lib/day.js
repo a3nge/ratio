@@ -80,7 +80,7 @@ export const grainLayers = (k) => (k > 0.01 ? layers(Math.min(1.5, k)) : 'none')
  * Applique le grain à tout le site. k = intensité générale ; kinds = niveau par type ; section = niveau de la rubrique affichée.
  */
 const last = {};
-export function applyGrain(k = GRAIN_DEFAULT, kinds = {}, section = 'normal', zones = {}) {
+export function applyGrain(k = GRAIN_DEFAULT, kinds = {}, section = 'normal', zones = {}, objs = {}, sectionId = '') {
   if (typeof document === 'undefined') return;
   for (const x of GRAIN_KINDS) {
     const v = grainLayers(k * factorOf(kinds[x.id] || 'normal') * factorOf(section || 'normal') * factorOf(zones[x.id] || 'normal'));
@@ -88,7 +88,88 @@ export function applyGrain(k = GRAIN_DEFAULT, kinds = {}, section = 'normal', zo
     last[x.css] = v;
     document.documentElement.style.setProperty(x.css, v);
   }
+  // Types d'objets de la rubrique affichée : chacun son propre grain
+  ensureObjectCss();
+  document.documentElement.dataset.rub = sectionId || '';
+  for (const o of GRAIN_OBJECTS[sectionId] || []) {
+    const v = grainLayers(k * factorOf(kinds[o.base] || 'normal') * factorOf(section || 'normal') * factorOf(zones[o.base] || 'normal') * factorOf(objs[o.id] || 'normal'));
+    const css = '--g-' + o.id;
+    if (last[css] === v) continue;
+    last[css] = v;
+    document.documentElement.style.setProperty(css, v);
+  }
 }
+
+/*
+ * Types d'objets réglables un à un dans chaque rubrique (ex. Agenda : événements courts, événements longs).
+ * Chaque type redéfinit, sur ses propres éléments, les variables de grain qu'ils utilisent.
+ */
+const ALL_VARS = ['--grain', '--grain-icon', '--grain-event', '--grain-hero', '--grain-badge', '--grain-face'];
+const HERO = { id: 'bandeaux', label: 'Bandeaux', desc: 'Grandes cartes colorées en haut des pages', base: 'hero', vars: ALL_VARS, sel: '.pop, .hero' };
+const FACES = { id: 'visages', label: 'Initiales des personnes', desc: 'Quand il n’y a pas de photo', base: 'face', vars: ['--grain-face', '--grain'], sel: '.avatar, .mn-bubble' };
+const obj = (sec, o) => ({ ...o, id: `${sec}-${o.id}` });
+export const GRAIN_OBJECTS = Object.fromEntries(Object.entries({
+  accueil: [
+    { id: 'rebours', label: 'Compte à rebours', desc: 'Le module du prochain événement', base: 'hero', vars: ALL_VARS, sel: '.cd-hero' },
+    { id: 'modules', label: 'Modules', desc: 'Cartes de l’accueil et leurs pastilles', base: 'zone', vars: ALL_VARS, sel: '.home-card' },
+  ],
+  agenda: [
+    { id: 'court', label: 'Événements courts', desc: 'Avec une heure, moins d’une journée', base: 'event', vars: ['--grain-event', '--grain'], sel: '.cell .zone, .zone-w, .aday-ev, .event-row .dot' },
+    { id: 'long', label: 'Événements longs', desc: 'Journée entière ou plusieurs jours', base: 'event', vars: ALL_VARS, sel: '.cell.long > .grain, .week-row > .grain, .aday-longs, .event-row .bar' },
+  ],
+  journee: [
+    { id: 'activites', label: 'Activités à heure fixe', desc: 'Capsules de la frise', base: 'zone', vars: ['--grain', '--grain-icon'], sel: '.tlx-item, .tl-pill' },
+    { id: 'caser', label: 'Méli-mélo et à caser', desc: 'Activités sans horaire', base: 'zone', vars: ['--grain', '--grain-icon'], sel: '.mm-row, .drag-row' },
+    { id: 'actions', label: 'Actions rapides', desc: 'Pastilles pour ajouter en un geste', base: 'zone', vars: ['--grain', '--grain-icon'], sel: '.preset, .preset-pill, .task-big-pill' },
+    FACES,
+  ],
+  listes: [
+    { id: 'cartes', label: 'Cartes de listes', desc: 'Sur la page Listes', base: 'hero', vars: ALL_VARS, sel: '.list-card:not([data-folder])' },
+    { id: 'dossiers', label: 'Dossiers', desc: 'Cartes des dossiers', base: 'hero', vars: ALL_VARS, sel: '.list-card[data-folder]' },
+    { id: 'intelligentes', label: 'Listes intelligentes', desc: 'Petites tuiles en haut', base: 'zone', vars: ALL_VARS, sel: '.smart-tile' },
+    HERO,
+  ],
+  routines: [HERO], menus: [HERO],
+  menage: [
+    { id: 'taches', label: 'Tâches', desc: 'Pastilles et cases de la semaine', base: 'zone', vars: ['--grain', '--grain-event', '--grain-icon'], sel: '.mn-pill, .zone-w, .hm-ico' },
+    { id: 'pieces', label: 'Pièces', desc: 'Cartes des pièces', base: 'zone', vars: ALL_VARS, sel: '.mn-room' },
+    { id: 'alertes', label: 'Alertes', desc: 'Retards et échanges', base: 'badge', vars: ['--grain-badge'], sel: '.mn-late, .mn-swap-head' },
+    FACES,
+  ],
+  partage: [
+    { id: 'groupes', label: 'Groupes', desc: 'Bandeau du groupe', base: 'hero', vars: ALL_VARS, sel: '.sp-hero' },
+    { id: 'categories', label: 'Catégories de dépenses', desc: 'Pastilles des catégories', base: 'zone', vars: ALL_VARS, sel: '.sp-ico' },
+    FACES,
+  ],
+  voyages: [
+    { id: 'cartes', label: 'Cartes de voyages', desc: 'Sur la page Voyages', base: 'hero', vars: ALL_VARS, sel: '.trip-grid > *, .trip-preview' },
+    HERO,
+  ],
+  comptes: [
+    { id: 'cartes', label: 'Cartes bancaires', desc: 'RIB et cartes', base: 'hero', vars: ALL_VARS, sel: '.bc-card' },
+    { id: 'alertes', label: 'Alertes', desc: 'Prélèvements et rachats', base: 'badge', vars: ['--grain-badge'], sel: '.plan-alert, .restock-alert, .today-ico' },
+    HERO,
+  ],
+  outils: [FACES, HERO],
+}).map(([sec, list]) => [sec, list.map((o) => obj(sec, o))]));
+let objectCss = false;
+function ensureObjectCss() {
+  if (objectCss || typeof document === 'undefined') return;
+  objectCss = true;
+  const rules = [];
+  for (const [sec, list] of Object.entries(GRAIN_OBJECTS)) {
+    for (const o of list) {
+      const sel = o.sel.split(',').map((x) => `html[data-rub="${sec}"] ${x.trim()}`).join(', ');
+      rules.push(`${sel} { ${o.vars.map((v) => `${v}: var(--g-${o.id});`).join(' ')} }`);
+    }
+  }
+  const st = document.createElement('style');
+  st.id = 'grain-objects';
+  st.textContent = rules.join('\n');
+  document.head.appendChild(st);
+}
+/** Niveaux par type d'objet pour une rubrique */
+export const sectionObjects = (prefs, id) => (id && prefs.grainObjects?.[id]) || {};
 applyGrain();
 
 /** Les rubriques où l'on peut régler le grain */

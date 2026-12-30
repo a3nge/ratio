@@ -500,7 +500,7 @@ html[data-nav="soft"]::view-transition-new(root) { animation: vt-fade-in .22s ea
 .check-row.done .item-metas { opacity: .5; }
 .list-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; border: 1.5px dashed var(--line); background: transparent; border-radius: 22px; padding: 28px; color: var(--muted); font-size: 15px; }
 .add-circle { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; }
-.big-input { font-size: 18px; height: 52px; }
+.big-input { font-size: 18px; min-height: 52px; }
 .due-input { height: 36px; width: auto; border-radius: 18px; padding: 0 12px; font-size: 14px; }
 
 /* Feuille modale (ajout / modification) */
@@ -2139,7 +2139,8 @@ html[data-design="pj"] .q-chips > .on, html[data-design="pj"] .q-extras > button
 html[data-design="pj"] .q-wheel::after { background: linear-gradient(180deg, var(--bg), transparent 30%, transparent 70%, var(--bg)); opacity: .7; }
 
 .q-addrow { position: relative; display: flex; align-items: center; }
-.q-addrow .input { flex: 1; padding-right: 120px; }
+.q-addrow .input { flex: 1; min-width: 0; width: 100%; }
+.q-addrow.has-auto .input { padding-right: 124px; }
 .q-auto { position: absolute; right: 8px; height: 34px; max-width: 110px; padding: 0 11px; border-radius: 17px; border: none; background: var(--text); color: var(--bg); font: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .q-auto small { font-weight: 600; opacity: .7; }
 
@@ -2868,3 +2869,32 @@ html[data-design="pj"] .re-cond { background: color-mix(in oklab, var(--bg) 70%,
 @media (max-width: 360px) {
   .menage .segmented button { padding-left: 6px; padding-right: 6px; font-size: 14px; }
 }
+.q-wquick { display: flex; gap: 6px; justify-content: space-between; }
+.q-wquick button { flex: 1; min-height: 44px; padding: 0 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.q-wquick button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+/* Champs qui grandissent avec le texte */
+textarea.autotext { display: block; width: 100%; resize: none; overflow: hidden; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; height: auto; }
+textarea.autotext.input { padding-top: 13px; padding-bottom: 13px; min-height: 48px; }
+textarea.autotext.big-input { padding-top: 14px; padding-bottom: 14px; min-height: 52px; }
+textarea.autotext.q-title { line-height: 1.15; min-height: 0; }
+textarea.autotext.title-input { line-height: 1.2; }
+.q-auto { top: 9px; }
+
+/* ---------- Palettes et ensembles fond / texte ---------- */
+.pair-chip, .pair-add { position: relative; display: inline-grid; place-items: center; border-radius: 16px; border: 0; overflow: hidden; flex: none; font: inherit; cursor: pointer; }
+.pair-chip b, .pair-swatch b { position: relative; font-family: var(--display); font-size: 17px; font-weight: 800; }
+.pair-add { width: 56px; height: 56px; background: var(--surface-2); color: var(--text); border: 1.5px dashed var(--line); }
+.pair-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+.pair-swatch { display: grid; place-items: center; }
+.pair-swatch b { font-size: 13px; }
+.pair-preview { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 0 18px; border-radius: 20px; }
+.pair-preview > * { position: relative; }
+.pair-preview b { font-family: var(--display); font-size: 20px; }
+.palette-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; text-align: left; font: inherit; color: var(--text); border: 1px solid var(--line); cursor: pointer; }
+.palette-dots { display: flex; }
+.palette-dots i { width: 18px; height: 18px; border-radius: 50%; margin-left: -5px; box-shadow: 0 0 0 2px var(--surface); }
+.palette-del { display: grid; place-items: center; color: #fff; }
+.palette-del svg { filter: drop-shadow(0 0 2px rgba(0,0,0,.6)); }
+.face-offer { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h, 76px) + var(--safe-bottom, 0px) + 12px); z-index: 60; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0,0,0,.28); max-width: 520px; margin: 0 auto; }
+.face-offer-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); flex: none; }

@@ -90,6 +90,10 @@ export async function changeCode(code) {
 }
 
 /* ---------- Face ID (clé d'accès + PRF) ---------- */
+/** Clés Face ID créées sur cet appareil */
+export function localPasskeys() { try { return JSON.parse(localStorage.getItem('ratio-passkeys') || '[]'); } catch { return []; } }
+/** Face ID est-il déjà prêt sur cet appareil ? */
+export const faceReadyHere = () => { const ids = (vaultOf()?.passkeys || []).map((p) => p.id); return localPasskeys().some((id) => ids.includes(id)); };
 export const passkeySupported = () => typeof window !== 'undefined' && !!window.PublicKeyCredential && !!navigator.credentials?.create;
 async function prfGet(credId, salt) {
   const cred = await navigator.credentials.get({ publicKey: {
@@ -125,6 +129,7 @@ export async function addPasskey() {
     const raw = await crypto.subtle.exportKey('raw', key);
     const wrapped = await wrap(await kekFromPrf(out), raw);
     await update('people_vault', v.id, { passkeys: [...(v.passkeys || []), { id, salt: b64(salt), wrapped, at: new Date().toISOString() }] });
+    try { localStorage.setItem('ratio-passkeys', JSON.stringify([...localPasskeys(), id])); } catch { /* */ }
     return null;
   } catch (e) {
     if (e?.name === 'NotAllowedError') return 'Face ID a été annulé.';
