@@ -1,6 +1,6 @@
 import { ask } from '../lib/ask.js';
 import { useEffect, useRef, useState } from 'react';
-import { useStore, updateProfile, callFunction, signOut, resetDemo, toast, getState, setCollaborator } from '../lib/store.js';
+import { useStore, updateProfile, callFunction, signOut, resetDemo, toast, getState, setCollaborator, openPasswordChange } from '../lib/store.js';
 import { Face, personOf } from '../components/People.jsx';
 import { fileToAvatar } from '../lib/image.js';
 import { supabase, isDemo, SUPABASE_URL } from '../lib/supabase.js';
@@ -364,7 +364,7 @@ function TabsSettings() {
 const GROUPS = [
   { title: 'Toi', items: [
     { id: 'profil', label: 'Profil', desc: 'Nom, pronoms, couleur, photo', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0' },
-    { id: 'compte', label: 'Compte', desc: 'Adresse, déconnexion', icon: 'logout' },
+    { id: 'compte', label: 'Compte', desc: 'Adresse, mot de passe, déconnexion', icon: 'logout' },
   ] },
   { title: 'Personnalisation', items: [
     { id: 'grain', label: 'Grain', desc: 'Intensité, par type d’élément et par rubrique', icon: 'M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01' },
@@ -424,6 +424,7 @@ export default function Settings({ sub = '', query = {} }) {
                 <button className="btn" onClick={async () => { if (await ask('Se déconnecter de Ratio ?')) signOut(); }}><Icon name="logout" size={18} />Se déconnecter</button>
               </div>
             )}
+            {!isDemo && <button className="item-row card" style={{ minHeight: 56, width: '100%', font: 'inherit', color: 'inherit', textAlign: 'left' }} onClick={openPasswordChange}><Icon name="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" size={18} /><span className="grow">Changer mon mot de passe</span><Icon name="right" size={16} /></button>}
           </section>
         )}
       </main>

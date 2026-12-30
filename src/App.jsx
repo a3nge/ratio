@@ -13,7 +13,7 @@ import { applyGrain, grainSectionOf, sectionGrain, sectionZones, sectionObjects,
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
-import Login from './screens/Login.jsx';
+import Login, { NewPassword } from './screens/Login.jsx';
 import TwoFactor from './screens/TwoFactor.jsx';
 import Home from './screens/Home.jsx';
 import Agenda from './screens/Agenda.jsx';
@@ -62,6 +62,7 @@ export default function App() {
   const ready = useStore((s) => s.ready);
   const toastMsg = useStore((s) => s.toast);
   const mfa = useStore((s) => s.mfa);
+  const passwordReset = useStore((s) => s.passwordReset);
   const { parts, query } = useRoute();
   const banked = useStore((s) => s.bank_accounts?.length > 0);
 
@@ -75,6 +76,9 @@ export default function App() {
     tabs = false;
   } else if (mfa && mfa.step !== 'ok') {
     content = <TwoFactor />;
+    tabs = false;
+  } else if (passwordReset && mfa?.step === 'ok') {
+    content = <NewPassword mode={passwordReset} />;
     tabs = false;
   } else if (!mfa || !ready) {
     content = <LoadScreen route={parts[0] || ''} />;
