@@ -208,6 +208,8 @@ export const TRANSPORTS = [
   { id: 'avion', label: 'Avion', speed: 650, d: 'M12 2.5c.8 0 1.5.7 1.5 1.5v5.5l7.5 4.5v2l-7.5-2.5V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5L3 16v-2l7.5-4.5V4c0-.8.7-1.5 1.5-1.5z' },
   { id: 'bateau', label: 'Bateau', speed: 30, d: 'M3 15h18l-2 5H5zM6 15V9h12v6M12 9V4M9.5 6.5h5' },
   { id: 'voiture', label: 'Voiture', speed: 75, d: 'M4 16v-4l2.2-5h11.6l2.2 5v4zM4 12h16M7.5 16v2.5M16.5 16v2.5' },
+  { id: 'pied', label: 'À pied', speed: 4.5, d: 'M13 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9.5 21l2-6.5L14 17v4M11.5 14.5l.8-4.3M12.3 10.2 9 11.5 8 14.5M12.3 10.2l2.7 2.3 2.5.5' },
+  { id: 'velo', label: 'Vélo', speed: 15, d: 'M5.5 17.5a3 3 0 1 0 0-.01zM18.5 17.5a3 3 0 1 0 0-.01zM5.5 17.5 9 10h6l3.5 7.5M9 10l3 7.5M12 6.5h2.5L15 10' },
 ];
 
 /** Durée estimée (texte) selon le mode et la distance à vol d'oiseau */

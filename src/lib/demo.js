@@ -101,6 +101,12 @@ export function demoData() {
     meal(4, 'diner', 'Pizza maison', '1 h', 'Pâte à pizza\nMozzarella\nTomates'),
   ];
   const t1 = id('t1');
+  const trip_items = [
+    { id: id('ti1'), trip_id: t1, kind: 'visite', title: 'Tour de Belém', status: 'idee', day: null, moment: null, time: null, place: 'Tour de Belém, Lisbonne', place_lat: 38.6916, place_lon: -9.216, amount: 10, category: 'activites', paid: false, note: null, position: 1, created_at: now },
+    { id: id('ti2'), trip_id: t1, kind: 'activite', title: 'Coucher de soleil au Miradouro', status: 'idee', day: null, moment: 'soir', time: null, place: 'Miradouro da Senhora do Monte', place_lat: 38.7192, place_lon: -9.1326, amount: null, category: 'activites', paid: false, note: null, position: 2, created_at: now },
+    { id: id('ti3'), trip_id: t1, kind: 'depense', title: 'Courses pour l’appartement', status: 'prevu', day: d(22), moment: 'apres_midi', time: null, place: 'Pingo Doce, Alfama', place_lat: 38.7125, place_lon: -9.1289, amount: 45, category: 'repas', paid: false, note: null, position: 3, created_at: now },
+    { id: id('ti4'), trip_id: t1, kind: 'repas', title: 'Pastéis de Belém', status: 'idee', day: d(24), moment: 'matin', time: null, place: 'Pastéis de Belém', place_lat: 38.6975, place_lon: -9.2032, amount: 8, category: 'repas', paid: false, note: null, position: 4, created_at: now },
+  ];
   const trips = [{ id: t1, name: 'Lisbonne', destination: 'Lisbonne, Portugal', destination_lat: 38.7223, destination_lon: -9.1393, start_date: d(22), end_date: d(27), budget: 1200, color: '#FCCCDC', notes: null, created_at: now }];
   const bookings = [
     { id: id('b1'), trip_id: t1, kind: 'transport', title: 'Paris → Lisbonne', date: d(22), time: '05:40', details: 'Bagage cabine', reference: 'ABC123', status: 'confirme', deadline: null, amount: 105, paid: true, created_at: now,
@@ -256,7 +262,7 @@ export function demoData() {
   house_tasks.forEach((t) => { t.products = []; });
   house_tasks.find((t) => t.id === id('ht2')).products = [id('hp3')];
   house_tasks.find((t) => t.id === id('ht11')).products = [id('hp1')];
-  return { people, people_links, people_vault: [], people_inquiries: [], people_rules: [], people_notes: [], categories, calendars, events, lists, list_items, list_types: [], list_tags, list_folders: [{ id: id('fo1'), name: 'Courses', color: '#8DB051', icon: null, parent_id: null, share_emails: [], position: 0, created_at: now }], smart_lists: [], meals, trips, bookings, expenses, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
+  return { people, people_links, people_vault: [], people_inquiries: [], people_rules: [], people_notes: [], categories, calendars, events, lists, list_items, list_types: [], list_tags, list_folders: [{ id: id('fo1'), name: 'Courses', color: '#8DB051', icon: null, parent_id: null, share_emails: [], position: 0, created_at: now }], smart_lists: [], meals, trips, bookings, expenses, trip_items, packing, luggage, routine_products, routines, routine_logs, day_people, day_presets: [], day_tasks, households, house_members, house_rooms, house_tasks, house_done, house_swaps, house_products, payees: [
     { id: id('py1'), user_id: 'demo', name: 'SCI Les Tilleuls', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP', bank: 'Crédit Agricole', label: 'Loyer', reference: 'Loyer appart 3B', amount: 850, color: '#F5CF8B', icon: 'ph:house-fill', favorite: true, used_at: at(-20, 9), created_at: now },
     { id: id('py2'), user_id: 'demo', name: 'Léa Martin', iban: 'FR1420041010050500013M02606', bic: 'PSSTFRPPPAR', bank: 'La Banque Postale', label: 'Remboursements', reference: null, amount: null, color: '#F5B6D2', icon: null, favorite: false, used_at: null, created_at: now },
     { id: id('py3'), user_id: 'demo', name: 'Moi', iban: 'FR7630004000031234567890143', bic: 'BNPAFRPP', bank: 'BNP Paribas', label: 'Compte courant', reference: null, amount: null, color: '#FCCCDC', icon: null, favorite: true, used_at: null, mine: true, created_at: now },

@@ -60,18 +60,46 @@ export async function syncTripEvent(trip, categoryId) {
 }
 
 /** Lignes du budget : dépenses saisies + réservations qui ont un montant */
-export function budgetLines(trip, bookings, expenses) {
+/**
+ * Budget : une vue d'ensemble, calculée à partir des trajets, des réservations, des éléments du programme
+ * (activités, repas, courses… avec un montant) et des anciennes dépenses. Les idées de l'esquisse sont comptées à part.
+ */
+export function budgetLines(trip, bookings, expenses, items = []) {
   const fromBookings = bookings
     .filter((b) => b.trip_id === trip.id && b.amount != null)
-    .map((b) => ({ id: b.id, label: b.title, category: kindOf(b.kind).cat, amount: Number(b.amount), paid: b.paid, booking: true, paid_by: b.paid_by, split: b.split }));
+    .map((b) => ({ id: b.id, label: b.title, category: kindOf(b.kind).cat, amount: Number(b.amount), paid: b.paid, booking: true, trajet: isTransportBooking(b), paid_by: b.paid_by, split: b.split }));
   // Les remboursements entre voyageurs ne sont pas des dépenses du voyage (ils comptent seulement dans « qui doit quoi »)
   const own = expenses.filter((x) => x.trip_id === trip.id && !x.is_transfer).map((x) => ({ ...x, amount: Number(x.amount), booking: false }));
-  const lines = [...fromBookings, ...own];
+  const fromItems = items.filter((x) => x.trip_id === trip.id && x.amount != null && x.amount !== '')
+    .map((x) => ({ id: x.id, label: x.title, category: x.category || itemKindOf(x.kind).cat, amount: Number(x.amount), paid: x.paid, item: true, idea: x.status === 'idee', day: x.day, paid_by: x.paid_by, split: x.split }));
+  const all = [...fromBookings, ...fromItems, ...own];
+  const lines = all.filter((l) => !l.idea);
+  const ideas = all.filter((l) => l.idea);
   const planned = lines.reduce((s, l) => s + l.amount, 0);
+  const ideasTotal = ideas.reduce((s, l) => s + l.amount, 0);
   const paid = lines.filter((l) => l.paid).reduce((s, l) => s + l.amount, 0);
   const byCat = EXPENSE_CATS.map((c) => ({ ...c, total: lines.filter((l) => l.category === c.id).reduce((s, l) => s + l.amount, 0) })).filter((c) => c.total > 0);
-  return { lines, planned, paid, byCat };
+  return { lines, ideas, planned, ideasTotal, paid, byCat };
 }
+
+/* ---------- Éléments du programme (esquisse ou prévus) ---------- */
+export const ITEM_KINDS = [
+  { id: 'activite', label: 'Activité', cat: 'activites', icon: 'M4 9a2 2 0 0 0 0 4v5h16v-5a2 2 0 0 0 0-4V6H4zM14 6v12', ph: 'Plage, randonnée, spectacle…' },
+  { id: 'visite', label: 'Visite', cat: 'activites', icon: 'M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6', ph: 'Musée, château, quartier…' },
+  { id: 'repas', label: 'Repas', cat: 'repas', icon: 'M7 3v8a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M9 13v8M17 3c-2 0-3 2-3 5s1 4 3 4v9', ph: 'Restaurant, pique-nique…' },
+  { id: 'depense', label: 'Dépense', cat: 'divers', icon: 'M6 6h15l-1.5 8.5H7.5zM6 6 5 3H2M9 20a1 1 0 1 0 0-.01zM18 20a1 1 0 1 0 0-.01z', ph: 'Courses, souvenirs, taxi…' },
+  { id: 'autre', label: 'Autre', cat: 'divers', icon: 'M12 5v14M5 12h14', ph: 'Note, rendez-vous…' },
+];
+export const itemKindOf = (id) => ITEM_KINDS.find((k) => k.id === id) || ITEM_KINDS[0];
+export const MOMENTS = [
+  { id: 'matin', label: 'Matin', at: '09:00' },
+  { id: 'midi', label: 'Midi', at: '12:30' },
+  { id: 'apres_midi', label: 'Après-midi', at: '15:00' },
+  { id: 'soir', label: 'Soir', at: '19:30' },
+];
+export const momentOf = (id) => MOMENTS.find((m) => m.id === id) || null;
+/** Clé de tri dans une journée : l'heure, sinon le moment, sinon la fin de journée */
+export const itemSortKey = (x) => x.time || momentOf(x.moment)?.at || (x.all_day === false && x.starts_at ? x.starts_at.slice(11, 16) : '99:99');
 
 /* ---------- Valise : groupe deviné à partir du nom de l'objet ---------- */
 const PACKING_GUESS = [

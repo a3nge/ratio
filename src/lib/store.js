@@ -15,10 +15,10 @@ export const PEOPLE_TABLES = ['people', 'people_links', 'people_vault', 'people_
 export const SPLIT_TABLES = ['split_groups', 'split_members', 'split_categories', 'split_expenses'];
 export const REIMB_TABLES = ['reimbursements'];
 export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'house_tasks', 'house_done', 'house_swaps', 'house_products'];
-export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES];
+export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'trip_items', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
-const OPTIONAL = new Set([...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES]);
-const DEMO_KEY = 'ratio-demo-v23';
+const OPTIONAL = new Set(['trip_items', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES]);
+const DEMO_KEY = 'ratio-demo-v24';
 
 let state = {
   ready: false,
@@ -236,7 +236,7 @@ export async function loadCollaborators() {
   if (error) return;
   set({ collaborators: Object.fromEntries(data.map((p) => [p.id, p])) });
 }
-const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES, ...SPLIT_TABLES];
+const SHARED_TABLES = ['lists', 'list_items', 'trips', 'bookings', 'expenses', 'trip_items', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES, ...SPLIT_TABLES];
 /** Recharge ce qui peut être partagé (après un changement fait par une autre personne) */
 export async function refreshShared() {
   if (isDemo || !supabase || !state.ready) return;
@@ -265,7 +265,7 @@ function listenShared() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items' }, soon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'lists' }, soon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'list_members' }, soon);
-  for (const t of ['shares', 'trips', 'bookings', 'expenses', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES, ...SPLIT_TABLES]) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, soon);
+  for (const t of ['shares', 'trips', 'bookings', 'expenses', 'trip_items', 'packing', 'meals', 'day_tasks', ...MENAGE_TABLES, ...SPLIT_TABLES]) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, soon);
   channel.subscribe();
   // Au retour dans l'appli, on rattrape ce qui a pu changer pendant l'absence
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(); });
@@ -306,7 +306,7 @@ export async function unshareItem(id) {
   // En partant d'un voyage, il disparaît de chez soi avec tout son contenu
   if (gone?.kind === 'trip' && gone.user_id === me) {
     patch.trips = state.trips.filter((t) => t.id !== gone.trip_id);
-    for (const t of ['bookings', 'expenses', 'packing']) patch[t] = state[t].filter((x) => x.trip_id !== gone.trip_id);
+    for (const t of ['bookings', 'expenses', 'trip_items', 'packing']) patch[t] = (state[t] || []).filter((x) => x.trip_id !== gone.trip_id);
   }
   if (gone?.kind === 'menu_week' && gone.user_id === me) patch.meals = state.meals.filter((m) => m.user_id === me);
   set(patch);
@@ -348,7 +348,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, restockDateAvailable: true, peopleAccountAvailable: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true });
+    set({ ...data, ready: true, restockDateAvailable: true, peopleAccountAvailable: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true, tripItemsAvailable: true });
     remapNuancier();
     return;
   }
@@ -359,7 +359,7 @@ export async function loadAll() {
     set({ loadProgress: { done: 0, total, start: Date.now() } });
     const tick = (x) => { done += 1; if (done % 3 === 0 || done === TABLES.length) set({ loadProgress: { done, total, start: state.loadProgress.start } }); return x; };
     const results = await Promise.all(TABLES.map((t) => (OPTIONAL.has(t) ? fetchAll(t).catch(() => null) : fetchAll(t)).then(tick)));
-    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null, payeesAvailable: results[TABLES.indexOf('payees')] !== null, cardsAvailable: results[TABLES.indexOf('bank_cards')] !== null, splitAvailable: results[TABLES.indexOf('split_expenses')] !== null, reimbAvailable: results[TABLES.indexOf('reimbursements')] !== null, luggageAvailable: results[TABLES.indexOf('luggage')] !== null };
+    const patch = { ready: true, bankAvailable: results[TABLES.indexOf('bank_accounts')] !== null, routinesAvailable: results[TABLES.indexOf('routines')] !== null, dayAvailable: results[TABLES.indexOf('day_tasks')] !== null, menageAvailable: results[TABLES.indexOf('house_tasks')] !== null, productsAvailable: results[TABLES.indexOf('house_products')] !== null, payeesAvailable: results[TABLES.indexOf('payees')] !== null, cardsAvailable: results[TABLES.indexOf('bank_cards')] !== null, splitAvailable: results[TABLES.indexOf('split_expenses')] !== null, reimbAvailable: results[TABLES.indexOf('reimbursements')] !== null, luggageAvailable: results[TABLES.indexOf('luggage')] !== null, tripItemsAvailable: results[TABLES.indexOf('trip_items')] !== null };
     results.forEach((rows, i) => { patch[TABLES[i]] = rows || []; });
     // Tables scellées : déchiffrées tout de suite si le coffre est ouvert, sinon au déverrouillage
     patch.sealedAvailable = !(await supabase.from('payees').select('sealed').limit(1)).error && !(await supabase.from('people').select('sealed').limit(1)).error;

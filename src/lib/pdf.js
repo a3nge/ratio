@@ -16,7 +16,7 @@ export async function buildTripPdf(trip) {
   const bookings = st.bookings.filter((b) => b.trip_id === trip.id);
   const packing = st.packing.filter((p) => p.trip_id === trip.id);
   const things = packing.filter((p) => !p.is_box);
-  const { planned, paid, byCat, lines } = budgetLines(trip, st.bookings, st.expenses);
+  const { planned, paid, byCat, lines } = budgetLines(trip, st.bookings, st.expenses, st.trip_items || []);
   const ok = bookings.filter((b) => b.status === 'confirme').length;
 
   await k.hero({ eyebrow: 'Carnet de voyage', title: trip.name, color, subtitle: [dateRange(trip), trip.destination].filter(Boolean).join('   ·   '), h: 58 });

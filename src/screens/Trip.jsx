@@ -25,8 +25,9 @@ import { TripForm, dateRange, countdownLabel } from './Trips.jsx';
 import { PackAddSheet, PackEditSheet, itemVolume, litres } from '../components/Luggage.jsx';
 import { BoxesBoard, BoxSheet, BoxFace, parentOf, countIn, affaires } from '../components/Boxes.jsx';
 import { guessType } from '../lib/luggage.js';
+import TripPlan, { ItemSheet } from '../components/TripPlan.jsx';
 
-const TABS = ['Programme', 'Réservations', 'Menus', 'Budget', 'Valise'];
+const TABS = ['Programme', 'Trajets', 'Réservations', 'Menus', 'Budget', 'Valise'];
 
 /* ---------- Programme ---------- */
 /* ---------- Menus du voyage : les mêmes repas que dans Menus, jour par jour pendant le voyage ---------- */
@@ -90,98 +91,6 @@ function TripMenus({ trip }) {
 }
 
 /** Ajouter une activité pour un jour, sans heure ni durée */
-function DayActivityAdd({ trip, day }) {
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const splitOk = useStore((s) => s.tripSplitAvailable);
-  async function add(e) {
-    e.preventDefault();
-    const t = title.trim();
-    if (!t) return;
-    haptic();
-    await insert('events', { title: t, all_day: true, start_date: day, end_date: day, starts_at: null, ends_at: null, trip_id: trip.id, category_id: null, countdown: false, ...(splitOk ? { show_in_agenda: true } : {}) });
-    setTitle('');
-  }
-  if (!open) return <button className="link day-act-btn" onClick={() => setOpen(true)}>+ Activité dans la journée</button>;
-  return (
-    <form className="mm-add day-act-form" onSubmit={add}>
-      <Icon name="plus" size={18} stroke={2} />
-      <AutoText className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Musée, marché, plage… (sans heure)" aria-label="Activité dans la journée" autoFocus enterKeyHint="done" onBlur={() => !title.trim() && setOpen(false)} />
-      {title.trim() && <button className="btn sm primary">Ajouter</button>}
-    </form>
-  );
-}
-
-function Programme({ trip, onTab }) {
-  const splitOk = useStore((s) => s.tripSplitAvailable);
-  const events = useStore((s) => s.events);
-  const bookings = useStore((s) => s.bookings);
-  const categories = useStore((s) => s.categories);
-  const calendars = useStore((s) => s.calendars);
-  const trips = useStore((s) => s.trips);
-  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
-  const mine = events.filter((e) => e.trip_id === trip.id && !isSpanEvent(e, trip));
-  const days = tripDays(trip);
-  // Transports réservés : chaque trajet (aller, retour) apparaît le jour de son départ
-  const rides = bookings.filter((b) => b.trip_id === trip.id && isTransportBooking(b)).flatMap((b) => {
-    const { aller, retour } = legsByDirection(bookingLegs(b));
-    return [['Aller', aller], ['Retour', retour]].filter(([, l]) => l.length && l[0].depart_at).map(([dir, l]) => ({
-      key: b.id + dir, day: ymd(new Date(l[0].depart_at)), at: l[0].depart_at, title: aller.length && retour.length ? `${dir} · ${b.title}` : b.title, meta: legSummary(l), mode: l[0].mode,
-    }));
-  });
-  const extra = [...new Set([...mine.map((e) => spanOf(e)[0]), ...rides.map((r) => r.day)].filter((d) => d < trip.start_date || d > trip.end_date))].map(parseYmd);
-  const all = [...days, ...extra].sort((a, b) => a - b);
-
-  return (
-    <section className="stack" style={{ gap: 14 }}>
-      {all.map((d) => {
-        const key = ymd(d);
-        const list = mine.filter((e) => spanOf(e)[0] === key).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
-        const n = days.findIndex((x) => ymd(x) === key);
-        return (
-          <div key={key} className="stack" style={{ gap: 8 }}>
-            <div className="between">
-              <h2 style={{ fontSize: 16 }}>{n >= 0 ? `Jour ${n + 1} · ` : ''}{longDay(d)}</h2>
-              <a className="link" href={href(`/evenement/nouveau?jour=${key}&voyage=${trip.id}`)}>+ Événement</a>
-            </div>
-            {[...list.map((e) => ({ e, at: e.all_day ? '' : e.starts_at })), ...rides.filter((r) => r.day === key).map((r) => ({ r, at: r.at }))]
-              .sort((x, y) => String(x.at).localeCompare(String(y.at))).map(({ e, r }) => (e ? (
-              <div key={e.id} className={'prog-row' + (e.show_in_agenda === false ? ' off-agenda' : '')}>
-                <a className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>
-                  <span className="time">{e.all_day ? 'Dans la journée' : hhmm(new Date(e.starts_at))}</span>
-                  <span className="dot" style={{ background: lookup.color(e) }} />
-                  <span className="grow">
-                    <span className="title" style={{ display: 'block' }}>{e.title}</span>
-                    <span className="meta">{[transportSummary(e) || null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}{e.show_in_agenda === false ? ' · pas dans l’agenda' : ''}</span>
-                  </span>
-                </a>
-                {splitOk && (
-                  <button className="agenda-toggle" aria-pressed={e.show_in_agenda !== false}
-                    aria-label={e.show_in_agenda === false ? `Afficher « ${e.title} » dans l’agenda` : `Ne plus afficher « ${e.title} » dans l’agenda`}
-                    onClick={() => { haptic(); update('events', e.id, { show_in_agenda: e.show_in_agenda === false }); }}>
-                    <Icon name={e.show_in_agenda === false ? 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4M4 21L20 4' : 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4'} size={18} />
-                  </button>
-                )}
-              </div>
-            ) : (
-              <button key={r.key} className="event-row" onClick={() => onTab(1)} style={{ width: '100%', border: 'none', textAlign: 'left' }}>
-                <span className="time">{hhmm(new Date(r.at))}</span>
-                <span className="ride-icon" aria-hidden="true"><Icon name={TRANSPORTS.find((t) => t.id === r.mode)?.d || 'plane'} size={14} stroke={1.8} /></span>
-                <span className="grow">
-                  <span className="title" style={{ display: 'block' }}>{r.title}</span>
-                  <span className="meta">{r.meta}</span>
-                </span>
-              </button>
-            )))}
-            {!list.length && !rides.some((r) => r.day === key) && <p className="muted small" style={{ margin: 0 }}>Rien de prévu ce jour-là.</p>}
-            <DayActivityAdd trip={trip} day={key} />
-          </div>
-        );
-      })}
-    </section>
-  );
-}
-
 /* ---------- Réservations ---------- */
 const LEGACY_MODE = { vol: 'avion', train: 'train', bus: 'bus' };
 
@@ -204,13 +113,15 @@ function autoTitle(legs) {
   return a && z ? `${a} → ${z}` : '';
 }
 
-function BookingForm({ trip, booking, onDone }) {
+function BookingForm({ trip, booking, onDone, mode = 'resa', day = null }) {
+  const resaOk = useStore((s) => s.tripItemsAvailable);
   const people = useTripPeople(trip);
   const splitOk = useStore((s) => s.tripSplitAvailable);
   const [who, setWho] = useState({ paid_by: booking?.paid_by || null, split: booking?.split || null });
-  const startKind = booking ? (LEGACY_MODE[booking.kind] ? 'transport' : booking.kind) : 'transport';
+  const startKind = booking ? (LEGACY_MODE[booking.kind] ? 'transport' : booking.kind) : mode === 'trajet' ? 'transport' : 'hebergement';
+  const trajet = startKind === 'transport';
   const [f, setF] = useState(() => ({
-    kind: startKind, title: booking?.title || '', date: booking?.date || trip.start_date, time: booking?.time || '',
+    kind: startKind, title: booking?.title || '', date: booking?.date || day || trip.start_date, time: booking?.time || '', reservation: booking ? booking.reservation !== false : !trajet,
     details: booking?.details || '', reference: booking?.reference || '', status: booking?.status || 'a_reserver',
     deadline: booking?.deadline || '', amount: booking?.amount ?? '', paid: booking?.paid || false,
     legs: bookingLegs(booking).map(legToForm),
@@ -227,6 +138,7 @@ function BookingForm({ trip, booking, onDone }) {
       reference: f.reference.trim() || null, status: f.status, deadline: f.status === 'a_reserver' && f.deadline ? f.deadline : null,
       amount: f.amount === '' ? null : Number(f.amount), paid: f.paid,
       ...(splitOk && people.length > 1 ? { paid_by: who.paid_by || people.find((p) => p.me)?.id || people[0].id, split: who.split } : {}),
+      ...(resaOk ? { reservation: trajet ? f.reservation : true } : {}),
     };
     if (k.legs) {
       const err = legsError(f.legs);
@@ -259,16 +171,19 @@ function BookingForm({ trip, booking, onDone }) {
   }
 
   const lodging = f.kind === 'hebergement';
+  const sheetTitle = trajet ? (booking ? 'Modifier le trajet' : 'Nouveau trajet') : (booking ? 'Modifier la réservation' : 'Nouvelle réservation');
   return (
-    <Sheet title={booking ? 'Modifier la réservation' : 'Nouvelle réservation'} onClose={onDone}>
+    <Sheet title={sheetTitle} onClose={onDone}>
     <form className="stack" style={{ gap: 14 }} onSubmit={save}>
       <div className="q-head">
         <button type="button" className="q-x" aria-label="Fermer" onClick={onDone}><Icon name="close" size={18} /></button>
-        <b>{booking ? 'Modifier la réservation' : 'Nouvelle réservation'}</b><span />
+        <b>{sheetTitle}</b><span />
       </div>
-      <div className="chips" role="radiogroup" aria-label="Type" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-        {BOOKING_KINDS.map((x) => <button type="button" key={x.id} role="radio" aria-checked={f.kind === x.id} aria-pressed={f.kind === x.id} onClick={() => set({ kind: x.id })}>{x.label}</button>)}
-      </div>
+      {!trajet && (
+        <div className="chips" role="radiogroup" aria-label="Type" style={{ flexWrap: 'wrap', marginRight: 0 }}>
+          {BOOKING_KINDS.filter((x) => !x.legs).map((x) => <button type="button" key={x.id} role="radio" aria-checked={f.kind === x.id} aria-pressed={f.kind === x.id} onClick={() => set({ kind: x.id })}>{x.label}</button>)}
+        </div>
+      )}
       <label className="field"><span className="field-label">{k.legs ? 'Titre (facultatif, sinon « départ → arrivée »)' : 'Titre'}</span>
         <AutoText className="input" value={f.title} onChange={(e) => set({ title: e.target.value })}
           placeholder={k.legs ? (autoTitle(mapLegs) || `Paris → ${trip.destination?.split(',')[0] || trip.name}`) : lodging ? 'Hôtel, appartement…' : 'Visite, location…'} /></label>
@@ -295,7 +210,10 @@ function BookingForm({ trip, booking, onDone }) {
       )}
 
       <label className="field"><span className="field-label">Détails (facultatif)</span>
-        <input className="input" value={f.details} onChange={(e) => set({ details: e.target.value })} placeholder={lodging ? '5 nuits, annulation gratuite jusqu’au…' : 'Siège 12A, bagage en soute…'} /></label>
+        <input className="input" value={f.details} onChange={(e) => set({ details: e.target.value })} placeholder={lodging ? '5 nuits, annulation gratuite jusqu’au…' : trajet ? 'Siège 12A, 20 min à pied…' : 'Siège 12A, bagage en soute…'} /></label>
+      {trajet && <Toggle label="Ce trajet se réserve (billet, place…)" checked={f.reservation} onChange={(v) => set({ reservation: v })} />}
+      {trajet && !f.reservation && <span className="muted small" style={{ marginTop: -8 }}>Sans réservation, il reste dans Trajets. Avec une réservation, il apparaît aussi dans Réservations, pour avoir tout sous les yeux.</span>}
+      {f.reservation && <>
       <label className="field"><span className="field-label">Référence (facultatif)</span>
         <input className="input" value={f.reference} onChange={(e) => set({ reference: e.target.value })} autoCapitalize="characters" /></label>
       <div className="segmented" role="radiogroup" aria-label="Statut">
@@ -306,12 +224,13 @@ function BookingForm({ trip, booking, onDone }) {
         <label className="field"><span className="field-label">À réserver avant le (facultatif)</span>
           <DateInput value={f.deadline} onChange={(v) => set({ deadline: v || '' })} label="À réserver avant le" /></label>
       )}
-      <label className="field"><span className="field-label">Montant en € (facultatif, compté dans le budget)</span>
+      </>}
+      <label className="field"><span className="field-label">{trajet ? 'Coût en € (facultatif, compté dans le budget)' : 'Montant en € (facultatif, compté dans le budget)'}</span>
         <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
       {f.amount !== '' && <Toggle label="Déjà payé" checked={f.paid} onChange={(v) => set({ paid: v })} />}
       {f.amount !== '' && splitOk && people.length > 1 && <SplitFields people={people} paidBy={who.paid_by} split={who.split} amount={f.amount} onChange={setWho} />}
       {booking && <button type="button" className="q-danger" onClick={del}><Icon name="trash" size={18} />Supprimer</button>}
-      <div className="q-foot"><button className={'btn primary q-main' + ((k.legs ? !f.title.trim() && !autoTitle(mapLegs) : !f.title.trim()) ? ' is-missing' : '')}>{booking ? 'Enregistrer' : 'Ajouter la réservation'}</button>
+      <div className="q-foot"><button className={'btn primary q-main' + ((k.legs ? !f.title.trim() && !autoTitle(mapLegs) : !f.title.trim()) ? ' is-missing' : '')}>{booking ? 'Enregistrer' : trajet ? 'Ajouter le trajet' : 'Ajouter la réservation'}</button>
         {(k.legs ? !f.title.trim() && !autoTitle(mapLegs) : !f.title.trim()) && <span className="q-why">{k.legs ? 'Donne un titre, ou indique d’où tu pars et où tu arrives.' : 'Donne un titre à la réservation.'}</span>}</div>
     </form>
     </Sheet>
@@ -335,7 +254,7 @@ function BookingCard({ b, onEdit }) {
         <span className="grow" style={{ minWidth: 0 }}>
           <span className="between" style={{ alignItems: 'flex-start', gap: 8 }}>
             <span style={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{b.title}</span>
-            {b.status === 'confirme'
+            {b.reservation === false ? null : b.status === 'confirme'
               ? <span className="pill" style={{ background: 'rgba(141,176,81,0.16)', color: '#A9C878', flexShrink: 0 }}>Confirmé</span>
               : <span className="pill" style={{ background: 'var(--wine)', color: 'var(--pink-text, var(--pink))', flexShrink: 0 }}>À réserver</span>}
           </span>
@@ -371,32 +290,54 @@ function bookingDay(legs) {
   return d ? `${cap(shortDay(new Date(d)))} · ` : '';
 }
 
-function Bookings({ trip }) {
+/** Trajets : à part des réservations ; une réservation s'y ajoute si besoin */
+function Trajets({ trip, open, onOpened }) {
+  const all = useStore((s) => s.bookings);
+  const [editing, setEditing] = useState(null); // { id } | { id: 'new', day }
+  useEffect(() => { if (open) { setEditing(open); onOpened(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const firstAt = (b) => bookingLegs(b).find((l) => l.depart_at)?.depart_at || (b.date ? `${b.date}T${b.time || '00:00'}` : '9999');
+  const list = all.filter((b) => b.trip_id === trip.id && isTransportBooking(b)).sort((a, b) => String(firstAt(a)).localeCompare(String(firstAt(b))));
+  const resa = list.filter((b) => b.reservation !== false);
+  const cur = editing && editing.id !== 'new' ? list.find((b) => b.id === editing.id) : null;
+  return (
+    <section className="stack">
+      <h2>{list.length} trajet{list.length > 1 ? 's' : ''}{resa.length ? ` · ${resa.length} avec réservation` : ''}</h2>
+      <button className="q-fab" onClick={() => setEditing({ id: 'new' })}><Icon name="plus" size={20} stroke={2.4} />Trajet</button>
+      {list.map((b) => <BookingCard key={b.id} b={b} onEdit={() => setEditing({ id: b.id })} />)}
+      {!list.length && <p className="empty">Aucun trajet. Ajoute l’aller, le retour, les déplacements sur place, en avion, en train, en voiture ou à pied.</p>}
+      {editing?.id === 'new' && <BookingForm trip={trip} mode="trajet" day={editing.day} onDone={() => setEditing(null)} />}
+      {cur && <BookingForm key={cur.id} trip={trip} booking={cur} onDone={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+function Bookings({ trip, onTrajet }) {
   const all = useStore((s) => s.bookings);
   const [editing, setEditing] = useState(null); // id, 'new' ou null
-  const list = all.filter((b) => b.trip_id === trip.id).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.time).localeCompare(String(b.time)));
+  const list = all.filter((b) => b.trip_id === trip.id && (!isTransportBooking(b) || b.reservation !== false))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.time).localeCompare(String(b.time)));
   const ok = list.filter((b) => b.status === 'confirme').length;
   const groups = [
-    { id: 'transport', label: 'Transports', items: list.filter((b) => isTransportBooking(b)) },
+    { id: 'transport', label: 'Trajets réservés', items: list.filter((b) => isTransportBooking(b)) },
     { id: 'logement', label: 'Logement', items: list.filter((b) => !isTransportBooking(b) && b.kind === 'hebergement') },
     { id: 'autres', label: 'Sur place', items: list.filter((b) => !isTransportBooking(b) && b.kind !== 'hebergement') },
   ];
-
+  const cur = editing && editing !== 'new' ? list.find((b) => b.id === editing) : null;
   return (
     <section className="stack">
       <div className="between">
         <h2>{ok} confirmée{ok > 1 ? 's' : ''} · {list.length - ok} à réserver</h2>
       </div>
       <button className="q-fab" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2.4} />Réservation</button>
-      {editing === 'new' && <BookingForm trip={trip} onDone={() => setEditing(null)} />}
-      {editing && editing !== 'new' && list.find((b) => b.id === editing) && <BookingForm key={editing} trip={trip} booking={list.find((b) => b.id === editing)} onDone={() => setEditing(null)} />}
+      {editing === 'new' && <BookingForm trip={trip} mode="resa" onDone={() => setEditing(null)} />}
+      {cur && <BookingForm key={editing} trip={trip} booking={cur} onDone={() => setEditing(null)} />}
       {groups.filter((g) => g.items.length).map((g) => (
         <div key={g.id} className="stack" style={{ gap: 8 }}>
           <h3 className="caps">{g.label}</h3>
-          {g.items.map((b) => <BookingCard key={b.id} b={b} onEdit={() => setEditing(b.id)} />)}
+          {g.items.map((b) => <BookingCard key={b.id} b={b} onEdit={() => (isTransportBooking(b) ? onTrajet(b.id) : setEditing(b.id))} />)}
         </div>
       ))}
-      {!list.length && editing !== 'new' && <p className="empty">Aucune réservation. Ajoute tes transports, ton logement et tes activités.</p>}
+      {!list.length && editing !== 'new' && <p className="empty">Aucune réservation. Ajoute ton logement, une location ou une activité à réserver ; les trajets réservés s’ajoutent ici depuis Trajets.</p>}
     </section>
   );
 }
@@ -444,15 +385,17 @@ function ExpenseForm({ trip, expense, onDone }) {
   );
 }
 
-function Budget({ trip, onTab }) {
+function Budget({ trip, onTab, onTrajet }) {
   const bookings = useStore((s) => s.bookings);
   const expenses = useStore((s) => s.expenses);
+  const tripItems = useStore((s) => s.trip_items) || [];
+  const [itemOpen, setItemOpen] = useState(null);
   const splitOk = useStore((s) => s.tripSplitAvailable);
   const volOk = useStore((s) => s.packVolumeAvailable);
   const people = useTripPeople(trip);
   const [travelers, setTravelers] = useState(false);
   const [editing, setEditing] = useState(null);
-  const { lines, planned, paid, byCat } = budgetLines(trip, bookings, expenses);
+  const { lines, planned, paid, byCat, ideas, ideasTotal } = budgetLines(trip, bookings, expenses, tripItems);
   const budget = trip.budget != null ? Number(trip.budget) : null;
   const left = budget != null ? budget - planned : null;
 
@@ -502,21 +445,29 @@ function Budget({ trip, onTab }) {
           </button>)}
       {travelers && <TravelersSheet trip={trip} people={people} onClose={() => setTravelers(false)} />}
 
+      {ideasTotal > 0 && (
+        <button className="card row" style={{ gap: 10, padding: 14, width: '100%', textAlign: 'left', color: 'var(--text)' }} onClick={() => onTab(0, 'esquisse')}>
+          <Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={20} />
+          <span className="grow"><b style={{ display: 'block' }}>~{eur(ideasTotal)} d’idées dans l’esquisse</b><span className="muted small">{ideas.length} idée{ideas.length > 1 ? 's' : ''} avec un coût estimé, pas encore comptée{ideas.length > 1 ? 's' : ''} dans le prévu.</span></span>
+          <Icon name="right" size={16} />
+        </button>
+      )}
       <div className="between">
         <h2>Dépenses</h2>
       </div>
-      <button className="q-fab" onClick={() => setEditing('new')}><Icon name="plus" size={20} stroke={2.4} />Dépense</button>
-      {editing === 'new' && <ExpenseForm trip={trip} onDone={() => setEditing(null)} />}
+      <p className="muted small" style={{ margin: '-6px 0 0' }}>Le budget se remplit tout seul : trajets, réservations, et ce que tu ajoutes au programme (activités, repas, courses…) avec un montant.</p>
+      <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => onTab(0, 'programme')}><Icon name="plus" size={16} />Ajouter depuis le programme</button>
+      {itemOpen && <ItemSheet trip={trip} item={tripItems.find((x) => x.id === itemOpen)} onClose={() => setItemOpen(null)} />}
       {editing && editing !== 'new' && expenses.find((x) => x.id === editing) && <ExpenseForm key={editing} trip={trip} expense={expenses.find((x) => x.id === editing)} onDone={() => setEditing(null)} />}
       {lines.length > 0 && (
         <div className="card-rows">
           {lines.map((l) => (false
             ? null
             : (
-              <button key={l.id} className="item-row" onClick={() => (l.booking ? onTab(1) : setEditing(l.id))}
+              <button key={l.id} className="item-row" onClick={() => (l.booking ? (l.trajet ? onTrajet(l.id) : onTab(2)) : l.item ? setItemOpen(l.id) : setEditing(l.id))}
                 style={{ width: '100%', border: 'none', background: 'transparent', padding: 0, textAlign: 'left', minHeight: 52 }}>
                 <span aria-hidden="true" className="dot" style={{ width: 8, height: 8, background: catOf(l.category).color }} />
-                <span className="grow"><span style={{ display: 'block', fontSize: 14 }}>{l.label}</span>{l.booking && <span className="muted small">Réservation</span>}</span>
+                <span className="grow"><span style={{ display: 'block', fontSize: 14 }}>{l.label}</span><span className="muted small">{l.booking ? (l.trajet ? 'Trajet' : 'Réservation') : l.item ? `Programme${l.day ? ' · ' + shortDay(parseYmd(l.day)) : ''}` : 'Dépense'}</span></span>
                 {splitOk && people.length > 1 && l.paid && (() => { const p = people.find((x) => x.id === l.paid_by) || people[0]; return <span className="row" style={{ gap: 4 }} title={`Payé par ${p.short}`}><Face person={p} size={18} /></span>; })()}
                 <span className="small" style={{ color: l.paid ? '#A9C878' : 'var(--muted)' }}>{l.paid ? 'Payé' : 'Prévu'}</span>
                 <b style={{ width: 70, textAlign: 'right', fontSize: 14 }}>{eur(l.amount)}</b>
@@ -524,7 +475,7 @@ function Budget({ trip, onTab }) {
             )))}
         </div>
       )}
-      {!lines.length && editing !== 'new' && <p className="empty">Aucune dépense. Les montants de tes réservations s’ajoutent ici automatiquement.</p>}
+      {!lines.length && <p className="empty">Rien pour l’instant. Ajoute un montant à un trajet, une réservation ou un élément du programme.</p>}
     </section>
   );
 }
@@ -691,6 +642,17 @@ export default function Trip({ id, query }) {
   // Voyage reçu : il apparaît aussi dans son propre agenda (avec son compte à rebours)
   useEffect(() => { if (trip && me && trip.user_id && trip.user_id !== me && !hasSpan) syncTripEvent(trip); }, [trip?.id, me, hasSpan]);
   const [tab, setTab] = useState(() => Math.max(0, TABS.findIndex((t) => t.toLowerCase().startsWith((query.onglet || 'prog').slice(0, 4)))));
+  const [openTrajet, setOpenTrajet] = useState(null);
+  const splitOk = useStore((s) => s.tripSplitAvailable);
+  const toTrajet = (tid, day) => { setOpenTrajet({ id: tid, day }); setTab(1); };
+  const toTab = (i, view) => { if (view) { try { localStorage.setItem('ratio-trip-view', view); } catch { /* */ } } setTab(i); };
+  const agendaToggle = (e) => splitOk && (
+    <button className="agenda-toggle" aria-pressed={e.show_in_agenda !== false}
+      aria-label={e.show_in_agenda === false ? `Afficher « ${e.title} » dans l’agenda` : `Ne plus afficher « ${e.title} » dans l’agenda`}
+      onClick={() => { haptic(); update('events', e.id, { show_in_agenda: e.show_in_agenda === false }); }}>
+      <Icon name={e.show_in_agenda === false ? 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4M4 21L20 4' : 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4'} size={18} />
+    </button>
+  );
   const [editing, setEditing] = useState(false);
 
   if (!trip) {
@@ -747,15 +709,16 @@ export default function Trip({ id, query }) {
         </Sheet>
       )}
 
-      <div className="segmented" role="tablist" aria-label="Sections du voyage">
-        {TABS.map((t, i) => <button key={t} role="tab" aria-selected={tab === i} onClick={() => setTab(i)} style={{ padding: '0 4px', fontSize: 12.5 }}>{t}</button>)}
+      <div className="trip-tabs" role="tablist" aria-label="Sections du voyage">
+        {TABS.map((t, i) => <button key={t} role="tab" aria-selected={tab === i} onClick={() => setTab(i)}>{t}</button>)}
       </div>
 
-      {tab === 0 && <Programme trip={trip} onTab={setTab} />}
-      {tab === 1 && <Bookings trip={trip} />}
-      {tab === 2 && <TripMenus trip={trip} />}
-      {tab === 3 && <Budget trip={trip} onTab={setTab} />}
-      {tab === 4 && <Packing trip={trip} />}
+      {tab === 0 && <TripPlan key={'plan' + (typeof window !== 'undefined' ? localStorage.getItem('ratio-trip-view') : '')} trip={trip} onTab={toTab} onTrajet={toTrajet} agendaToggle={agendaToggle} />}
+      {tab === 1 && <Trajets trip={trip} open={openTrajet} onOpened={() => setOpenTrajet(null)} />}
+      {tab === 2 && <Bookings trip={trip} onTrajet={toTrajet} />}
+      {tab === 3 && <TripMenus trip={trip} />}
+      {tab === 4 && <Budget trip={trip} onTab={toTab} onTrajet={toTrajet} />}
+      {tab === 5 && <Packing trip={trip} />}
       {pdfOpen && <PdfSheet what={`Le carnet de « ${trip.name} »`} build={() => import('../lib/pdf.js').then((m) => m.buildTripPdfFile(trip))} onClose={() => setPdfOpen(false)} />}
       {sharing && (
         <ShareSheet title="Partager le voyage" what={`« ${trip.name} »`} owner={owner} available={collabOk}
