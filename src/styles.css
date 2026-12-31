@@ -2992,3 +2992,5 @@ textarea.autotext.title-input { line-height: 1.2; }
 .plan-item-main .meta { display: block; overflow-wrap: anywhere; }
 .plan-kinds button { gap: 6px; }
 .segmented button svg + * , .segmented button { gap: 6px; }
+.leg-time { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 14px; }
+.leg-time .btn.sm { min-height: 44px; padding: 0 16px; }

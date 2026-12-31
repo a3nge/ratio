@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import { Icon, DragHandle } from './ui.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import PlaceInput from './PlaceInput.jsx';
+import { useRouteTime } from '../lib/routes.js';
 
 const DIRS = [
   { id: 'aller', label: 'Trajet aller' },
@@ -47,6 +48,9 @@ function LegCard({ leg, index, total, onChange, onRemove, dnd, box }) {
   const set = (patch) => onChange({ ...leg, ...patch });
   const km = leg.from?.lat != null && leg.to?.lat != null ? distanceKm(leg.from, leg.to) : null;
   const dirName = leg.direction === 'retour' ? 'retour' : 'aller';
+  const route = useRouteTime(leg.mode, leg.from, leg.to, leg.depart);
+  const g = route.v;
+  const arriveAt = g && leg.depart ? toLocalInput(new Date(new Date(leg.depart).getTime() + g.minutes * 60000)) : null;
   return (
     <div className="leg-card" aria-label={`Étape ${index + 1} du trajet ${dirName}`} role="group">
       <div className="leg-card-head">
@@ -78,9 +82,23 @@ function LegCard({ leg, index, total, onChange, onRemove, dnd, box }) {
         <PlaceInput label="À" value={leg.to} onPick={(p) => set({ to: p })} onClear={() => set({ to: null })} />
       </div>
       {km != null && (
-        <p className="small muted" style={{ margin: 0, padding: '8px 14px', borderTop: '1px solid var(--line-soft)' }}>
-          ≈ {Math.round(km).toLocaleString('fr-FR')} km à vol d’oiseau · durée estimée {estimateDuration(leg.mode, km)}
-        </p>
+        <div className="leg-time" style={{ borderTop: '1px solid var(--line-soft)' }}>
+          {g ? (
+            <p className="small" style={{ margin: 0 }}>
+              <b>{minutesLabel(g.minutes)}</b> {g.traffic ? 'avec la circulation prévue' : leg.mode === 'pied' ? 'à pied' : leg.mode === 'velo' ? 'à vélo' : leg.mode === 'voiture' ? 'en voiture' : 'en transports en commun'}
+              {g.km ? ` · ${g.km.toLocaleString('fr-FR')} km` : ''} <span className="muted">· Google Maps</span>
+            </p>
+          ) : (
+            <p className="small muted" style={{ margin: 0 }}>
+              ≈ {Math.round(km).toLocaleString('fr-FR')} km à vol d’oiseau · durée estimée {estimateDuration(leg.mode, km)}{route.loading ? ' · calcul Google Maps…' : ''}
+            </p>
+          )}
+          {arriveAt && arriveAt !== leg.arrive && (
+            <button type="button" className="btn sm" onClick={() => { haptic(); set({ arrive: arriveAt }); }}>
+              Arrivée à {arriveAt.slice(11, 16)}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
