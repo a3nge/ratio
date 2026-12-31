@@ -2,7 +2,7 @@ import { ask } from '../lib/ask.js';
 /* Ratio — Journée : la frise des tâches du jour, avec l'heure qui avance. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
-import { osmPlace } from '../lib/maps.js';
+import { mapPlace } from '../lib/maps.js';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { useStore, insert, update, remove, toast, shareItem, unshareItem, getState, readLocalPrefs } from '../lib/store.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
@@ -172,7 +172,7 @@ function Meta({ t, people, lists }) {
       {subs.length > 0 && <span className="tl-chip"><Icon name="M4 12l4 4 8-8" size={12} stroke={2.4} />{subs.filter((s) => s.done).length}/{subs.length}</span>}
       {who.length > 0 && <span className="tl-people">{who.map((p) => <Avatar key={p.id} person={p} size={18} />)}</span>}
       {t.price != null && <span className="tl-chip">{euro(t.price)}</span>}
-      {t.place && <a className="tl-chip ellipsis tl-place" href={osmPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`${t.place}, ouvrir dans OpenStreetMap`}><Icon name="pin" size={11} />{t.place}</a>}
+      {t.place && <a className="tl-chip ellipsis tl-place" href={mapPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`${t.place}, ouvrir dans Google Maps`}><Icon name="pin" size={11} />{t.place}</a>}
       {list && <span className="tl-chip ellipsis"><Icon name="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" size={11} />{list.name}</span>}
       {t.house_task_ids?.length > 0 && <HouseChip t={t} />}
     </span>
@@ -553,8 +553,8 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
         {(t.place || t.price != null || list || ev || meal || routine) && (
           <div className="card-rows">
             {t.place && (
-              <a className="item-row" href={osmPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noreferrer">
-                <Icon name="pin" size={18} /><span className="grow">{t.place}<span className="muted small" style={{ display: 'block' }}>Ouvrir dans OpenStreetMap</span></span><Icon name="right" size={16} />
+              <a className="item-row" href={mapPlace(t.place, t.place_lat, t.place_lon)} target="_blank" rel="noreferrer">
+                <Icon name="pin" size={18} /><span className="grow">{t.place}<span className="muted small" style={{ display: 'block' }}>Ouvrir dans Google Maps</span></span><Icon name="right" size={16} />
               </a>
             )}
             {t.price != null && <div className="item-row"><Icon name="M15 6.5A5.5 5.5 0 1 0 15 17.5M4 10.5h8M4 13.5h8" size={18} /><span className="grow">Coût</span><b>{euro(t.price)}</b></div>}
@@ -891,7 +891,7 @@ export function TaskEditor({ task, date, tasks, onClose, initial = {} }) {
               placeholder="Adresse, magasin, parc…" onPick={(p) => set({ place: p.label, place_lat: p.lat ?? null, place_lon: p.lon ?? null })} onClear={() => set({ place: '', place_lat: null, place_lon: null })} />
           </div>
         </div>
-        {f.place && <a className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} href={osmPlace(f.place, f.place_lat, f.place_lon)} target="_blank" rel="noopener">Voir sur OpenStreetMap</a>}
+        {f.place && <a className="link" style={{ alignSelf: 'flex-start', marginTop: -6 }} href={mapPlace(f.place, f.place_lat, f.place_lon)} target="_blank" rel="noopener">Voir sur Google Maps</a>}
 
         {foreign && (
           <p className="banner soft" style={{ margin: 0 }}>Partagée avec toi : l’heure, le nom et les sous-tâches sont communs. La couleur et l’icône que tu choisis ne changent que chez toi.</p>

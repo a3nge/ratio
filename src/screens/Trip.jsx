@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
 import PdfSheet from '../components/PdfSheet.jsx';
 import { TimeField, DateTimeField } from '../components/TimeField.jsx';
-import { osmRoute } from '../lib/maps.js';
+import { mapRoute } from '../lib/maps.js';
 import { GroupPicker } from '../components/ListParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
 import { haptic } from '../lib/haptics.js';
@@ -277,7 +277,7 @@ function BookingCard({ b, onEdit }) {
       </button>
       {b.address && (
         <a className="booking-maps" target="_blank" rel="noopener"
-          href={osmRoute(b.address, b.address_lat, b.address_lon)}>
+          href={mapRoute(b.address, b.address_lat, b.address_lon)}>
           <Icon name="M3 11l18-8-8 18-2-8z" size={15} />Itinéraire
         </a>
       )}

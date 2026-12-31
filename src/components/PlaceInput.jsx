@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui.jsx';
+import { supabase } from '../lib/supabase.js';
 
 const ICONS = {
   avion: 'M12 2.5c.8 0 1.5.7 1.5 1.5v5.5l7.5 4.5v2l-7.5-2.5V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.5L3 16v-2l7.5-4.5V4c0-.8.7-1.5 1.5-1.5z',
@@ -37,7 +38,27 @@ function describe(r) {
   return { name, context: kind === 'lieu' && street && street !== name ? [street, context].join(', ') : context, kind, lat: Number(r.lat), lon: Number(r.lon), label };
 }
 
-/** Choix d'un lieu : recherche OpenStreetMap (Nominatim), résultats lisibles, lieu choisi bien visible */
+/** Type de lieu d'après Google, pour la même icône parlante */
+function kindOfGoogle(types = []) {
+  const has = (...t) => t.some((x) => types.includes(x));
+  if (has('airport', 'international_airport')) return 'avion';
+  if (has('train_station', 'subway_station', 'light_rail_station', 'transit_station')) return 'train';
+  if (has('bus_station', 'bus_stop')) return 'bus';
+  if (has('ferry_terminal', 'marina')) return 'port';
+  if (has('locality', 'postal_town', 'sublocality', 'administrative_area_level_1', 'administrative_area_level_2', 'administrative_area_level_3', 'country', 'neighborhood')) return 'ville';
+  return 'lieu';
+}
+
+// Google Maps (par la fonction Supabase « places ») ; OpenStreetMap seulement si Google n'est pas disponible
+let googleOff = !supabase;
+async function google(body) {
+  const { data, error } = await supabase.functions.invoke('places', { body });
+  if (error || data?.error) { const e = new Error(data?.error || 'google'); e.google = true; throw e; }
+  return data;
+}
+const newSession = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+
+/** Choix d'un lieu : recherche Google Maps, résultats lisibles, lieu choisi bien visible */
 export default function PlaceInput({ label, sub = null, value, onPick, onClear, allowFreeText = false, placeholder = 'Ville, gare, aéroport, adresse…' }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
@@ -45,6 +66,7 @@ export default function PlaceInput({ label, sub = null, value, onPick, onClear, 
   const [editing, setEditing] = useState(!value?.label);
   const timer = useRef();
   const ctrl = useRef();
+  const session = useRef(newSession());
 
   useEffect(() => { if (value?.label) setEditing(false); }, [value?.label]);
 
@@ -56,9 +78,22 @@ export default function PlaceInput({ label, sub = null, value, onPick, onClear, 
     timer.current = setTimeout(async () => {
       ctrl.current?.abort();
       ctrl.current = new AbortController();
+      const mine = ctrl.current;
       try {
+        if (!googleOff) {
+          try {
+            const { results: rs } = await google({ action: 'autocomplete', input: text, session: session.current });
+            if (mine.signal.aborted) return;
+            setResults(rs.map((r) => ({ placeId: r.id, name: r.name, context: r.context, kind: kindOfGoogle(r.types) })));
+            setState('done');
+            return;
+          } catch (e) {
+            if (!e.google) throw e;
+            googleOff = true; // pas de clé ou fonction absente : on reste sur OpenStreetMap
+          }
+        }
         const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=fr&q=${encodeURIComponent(text)}`;
-        const res = await fetch(url, { signal: ctrl.current.signal });
+        const res = await fetch(url, { signal: mine.signal });
         const data = await res.json();
         setResults(data.map(describe));
         setState('done');
@@ -68,7 +103,23 @@ export default function PlaceInput({ label, sub = null, value, onPick, onClear, 
     }, 550);
   }
 
-  function pick(r) {
+  async function pick(r) {
+    if (r.placeId) {
+      // Coordonnées et adresse complète du lieu choisi (clôt la session de recherche Google)
+      setState('loading');
+      try {
+        const d = await google({ action: 'details', id: r.placeId, session: session.current });
+        const kind = r.kind;
+        const city = (r.context || '').split(', ')[0];
+        const label = kind === 'lieu'
+          ? (d.address && !d.address.startsWith(r.name) ? `${r.name}, ${d.address}` : d.address || r.name)
+          : [r.name, city && city !== r.name ? city : ''].filter(Boolean).join(', ');
+        r = { name: r.name, context: r.context, kind, lat: d.lat, lon: d.lon, label };
+      } catch {
+        r = { name: r.name, context: r.context, kind: r.kind, lat: null, lon: null, label: [r.name, r.context].filter(Boolean).join(', ') };
+      }
+      session.current = newSession();
+    }
     onPick(r);
     setQ('');
     setResults([]);

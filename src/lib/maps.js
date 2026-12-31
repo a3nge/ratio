@@ -1,11 +1,12 @@
-// Adresses : tout s'ouvre dans OpenStreetMap
+// Adresses : tout s'ouvre dans Google Maps (appli Google Maps si installée, sinon le site)
 /** Carte centrée sur un lieu (coordonnées si connues, sinon recherche de l'adresse) */
-export function osmPlace(address, lat, lon) {
-  if (lat != null && lon != null) return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
-  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(address || '')}`;
+export function mapPlace(address, lat, lon) {
+  const q = address ? encodeURIComponent(address) : lat != null && lon != null ? `${lat},${lon}` : '';
+  if (lat != null && lon != null && !address) return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+  return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
-/** Itinéraire jusqu'au lieu (le départ se choisit sur la page d'OpenStreetMap) */
-export function osmRoute(address, lat, lon) {
-  if (lat != null && lon != null) return `https://www.openstreetmap.org/directions?route=%3B${lat}%2C${lon}`;
-  return osmPlace(address);
+/** Itinéraire jusqu'au lieu, depuis là où l'on est */
+export function mapRoute(address, lat, lon) {
+  const dest = lat != null && lon != null ? `${lat},${lon}` : encodeURIComponent(address || '');
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
 }

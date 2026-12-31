@@ -11,7 +11,7 @@ import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { ask } from '../lib/ask.js';
 import { haptic } from '../lib/haptics.js';
 import { href, go } from '../lib/router.js';
-import { osmRoute } from '../lib/maps.js';
+import { mapRoute } from '../lib/maps.js';
 import { ymd, parseYmd, hhmm, longDay, shortDay, cap } from '../lib/dates.js';
 import { makeLookup, spanOf, transportSummary, TRANSPORTS, legsByDirection, legSummary } from '../lib/events.js';
 import { tripDays, isSpanEvent, isTransportBooking, ITEM_KINDS, itemKindOf, MOMENTS, momentOf, itemSortKey, EXPENSE_CATS, eur, budgetLines } from '../lib/trips.js';
@@ -182,7 +182,7 @@ function ItemCard({ x, onOpen, compact = false }) {
         </span>
       </button>
       {x.place && !compact && (
-        <a className="plan-item-go" target="_blank" rel="noopener" href={osmRoute(x.place, x.place_lat, x.place_lon)} aria-label={`Itinéraire vers ${x.place}`}><Icon name={PIN} size={16} /></a>
+        <a className="plan-item-go" target="_blank" rel="noopener" href={mapRoute(x.place, x.place_lat, x.place_lon)} aria-label={`Itinéraire vers ${x.place}`}><Icon name={PIN} size={16} /></a>
       )}
     </div>
   );
