@@ -1,10 +1,12 @@
+/* Ratio — plan du mois, en deux temps : Préparer (répartir le salaire dans des enveloppes) puis Suivre.
+   Le plan ne touche jamais aux comptes. Familles : épargne d'abord, fixe, quotidien, à mettre de côté. */
 import { ask } from '../lib/ask.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { money, monthOf, shiftMonth, SPENDING, ymdOf, isSavings, accountName, regularItems } from '../lib/bank.js';
 import {
-  PLAN_COLORS, OTHER_COLOR, THEMES, blockColors, newBlock, newItem, emptyPlan, prefilledPlan, copyPlan,
-  planTotals, planActuals, planAlerts, itemActual, periodOf, periodEnd, planAccount, regulOn, regulWords, regulLines, REGUL_DEFAULT,
+  PLAN_COLORS, FAMILIES, familyOf, blocksByFamily, monthlyOf, keyOf, blockColors, newBlock, newItem, emptyPlan, prefilledPlan, copyPlan,
+  planTotals, planActuals, planAlerts, dayBudget, periodOf, periodEnd, planAccount, regulOn, regulWords, regulLines, REGUL_DEFAULT,
 } from '../lib/monthPlan.js';
 import { accountColor } from '../lib/bankData.js';
 import { haptic } from '../lib/haptics.js';
@@ -13,319 +15,117 @@ import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const monthLabel = (m) => { const [y, mo] = m.split('-').map(Number); return `${MOIS[mo - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const GRIP = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01';
 const eur = (n) => money(n, 'EUR', true);
-const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const dayLabel = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${d === 1 ? '1er' : d} ${MOIS_COURT[m - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; };
 const periodLabel = (p) => `du ${dayLabel(p.start)} au ${dayLabel(p.end)}`;
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return ymdOf(d); };
+const CHECK = 'M5 12l5 5L20 7';
+const DOTS = 'M5 12h.01M12 12h.01M19 12h.01';
+const LOCK = 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z';
+const PEN = 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4';
+const LIST = 'M4 7h16M4 12h10M4 17h6';
+const ALERT = 'M12 8v5M12 16h.01';
 
-/* ---------- Validation : à partir du 1er du mois ou d'une date choisie ---------- */
-function ValidateSheet({ month, regular, current, others = [], onValidate, onClose }) {
-  const first = `${month}-01`;
-  // Jour de paie : le revenu habituel le plus important. Payé en fin de mois → il finance le mois suivant
+/** Jour de paie : le revenu habituel le plus important. Payé en fin de mois, il finance le mois suivant */
+function payDateOf(regular, month) {
   const pay = [...regular].filter((r) => r.kind === 'revenu').sort((a, b) => b.amount - a.amount)[0];
-  const payDate = pay ? (() => {
-    const [y, m] = month.split('-').map(Number);
-    const base = pay.day >= 15 ? new Date(y, m - 2, 1) : new Date(y, m - 1, 1);
-    const dim = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
-    return ymdOf(new Date(base.getFullYear(), base.getMonth(), Math.min(pay.day, dim)));
-  })() : null;
-  const [mode, setMode] = useState(current && current !== first ? (current === payDate ? 'paie' : 'date') : 'debut');
+  if (!pay) return { pay: null, date: null };
+  const [y, m] = month.split('-').map(Number);
+  const base = pay.day >= 15 ? new Date(y, m - 2, 1) : new Date(y, m - 1, 1);
+  const dim = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+  return { pay, date: ymdOf(new Date(base.getFullYear(), base.getMonth(), Math.min(pay.day, dim))) };
+}
+
+/* ---------- Petites pièces ---------- */
+const Dot = ({ color, size = 12 }) => <span className="dot" style={{ background: color, width: size, height: size, flex: 'none' }} aria-hidden="true" />;
+const Tag = ({ it }) => <span className={'mp-tag' + (it.source === 'reel' ? '' : ' est')}>{it.source === 'reel' ? 'habituel' : 'estimé'}</span>;
+function SheetHead({ title, onClose }) {
+  return (
+    <div className="q-head">
+      <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+      <b>{title}</b><span />
+    </div>
+  );
+}
+function Chips({ label, value, options, onPick }) {
+  return (
+    <div className="chips mp-chips" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button type="button" key={o.id} role="radio" aria-checked={value === o.id} aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
+          {o.color && <Dot color={o.color} size={10} />}{o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Lancer le plan : à partir de quand ---------- */
+function LaunchSheet({ month, regular, current, others = [], relaunch, onLaunch, onClose }) {
+  const first = `${month}-01`;
+  const { pay, date: payDate } = payDateOf(regular, month);
+  const [mode, setMode] = useState(current && current !== first ? (current === payDate ? 'paie' : 'date') : payDate ? 'paie' : 'debut');
   const [date, setDate] = useState(current && current !== first ? current : payDate || first);
   const start = mode === 'debut' ? first : mode === 'paie' ? payDate : date;
+  const clash = start ? others.find((o) => { const pr = periodOf(o); return start <= pr.end && periodEnd(start) >= pr.start; }) : null;
   return (
-    <Sheet title="Valider le plan" onClose={onClose}>
-      <div className="stack" style={{ gap: 14 }}>
-        <div className="between">
-          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
-          <b>À partir de quand ?</b>
-          <span style={{ width: 60 }} />
+    <Sheet title="Lancer le plan" onClose={onClose}>
+      <div className="stack" style={{ gap: 16 }}>
+        <SheetHead title={relaunch ? 'Changer la période' : 'Lancer le plan'} onClose={onClose} />
+        <div className="stack" style={{ gap: 6 }}>
+          <h2 className="mp-sheet-title">Ton mois commence quand ?</h2>
+          <p className="muted" style={{ margin: 0 }}>Ratio comparera ton plan à tes vraies dépenses pendant un mois, à partir de ce jour.</p>
         </div>
-        <div className="period-options" role="radiogroup" aria-label="Début de la période">
-          <button role="radio" aria-checked={mode === 'debut'} onClick={() => setMode('debut')}>
-            <b>Début du mois</b><span>{periodLabel({ start: first, end: periodEnd(first) })}</span>
-          </button>
+        <div className="mp-options" role="radiogroup" aria-label="Début du suivi">
           {payDate && (
             <button role="radio" aria-checked={mode === 'paie'} onClick={() => setMode('paie')}>
-              <b>Jour de paie · {pay.label}</b><span>{periodLabel({ start: payDate, end: periodEnd(payDate) })}</span>
+              <span className="grow"><b>Le jour de ma paie</b><span>{pay.label} reçu le {dayLabel(payDate)} → jusqu’au {dayLabel(periodEnd(payDate))}</span></span>
+              <span className="mp-badge good">conseillé</span>
             </button>
           )}
+          <button role="radio" aria-checked={mode === 'debut'} onClick={() => setMode('debut')}>
+            <span className="grow"><b>Le 1er du mois</b><span>{periodLabel({ start: first, end: periodEnd(first) })}</span></span>
+          </button>
           <button role="radio" aria-checked={mode === 'date'} onClick={() => setMode('date')}>
-            <b>Une date choisie</b>
-            <span>{mode === 'date' && date ? periodLabel({ start: date, end: periodEnd(date) }) : 'le plan couvre un mois à partir de ce jour'}</span>
+            <span className="grow"><b>Un autre jour</b><span>{mode === 'date' && date ? periodLabel({ start: date, end: periodEnd(date) }) : 'Choisir une date'}</span></span>
           </button>
         </div>
         {mode === 'date' && (
           <label className="field"><span className="field-label">Premier jour du plan</span>
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         )}
-        {start && (() => {
-          const end = periodEnd(start);
-          const clash = others.find((o) => { const pr = periodOf(o); return start <= pr.end && end >= pr.start; });
-          return clash ? <p className="small minus" style={{ margin: 0 }}>Cette période chevauche le plan de {monthLabel(clash.month)} ({periodLabel(periodOf(clash))}) : pendant les jours communs, c’est le plan qui commence le plus tôt qui sert au suivi.</p> : null;
-        })()}
-        <button className="btn primary block" disabled={!start} onClick={() => { onValidate(start); onClose(); }}>
-          <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />Valider {start ? periodLabel({ start, end: periodEnd(start) }) : ''}
-        </button>
-        {!start && <span className="q-why">Choisis le jour de début pour valider.</span>}
-        <p className="muted small" style={{ margin: 0 }}>Le suivi et les alertes compareront ton plan aux opérations de cette période.</p>
+        {clash && <p className="small minus" style={{ margin: 0 }}>Cette période chevauche le plan de {monthLabel(clash.month)} ({periodLabel(periodOf(clash))}) : pendant les jours communs, c’est le plan qui commence le plus tôt qui sert au suivi.</p>}
+        <p className="mp-note"><Icon name="M12 11v5M12 8h.01" size={16} />Tu pourras toujours modifier ton plan en cours de mois.</p>
+        <div className="q-foot">
+          <button className="btn primary block q-main" disabled={!start} onClick={() => { onLaunch(start); onClose(); }}>
+            <Icon name={CHECK} size={18} stroke={2.4} />{relaunch ? `Suivre ${periodLabel({ start, end: periodEnd(start) })}` : `Lancer dès le ${start ? dayLabel(start) : '…'}`}
+          </button>
+          {!start && <span className="q-why">Choisis le jour de début.</span>}
+        </div>
       </div>
     </Sheet>
   );
 }
 
-/* ---------- Glisser-déposer : lignes entre zones, blocs entre eux ---------- */
-function useBoard(onMoveItem, onMoveBlock) {
-  const [drag, setDrag] = useState(null);   // { kind, id, zone, label, amount, x, y, dx, dy, w }
-  const [target, setTarget] = useState(null); // { zone, index } ou { index } pour un bloc
-  const ref = useRef({ drag: null, target: null });
-  ref.current.drag = drag; ref.current.target = target;
-
-  function start(e, payload) {
-    if (e.button && e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const card = e.currentTarget.closest(payload.kind === 'block' ? '[data-block]' : '[data-item]');
-    const r = card.getBoundingClientRect();
-    haptic();
-    setDrag({ ...payload, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width });
-  }
-
-  useEffect(() => {
-    if (!drag) return undefined;
-    const move = (e) => {
-      const d = ref.current.drag;
-      if (!d) return;
-      e.preventDefault();
-      setDrag({ ...d, x: e.clientX, y: e.clientY });
-      // Défilement automatique près des bords
-      if (e.clientY < 90) window.scrollBy(0, -14); else if (e.clientY > window.innerHeight - 110) window.scrollBy(0, 14);
-      const els = document.elementsFromPoint(e.clientX, e.clientY);
-      if (d.kind === 'block') {
-        const blocks = [...document.querySelectorAll('[data-block]')].filter((b) => b.dataset.block !== d.id);
-        const index = blocks.findIndex((b) => { const r = b.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
-        setTarget({ index: index < 0 ? blocks.length : index });
-        return;
-      }
-      // Zone sous le doigt, sinon le bloc ou la colonne survolés (déposer n'importe où sur la carte)
-      const zoneEl = els.map((el) => el.closest?.('[data-zone]')).find(Boolean)
-        || els.map((el) => el.closest?.('[data-block]')).find(Boolean)?.querySelector('[data-zone]')
-        || els.map((el) => el.closest?.('.plan-col')).find(Boolean)?.querySelector('[data-zone="incomes"]');
-      if (!zoneEl) { setTarget(null); return; }
-      const zone = zoneEl.dataset.zone;
-      // Un revenu reste dans les revenus, une dépense dans les blocs
-      if ((d.zone === 'incomes') !== (zone === 'incomes')) { setTarget(null); return; }
-      const rows = [...zoneEl.querySelectorAll(':scope > [data-item]')].filter((x) => x.dataset.item !== d.id);
-      const index = rows.findIndex((x) => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
-      setTarget({ zone, index: index < 0 ? rows.length : index });
-    };
-    const up = () => {
-      const { drag: d, target: t } = ref.current;
-      if (d && t) {
-        if (d.kind === 'block') onMoveBlock(d.id, t.index);
-        else onMoveItem(d.zone, d.id, t.zone, t.index);
-        haptic();
-      }
-      setDrag(null);
-      setTarget(null);
-    };
-    window.addEventListener('pointermove', move, { passive: false });
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-    return () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-    };
-  }, [!!drag]); // eslint-disable-line
-
-  return { drag, target, start };
-}
-
-/* ---------- Feuilles ---------- */
-function ItemSheet({ item, isIncome, blocks, blockId, onSave, onDelete, onMove, onClose }) {
-  const [label, setLabel] = useState(item.label);
-  const [amount, setAmount] = useState(String(item.amount));
-  const [category, setCategory] = useState(item.category || '');
-  const [source, setSource] = useState(item.source);
+/* ---------- Objectif de reste à vivre ---------- */
+function TargetSheet({ value, onSave, onClose }) {
+  const [v, setV] = useState(value ?? '');
   return (
-    <Sheet title={item.label} onClose={onClose}>
-      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => {
-        e.preventDefault();
-        const n = Math.abs(Number(String(amount).replace(',', '.')));
-        if (!label.trim() || !n) { toast('Indique un nom et un montant.'); return; }
-        onSave({ ...item, label: label.trim(), amount: n, category: category || null, source });
-        onClose();
-      }}>
-        <div className="q-head">
-          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
-          <b>{isIncome ? 'Revenu' : 'Dépense'}</b><span />
-        </div>
-        <label className="field"><span className="field-label">Nom</span>
-          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
-        <label className="field"><span className="field-label">Montant (€ par mois)</span>
-          <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-        <div className="segmented" role="radiogroup" aria-label="Nature">
-          <button type="button" role="radio" aria-checked={source === 'reel'} aria-selected={source === 'reel'} onClick={() => setSource('reel')}>Réel</button>
-          <button type="button" role="radio" aria-checked={source === 'hypo'} aria-selected={source === 'hypo'} onClick={() => setSource('hypo')}>Hypothèse</button>
-        </div>
-        {item.ref && <p className="muted small" style={{ margin: 0 }}>Lié à tes opérations habituelles : le suivi compare avec ce qui passe vraiment sur ton compte.</p>}
-        {!isIncome && !item.ref && (
-          <label className="form-row" style={{ background: 'var(--bg)', borderRadius: 14, padding: '0 14px' }}>
-            <span>Suivre la catégorie</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">Aucune</option>
-              {SPENDING.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
-          </label>
-        )}
-        {!isIncome && blocks.length > 1 && (
-          <label className="form-row" style={{ background: 'var(--bg)', borderRadius: 14, padding: '0 14px' }}>
-            <span>Bloc</span>
-            <select value={blockId} onChange={(e) => { onMove(e.target.value); onClose(); }}>
-              {blocks.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
-            </select>
-          </label>
-        )}
-        <button type="button" className="btn danger block" onClick={() => { onDelete(); onClose(); }}><Icon name="trash" size={18} />Retirer du plan</button>
-      
-        <div className="q-foot"><button  className="btn primary q-main">Enregistrer</button></div>
+    <Sheet title="Objectif" onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); onSave(v === '' ? null : Math.max(0, Number(v))); onClose(); }}>
+        <SheetHead title="Reste à vivre visé" onClose={onClose} />
+        <p className="muted" style={{ margin: 0 }}>Ce que tu veux garder pour vivre une fois tes enveloppes remplies. Ratio te dit si ton plan le tient.</p>
+        <label className="field"><span className="field-label">Montant (€)</span>
+          <input className="input" type="number" inputMode="decimal" min="0" step="10" value={v} onChange={(e) => setV(e.target.value)} placeholder="Sans objectif" autoFocus /></label>
+        {value != null && <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => { onSave(null); onClose(); }}>Retirer l’objectif</button>}
+        <div className="q-foot"><button className="btn primary block q-main">Enregistrer</button></div>
       </form>
     </Sheet>
   );
 }
 
-function AddSheet({ isIncome, regular, usedRefs, onAdd, onClose, title }) {
-  const options = regular.filter((r) => (isIncome ? r.kind === 'revenu' : r.kind !== 'revenu') && !usedRefs.has(r.key));
-  const [label, setLabel] = useState('');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('');
-  const [count, setCount] = useState(0);
-  const added = () => { haptic(); setCount((n) => n + 1); };
-  return (
-    <Sheet title={title} onClose={onClose}>
-      <div className="stack" style={{ gap: 14 }}>
-        <div className="between">
-          <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} onClick={onClose}>{count ? 'Terminé' : 'Annuler'}</button>
-          <b>{count ? `${count} ajouté${count > 1 ? 's' : ''}` : title}</b>
-          <span style={{ width: 60 }} />
-        </div>
-        {options.length > 0 && (
-          <div className="stack" style={{ gap: 6 }}>
-            <span className="field-label">Depuis tes {isIncome ? 'revenus' : 'charges'} habituels (réels)</span>
-            <div className="card-rows" style={{ background: 'var(--bg)' }}>
-              {options.map((r) => (
-                <button key={r.key} className="item-row add-option" onClick={() => { onAdd(newItem(r.label, r.amount, { source: 'reel', ref: r.key })); added(); }}>
-                  <span className="grow ellipsis">{r.label}<span className="muted small"> · le {r.day}</span></span>
-                  <b className={isIncome ? 'plus' : ''}>{eur(Math.abs(r.amount))}</b>
-                  <Icon name="plus" size={18} stroke={2} />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <form className="stack" style={{ gap: 10 }} onSubmit={(e) => {
-          e.preventDefault();
-          const n = Math.abs(Number(String(amount).replace(',', '.')));
-          if (!label.trim() || !n) { toast('Indique un nom et un montant.'); return; }
-          onAdd(newItem(label.trim(), n, { category: category || null }));
-          setLabel(''); setAmount(''); setCategory('');
-          added();
-        }}>
-          <span className="field-label">À la main (hypothèse)</span>
-          <div className="row" style={{ gap: 8 }}>
-            <input className="input grow" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={isIncome ? 'Prime, vente, aide…' : 'Courses, cadeau, sortie…'} aria-label="Nom" />
-            <input className="input" style={{ width: 96 }} type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="€" aria-label="Montant" />
-          </div>
-          {!isIncome && (
-            <label className="form-row" style={{ background: 'var(--bg)', borderRadius: 14, padding: '0 14px' }}>
-              <span>Suivre la catégorie</span>
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Aucune</option>
-                {SPENDING.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-            </label>
-          )}
-          <div className="q-foot"><button className="btn primary block q-main">Ajouter</button></div>
-        </form>
-      </div>
-    </Sheet>
-  );
-}
-
-function BlockSheet({ block, color: autoColor, colorOnly = false, onSave, onDelete, onClose }) {
-  const [title, setTitle] = useState(block.title);
-  const [color, setColor] = useState(block.color || null);
-  const [limit, setLimit] = useState(block.limit ?? '');
-  const [cats, setCats] = useState(new Set(block.categories || []));
-  const toggle = (c) => setCats((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n; });
-  return (
-    <Sheet title={block.title} onClose={onClose}>
-      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => {
-        e.preventDefault();
-        onSave({ ...block, title: title.trim() || block.title, limit: limit === '' ? null : Math.max(0, Number(limit)), categories: [...cats], color: color || null });
-        onClose();
-      }}>
-        <div className="q-head">
-          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
-          <b>Bloc</b><span />
-        </div>
-        {colorOnly && <p className="muted small" style={{ margin: 0 }}>Plan validé : seule la couleur se change ici. Pour le reste, touche « Ajuster le plan ».</p>}
-        {!colorOnly && <label className="field"><span className="field-label">Nom du bloc</span>
-          <AutoText className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
-        {!colorOnly && <label className="field"><span className="field-label">Plafond du mois (€, facultatif)</span>
-          <input className="input" type="number" inputMode="decimal" min="0" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Sans plafond : la somme des lignes" /></label>}
-        <ColorField label="Couleur du bloc" value={color || autoColor} onChange={setColor} />
-        {color && <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)', marginTop: -6 }} onClick={() => setColor(null)}>Couleur d’origine</button>}
-        {!colorOnly && <div className="field">
-          <span className="field-label">Pour le suivi, compter aussi ces catégories</span>
-          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-            {SPENDING.map((c) => <button type="button" key={c.id} aria-pressed={cats.has(c.id)} onClick={() => toggle(c.id)}>{c.label}</button>)}
-          </div>
-          <span className="muted small">Les dépenses de ces catégories qui ne correspondent à aucune ligne du plan seront comptées dans ce bloc.</span>
-        </div>}
-        {!colorOnly && <button type="button" className="btn danger block" onClick={async () => {
-          if (block.items.length && !await ask(`Supprimer « ${block.title} » et ses ${block.items.length} ligne${block.items.length > 1 ? 's' : ''} ?`)) return;
-          onDelete(); onClose();
-        }}><Icon name="trash" size={18} />Supprimer le bloc</button>}
-      
-        <div className="q-foot"><button  className="btn primary q-main">Enregistrer</button></div>
-      </form>
-    </Sheet>
-  );
-}
-
-/* ---------- Schéma : revenus → blocs → reste à vivre ---------- */
-function FlowBar({ data, totals, colors }) {
-  const base = Math.max(totals.income, totals.spend, 1);
-  const segs = [];
-  let other = 0;
-  data.blocks.forEach((b) => {
-    const t = totals.blocks.find((x) => x.id === b.id);
-    if (!t.budget) return;
-    if (colors[b.id] === OTHER_COLOR) other += t.budget;
-    else segs.push({ id: b.id, label: b.title, value: t.budget, color: colors[b.id] });
-  });
-  if (other) segs.push({ id: '_other', label: 'Autres blocs', value: other, color: OTHER_COLOR });
-  if (totals.left > 0) segs.push({ id: '_left', label: 'Reste à vivre', value: totals.left, color: PLAN_COLORS.reste });
-  return (
-    <div className="flow">
-      <div className="flow-bar" role="img" aria-label={`Répartition des revenus : ${segs.map((s) => `${s.label} ${eur(s.value)}`).join(', ')}${totals.left < 0 ? `, il manque ${eur(-totals.left)}` : ''}`}>
-        {segs.map((s) => <span key={s.id} title={`${s.label} · ${eur(s.value)}`} style={{ width: `${(s.value / base) * 100}%`, background: s.color }} />)}
-      </div>
-      <ul className="flow-legend">
-        {segs.map((s) => (
-          <li key={s.id}><span className="dot" style={{ background: s.color }} aria-hidden="true" />{s.label}<b>{eur(s.value)}</b><span className="muted">{totals.income ? Math.round((s.value / totals.income) * 100) : 0} %</span></li>
-        ))}
-        {totals.left < 0 && <li className="minus"><Icon name="M12 8v5M12 16h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={14} />Il manque<b>{eur(-totals.left)}</b></li>}
-      </ul>
-    </div>
-  );
-}
-
-/* ---------- Suivi d'un plan validé ---------- */
 /* ---------- Régularisation : le reste du mois précédent, redistribué hors plan ---------- */
 function RegulCard({ data, actual, onChange, onRemoveLines }) {
   const [word, setWord] = useState('');
@@ -334,10 +134,10 @@ function RegulCard({ data, actual, onChange, onRemoveLines }) {
   const lines = regulLines(data);
   const set = (p) => onChange({ on, words, ...(data.regul || {}), ...p });
   return (
-    <section className="view-card stack regul-card" style={{ gap: 10 }}>
+    <section className="stack" style={{ gap: 10 }}>
       <Toggle label="Régularisation hors plan" checked={on} onChange={(v) => { haptic(); set({ on: v, words }); }} />
       <p className="muted small" style={{ margin: 0 }}>
-        Ton revenu du mois, c’est ton salaire. Le reste du mois précédent, redistribué vers tes comptes à son arrivée, ne compte ni dans tes blocs ni dans ta vie courante.
+        Ton revenu du mois, c’est ton salaire. Le reste du mois précédent, redistribué vers tes comptes à son arrivée, ne compte ni dans tes enveloppes ni dans ta vie courante.
       </p>
       {on && (
         <>
@@ -359,304 +159,723 @@ function RegulCard({ data, actual, onChange, onRemoveLines }) {
               Retirer du plan {lines.length} ligne{lines.length > 1 ? 's' : ''} de régularisation ({lines.map((l) => l.label).join(', ')})
             </button>
           )}
-          <span className="muted small">Tu peux aussi classer une opération à la main : « Attribuer » → Régularisation.</span>
         </>
       )}
     </section>
   );
 }
 
+/* ---------- Réglages du plan (⋯) ---------- */
+function SettingsSheet({ plan, data, accounts, actual, period, onAccount, onRegul, onRemoveRegulLines, onPeriod, onDraft, onDelete, onClose }) {
+  const account = planAccount(data);
+  return (
+    <Sheet title="Réglages du plan" onClose={onClose}>
+      <div className="stack" style={{ gap: 18 }}>
+        <SheetHead title="Réglages du plan" onClose={onClose} />
+        {accounts.length > 1 && (
+          <label className="form-row compact-select" style={{ background: 'var(--bg)', borderRadius: 14, padding: '0 14px' }}>
+            <span>Compte suivi</span>
+            <select value={account || ''} onChange={(e) => onAccount(e.target.value || null)}>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
+              <option value="">Tous mes comptes</option>
+            </select>
+          </label>
+        )}
+        {accounts.length > 1 && <p className="muted small" style={{ margin: '-10px 0 0' }}>{account ? 'Seules les opérations de ce compte comptent. Les virements vers tes autres comptes sont des dépenses, ceux qui arrivent sont des revenus.' : 'Toutes tes opérations comptent ; les virements entre tes comptes restent neutres.'}</p>}
+        <RegulCard data={data} actual={actual} onChange={onRegul} onRemoveLines={onRemoveRegulLines} />
+        {plan.status === 'validated' && (
+          <div className="stack" style={{ gap: 8 }}>
+            <span className="muted small">Suivi {periodLabel(period)}.</span>
+            <button className="btn block" onClick={onPeriod}>Changer la période</button>
+            <button className="btn block" onClick={onDraft}>Arrêter le suivi</button>
+          </div>
+        )}
+        <button className="q-danger" onClick={onDelete}><Icon name="trash" size={17} />Supprimer le plan de {monthLabel(plan.month)}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ---------- Une ligne du plan ---------- */
+function ItemSheet({ item, isIncome, blocks, blockId, colors, onSave, onDelete, onClose }) {
+  const [label, setLabel] = useState(item.label);
+  const [amount, setAmount] = useState(String(item.amount));
+  const [yearly, setYearly] = useState(!!item.annual);
+  const [annual, setAnnual] = useState(item.annual ? String(item.annual.amount) : String(Math.round(item.amount * 12)));
+  const [due, setDue] = useState(item.annual?.month ?? new Date().getMonth());
+  const [category, setCategory] = useState(item.category || '');
+  const [source, setSource] = useState(item.source);
+  const [to, setTo] = useState(blockId);
+  return (
+    <Sheet title={item.label} onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => {
+        e.preventDefault();
+        const n = yearly ? monthlyOf(Number(String(annual).replace(',', '.'))) : Math.abs(Number(String(amount).replace(',', '.')));
+        if (!label.trim() || !n) { toast('Indique un nom et un montant.'); return; }
+        onSave({ ...item, label: label.trim(), amount: n, category: category || null, source, annual: yearly ? { amount: Number(String(annual).replace(',', '.')), month: Number(due) } : undefined }, to);
+        onClose();
+      }}>
+        <SheetHead title={isIncome ? 'Revenu' : 'Dépense'} onClose={onClose} />
+        <label className="field"><span className="field-label">Nom</span>
+          <AutoText className="input" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+        {!isIncome && <Toggle label="Revient une fois par an (à lisser sur 12 mois)" checked={yearly} onChange={setYearly} />}
+        {yearly ? (
+          <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
+            <label className="field grow"><span className="field-label">Montant par an (€)</span>
+              <input className="input" type="number" inputMode="decimal" min="0" step="1" value={annual} onChange={(e) => setAnnual(e.target.value)} /></label>
+            <label className="field grow"><span className="field-label">À payer en</span>
+              <select className="input" value={due} onChange={(e) => setDue(e.target.value)}>{MOIS.map((m, i) => <option key={m} value={i}>{m}</option>)}</select></label>
+          </div>
+        ) : (
+          <label className="field"><span className="field-label">Montant (€ par mois)</span>
+            <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        )}
+        {yearly && <span className="muted small" style={{ marginTop: -6 }}>Soit {eur(monthlyOf(annual))} à mettre de côté chaque mois.</span>}
+        <div className="segmented" role="radiogroup" aria-label="Nature">
+          <button type="button" role="radio" aria-checked={source === 'reel'} onClick={() => setSource('reel')}>Habituel</button>
+          <button type="button" role="radio" aria-checked={source === 'hypo'} onClick={() => setSource('hypo')}>Estimé</button>
+        </div>
+        <span className="muted small" style={{ marginTop: -6 }}>{source === 'reel' ? (item.ref ? 'Vu sur ton compte chaque mois : le suivi le reconnaît tout seul.' : 'Une dépense qui revient chaque mois.') : 'Un montant prévu à la louche.'}</span>
+        {!isIncome && blocks.length > 1 && (
+          <div className="field"><span className="field-label">Enveloppe</span>
+            <Chips label="Enveloppe" value={to} onPick={setTo} options={blocks.map((b) => ({ id: b.id, label: b.title, color: colors[b.id] }))} /></div>
+        )}
+        {!isIncome && !item.ref && (
+          <label className="form-row" style={{ background: 'var(--bg)', borderRadius: 14, padding: '0 14px' }}>
+            <span>Suivre la catégorie</span>
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">Aucune</option>
+              {SPENDING.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </label>
+        )}
+        <button type="button" className="q-danger" onClick={() => { onDelete(); onClose(); }}><Icon name="trash" size={17} />Retirer du plan</button>
+        <div className="q-foot"><button className="btn primary block q-main">Enregistrer</button></div>
+      </form>
+    </Sheet>
+  );
+}
+
+/* ---------- Ajouter au plan ---------- */
+const SAVING_WORDS = /livret|epargne|épargne|ldd|lep|\bpel\b|coffre|placement/i;
+function AddSheet({ data, regular, usedRefs, preset, colors, left, onAdd, onClose }) {
+  const [isIncome, setIsIncome] = useState(!!preset.isIncome);
+  const guess = data.blocks.find((b) => familyOf(b) === 'quotidien') || data.blocks[0];
+  const [to, setTo] = useState(preset.blockId || guess?.id);
+  const [label, setLabel] = useState('');
+  const [amount, setAmount] = useState('');
+  const [count, setCount] = useState(0);
+  const options = regular.filter((r) => (isIncome ? r.kind === 'revenu' : r.kind !== 'revenu') && !usedRefs.has(r.key));
+  const n = Math.abs(Number(String(amount).replace(',', '.'))) || 0;
+  const target = data.blocks.find((b) => b.id === to);
+  // Une suggestion va dans l'enveloppe qui lui ressemble
+  const autoBlock = (r) => {
+    if (SAVING_WORDS.test(r.label || '')) return data.blocks.find((b) => familyOf(b) === 'epargne');
+    if (r.kind === 'abonnement') return data.blocks.find((b) => b.theme === 'abonnements') || data.blocks.find((b) => familyOf(b) === 'fixe');
+    return data.blocks.find((b) => b.theme === 'charges') || data.blocks.find((b) => familyOf(b) === 'fixe');
+  };
+  const added = () => { haptic(); setCount((c) => c + 1); };
+  return (
+    <Sheet title="Ajouter au plan" onClose={onClose}>
+      <form className="stack" style={{ gap: 16 }} onSubmit={(e) => {
+        e.preventDefault();
+        if (!label.trim() || !n) return;
+        onAdd(newItem(label.trim(), n), isIncome, isIncome ? null : to);
+        setLabel(''); setAmount(''); added();
+        toast(isIncome ? 'Revenu ajouté.' : `Ajouté à ${target?.title}.`);
+      }}>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          <b>{count ? `${count} ajout${count > 1 ? 's' : ''}` : 'Ajouter au plan'}</b><span />
+        </div>
+        <div className="segmented" role="radiogroup" aria-label="Type">
+          <button type="button" role="radio" aria-checked={!isIncome} onClick={() => setIsIncome(false)}>Une dépense</button>
+          <button type="button" role="radio" aria-checked={isIncome} onClick={() => setIsIncome(true)}>Un revenu</button>
+        </div>
+        {options.length > 0 && (
+          <div className="stack" style={{ gap: 8 }}>
+            <span className="field-label">Tes {isIncome ? 'revenus' : 'dépenses'} habituels pas encore prévus</span>
+            <div className="card-rows" style={{ background: 'var(--bg)' }}>
+              {options.slice(0, 8).map((r) => {
+                const b = isIncome ? null : autoBlock(r) || target;
+                return (
+                  <button type="button" key={r.key} className="item-row add-option" onClick={() => { onAdd(newItem(r.label, r.amount, { source: 'reel', ref: r.key }), isIncome, b?.id); added(); }}
+                    aria-label={`Ajouter ${r.label}, ${eur(Math.abs(r.amount))}${b ? ` à ${b.title}` : ''}`}>
+                    <span className="grow" style={{ minWidth: 0 }}><span className="ellipsis" style={{ display: 'block' }}>{r.label}</span><span className="muted small">vers le {r.day}{b ? ` · ${b.title}` : ''}</span></span>
+                    <b className={isIncome ? 'plus' : ''}>{eur(Math.abs(r.amount))}</b>
+                    <Icon name="plus" size={18} stroke={2} />
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mp-or" aria-hidden="true"><span />ou à la main<span /></div>
+          </div>
+        )}
+        <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
+          <label className="field grow"><span className="field-label">Nom</span>
+            <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={isIncome ? 'Prime, vente, aide…' : 'Restaurant, cadeau, sortie…'} /></label>
+          <label className="field" style={{ width: 110 }}><span className="field-label">Montant</span>
+            <input className="input" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="€" /></label>
+        </div>
+        {!isIncome && (
+          <div className="field"><span className="field-label">Dans quelle enveloppe ?</span>
+            <Chips label="Enveloppe" value={to} onPick={setTo} options={data.blocks.map((b) => ({ id: b.id, label: b.title, color: colors[b.id] }))} /></div>
+        )}
+        <div className="q-foot">
+          <button className="btn primary block q-main" disabled={!label.trim() || !n}>
+            {n ? (isIncome ? `Ajouter ${eur(n)} de revenu` : `Ajouter ${eur(n)} à ${target?.title || 'l’enveloppe'}`) : 'Ajouter'}
+          </button>
+          {(!label.trim() || !n) ? <span className="q-why">Indique un nom et un montant.</span>
+            : <span className="q-why">Reste à vivre après ajout : {eur(left + (isIncome ? n : -n))}</span>}
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+/* ---------- Une enveloppe : nom, famille, plafond, couleur, objectif ---------- */
+function BlockSheet({ block, color: autoColor, isNew, onSave, onDelete, onClose }) {
+  const [title, setTitle] = useState(block.title);
+  const [family, setFamily] = useState(familyOf(block));
+  const [color, setColor] = useState(block.color || null);
+  const [limit, setLimit] = useState(block.limit ?? '');
+  const [cats, setCats] = useState(new Set(block.categories || []));
+  const [goal, setGoal] = useState({ label: block.goal?.label || '', target: block.goal?.target ?? '', saved: block.goal?.saved ?? '' });
+  const toggle = (c) => setCats((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n; });
+  return (
+    <Sheet title={isNew ? 'Nouvelle enveloppe' : block.title} onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => {
+        e.preventDefault();
+        const g = goal.target !== '' ? { label: goal.label.trim() || 'Objectif', target: Math.max(0, Number(goal.target)), saved: Math.max(0, Number(goal.saved) || 0) } : null;
+        onSave({ ...block, title: title.trim() || block.title, family, limit: limit === '' ? null : Math.max(0, Number(limit)), categories: [...cats], color: color || null, goal: family === 'epargne' ? g : null });
+        onClose();
+      }}>
+        <SheetHead title={isNew ? 'Nouvelle enveloppe' : 'Enveloppe'} onClose={onClose} />
+        <label className="field"><span className="field-label">Nom</span>
+          <AutoText className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={isNew} /></label>
+        <div className="field"><span className="field-label">Famille</span>
+          <Chips label="Famille" value={family} onPick={setFamily} options={FAMILIES.map((f) => ({ id: f.id, label: f.short }))} /></div>
+        <span className="muted small" style={{ marginTop: -6 }}>{{ epargne: 'Mise de côté en premier, dès que le salaire arrive.', fixe: 'Ce qui part tout seul : loyer, factures, abonnements.', quotidien: 'Ce que tu dépenses au fil des jours : courses, sorties…', cote: 'Ce qui ne tombe pas tous les mois : projets, dépenses annuelles.' }[family]}</span>
+        <label className="field"><span className="field-label">{family === 'quotidien' ? 'Budget du mois (€, facultatif)' : 'Plafond du mois (€, facultatif)'}</span>
+          <input className="input" type="number" inputMode="decimal" min="0" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Sinon, la somme des lignes" /></label>
+        {family === 'epargne' && (
+          <div className="stack" style={{ gap: 10, padding: 14, borderRadius: 16, background: 'var(--bg)' }}>
+            <span className="field-label">Objectif (facultatif)</span>
+            <input className="input" value={goal.label} onChange={(e) => setGoal({ ...goal, label: e.target.value })} placeholder="Vacances d’été, coussin de sécurité…" aria-label="Nom de l’objectif" />
+            <div className="row" style={{ gap: 8 }}>
+              <label className="field grow"><span className="field-label">À atteindre (€)</span>
+                <input className="input" type="number" inputMode="decimal" min="0" value={goal.target} onChange={(e) => setGoal({ ...goal, target: e.target.value })} /></label>
+              <label className="field grow"><span className="field-label">Déjà de côté (€)</span>
+                <input className="input" type="number" inputMode="decimal" min="0" value={goal.saved} onChange={(e) => setGoal({ ...goal, saved: e.target.value })} /></label>
+            </div>
+          </div>
+        )}
+        <ColorField label="Couleur" value={color || autoColor} onChange={setColor} />
+        {color && <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)', marginTop: -6 }} onClick={() => setColor(null)}>Couleur d’origine</button>}
+        <details className="mp-details">
+          <summary>Suivi : catégories comptées dans cette enveloppe{cats.size ? ` (${cats.size})` : ''}</summary>
+          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, marginTop: 10 }}>
+            {SPENDING.map((c) => <button type="button" key={c.id} aria-pressed={cats.has(c.id)} onClick={() => toggle(c.id)}>{c.label}</button>)}
+          </div>
+          <span className="muted small">Les dépenses de ces catégories qui ne correspondent à aucune ligne seront comptées ici.</span>
+        </details>
+        {!isNew && <button type="button" className="q-danger" onClick={async () => {
+          if (block.items.length && !await ask(`Supprimer « ${block.title} » et ses ${block.items.length} ligne${block.items.length > 1 ? 's' : ''} ?`, { ok: 'Supprimer', danger: true })) return;
+          onDelete(); onClose();
+        }}><Icon name="trash" size={17} />Supprimer l’enveloppe</button>}
+        <div className="q-foot"><button className="btn primary block q-main">{isNew ? 'Créer l’enveloppe' : 'Enregistrer'}</button></div>
+      </form>
+    </Sheet>
+  );
+}
+
+/* ---------- Jour de paie : répartir le salaire qui vient d'arriver ---------- */
+function PaySheet({ data, colors, tx, period, onApply, onClose }) {
+  const totals = planTotals(data);
+  const [budgets, setBudgets] = useState(() => Object.fromEntries(totals.blocks.map((t) => [t.id, t.budget])));
+  const [auto, setAuto] = useState(!!data.autoSort);
+  const minOf = (b) => (b.items.length === 1 && b.limit == null ? 0 : planTotals({ incomes: [], blocks: [{ ...b, limit: null }] }).blocks[0].items);
+  const spend = Object.values(budgets).reduce((s, v) => s + v, 0);
+  const left = totals.income - spend;
+  const N = Math.round((Date.parse(period.end + 'T12:00:00') - Date.parse(period.start + 'T12:00:00')) / 86400000) + 1;
+  const step = (b, d) => { haptic(); setBudgets((x) => ({ ...x, [b.id]: Math.max(minOf(b), Math.round((x[b.id] + d) / 10) * 10) })); };
+  return (
+    <Sheet title="Jour de paie" onClose={onClose}>
+      <div className="stack" style={{ gap: 16 }}>
+        <SheetHead title={cap(new Date(tx.booking_date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))} onClose={onClose} />
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="mp-caps plus">Ton salaire est arrivé</span>
+          <h2 className="mp-sheet-title">{eur(tx.amount)} à répartir</h2>
+          <p className="muted" style={{ margin: 0 }}>Ratio a repris ton plan. Ajuste si besoin, puis confirme.</p>
+        </div>
+        <div className="mp-card">
+          {blocksByFamily(data.blocks).flatMap((f) => f.blocks).map((b) => {
+            const fixed = familyOf(b) === 'fixe';
+            const v = budgets[b.id];
+            return (
+              <div key={b.id} className="mp-pay-row">
+                <div className="row" style={{ gap: 8 }}>
+                  <Dot color={colors[b.id]} />
+                  <span className="grow" style={{ minWidth: 0, fontWeight: 600 }}>{b.title}{fixed && <span className="muted small" style={{ display: 'block', fontWeight: 500 }}>part tout seul</span>}</span>
+                  {fixed ? <><b className="num">{eur(v)}</b><span className="mp-lock" aria-label="Fixe"><Icon name={LOCK} size={16} /></span></> : <>
+                    <button type="button" className="mp-step" aria-label={`Moins pour ${b.title}`} disabled={v <= minOf(b)} onClick={() => step(b, -10)}><Icon name="M5 12h14" size={16} stroke={2.4} /></button>
+                    <b className="num mp-step-v">{eur(v)}</b>
+                    <button type="button" className="mp-step" aria-label={`Plus pour ${b.title}`} onClick={() => step(b, 10)}><Icon name="plus" size={16} stroke={2.4} /></button>
+                  </>}
+                </div>
+                {!fixed && <div className="mp-bar thin"><span style={{ width: `${Math.min(100, (v / Math.max(1, totals.income)) * 100)}%`, background: colors[b.id] }} /></div>}
+              </div>
+            );
+          })}
+        </div>
+        <div className={'mp-left' + (left < 0 ? ' neg' : '')}>
+          <span className="grow"><span className="muted small">Reste à vivre</span><b className="num" style={{ display: 'block', fontSize: 28 }}>{eur(left)}</b></span>
+          <span style={{ textAlign: 'right' }}><b style={{ display: 'block' }}>≈ {eur(Math.max(0, left) / N)} / jour</b><span className="muted small">sur {N} jours</span></span>
+        </div>
+        <Toggle label="Faire pareil à chaque salaire, sans me demander" checked={auto} onChange={setAuto} />
+        <div className="q-foot">
+          <button className="btn primary block q-main" onClick={() => { onApply(budgets, auto); onClose(); }}><Icon name={CHECK} size={18} stroke={2.4} />C’est réparti</button>
+          <span className="q-why">Tes comptes ne bougent pas : c’est ton plan qui se met à jour.</span>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ---------- Premier plan du mois ---------- */
+function CreateView({ month, accounts, prev, onCreate }) {
+  const mainAccount = accounts.filter((a) => !a.hidden && !isSavings(a))[0]?.id || accounts.find((a) => !a.hidden)?.id || null;
+  const [account, setAccount] = useState(mainAccount);
+  const [kind, setKind] = useState('prefill');
+  const opts = [
+    { id: 'prefill', title: 'Partir de mes habitudes', sub: 'Salaire, loyer, abonnements… déjà rangés. Tu ajustes.', icon: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4' },
+    ...(prev ? [{ id: 'copy', title: `Reprendre ${monthLabel(prev.month)}`, sub: 'Les mêmes enveloppes et montants', icon: 'M8 8h12v12H8zM16 8V4H4v12h4' }] : []),
+    { id: 'blank', title: 'Partir de zéro', sub: 'Des enveloppes vides, tu ajoutes tout toi-même', icon: 'M12 5v14M5 12h14' },
+  ];
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="mp-caps">Plan du mois</span>
+        <h2 className="mp-title">Prépare {monthLabel(month)}</h2>
+        <p className="muted" style={{ margin: 0 }}>Répartis ton salaire dans des enveloppes et vois ce qu’il te reste pour vivre. Rien ne bouge sur tes comptes.</p>
+      </div>
+      <div className="mp-options" role="radiogroup" aria-label="Point de départ">
+        {opts.map((o) => (
+          <button key={o.id} role="radio" aria-checked={kind === o.id} onClick={() => setKind(o.id)}>
+            <span className="mp-ico" aria-hidden="true"><Icon name={o.icon} size={20} /></span>
+            <span className="grow"><b>{o.title}</b><span>{o.sub}</span></span>
+          </button>
+        ))}
+      </div>
+      {accounts.length > 1 && (
+        <label className="form-row compact-select" style={{ background: 'var(--surface)', borderRadius: 16, padding: '0 14px' }}>
+          <span className="row" style={{ gap: 8 }}>{account && <Dot color={accountColor(accounts.find((a) => a.id === account))} size={9} />}Compte suivi</span>
+          <select value={account || ''} onChange={(e) => setAccount(e.target.value || null)}>
+            {accounts.filter((a) => !a.hidden || a.id === account).map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
+            <option value="">Tous mes comptes</option>
+          </select>
+        </label>
+      )}
+      <div className="mp-actions"><button className="btn primary block" onClick={() => onCreate(kind, account)}>Créer mon plan</button></div>
+    </div>
+  );
+}
+
+/* ---------- Écran ---------- */
 export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts = [], overrides = [], onTrack }) {
   const all = useStore((s) => s.bank_month_plans);
   const now = new Date();
   const current = monthOf(now);
   const today = ymdOf(now);
   const [month, setMonth] = useState(() => {
-    // Plan validé en cours (sa période contient aujourd'hui), sinon le mois prochain
     const live = all.find((p) => p.status === 'validated' && p.data?.blocks && (() => { const pr = periodOf(p); return today >= pr.start && today <= pr.end; })());
-    // Sinon le mois prochain s'il a déjà un plan, et le mois en cours sinon
     return live ? live.month : all.some((p) => p.month === shiftMonth(current, 1)) ? shiftMonth(current, 1) : current;
   });
   const [sheet, setSheet] = useState(null);
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(() => new Set());
+  const [modeChoice, setMode] = useState(null);
   const plan = all.find((p) => p.month === month);
   const prev = all.find((p) => p.month === shiftMonth(month, -1));
   const data = plan?.data?.blocks ? plan.data : null;
-  const locked = plan?.status === 'validated' && !editing;
   const totals = useMemo(() => (data ? planTotals(data) : null), [data]);
-  // Compte du plan : choisi à la création (par défaut le premier compte courant suivi)
-  const mainAccount = accounts.filter((a) => !a.hidden && !isSavings(a))[0]?.id || accounts.find((a) => !a.hidden)?.id || null;
-  const [newAccount, setNewAccount] = useState(mainAccount);
-  const account = data ? planAccount(data) : newAccount;
-  const accountObj = accounts.find((a) => a.id === account);
+  const account = data ? planAccount(data) : null;
   const accRegular = useMemo(() => (account
     ? regularItems(allTxs.filter((t) => t.account_id === account), overrides, new Date(), { transfers: true }).items
     : regular), [account, allTxs, overrides, regular]);
   const colors = useMemo(() => (data ? blockColors(data.blocks) : {}), [data]);
   const period = plan ? periodOf(plan) : null;
   const tracking = plan?.status === 'validated' && !!data && today >= period.start;
-  const actual = useMemo(() => (tracking ? planActuals(data, data.account ? allTxs : txs, period) : null), [tracking, data, txs, allTxs, period?.start]); // eslint-disable-line
+  const actual = useMemo(() => (data && period ? planActuals(data, data.account ? allTxs : txs, period) : null), [data, txs, allTxs, period?.start]); // eslint-disable-line
   const alerts = useMemo(() => (tracking ? planAlerts(data, actual, now, period) : null), [tracking, data, actual, period?.start]); // eslint-disable-line
-  useEffect(() => setEditing(false), [month]);
+  const day = useMemo(() => (alerts ? dayBudget(alerts, actual, period, now) : null), [alerts]); // eslint-disable-line
+  const mode = tracking ? (modeChoice || 'suivre') : 'preparer';
 
   const save = (next) => update('bank_month_plans', plan.id, { data: next });
   const mutate = (fn) => { const next = structuredClone(data); fn(next); save(next); };
+  const usedRefs = new Set(data ? [...data.incomes, ...data.blocks.flatMap((b) => b.items)].map((i) => i.ref).filter(Boolean) : []);
+  const target = plan?.target_left != null ? Number(plan.target_left) : null;
+  const regularByKey = useMemo(() => new Map(accRegular.map((r) => [keyOf(r.key), r])), [accRegular]);
 
-  function moveItem(fromZone, itemId, toZone, index) {
-    mutate((d) => {
-      const list = (z) => (z === 'incomes' ? d.incomes : d.blocks.find((b) => b.id === z).items);
-      const src = list(fromZone);
-      const at = src.findIndex((i) => i.id === itemId);
-      const [it] = src.splice(at, 1);
-      const dst = list(toZone);
-      dst.splice(Math.min(index, dst.length), 0, it);
-    });
-  }
-  function moveBlock(blockId, index) {
-    mutate((d) => {
-      const at = d.blocks.findIndex((b) => b.id === blockId);
-      const [b] = d.blocks.splice(at, 1);
-      d.blocks.splice(Math.min(index, d.blocks.length), 0, b);
-    });
-  }
-  const board = useBoard(moveItem, moveBlock);
+  // Salaire arrivé et pas encore réparti
+  const payTx = useMemo(() => {
+    if (!data || !period || data.autoSort) return null;
+    const salary = [...data.incomes].filter((i) => i.ref).sort((a, b) => b.amount - a.amount)[0];
+    if (!salary) return null;
+    const from = addDays(period.start, -7);
+    const tx = allTxs.find((t) => t.amount > 0 && t.key === keyOf(salary.ref) && t.booking_date >= from && t.booking_date <= period.end);
+    return tx && tx.id !== data.paySorted && today >= tx.booking_date && today <= period.end ? tx : null;
+  }, [data, period?.start, allTxs]); // eslint-disable-line
 
-  async function create(kind) {
-    const content = kind === 'prefill' ? prefilledPlan(accRegular, plans, month, account) : kind === 'copy' ? { ...copyPlan(prev.data), account } : emptyPlan(account);
+  async function create(kind, acc) {
+    const regs = acc ? regularItems(allTxs.filter((t) => t.account_id === acc), overrides, new Date(), { transfers: true }).items : regular;
+    const content = kind === 'prefill' ? prefilledPlan(regs, plans, month, acc) : kind === 'copy' ? { ...copyPlan(prev.data), account: acc } : emptyPlan(acc);
+    // Au quotidien : la moyenne des 3 derniers mois de courses, en estimation
+    if (kind === 'prefill') {
+      const q = content.blocks.find((b) => familyOf(b) === 'quotidien');
+      const cats = new Set(q?.categories || []);
+      const months = [1, 2, 3].map((k) => shiftMonth(current, -k));
+      const pool = (acc ? allTxs.filter((t) => t.account_id === acc) : txs).filter((t) => t.amount < 0 && t.status === 'BOOK' && cats.has(t.category) && months.includes(t.booking_date.slice(0, 7)));
+      const avg = Math.round(pool.reduce((s2, t) => s2 - Number(t.amount), 0) / 3 / 10) * 10;
+      if (q && avg > 0) q.items.push(newItem('Courses', avg, { category: 'courses' }));
+    }
+    // Ce qui reste du mois d'avant : reporté en revenu, ou envoyé vers l'épargne
+    if (prev?.status === 'validated' && prev.data?.blocks && prev.data.leftover) {
+      try {
+        const pp = periodOf(prev);
+        const pa = planActuals(prev.data, prev.data.account ? allTxs : txs, pp);
+        const pal = planAlerts(prev.data, pa, now, pp);
+        const rest = Math.round(Math.max(0, dayBudget(pal, pa, pp, now).available));
+        if (rest > 0) {
+          const label = `Reste de ${monthLabel(prev.month)}`;
+          content.incomes.push(newItem(label, rest));
+          if (prev.data.leftover === 'epargne') {
+            let ep = content.blocks.find((b) => familyOf(b) === 'epargne');
+            if (!ep) { ep = newBlock('epargne'); content.blocks.unshift(ep); }
+            ep.items.push(newItem(label, rest));
+          }
+        }
+      } catch { /* sans suivi exploitable, rien à reporter */ }
+    }
     await insert('bank_month_plans', { month, status: 'draft', data: content, target_left: kind === 'copy' ? prev.target_left ?? null : null });
     haptic();
   }
 
-  const usedRefs = new Set(data ? [...data.incomes, ...data.blocks.flatMap((b) => b.items)].map((i) => i.ref).filter(Boolean) : []);
-  const target = plan?.target_left != null ? Number(plan.target_left) : null;
-  const tag = month === current ? 'ce mois-ci' : month === shiftMonth(current, 1) ? 'mois prochain' : month < current ? 'passé' : '';
+  function saveItem(zone, it, to) {
+    mutate((d) => {
+      const list = zone === 'incomes' ? d.incomes : d.blocks.find((b) => b.id === zone).items;
+      const i = list.findIndex((x) => x.id === it.id);
+      if (zone !== 'incomes' && to && to !== zone) { list.splice(i, 1); d.blocks.find((b) => b.id === to).items.push(it); } else list[i] = it;
+    });
+  }
 
-  const renderItem = (it, zone, isIncome = false) => {
-    const act = tracking ? itemActual(it, actual, isIncome) : null;
-    const dragging = board.drag?.id === it.id;
+  /** Couvrir un dépassement : la ligne (ou l'enveloppe) grandit, une enveloppe qui a de la marge rétrécit d'autant */
+  function cover(blockId, itemId, amount, source) {
+    mutate((d) => {
+      const b = d.blocks.find((x) => x.id === blockId);
+      if (itemId) { const it = b.items.find((x) => x.id === itemId); it.amount = Math.round((Number(it.amount) + amount) * 100) / 100; }
+      else b.limit = Math.round(((b.limit != null ? Number(b.limit) : planTotals({ incomes: [], blocks: [b] }).blocks[0].items) + amount) * 100) / 100;
+      if (!source) return;
+      const s = d.blocks.find((x) => x.id === source.id);
+      let need = Math.min(amount, source.margin);
+      const linesSum = s.items.reduce((t, i) => t + Number(i.amount), 0);
+      if (s.limit != null && Number(s.limit) - need >= linesSum) { s.limit = Number(s.limit) - need; return; }
+      if (s.limit != null) { need -= Number(s.limit) - linesSum; s.limit = linesSum; }
+      for (const it of [...s.items].filter((i) => !i.ref).sort((x, y) => y.amount - x.amount)) {
+        if (need <= 0) break;
+        const take = Math.min(need, Number(it.amount));
+        it.amount = Math.round((Number(it.amount) - take) * 100) / 100;
+        need -= take;
+      }
+    });
+    haptic();
+    toast(source ? `${eur(amount)} pris sur ${source.title}.` : `${eur(amount)} pris sur ton reste à vivre.`);
+  }
+
+  function applyPay(budgets, auto) {
+    mutate((d) => {
+      for (const b of d.blocks) {
+        const v = budgets[b.id];
+        if (v == null || familyOf(b) === 'fixe') continue;
+        const cur = planTotals({ incomes: [], blocks: [b] }).blocks[0];
+        if (Math.abs(v - cur.budget) < 0.01) continue;
+        if (b.items.length === 1 && b.limit == null) b.items[0].amount = v;
+        else b.limit = Math.max(cur.items, v);
+      }
+      d.paySorted = payTx.id;
+      if (auto) d.autoSort = true; else delete d.autoSort;
+    });
+    haptic();
+    toast('Salaire réparti.');
+  }
+
+  const status = !plan ? '' : plan.status === 'validated' ? (today < period.start ? `Lancé · dès le ${dayLabel(period.start)}` : today > period.end ? 'Terminé' : `${dayLabel(period.start)} → ${dayLabel(period.end)}`) : 'En préparation';
+  const toggleOpen = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  /* ---------- Préparer ---------- */
+  const lineRow = (it, zone, isIncome) => (
+    <button key={it.id} className="mp-line" onClick={() => setSheet({ type: 'item', it, zone, isIncome })}>
+      <span className="grow" style={{ minWidth: 0 }}>
+        <span className="ellipsis" style={{ display: 'block' }}>{it.label}</span>
+        {it.annual ? <span className="muted small">{eur(it.annual.amount)} en {MOIS[it.annual.month]} · lissé sur 12 mois</span>
+          : it.ref && regularByKey.get(keyOf(it.ref)) ? <span className="muted small">vers le {regularByKey.get(keyOf(it.ref)).day}</span> : null}
+      </span>
+      <Tag it={it} />
+      <b className={'num' + (isIncome ? ' plus' : '')}>{eur(it.amount)}</b>
+    </button>
+  );
+
+  const envelope = (b) => {
+    const t = totals.blocks.find((x) => x.id === b.id);
+    const isOpen = open.has(b.id);
+    const allReel = b.items.length && b.items.every((i) => i.source === 'reel');
+    const sub = isOpen ? `${b.items.length} ligne${b.items.length > 1 ? 's' : ''}${allReel ? ' · toutes habituelles' : ''}` : b.items.length ? b.items.map((i) => i.label).join(', ') : 'vide';
     return (
-      <div key={it.id} data-item={it.id} className={'plan-item' + (dragging ? ' dragging' : '') + (it.source === 'hypo' ? ' hypo' : '') + (locked ? ' locked' : '')}>
-        {!locked && (
-          <span className="grip" role="button" tabIndex={-1} aria-label={`Déplacer ${it.label}`}
-            onPointerDown={(e) => board.start(e, { kind: 'item', id: it.id, zone, label: it.label, amount: it.amount })}>
-            <Icon name={GRIP} size={16} stroke={2.6} />
-          </span>
-        )}
-        <button className="plan-item-main" disabled={locked} onClick={() => setSheet({ type: 'item', it, zone, isIncome })}>
-          <span className="grow ellipsis">{it.label}</span>
-          <span className={'src-badge ' + it.source}>{it.source === 'reel' ? 'réel' : 'hypothèse'}</span>
-          <b className={isIncome ? 'plus' : ''}>{eur(it.amount)}</b>
+      <div key={b.id} className="mp-card">
+        <button className="mp-env-head" aria-expanded={isOpen} onClick={() => toggleOpen(b.id)}>
+          <Dot color={colors[b.id]} />
+          <span className="grow" style={{ minWidth: 0 }}><b className="ellipsis" style={{ display: 'block', fontSize: 17 }}>{b.title}</b><span className="muted small ellipsis" style={{ display: 'block' }}>{b.limit != null ? `${t.limit != null && t.items < t.limit ? 'budget' : 'plafond'} ${eur(t.limit)} · ` : ''}{sub}</span></span>
+          <b className="num" style={{ fontSize: 17 }}>{eur(t.budget)}</b>
+          <Icon name={isOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={18} />
         </button>
-        {act != null && <span className={'plan-actual' + (act > it.amount + 0.5 ? ' over' : '')}>{act ? `réel ${eur(act)}` : it.done ? 'terminée' : 'pas encore passé'}</span>}
+        {b.goal && (
+          <div className="mp-goal">
+            <span className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{b.goal.label}</span><span className="num small">{eur(b.goal.saved)} / {eur(b.goal.target)}</span></span>
+            <div className="mp-bar thin"><span style={{ width: `${Math.min(100, (b.goal.saved / Math.max(1, b.goal.target)) * 100)}%`, background: colors[b.id] }} /></div>
+          </div>
+        )}
+        {t.overLimit > 0 && <span className="small minus" style={{ padding: '0 16px 10px', display: 'block' }}>Les lignes dépassent le plafond de {eur(t.overLimit)}</span>}
+        {isOpen && (
+          <>
+            {b.items.map((it) => lineRow(it, b.id, false))}
+            <button className="mp-line mp-add" onClick={() => setSheet({ type: 'add', preset: { blockId: b.id } })}><Icon name="plus" size={17} stroke={2.2} />Ajouter à {b.title}</button>
+            <button className="mp-line mp-add" onClick={() => setSheet({ type: 'block', b })}><Icon name={PEN} size={17} />Modifier l’enveloppe</button>
+          </>
+        )}
       </div>
     );
   };
-  const dropLine = (zone, index) => (board.target && board.target.zone === zone && board.target.index === index ? <div key={'drop-' + zone + index} className="drop-line" aria-hidden="true" /> : null);
-  // Position d'un bloc parmi les blocs non déplacés (pour la ligne de dépose)
-  const others = data ? data.blocks.filter((b) => b.id !== board.drag?.id) : [];
 
-  return (
-    <div className="stack plan" style={{ gap: 14 }}>
-      <div className="between">
-        <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="left" size={18} /></button>
-        <span className="stack" style={{ alignItems: 'center', gap: 0 }}>
-          <h2 style={{ fontSize: 19, margin: 0 }}>Plan de {monthLabel(month)}</h2>
-          <span className="muted small">{[tag, plan ? (plan.status === 'validated' ? `validé ${periodLabel(period)}` : 'brouillon') : ''].filter(Boolean).join(' · ')}</span>
-        </span>
-        <button className="icon-btn ghost sm" aria-label="Mois suivant" onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="right" size={18} /></button>
-      </div>
-
-      {!plan && (
-        <div className="view-card stack plan-empty" style={{ gap: 10 }}>
-          {accounts.length > 1 && (
-            <div className="field">
-              <span className="field-label">Compte du plan</span>
-              <div className="chips" role="radiogroup" aria-label="Compte du plan" style={{ flexWrap: 'wrap', marginRight: 0 }}>
-                {accounts.filter((a) => !a.hidden || a.id === newAccount).map((a) => (
-                  <button key={a.id} role="radio" aria-checked={newAccount === a.id} aria-pressed={newAccount === a.id} onClick={() => setNewAccount(a.id)}>
-                    <span className="dot" style={{ background: accountColor(a), width: 8, height: 8 }} aria-hidden="true" />{accountName(a)}
-                  </button>
-                ))}
-                <button role="radio" aria-checked={!newAccount} aria-pressed={!newAccount} onClick={() => setNewAccount(null)}>Tous mes comptes</button>
-              </div>
-              <span className="muted small">{newAccount ? 'Seules les opérations de ce compte comptent. Les virements vers tes autres comptes sont des dépenses, ceux qui arrivent sont des revenus.' : 'Toutes tes opérations comptent ; les virements entre tes comptes restent neutres.'}</span>
-            </div>
-          )}
-          <p style={{ margin: 0 }}>Un brouillon pour répartir tes revenus entre tes blocs de dépenses et voir ton reste à vivre. <span className="muted">Il ne touche pas à tes comptes.</span></p>
-          <button className="btn primary block" style={{ height: 'auto', minHeight: 48, whiteSpace: 'normal', lineHeight: 1.25, padding: '10px 20px' }} onClick={() => create('prefill')}>Partir de mes revenus et charges habituels</button>
-          {prev && <button className="btn block" onClick={() => create('copy')}>Reprendre le plan de {monthLabel(prev.month)}</button>}
-          <button className="btn block" onClick={() => create('blank')}>Feuille blanche</button>
-        </div>
-      )}
-
-      {plan && data && (
-        <>
-          {accounts.length > 1 && (
-            <label className="form-row compact-select plan-account">
-              <span className="row" style={{ gap: 8 }}>{accountObj && <span className="dot" style={{ background: accountColor(accountObj), width: 9, height: 9 }} aria-hidden="true" />}Compte</span>
-              <select value={account || ''} disabled={locked} aria-label="Compte du plan"
-                onChange={(e) => mutate((d) => { d.account = e.target.value || null; })}>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
-                <option value="">Tous mes comptes</option>
-              </select>
-            </label>
-          )}
-          {tracking && (
-            <button className="view-card plan-cta" onClick={onTrack}>
-              <span className={'cat-ico lg' + (alerts.over.length ? ' warn' : '')} style={{ background: alerts.over.length ? '#E06C7F' : PLAN_COLORS.reste, color: '#1A1214' }} aria-hidden="true">
-                <Icon name={alerts.over.length ? 'M12 8v5M12 16h.01' : 'M4 19V9M10 19V5M16 19v-7M22 19H2'} size={17} stroke={2.2} />
-              </span>
-              <span className="grow" style={{ minWidth: 0 }}>
-                <b style={{ display: 'block' }}>Suivi en cours : {eur(alerts.life.left)} de reste à vivre</b>
-                <span className="muted small">{alerts.over.length ? `${alerts.over.length} bloc${alerts.over.length > 1 ? 's' : ''} dépassé${alerts.over.length > 1 ? 's' : ''} · ` : ''}Voir où tu en es et attribuer tes dépenses dans « Mon mois ».</span>
-              </span>
-              <Icon name="right" size={18} />
-            </button>
-          )}
-
-          <section className="view-card stack" style={{ gap: 10 }}>
-            <span className="muted small">Reste à vivre prévu</span>
-            <b className={'ltl-amount' + (totals.left < 0 ? ' neg' : '')}>{eur(totals.left)}</b>
-            <span className="equation small">
-              <span className="plus">{eur(totals.income)} de revenus</span> − <span>{eur(totals.spend)} de blocs</span>
-            </span>
-            <FlowBar data={data} totals={totals} colors={colors} />
-            <label className="target-row">
-              <span className="small">Reste à vivre visé</span>
-              <input className="input" type="number" inputMode="decimal" min="0" step="10" placeholder="—" disabled={locked}
-                defaultValue={target ?? ''} key={plan.id + (target ?? '')}
-                onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== target) update('bank_month_plans', plan.id, { target_left: v }); }} />
-              <span className="muted">€</span>
-            </label>
-            {target != null && (
-              <span className={'small ' + (totals.left >= target ? 'plus' : 'minus')}>
-                {totals.left >= target ? `Objectif tenu, avec ${eur(totals.left - target)} de marge.` : `Il manque ${eur(target - totals.left)} : allège un bloc ou ajoute un revenu.`}
-              </span>
-            )}
-          </section>
-
-          <RegulCard data={data} actual={actual}
-            onChange={(regul) => update('bank_month_plans', plan.id, { data: { ...data, regul } })}
-            onRemoveLines={() => {
-              const ids = new Set(regulLines(data).map((l) => l.id));
-              mutate((d) => { d.incomes = d.incomes.filter((i) => !ids.has(i.id)); for (const b of d.blocks) b.items = b.items.filter((i) => !ids.has(i.id)); });
-              toast('Lignes de régularisation retirées du plan.');
-            }} />
-
-          <div className={'plan-board' + (board.drag ? ' is-dragging' : '')}>
-            <section className="plan-col">
-              <div className="between"><h3 className="caps" style={{ margin: 0 }}><span className="dot" style={{ background: PLAN_COLORS.reste }} aria-hidden="true" /> Revenus</h3><b className="plus small">{eur(totals.income)}</b></div>
-              <div className="plan-zone incomes" data-zone="incomes">
-                {data.incomes.map((it, i) => [dropLine('incomes', i), renderItem(it, 'incomes', true)])}
-                {dropLine('incomes', data.incomes.length)}
-                {!data.incomes.length && <p className="muted small zone-empty">Ajoute ton salaire, une prime…</p>}
-              </div>
-              {!locked && <button className="link add-line" onClick={() => setSheet({ type: 'add', zone: 'incomes', isIncome: true })}><Icon name="plus" size={14} stroke={2.2} />Revenu</button>}
-            </section>
-
-            <section className="plan-col">
-              <div className="between"><h3 className="caps" style={{ margin: 0 }}>Dépenses par blocs</h3><b className="small">{eur(totals.spend)}</b></div>
-              {data.blocks.map((b) => {
-                const t = totals.blocks.find((x) => x.id === b.id);
-                const showLine = board.drag?.kind === 'block' && board.drag.id !== b.id && board.target?.index === others.indexOf(b);
-                return [
-                  showLine ? <div key={'bl' + b.id} className="drop-line block-line" aria-hidden="true" /> : null,
-                  <div key={b.id} data-block={b.id} className={'plan-block' + (board.drag?.id === b.id ? ' dragging' : '')} style={{ '--c': colors[b.id] }}>
-                    <div className="plan-block-head">
-                      {!locked && (
-                        <span className="grip" role="button" tabIndex={-1} aria-label={`Déplacer le bloc ${b.title}`}
-                          onPointerDown={(e) => board.start(e, { kind: 'block', id: b.id, label: b.title, amount: t.budget })}>
-                          <Icon name={GRIP} size={16} stroke={2.6} />
-                        </span>
-                      )}
-                      <button className="grow plan-block-title" onClick={() => setSheet({ type: 'block', b })}>
-                        <span className="dot" style={{ background: colors[b.id] }} aria-hidden="true" />
-                        <b className="ellipsis">{b.title}</b>
-                      </button>
-                      <span className="plan-block-sum">
-                        <b>{eur(t.items)}</b>
-                        {t.limit != null && <span className={'muted small' + (t.overLimit ? ' minus' : '')}> / {eur(t.limit)}</span>}
-                      </span>
-                    </div>
-                    {t.overLimit > 0 && <span className="small minus" style={{ padding: '0 12px' }}>Les lignes dépassent le plafond de {eur(t.overLimit)}</span>}
-                    <div className="plan-zone" data-zone={b.id}>
-                      {b.items.map((it, i) => [dropLine(b.id, i), renderItem(it, b.id)])}
-                      {dropLine(b.id, b.items.length)}
-                      {!b.items.length && <p className="muted small zone-empty">Glisse une dépense ici ou ajoute-en une.</p>}
-                    </div>
-                    {!locked && <button className="link add-line" onClick={() => setSheet({ type: 'add', zone: b.id, isIncome: false, title: b.title })}><Icon name="plus" size={14} stroke={2.2} />Dépense</button>}
-                  </div>,
-                ];
-              })}
-              {board.drag?.kind === 'block' && board.target?.index === others.length && <div className="drop-line block-line" aria-hidden="true" />}
-              {!locked && (
-                <button className="btn block" onClick={() => mutate((d) => { d.blocks.push(newBlock('perso', `Bloc ${d.blocks.length + 1}`)); })}>
-                  <Icon name="plus" size={18} stroke={2} />Nouveau bloc
-                </button>
-              )}
-            </section>
+  const prepare = () => {
+    const segs = blocksByFamily(data.blocks).flatMap((f) => f.blocks).map((b) => ({ id: b.id, label: b.title, value: totals.blocks.find((x) => x.id === b.id).budget, color: colors[b.id] })).filter((s) => s.value > 0);
+    const base = Math.max(totals.income, totals.spend, 1);
+    return (
+      <>
+        <section className="mp-hero">
+          <span className="mp-caps">Reste à vivre prévu</span>
+          <b className={'mp-big num' + (totals.left < 0 ? ' minus' : '')}>{eur(totals.left)}</b>
+          <span className="muted"><span className="plus">{eur(totals.income)} de revenus</span> − {eur(totals.spend)} dans tes enveloppes</span>
+          <div className="mp-flow" role="img" aria-label={`Répartition : ${segs.map((s) => `${s.label} ${eur(s.value)}`).join(', ')}, reste à vivre ${eur(totals.left)}`}>
+            {segs.map((s) => <span key={s.id} style={{ width: `${(s.value / base) * 100}%`, background: s.color }} />)}
+            {totals.left > 0 && <span className="rest" style={{ flex: 1 }} />}
           </div>
-
-          {!locked && <p className="muted small" style={{ margin: 0 }}>Fais glisser une ligne par ⠿ pour la changer de bloc, ou un bloc par ⠿ pour le réordonner. Touche une ligne ou un titre pour le modifier.</p>}
-
-          {plan.status === 'draft' ? (
-            <div className="stack" style={{ gap: 8 }}>
-              <button className="btn primary block" onClick={() => setSheet({ type: 'validate' })}>
-                <Icon name="M5 12l5 5L20 7" size={18} stroke={2.4} />Valider le plan…
-              </button>
-              <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={async () => { if (await ask('Supprimer ce brouillon ?')) remove('bank_month_plans', plan.id); }}>Supprimer le brouillon</button>
+          {target != null ? (
+            <div className={'mp-state ' + (totals.left >= target ? 'good' : 'warn')}>
+              <Icon name={totals.left >= target ? CHECK : ALERT} size={18} stroke={2.4} />
+              <span className="grow">{totals.left >= target ? <>Objectif {eur(target)} tenu, <b>{eur(totals.left - target)} de marge</b></> : <>Il manque <b>{eur(target - totals.left)}</b> pour ton objectif de {eur(target)}</>}</span>
+              <button className="link" onClick={() => setSheet({ type: 'target' })}>Changer</button>
             </div>
           ) : (
-            <div className="stack" style={{ gap: 8 }}>
-              <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>
-                Validé le {new Date(plan.validated_at || plan.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} pour la période {periodLabel(period)}.
-                {today < period.start ? ` Le suivi commencera le ${dayLabel(period.start).replace(/\.$/, '')}.` : ''}{' '}
-                <button className="link" style={{ display: 'inline', minHeight: 0, padding: 0 }} onClick={() => setSheet({ type: 'validate' })}>Changer la période</button>
-              </p>
-              {locked
-                ? <button className="btn block" onClick={() => setEditing(true)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Ajuster le plan</button>
-                : <button className="btn primary block" onClick={() => setEditing(false)}>Terminer les ajustements</button>}
-              <button className="link" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={() => update('bank_month_plans', plan.id, { status: 'draft', validated_at: null })}>Repasser en brouillon</button>
-            </div>
+            <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setSheet({ type: 'target' })}>Fixer un objectif de reste à vivre</button>
           )}
-        </>
-      )}
+        </section>
 
-      {board.drag && (
-        <div className="drag-ghost" style={{ left: board.drag.x - board.drag.dx, top: board.drag.y - board.drag.dy, width: board.drag.w }}>
-          <span className="grow ellipsis">{board.drag.label}</span><b>{eur(board.drag.amount)}</b>
+        <section className="stack" style={{ gap: 10 }}>
+          <div className="between"><h2 className="mp-h2">Revenus</h2><b className="num plus">{eur(totals.income)}</b></div>
+          <div className="mp-card">
+            {data.incomes.map((it) => lineRow(it, 'incomes', true))}
+            <button className="mp-line mp-add" onClick={() => setSheet({ type: 'add', preset: { isIncome: true } })}><Icon name="plus" size={17} stroke={2.2} />Ajouter un revenu</button>
+          </div>
+        </section>
+
+        <section className="stack" style={{ gap: 10 }}>
+          <div className="between"><h2 className="mp-h2">Enveloppes</h2><b className="num">{eur(totals.spend)}</b></div>
+          {blocksByFamily(data.blocks).filter((f) => f.blocks.length).map((f) => (
+            <div key={f.id} className="stack" style={{ gap: 8 }}>
+              <div className="between mp-family"><span className="mp-caps">{f.label}</span><span className="num muted small">{eur(f.blocks.reduce((s, b) => s + totals.blocks.find((x) => x.id === b.id).budget, 0))}</span></div>
+              {f.blocks.map(envelope)}
+            </div>
+          ))}
+          <button className="mp-new" onClick={() => setSheet({ type: 'block', b: newBlock('perso'), isNew: true })}><Icon name="plus" size={18} stroke={2.2} />Nouvelle enveloppe</button>
+        </section>
+
+        <div className="mp-actions">
+          <button className="btn" onClick={() => setSheet({ type: 'add', preset: {} })}><Icon name="plus" size={18} stroke={2.2} />Ajouter</button>
+          {plan.status === 'draft'
+            ? <button className="btn primary grow" onClick={() => setSheet({ type: 'launch' })}>Lancer le plan</button>
+            : tracking ? <button className="btn primary grow" onClick={() => setMode('suivre')}>Voir le suivi</button>
+              : <button className="btn grow" onClick={() => setSheet({ type: 'launch', relaunch: true })}>Suivi dès le {dayLabel(period.start)}</button>}
+        </div>
+        <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>Rien ne bouge sur tes comptes : c’est un plan.</p>
+      </>
+    );
+  };
+
+  /* ---------- Suivre ---------- */
+  const follow = () => {
+    const life = alerts.life;
+    const pace = life.tone === 'over' ? { tone: 'bad', icon: ALERT, text: <>Reste à vivre dépassé de <b>{eur(life.spent - life.planned)}</b>.</> }
+      : life.tone === 'fast' ? { tone: 'warn', icon: ALERT, text: <>Un peu plus vite que prévu : vise <b>{eur(day.perDay)} par jour</b>.</> }
+        : { tone: 'good', icon: CHECK, text: day.ahead > 0 ? 'Tu dépenses un peu moins vite que prévu.' : 'Tu es dans le rythme.' };
+    // Où prendre de quoi couvrir un dépassement : l'enveloppe qui a le plus de marge
+    const sourceFor = (id, x) => alerts.rows.filter((r) => r.id !== id && r.margin >= 1 && familyOf(data.blocks.find((b) => b.id === r.id)) !== 'epargne').sort((a, b) => b.margin - a.margin)[0] || null;
+    const famIdx = (r) => FAMILIES.findIndex((f) => f.id === familyOf(data.blocks.find((b) => b.id === r.id)));
+    const rows = [...alerts.rows].filter((r) => r.budget > 0.5 || r.spent > 0.5).sort((a, b) => (b.over > 0.5) - (a.over > 0.5) || famIdx(a) - famIdx(b));
+    return (
+      <>
+        <section className="mp-hero">
+          <span className="mp-caps">Il te reste pour vivre</span>
+          <span className="row" style={{ alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}><b className={'mp-big num' + (day.available < 0 ? ' minus' : '')}>{eur(Math.max(0, day.available))}</b><b style={{ fontSize: 17 }}>soit {eur(day.perDay)} par jour</b></span>
+          <div className="mp-bar" role="img" aria-label={`${eur(life.spent)} dépensés sur ${eur(life.planned)} prévus, ${Math.round(alerts.elapsed * 100)} % de la période écoulée`}>
+            <span style={{ width: `${Math.min(100, (life.spent / Math.max(1, life.planned)) * 100)}%`, background: 'var(--text)' }} />
+          </div>
+          <span className="between muted small"><span>{eur(life.spent)} dépensés sur {eur(life.planned)}</span><span>{day.D} jour{day.D > 1 ? 's' : ''} restant{day.D > 1 ? 's' : ''}</span></span>
+          <div className={'mp-state ' + pace.tone}><Icon name={pace.icon} size={18} stroke={2.4} /><span className="grow">{pace.text}</span></div>
+        </section>
+
+        {actual.toSort.length > 0 && (
+          <button className="mp-card mp-row-link" onClick={onTrack}>
+            <span className="mp-ico warn" aria-hidden="true"><Icon name={LIST} size={18} stroke={2.2} /></span>
+            <span className="grow"><b style={{ display: 'block' }}>{actual.toSort.length} dépense{actual.toSort.length > 1 ? 's' : ''} à ranger</b><span className="muted small">Dis à quelle enveloppe {actual.toSort.length > 1 ? 'elles appartiennent' : 'elle appartient'}</span></span>
+            <Icon name="right" size={18} />
+          </button>
+        )}
+
+        <section className="stack" style={{ gap: 10 }}>
+          <h2 className="mp-h2">Enveloppes</h2>
+          {rows.map((r) => {
+            const b = data.blocks.find((x) => x.id === r.id);
+            const fam = familyOf(b);
+            const overLines = r.lines.filter((l) => l.state === 'over');
+            const todo = r.lines.filter((l) => l.state === 'todo' || l.state === 'partial');
+            const loneOver = r.over > 0.5 && !overLines.length;
+            const src = (x) => sourceFor(r.id, x);
+            const coverBtn = (itemId, x) => {
+              const s = src(x);
+              return <button className="mp-cover" onClick={() => cover(r.id, itemId, x, s)}>{s ? `Couvrir les ${eur(x)} avec ${s.title}` : `Prendre les ${eur(x)} sur le reste à vivre`}</button>;
+            };
+            let sub;
+            if (r.over > 0.5) sub = null;
+            else if (r.spent >= r.budget - 0.5 && r.expected < 0.5) sub = <span className="row muted small" style={{ gap: 6 }}><span style={{ color: 'var(--green)', display: 'flex' }}><Icon name={CHECK} size={15} stroke={2.4} /></span>{fam === 'epargne' ? 'Mis de côté' : 'Tout est passé, comme prévu'}</span>;
+            else if (fam === 'quotidien') sub = <span className="muted small">{eur(Math.max(0, r.budget - r.spent))} disponibles · {eur(Math.max(0, r.budget - r.spent) / day.D)} par jour</span>;
+            else if (todo.length) { const l = todo[0]; const rd = l.ref && regularByKey.get(keyOf(l.ref)); sub = <span className="muted small">{l.label} à venir{rd ? `, vers le ${rd.day}` : ''}{todo.length > 1 ? ` · et ${todo.length - 1} autre${todo.length > 2 ? 's' : ''}` : ''}</span>; }
+            return (
+              <div key={r.id} className="mp-card">
+                <div className="mp-env-track">
+                  <div className="row" style={{ gap: 10 }}><Dot color={colors[r.id]} /><b className="grow" style={{ fontSize: 17 }}>{b.title}</b><span className="num">{eur(r.spent)} / {eur(r.budget)}</span></div>
+                  <div className="mp-bar thin"><span style={{ width: `${Math.min(100, (r.spent / Math.max(1, r.budget)) * 100)}%`, background: r.over > 0.5 ? 'var(--bad, #ff8c9a)' : colors[r.id] }} /></div>
+                  {sub}
+                  {b.goal && <span className="muted small">{b.goal.label} · {eur(Number(b.goal.saved) + r.spent)} / {eur(b.goal.target)}</span>}
+                  {loneOver && <><span className="small minus">▲ {eur(r.over)} de plus que prévu</span>{coverBtn(null, Math.round(r.over * 100) / 100)}</>}
+                </div>
+                {overLines.map((l) => {
+                  const x = Math.round((l.got - Number(l.amount)) * 100) / 100;
+                  return (
+                    <div key={l.id} className="mp-over">
+                      <div className="row" style={{ gap: 10 }}><span className="grow">{l.label}<span className="small minus" style={{ display: 'block' }}>▲ {eur(x)} de plus que prévu</span></span><span className="num">{eur(l.got)} / {eur(l.amount)}</span></div>
+                      {coverBtn(l.id, x)}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </section>
+
+        <section className="mp-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <b>Le {dayLabel(period.end)}, ce qui restera</b>
+          <Chips label="Ce qui restera à la fin du mois" value={data.leftover || 'report'} onPick={(v) => mutate((d) => { d.leftover = v; })}
+            options={[{ id: 'report', label: `Reporté sur ${monthLabel(shiftMonth(month, 1))}` }, { id: 'epargne', label: 'Vers l’épargne' }]} />
+          <span className="muted small">Ratio l’ajoutera au plan suivant quand tu le crées.</span>
+        </section>
+
+        <div className="mp-actions"><button className="btn grow" onClick={() => setMode('preparer')}><Icon name={PEN} size={18} />Modifier le plan</button></div>
+      </>
+    );
+  };
+
+  return (
+    <div className="stack plan mp" style={{ gap: 18 }}>
+      <div className="between mp-month">
+        <div className="row" style={{ gap: 2 }}>
+          <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => { setMonth(shiftMonth(month, -1)); setMode(null); }}><Icon name="left" size={18} /></button>
+          <h2 className="mp-title">{cap(monthLabel(month))}</h2>
+          <button className="icon-btn ghost sm" aria-label="Mois suivant" onClick={() => { setMonth(shiftMonth(month, 1)); setMode(null); }}><Icon name="right" size={18} /></button>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          {status && <span className="muted small" style={{ textAlign: 'right' }}>{status}</span>}
+          {plan && <button className="icon-btn" aria-label="Réglages du plan" onClick={() => setSheet({ type: 'settings' })}><Icon name={DOTS} size={20} stroke={2.6} /></button>}
+        </div>
+      </div>
+
+      {plan && data && (
+        <div className="segmented" role="tablist" aria-label="Mode du plan">
+          <button role="tab" aria-selected={mode === 'preparer'} onClick={() => setMode('preparer')}>Préparer</button>
+          <button role="tab" aria-selected={mode === 'suivre'} aria-disabled={!tracking}
+            onClick={() => (tracking ? setMode('suivre') : toast(plan.status === 'draft' ? 'Lance le plan pour suivre ton mois.' : `Le suivi commence le ${dayLabel(period.start)}.`))}>
+            Suivre{!tracking && plan.status === 'validated' ? ` · dès le ${dayLabel(period.start)}` : ''}
+          </button>
         </div>
       )}
 
-      {sheet?.type === 'item' && (() => {
-        const block = data.blocks.find((b) => b.id === sheet.zone);
-        return (
-          <ItemSheet item={sheet.it} isIncome={sheet.isIncome} blocks={data.blocks} blockId={sheet.zone} onClose={() => setSheet(null)}
-            onSave={(it) => mutate((d) => { const list = sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items; const i = list.findIndex((x) => x.id === it.id); list[i] = it; })}
-            onDelete={() => mutate((d) => { const list = sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items; list.splice(list.findIndex((x) => x.id === sheet.it.id), 1); })}
-            onMove={(to) => { if (block && to !== block.id) moveItem(sheet.zone, sheet.it.id, to, 999); }} />
-        );
-      })()}
-      {sheet?.type === 'validate' && (
-        <ValidateSheet month={month} regular={accRegular} current={plan?.data?.period?.start || null} onClose={() => setSheet(null)}
-          others={all.filter((o) => o.id !== plan.id && o.status === 'validated' && o.data?.blocks)}
-          onValidate={(start) => {
-            const wasValid = plan.status === 'validated';
-            update('bank_month_plans', plan.id, { status: 'validated', validated_at: plan.validated_at || new Date().toISOString(), data: { ...data, period: { start } } });
-            haptic();
-            toast(wasValid ? `Période changée : ${periodLabel({ start, end: periodEnd(start) })}.` : `Plan validé ${periodLabel({ start, end: periodEnd(start) })} : il sert maintenant de référence.`);
-          }} />
+      {payTx && (
+        <button className="mp-card mp-row-link mp-pay" onClick={() => setSheet({ type: 'pay' })}>
+          <span className="mp-ico good" aria-hidden="true"><Icon name="M12 3v18M8 7h6a3 3 0 0 1 0 6H10a3 3 0 0 0 0 6h6" size={18} stroke={2.2} /></span>
+          <span className="grow"><b style={{ display: 'block' }}>Ton salaire est arrivé : {eur(payTx.amount)}</b><span className="muted small">Répartis-le dans tes enveloppes</span></span>
+          <Icon name="right" size={18} />
+        </button>
+      )}
+
+      {!plan && <CreateView month={month} accounts={accounts} prev={prev?.data?.blocks ? prev : null} onCreate={create} />}
+      {plan && data && (mode === 'suivre' ? follow() : prepare())}
+
+      {sheet?.type === 'item' && (
+        <ItemSheet item={sheet.it} isIncome={sheet.isIncome} blocks={data.blocks} blockId={sheet.zone} colors={colors} onClose={() => setSheet(null)}
+          onSave={(it, to) => saveItem(sheet.zone, it, to)}
+          onDelete={() => mutate((d) => { const list = sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items; list.splice(list.findIndex((x) => x.id === sheet.it.id), 1); })} />
       )}
       {sheet?.type === 'add' && (
-        <AddSheet isIncome={sheet.isIncome} regular={accRegular} usedRefs={usedRefs} title={sheet.isIncome ? 'Ajouter un revenu' : `Ajouter à « ${sheet.title} »`} onClose={() => setSheet(null)}
-          onAdd={(it) => { usedRefs.add(it.ref); mutate((d) => { (sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items).push(it); }); }} />
+        <AddSheet data={data} regular={accRegular} usedRefs={usedRefs} preset={sheet.preset} colors={colors} left={totals.left} onClose={() => setSheet(null)}
+          onAdd={(it, isIncome, blockId) => { if (it.ref) usedRefs.add(it.ref); mutate((d) => { (isIncome ? d.incomes : (d.blocks.find((b) => b.id === blockId) || d.blocks[0]).items).push(it); }); }} />
       )}
       {sheet?.type === 'block' && (
-        <BlockSheet block={sheet.b} color={colors[sheet.b.id]} colorOnly={locked} onClose={() => setSheet(null)}
-          onSave={(nb) => mutate((d) => { const i = d.blocks.findIndex((b) => b.id === nb.id); d.blocks[i] = { ...d.blocks[i], title: nb.title, limit: nb.limit, categories: nb.categories, color: nb.color }; })}
+        <BlockSheet block={sheet.b} color={sheet.isNew ? PLAN_COLORS.quotidien : colors[sheet.b.id]} isNew={sheet.isNew} onClose={() => setSheet(null)}
+          onSave={(nb) => mutate((d) => {
+            const i = d.blocks.findIndex((b) => b.id === nb.id);
+            if (i < 0) d.blocks.push(nb); else d.blocks[i] = { ...d.blocks[i], title: nb.title, family: nb.family, limit: nb.limit, categories: nb.categories, color: nb.color, goal: nb.goal };
+            if (sheet.isNew) setOpen((s) => new Set(s).add(nb.id));
+          })}
           onDelete={() => mutate((d) => { d.blocks.splice(d.blocks.findIndex((b) => b.id === sheet.b.id), 1); })} />
+      )}
+      {sheet?.type === 'target' && (
+        <TargetSheet value={target} onClose={() => setSheet(null)} onSave={(v) => update('bank_month_plans', plan.id, { target_left: v })} />
+      )}
+      {sheet?.type === 'launch' && (
+        <LaunchSheet month={month} regular={accRegular} current={plan?.data?.period?.start || null} relaunch={sheet.relaunch || plan.status === 'validated'} onClose={() => setSheet(null)}
+          others={all.filter((o) => o.id !== plan.id && o.status === 'validated' && o.data?.blocks)}
+          onLaunch={(start) => {
+            const was = plan.status === 'validated';
+            update('bank_month_plans', plan.id, { status: 'validated', validated_at: plan.validated_at || new Date().toISOString(), data: { ...data, period: { start } } });
+            haptic();
+            toast(was ? `Période changée : ${periodLabel({ start, end: periodEnd(start) })}.` : `Plan lancé ${periodLabel({ start, end: periodEnd(start) })}.`);
+            setMode(null);
+          }} />
+      )}
+      {sheet?.type === 'pay' && payTx && (
+        <PaySheet data={data} colors={colors} tx={payTx} period={period} onClose={() => setSheet(null)} onApply={applyPay} />
+      )}
+      {sheet?.type === 'settings' && plan && (
+        <SettingsSheet plan={plan} data={data} accounts={accounts} actual={tracking ? actual : null} period={period} onClose={() => setSheet(null)}
+          onAccount={(v) => mutate((d) => { d.account = v; })}
+          onRegul={(regul) => update('bank_month_plans', plan.id, { data: { ...data, regul } })}
+          onRemoveRegulLines={() => {
+            const ids = new Set(regulLines(data).map((l) => l.id));
+            mutate((d) => { d.incomes = d.incomes.filter((i) => !ids.has(i.id)); for (const b of d.blocks) b.items = b.items.filter((i) => !ids.has(i.id)); });
+            toast('Lignes de régularisation retirées du plan.');
+          }}
+          onPeriod={() => setSheet({ type: 'launch', relaunch: true })}
+          onDraft={() => { update('bank_month_plans', plan.id, { status: 'draft', validated_at: null }); setSheet(null); setMode(null); toast('Suivi arrêté : le plan repasse en préparation.'); }}
+          onDelete={async () => { if (await ask(`Supprimer le plan de ${monthLabel(plan.month)} ?`, { ok: 'Supprimer', danger: true })) { remove('bank_month_plans', plan.id); setSheet(null); } }} />
       )}
     </div>
   );
 }
-

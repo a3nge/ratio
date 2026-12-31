@@ -5,7 +5,7 @@ import { bankCat, monthKey, ymdOf } from './bank.js';
 /* Couleurs des blocs (palette vérifiée : distinctes, y compris pour les daltonismes, sur fond sombre).
    Ordre fixe : abonnements, charges fixes, ponctuelles, reste à vivre, puis deux blocs perso.
    Au-delà, les blocs perso sont regroupés en « Autres blocs » dans la barre. */
-export const PLAN_COLORS = { abonnements: '#D9648A', charges: '#C08A2E', ponctuel: '#8A8FE0', reste: '#4FA772' };
+export const PLAN_COLORS = { abonnements: '#D9648A', charges: '#C08A2E', ponctuel: '#8A8FE0', reste: '#4FA772', epargne: '#6FA3F0', quotidien: '#3FB58A' };
 const PERSO_COLORS = ['#E0704A', '#2FA6C4'];
 export const OTHER_COLOR = '#8C8580';
 
@@ -13,11 +13,33 @@ export const THEMES = {
   abonnements: { title: 'Abonnements', categories: ['abonnements'] },
   charges: { title: 'Charges fixes', categories: ['logement', 'factures', 'impots', 'frais'] },
   ponctuel: { title: 'Dépenses ponctuelles', categories: [] },
-  perso: { title: 'Nouveau bloc', categories: [] },
+  epargne: { title: 'Épargne', categories: ['epargne'] },
+  quotidien: { title: 'Courses et maison', categories: ['courses'] },
+  perso: { title: 'Nouvelle enveloppe', categories: [] },
 };
 
+/* Familles d'enveloppes : l'épargne d'abord, ce qui part tout seul, le quotidien, ce qu'on met de côté */
+export const FAMILIES = [
+  { id: 'epargne', label: 'Épargne · servie en premier', short: 'Épargne' },
+  { id: 'fixe', label: 'Fixe · part tout seul', short: 'Fixe' },
+  { id: 'quotidien', label: 'Au quotidien', short: 'Au quotidien' },
+  { id: 'cote', label: 'À mettre de côté', short: 'À mettre de côté' },
+];
+/** Famille d'une enveloppe : choisie, sinon déduite de son thème (plans d'avant) */
+export function familyOf(b) {
+  if (b.family) return b.family;
+  if (b.theme === 'epargne') return 'epargne';
+  if (b.theme === 'abonnements' || b.theme === 'charges') return 'fixe';
+  if (b.theme === 'ponctuel') return 'cote';
+  return 'quotidien';
+}
+/** Enveloppes rangées par famille, dans l'ordre des familles puis dans leur ordre d'origine */
+export const blocksByFamily = (blocks) => FAMILIES.map((f) => ({ ...f, blocks: blocks.filter((b) => familyOf(b) === f.id) }));
+/** Dépense annuelle lissée : montant du mois */
+export const monthlyOf = (annual) => Math.round((Number(annual) || 0) / 12 * 100) / 100;
+
 const id = () => Math.random().toString(36).slice(2, 10);
-const keyOf = (ref) => (ref || '').replace(/[+-]$/, '');
+export const keyOf = (ref) => (ref || '').replace(/[+-]$/, '');
 
 /** Couleur de chaque bloc selon son thème et sa place parmi les blocs perso */
 export function blockColors(blocks) {
@@ -26,20 +48,25 @@ export function blockColors(blocks) {
   return Object.fromEntries(blocks.map((b) => { const auto = b.theme === 'perso' ? (PERSO_COLORS[n++] ?? OTHER_COLOR) : PLAN_COLORS[b.theme] || OTHER_COLOR; return [b.id, b.color || auto]; }));
 }
 
-export const newBlock = (theme, title) => ({ id: id(), theme, title: title || THEMES[theme].title, limit: null, categories: [...THEMES[theme].categories], items: [] });
+export const newBlock = (theme, title, family = null) => ({ id: id(), theme, title: title || THEMES[theme].title, limit: null, categories: [...THEMES[theme].categories], items: [], ...(family ? { family } : {}) });
 export const newItem = (label, amount, extra = {}) => ({ id: id(), label, amount: Math.abs(Number(amount) || 0), source: 'hypo', ref: null, category: null, ...extra });
 
 /** Plan vide : les trois blocs de base */
-export const emptyPlan = (account = null) => ({ account, regul: { on: true, words: [...REGUL_DEFAULT] }, incomes: [], blocks: [newBlock('abonnements'), newBlock('charges'), newBlock('ponctuel')] });
+export const emptyPlan = (account = null) => ({
+  account, regul: { on: true, words: [...REGUL_DEFAULT] }, incomes: [],
+  blocks: [newBlock('epargne'), newBlock('charges'), newBlock('abonnements'), newBlock('quotidien'), newBlock('ponctuel', 'Projets et grosses dépenses')],
+});
+const SAVING_WORDS = /livret|epargne|épargne|ldd|lep|\bpel\b|coffre|placement|assurance.vie/i;
 
 /** Plan prérempli avec les revenus et charges habituels, et les dépenses prévues de ce mois */
 export function prefilledPlan(regular, plans, month, account = null) {
   const data = emptyPlan(account);
-  const [ab, ch, po] = data.blocks;
+  const [ep, ch, ab, , po] = data.blocks;
   for (const r of regular) {
     if (matchesRegul(data, r)) continue; // la régularisation reste hors plan
     const it = newItem(r.label, r.amount, { source: 'reel', ref: r.key });
     if (r.kind === 'revenu') data.incomes.push(it);
+    else if (SAVING_WORDS.test(r.label || '')) ep.items.push(it); // virement habituel vers l'épargne
     else if (r.kind === 'abonnement') ab.items.push(it);
     else ch.items.push(it);
   }
@@ -57,6 +84,8 @@ export function copyPlan(data) {
     regul: data.regul || null,
     incomes: data.incomes.map((i) => ({ ...i, id: id() })),
     blocks: data.blocks.map((b) => ({ ...b, id: id(), items: b.items.map((i) => ({ ...i, id: id() })) })),
+    ...(data.leftover ? { leftover: data.leftover } : {}),
+    ...(data.autoSort ? { autoSort: true } : {}),
   };
 }
 
