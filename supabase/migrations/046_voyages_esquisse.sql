@@ -53,3 +53,7 @@ do $$ begin
     alter publication supabase_realtime add table public.trip_items;
   end if;
 end $$;
+
+-- Droits d’accès (sans eux, l’app ne voit pas la table)
+grant select, insert, update, delete on public.trip_items to authenticated;
+grant select, insert, update, delete on public.trip_items to service_role;
