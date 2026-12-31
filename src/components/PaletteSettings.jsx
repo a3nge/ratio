@@ -192,13 +192,15 @@ function ComboSheet({ combo, isNew, onSave, onDelete, onClose }) {
   const title = isNew ? 'Nouveau combo' : 'Modifier le combo';
   return (
     <Sheet title={title} onClose={onClose} full>
-      <div className="stack" style={{ gap: 14 }}>
+      <div className="scroll-sheet">
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{title}</b><span style={{ width: 44 }} /></div>
+        <div className="scroll-sheet-body">
         <label className="field"><span className="field-label">Nom du combo</span>
           <input className="input" value={c.name || ''} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={colorWord(c.bg)} /></label>
         <ComboPicker bg={c.bg} ink={c.ink} onChange={(p) => setC({ ...c, ...p })} preview={(bg, ink) => <ComboPreview bg={bg} ink={ink} name={c.name || colorWord(bg)} />} />
-        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={() => onSave({ ...c, name: (c.name || '').trim() || colorWord(c.bg) })}>{isNew ? 'Ajouter à la palette' : 'Enregistrer le combo'}</button></div>
         {!isNew && <button type="button" className="q-danger" onClick={onDelete}><Icon name="trash" size={17} />Retirer de la palette</button>}
+        </div>
+        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={() => onSave({ ...c, name: (c.name || '').trim() || colorWord(c.bg) })}>{isNew ? 'Ajouter à la palette' : 'Enregistrer le combo'}</button></div>
       </div>
     </Sheet>
   );
@@ -217,8 +219,9 @@ function GeneratorSheet({ onClose, onDone }) {
   };
   return (
     <Sheet title="Créer depuis une couleur" onClose={onClose} full>
-      <div className="stack" style={{ gap: 16 }}>
+      <div className="scroll-sheet">
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>Créer depuis une couleur</b><span style={{ width: 44 }} /></div>
+        <div className="scroll-sheet-body">
         <div className="gen-preview" aria-label="Aperçu de la palette">
           {combos.map((c) => (
             <span key={c.id} className="gen-swatch" style={{ background: c.bg, color: c.ink || inkSuggestions(c.bg).auto }}>
@@ -226,6 +229,7 @@ function GeneratorSheet({ onClose, onDone }) {
             </span>
           ))}
         </div>
+        <ColorField label="Ta couleur de départ" value={color} onChange={setColor} />
         <div className="stack" style={{ gap: 8 }}>
           <span className="field-label">Style</span>
           <div className="gen-kinds" role="radiogroup" aria-label="Style de palette">
@@ -243,9 +247,9 @@ function GeneratorSheet({ onClose, onDone }) {
             <button type="button" role="radio" aria-checked={text === 'auto'} onClick={() => setText('auto')}>Automatique</button>
           </div>
         </div>
-        <ColorField label="Ta couleur de départ" value={color} onChange={setColor} />
-        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={create}>Créer cette palette ({combos.length} combos)</button></div>
         <span className="muted small" style={{ textAlign: 'center' }}>Tu pourras ensuite renommer, modifier, retirer ou réordonner chaque combo.</span>
+        </div>
+        <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={create}>Créer cette palette ({combos.length} combos)</button></div>
       </div>
     </Sheet>
   );

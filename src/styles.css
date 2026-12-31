@@ -2936,3 +2936,14 @@ textarea.autotext.title-input { line-height: 1.2; }
 .gen-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gen-kinds button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .gen-kinds button[aria-checked="true"] { border-color: var(--text); }
+/* Feuilles pleine hauteur à contenu long : en-tête et bouton fixes, le milieu défile (doigt, molette, pavé tactile) */
+.bottom-sheet.full:has(> .scroll-sheet) { display: flex; flex-direction: column; padding-bottom: 0; }
+.scroll-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.scroll-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 14px; padding: 2px 2px 14px; margin: 0 -2px; }
+.scroll-sheet > .q-foot { position: static; padding-bottom: calc(env(safe-area-inset-bottom) + 10px); }
+/* L'aperçu de la palette reste visible pendant qu'on choisit la couleur et le style */
+.scroll-sheet-body > .gen-preview { position: sticky; top: -2px; padding-top: 4px; margin-top: -2px; z-index: 2; padding-bottom: 10px; background: var(--sheet-bg, var(--surface)); grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.scroll-sheet-body > .gen-preview .gen-swatch { min-height: 64px; padding: 8px; }
+.scroll-sheet-body > .gen-preview .gen-swatch b { font-size: 16px; }
+.scroll-sheet-body > .gen-preview .gen-swatch small { font-size: 11px; }
+@media (max-width: 420px) { .scroll-sheet-body > .gen-preview { grid-template-columns: repeat(3, 1fr); } }
