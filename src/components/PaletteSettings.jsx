@@ -5,10 +5,13 @@ import { useRef, useState } from 'react';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { palettesOf, uid, inkSuggestions, readability, sameHex, GENERATORS, generatePalette, colorWord } from '../lib/combos.js';
 import { haptic } from '../lib/haptics.js';
+import { tasteInkFor, learnInk, describeTaste, forgetTaste, tasteSamples, MIN_SAMPLES } from '../lib/taste.js';
 import { ask } from '../lib/ask.js';
 import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 import { Icon, Grain } from './ui.jsx';
+
+const SPARK = 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z';
 
 /** Pastille « Aa » d'un combo */
 export function ComboTile({ bg, ink, size = 48, onClick, label, pressed, children, name }) {
@@ -38,9 +41,12 @@ export function ReadBadge({ bg, ink }) {
  * ink = null → texte automatique (une variante lisible du fond).
  */
 export function ComboPicker({ bg, ink, onChange, preview }) {
+  const prefs = usePrefs();
   const [target, setTarget] = useState('bg');
   const { auto, list } = inkSuggestions(bg);
   const shown = ink || auto;
+  const taste = tasteInkFor(bg, prefs);
+  const tasteN = tasteSamples(prefs).length;
   return (
     <div className="stack" style={{ gap: 12 }}>
       {preview && preview(bg, shown)}
@@ -57,8 +63,20 @@ export function ComboPicker({ bg, ink, onChange, preview }) {
         <span className="muted small">{target === 'bg' ? 'Le texte suit tout seul, sauf si tu le choisis.' : 'Le texte et l’icône posés sur ce fond.'}</span>
         <ReadBadge bg={bg} ink={shown} />
       </div>
+      {target === 'bg' && taste && !sameHex(taste, ink || '') && (
+        <button type="button" className="taste-hint" onClick={() => { haptic(); onChange({ bg, ink: taste }); }}>
+          <span className="combo-sugg-dot" style={{ background: bg, color: taste }}>Aa</span>
+          <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}><b style={{ display: 'block' }}>Texte selon tes goûts</b><span className="muted small">Appris de {tasteN} combo{tasteN > 1 ? 's' : ''} · touche pour l’appliquer</span></span>
+          <Icon name={SPARK} size={18} />
+        </button>
+      )}
       {target === 'ink' && (
         <div className="combo-sugg" role="radiogroup" aria-label="Suggestions de texte">
+          {taste && (
+            <button type="button" role="radio" className="taste" aria-checked={!!ink && sameHex(ink, taste)} onClick={() => { haptic(); onChange({ bg, ink: taste }); }}>
+              <span className="combo-sugg-dot" style={{ background: bg, color: taste }}>Aa</span><span>Selon tes goûts<small className="muted" style={{ display: 'block' }}>{tasteN} exemple{tasteN > 1 ? 's' : ''}</small></span>
+            </button>
+          )}
           <button type="button" role="radio" aria-checked={!ink} onClick={() => { haptic(); onChange({ bg, ink: null }); }}>
             <span className="combo-sugg-dot" style={{ background: bg, color: auto }}>Aa</span>Automatique
           </button>
@@ -98,6 +116,7 @@ export default function PaletteSettings() {
   return (
     <section className="stack" style={{ gap: 14 }}>
       <p className="muted" style={{ margin: 0 }}>Une palette regroupe des combos fond + texte. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.</p>
+      <TasteCard />
       {palettes.map((p) => (
         <button key={p.id} type="button" className="card palette-row" onClick={() => setEdit(p)}>
           <span className="grow stack" style={{ gap: 8, minWidth: 0 }}>
@@ -133,6 +152,8 @@ function PaletteSheet({ palette, onClose }) {
     const all = palettesOf(prefs);
     const row = { id: palette.id, name: name.trim(), combos };
     setPrefs({ palettes: palette.isNew ? [...all, row] : all.map((p) => (p.id === palette.id ? row : p)) });
+    // Seuls les textes choisis à la main servent d'exemples (pas ceux d'une palette générée telle quelle)
+    learnInk(combos.filter((c) => c.ink && c.hand).map((c) => ({ bg: c.bg, ink: c.ink })));
     onClose();
   };
   const del = async () => {
@@ -180,7 +201,7 @@ function PaletteSheet({ palette, onClose }) {
       </div>
       {editing && (
         <ComboSheet combo={editing.combo} isNew={editing.index < 0} onClose={() => setEditing(null)}
-          onSave={(c) => { setCombos((cs) => (editing.index < 0 ? [...cs, c] : cs.map((x, k) => (k === editing.index ? c : x)))); setEditing(null); }}
+          onSave={(c) => { const changed = editing.index < 0 || c.ink !== editing.combo.ink || c.bg !== editing.combo.bg; const cc = c.ink && changed ? { ...c, hand: true } : c; setCombos((cs) => (editing.index < 0 ? [...cs, cc] : cs.map((x, k) => (k === editing.index ? cc : x)))); setEditing(null); }}
           onDelete={() => { setCombos((cs) => cs.filter((_, k) => k !== editing.index)); setEditing(null); }} />
       )}
     </Sheet>
@@ -210,7 +231,9 @@ function ComboSheet({ combo, isNew, onSave, onDelete, onClose }) {
 function GeneratorSheet({ onClose, onDone }) {
   const [color, setColor] = useState('#C76B86');
   const [kind, setKind] = useState('nuances');
-  const [text, setText] = useState('meme');
+  const prefs = usePrefs();
+  const hasTaste = tasteSamples(prefs).length >= MIN_SAMPLES;
+  const [text, setText] = useState(hasTaste ? 'gout' : 'meme');
   const combos = generatePalette(color, kind, text);
   const g = GENERATORS.find((x) => x.id === kind);
   const create = () => {
@@ -243,6 +266,7 @@ function GeneratorSheet({ onClose, onDone }) {
         <div className="stack" style={{ gap: 8 }}>
           <span className="field-label">Texte des combos</span>
           <div className="segmented light" role="radiogroup" aria-label="Texte des combos">
+            {hasTaste && <button type="button" role="radio" aria-checked={text === 'gout'} onClick={() => setText('gout')}>Selon tes goûts</button>}
             <button type="button" role="radio" aria-checked={text === 'meme'} onClick={() => setText('meme')}>Même teinte</button>
             <button type="button" role="radio" aria-checked={text === 'auto'} onClick={() => setText('auto')}>Automatique</button>
           </div>
@@ -252,5 +276,25 @@ function GeneratorSheet({ onClose, onDone }) {
         <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={create}>Créer cette palette ({combos.length} combos)</button></div>
       </div>
     </Sheet>
+  );
+}
+
+/** Ce que Ratio a appris de tes choix de texte */
+function TasteCard() {
+  const prefs = usePrefs();
+  const d = describeTaste(prefs);
+  const n = tasteSamples(prefs).length;
+  return (
+    <section className="card taste-card" aria-label="Tes goûts de texte">
+      <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+        <span className="taste-ico" aria-hidden="true"><Icon name={SPARK} size={18} /></span>
+        <div className="grow stack" style={{ gap: 4, minWidth: 0 }}>
+          <b>Tes goûts de texte</b>
+          {d ? <span>{d.text}</span> : <span className="muted">Choisis toi-même le texte de {MIN_SAMPLES - n > 1 ? `${MIN_SAMPLES - n} combos` : 'un combo de plus'} : Ratio apprendra ce que tu aimes et te le proposera ensuite.</span>}
+          <span className="muted small">{n ? `Appris de ${n} choix · ` : ''}chaque texte choisi à la main affine les propositions.</span>
+        </div>
+      </div>
+      {n > 0 && <button type="button" className="link small" style={{ alignSelf: 'flex-start', minHeight: 44 }} onClick={async () => { if (await ask('Oublier ce que Ratio a appris de tes choix de texte ?', { ok: 'Oublier' })) forgetTaste(); }}>Repartir de zéro</button>}
+    </section>
   );
 }

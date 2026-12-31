@@ -8,6 +8,7 @@ import { haptic } from '../lib/haptics.js';
 import { Icon, AutoText } from './ui.jsx';
 import { ComboPicker } from './PaletteSettings.jsx';
 import { applyCombo, baseOf, elementInk } from '../lib/combos.js';
+import { learnInk } from '../lib/taste.js';
 import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 
@@ -361,8 +362,15 @@ export function Avatar({ person, size = 22 }) {
  * Icône et couleur ensemble, toujours au même endroit : un aperçu en haut, puis « Icône » et « Couleur ».
  * look = { icon, color, texture } ; onChange(patch) ; textures : proposer les textures (Journée).
  */
-export function LookSheet({ look, onChange, onClose, textures = false, title, start = 'icon', name = '', icons = true }) {
+export function LookSheet({ look, onChange, onClose: close, textures = false, title, start = 'icon', name = '', icons = true }) {
   const [tab, setTab] = useState(icons ? start : 'color');
+  // En validant : le texte choisi à la main pour cet élément devient un exemple pour les propositions suivantes
+  const startInk = useRef(elementInk(look.color));
+  const onClose = () => {
+    const k = elementInk(look.color);
+    if (k && k !== startInk.current) learnInk({ bg: baseOf(look.color), ink: k });
+    close();
+  };
   title = title || (icons ? 'Icône et couleur' : 'Couleur');
   const ink = inkFor(look.color);
   return (

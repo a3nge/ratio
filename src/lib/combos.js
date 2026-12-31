@@ -83,7 +83,7 @@ export function migrateOldPairs(prefs) {
 }
 
 /* ---------- Générateur de palette à partir d'une seule couleur ---------- */
-function hexToHsl(hex) {
+export function hexToHsl(hex) {
   const [r, g, b] = toRgb(hex).map((x) => x / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   const l = (max + min) / 2;
@@ -125,7 +125,10 @@ export const GENERATORS = [
   { id: 'triade', label: 'Trio', desc: 'Trois couleurs bien réparties' },
   { id: 'douces', label: 'Tons doux', desc: 'Des pastels autour de ta couleur' },
 ];
-/** Combos générés depuis une couleur ; text = 'auto' | 'meme' */
+/* Branché par taste.js (évite une dépendance circulaire) */
+let tasteFn = null;
+export const setTasteFn = (f) => { tasteFn = f; };
+/** Combos générés depuis une couleur ; text = 'auto' | 'meme' | 'gout' */
 export function generatePalette(hex, kind, text = 'meme') {
   const [h, s0, l0] = hexToHsl(hex);
   const s = Math.max(s0, 18);
@@ -146,5 +149,5 @@ export function generatePalette(hex, kind, text = 'meme') {
   }
   const seen = new Set();
   return cols.filter((c) => { const k = c.bg; if (seen.has(k)) return false; seen.add(k); return true; })
-    .map((c, i) => ({ id: uid() + i, bg: c.bg, ink: text === 'meme' ? sameHueInkOf(c.bg) : null, name: c.name || colorWord(c.bg) }));
+    .map((c, i) => ({ id: uid() + i, bg: c.bg, ink: text === 'gout' ? (tasteFn?.(c.bg) || sameHueInkOf(c.bg)) : text === 'meme' ? sameHueInkOf(c.bg) : null, name: c.name || colorWord(c.bg) }));
 }
