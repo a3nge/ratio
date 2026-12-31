@@ -141,13 +141,16 @@ export default function ColorField({ value, onChange, label = 'Couleur', onCombo
       {tab === 'palettes' && (
         <div className="cf-themes">
           {palettes.map((pl) => (
-            <div key={pl.id} className="cf-theme">
-              <span className="cf-theme-name">{pl.name}</span>
-              <div className="swatches">
+            <div key={pl.id} className="cf-pal">
+              <span className="cf-pal-name">{pl.name}</span>
+              <div className="cf-combos">
                 {pl.combos.map((c) => (
-                  <button key={c.id} type="button" className={'swatch pair-swatch' + (same(c.bg, value) ? ' on' : '')} style={{ background: c.bg, color: c.ink || inkFor(c.bg) }}
-                    aria-label={`${c.name || c.bg} (${pl.name})`} title={c.name || c.bg} aria-pressed={same(c.bg, value)}
-                    onClick={() => { haptic(); if (onCombo) onCombo(c); else onChange(c.bg); }}><Grain /><b>Aa</b></button>
+                  <button key={c.id} type="button" className={'cf-combo' + (same(c.bg, value) ? ' on' : '')}
+                    aria-label={`${c.name || c.bg} (${pl.name})`} aria-pressed={same(c.bg, value)}
+                    onClick={() => { haptic(); if (onCombo) onCombo(c); else onChange(c.bg); }}>
+                    <span className="cf-combo-tile" style={{ background: c.bg, color: c.ink || inkFor(c.bg) }}><Grain /><b>Aa</b></span>
+                    <span className="cf-combo-name">{c.name || c.bg}</span>
+                  </button>
                 ))}
               </div>
             </div>
