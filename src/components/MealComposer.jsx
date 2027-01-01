@@ -1,42 +1,25 @@
 /**
  * Composer un repas élément par élément (« Nuggets », « Pâtes › Spaghetti »…), avec l'assiette en direct.
- * Chaque élément prend une photo réelle, qu'on peut changer (autre photo, ou la sienne).
+ * Chaque élément est dessiné à plat dans l'assiette ; on peut le préciser ou changer son dessin.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Sheet from './Sheet.jsx';
 import Plate from './Plate.jsx';
 import { Icon } from './ui.jsx';
 import { DurationField } from './ListParts.jsx';
 import { FOOD_GROUPS, searchFoods, kidsOf, foodOf, itemsTitle } from '../lib/foods.js';
-import { photoChoices, useFoodPhoto } from '../lib/foodPhotos.js';
+import { ART_CHOICES, hasArt } from '../lib/foodArt.js';
 import { fold } from '../lib/fuzzy.js';
-import { fileToAvatar } from '../lib/image.js';
-import { usePrefs, setPrefs } from '../lib/prefs.js';
+import { usePrefs } from '../lib/prefs.js';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { haptic } from '../lib/haptics.js';
 import { ymd } from '../lib/dates.js';
 
-/** Choisir la photo d'un élément, ou le préciser (« Pâtes » → « Spaghetti ») */
+/** Préciser un élément (« Pâtes » → « Spaghetti ») ou choisir son dessin */
 function ItemSheet({ item, onChange, onRemove, onClose }) {
-  const [choices, setChoices] = useState(null);
-  const [remember, setRemember] = useState(true);
-  const prefs = usePrefs();
-  const current = useFoodPhoto(item);
-  const fileRef = useRef(null);
   const parent = item.p || (foodOf(item.n)?.kids ? item.n : null);
   const kids = parent ? kidsOf(parent) : [];
-  useEffect(() => { let live = true; setChoices(null); photoChoices(item.n).then((c) => live && setChoices(c)); return () => { live = false; }; }, [item.n]);
-  const pick = (url) => {
-    haptic();
-    onChange({ ...item, img: url });
-    if (remember && !url.startsWith('data:')) { setPrefs({ foodPhotos: { ...(prefs.foodPhotos || {}), [fold(item.n)]: url } }); }
-  };
-  async function own(e) {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f) return;
-    try { onChange({ ...item, img: await fileToAvatar(f, 360, 0.78) }); haptic(); } catch (err) { toast(err.message); }
-  }
+  const known = hasArt({ n: item.n, p: item.p });
   return (
     <Sheet title={item.n} onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
@@ -55,21 +38,21 @@ function ItemSheet({ item, onChange, onRemove, onClose }) {
           </div>
         )}
         <div className="field">
-          <span className="field-label">Photo</span>
-          {choices === null ? <p className="muted small" style={{ margin: 0 }}>Recherche de photos…</p>
-            : choices.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Aucune photo trouvée pour « {item.n} ». Ajoute la tienne.</p>
-            : (
-              <div className="mc-photos" role="radiogroup" aria-label={`Photos de ${item.n}`}>
-                {choices.map((u) => (
-                  <button key={u} type="button" role="radio" aria-checked={current === u} aria-label="Choisir cette photo" onClick={() => pick(u)} style={{ backgroundImage: `url("${u}")` }} />
-                ))}
-              </div>
+          <span className="field-label">Dessin dans l’assiette</span>
+          <div className="mc-arts" role="radiogroup" aria-label="Dessin">
+            {known && (
+              <button type="button" role="radio" aria-checked={!item.a} onClick={() => { haptic(); onChange({ ...item, a: undefined }); }}>
+                <Plate items={[{ n: item.n, p: item.p }]} size={64} /><span>Automatique</span>
+              </button>
             )}
-          <label className="mc-remember"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Garder cette photo pour chaque « {item.n} »</label>
-          <span className="muted small">Photos libres de Wikipédia, Wikimedia Commons et TheMealDB.</span>
+            {ART_CHOICES.map(([label, a]) => (
+              <button key={a} type="button" role="radio" aria-checked={item.a === a} onClick={() => { haptic(); onChange({ ...item, a }); }}>
+                <Plate items={[{ n: label, a }]} size={64} /><span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <span className="muted small">Illustrations : Fluent Emoji (Microsoft).</span>
         </div>
-        <button type="button" className="btn block" onClick={() => fileRef.current?.click()}><Icon name="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" size={18} />Prendre ou choisir ma photo</button>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={own} />
         <button type="button" className="q-danger" onClick={onRemove}><Icon name="trash" size={17} />Retirer de l’assiette</button>
       </div>
     </Sheet>
@@ -128,7 +111,7 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
         {items.length > 0 && (
           <div className="mc-items" aria-label="Dans l’assiette">
             {items.map((it, i) => (
-              <button key={it.n + i} type="button" className="mc-item" onClick={() => setOpen(i)} aria-label={`${it.n} : photo et précision`}>
+              <button key={it.n + i} type="button" className="mc-item" onClick={() => setOpen(i)} aria-label={`${it.n} : préciser ou changer le dessin`}>
                 {it.p && <small>{it.p} ›</small>}<span>{it.n}</span>
               </button>
             ))}

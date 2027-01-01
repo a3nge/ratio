@@ -394,7 +394,11 @@ html[data-design="pj"] .hc-head .hc-glass { margin: -4px 0; }
 .gp-item.on { background: var(--v-card2, rgba(255, 255, 255, .08)); border-color: var(--pj-stroke, rgba(255, 255, 255, .2)); color: var(--text); }
 .gp-item:active { transform: scale(.95); }
 .gp-none { align-self: center; color: var(--muted); min-height: 44px; }
-.tr-glass { display: grid; place-items: center; width: 48px; height: 48px; flex: none; }
+.tr-glass { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; position: relative;
+  background: linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.06) 48%, rgba(255,255,255,0) 60%), color-mix(in oklch, var(--c) 34%, rgba(255,255,255,.04));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px color-mix(in oklch, var(--c) 45%, rgba(255,255,255,.35)), inset 0 -3px 8px rgba(0,0,0,.18), 0 4px 14px color-mix(in oklch, var(--c) 40%, transparent); }
+.tr-glass.is-dark { background: linear-gradient(180deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.08) 48%, rgba(255,255,255,0) 60%), color-mix(in oklch, var(--c) 70%, rgba(255,255,255,.08));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,255,255,.28), inset 0 -3px 8px rgba(0,0,0,.25), 0 0 0 1px rgba(255,255,255,.06), 0 4px 16px color-mix(in oklch, var(--c) 55%, transparent); }
 html[data-design="pj"] .tool-wide[style*="--tile"] { background: radial-gradient(70% 90% at 0% 0%, var(--t1, var(--tile)) 0%, transparent 70%), radial-gradient(65% 85% at 100% 12%, var(--t2, var(--tile)) 0%, transparent 70%), var(--tile) !important; border: 1.5px solid color-mix(in oklab, white 38%, transparent); }
 html[data-design="pj"] .tool-wide-ico { background: none !important; }
 html[data-design="pj"] .hm-link { gap: 8px; }
@@ -436,11 +440,6 @@ html[data-design="pj"] .cdv-r { line-height: 1.1; gap: 2px; }
 html[data-design="pj"] textarea.input { padding-top: 12px !important; padding-bottom: 12px !important; line-height: 22px !important; }
 html[data-design="pj"] .mm-pair .mm-add .input, html[data-design="pj"] .mm-add .input { height: auto; min-height: 46px; padding-left: 14px !important; padding-right: 14px !important; }
 
-/* Titres et grands nombres posés sur un bloc coloré : même fondu de nuances proches, dans la couleur du texte */
-html[data-design="pj"] [style*="--i1"] :is(h1, h2, h3, .name, .count, .cdv-title, .cdv-num, .ess-title, .ess-num, .ess-big, .big, .bank-amount) {
-  background: linear-gradient(100deg, var(--i1) 0%, var(--i2) 55%, var(--i3) 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-}
 .pja-preview .pja-aurora { background: radial-gradient(140% 70% at 50% -10%, color-mix(in oklab, var(--pa) 55%, transparent), transparent 75%) !important; }
 
 /* Voyage : les pastilles et icônes prennent la couleur du voyage (plus de bleu ni de blanc imposés) */
@@ -507,3 +506,9 @@ html[data-design="pj"] .ti-ico {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1.5px color-mix(in oklch, var(--pink-text, var(--pink)) 70%, transparent), 0 2px 8px color-mix(in oklch, var(--pink) 35%, transparent);
 }
 html[data-design="pj"] .pm-pin { box-shadow: 0 0 0 2px #fff, inset 0 1px 0 rgba(255,255,255,.6), 0 4px 10px rgba(0,0,0,.35) !important; background-image: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0) 55%) !important; }
+.mc-arts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.mc-arts button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.mc-arts button[aria-checked="true"] { box-shadow: inset 0 0 0 2.5px var(--pink); }
+
+/* Texte posé sur un bloc de couleur : toujours la couleur de texte choisie (ensemble texte/fond), sans transparence */
+html[data-design="pj"] [style*="--tile"] :is(.count, .cdv-cap, .cdv-when, .cdv-hm, .meta, .sub, small) { opacity: 1 !important; }

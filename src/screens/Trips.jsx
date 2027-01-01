@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useStore, insert, update, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { ymd, parseYmd, daysUntil, MOIS_COURT } from '../lib/dates.js';
-import { inkFor } from '../lib/colors.js';
+import { inkFor, contrastOf, mix } from '../lib/colors.js';
 import { syncTripEvent, eur, budgetLines } from '../lib/trips.js';
 import { Icon, Grain, Swatches, Toggle } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
@@ -182,7 +182,13 @@ function prepOf(t, st) {
 
 /** Vignette d'un voyage : son icône ; en Plein Jour, une valise en verre à sa couleur s'il n'en a pas ; sinon son initiale */
 const letterTile = (t) => {
-  if (isPJ(getPrefs())) return <span className="tr-glass" aria-hidden="true">{t.icon ? <PaintedIcon icon={t.icon} color={t.color} size={42} /> : <GlassIcon kind="voyages" color={t.color} size={46} />}</span>;
+  if (isPJ(getPrefs())) {
+    // Pastille de verre teintée de la couleur du voyage ; icône éclaircie si la couleur est sombre, pour rester visible
+    const c = t.color || '#7AABFC';
+    const dark = contrastOf(c, '#0B0B0E') < 5;
+    const ico = dark ? mix(c, '#FFFFFF', 0.55) : c;
+    return <span className={'tr-glass' + (dark ? ' is-dark' : '')} style={{ '--c': c }} aria-hidden="true">{t.icon ? <PaintedIcon icon={t.icon} color={ico} size={28} /> : <GlassIcon kind="voyages" color={ico} size={30} />}</span>;
+  }
   if (t.icon) return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true"><DayIcon icon={t.icon} color={inkFor(t.color)} size={24} /></span>;
   return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true">{t.name.trim().charAt(0).toUpperCase()}</span>;
 };
