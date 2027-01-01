@@ -128,7 +128,7 @@ export function VoyagesModule() {
   const todo = bookings.filter((b) => b.trip_id === trip.id && b.status !== 'confirme').length;
   const things = packing.filter((p) => p.trip_id === trip.id && !p.is_box);
   const ready = things.filter((p) => p.done).length;
-  const c = trip.color || '#FCCCDC';
+  const c = trip.color || '#F59BB8';
   return (
     <a className="home-card hm-trip" href={href('/voyage/' + trip.id)} style={{ '--c': c }}>
       <Head icon="plane" title="Voyages" />
@@ -153,7 +153,7 @@ export function ValiseModule() {
       <Head icon={SUITCASE} title={trip ? `Valise · ${trip.name}` : 'Valise'} to={trip ? `/voyage/${trip.id}?onglet=valise` : '/voyages'} />
       {!trip ? <p className="muted small hc-empty">Aucun voyage prévu.</p> : (
         <>
-          <span className="task-progress" style={{ '--c': trip.color || '#FCCCDC', margin: '2px 0 8px' }}><i style={{ width: `${things.length ? ((things.length - left.length) / things.length) * 100 : 0}%` }} /></span>
+          <span className="task-progress" style={{ '--c': trip.color || '#F59BB8', margin: '2px 0 8px' }}><i style={{ width: `${things.length ? ((things.length - left.length) / things.length) * 100 : 0}%` }} /></span>
           <div className="hm-chips">{left.slice(0, 8).map((p) => <span key={p.id} className="hm-chip">{p.text}</span>)}</div>
           {!left.length && <p className="muted small hc-empty">{things.length ? 'Tout est prêt.' : 'La valise est vide.'}</p>}
         </>

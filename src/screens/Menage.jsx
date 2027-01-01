@@ -112,7 +112,7 @@ function Setup() {
     e.preventDefault();
     haptic('success');
     const h = await insert('households', { name: name.trim() || 'Mon foyer', owner_id: me, settings: { auto: true, tolerance: 5 } });
-    await insert('house_members', { household_id: h.id, user_id: me, name: profile?.display_name?.trim() || 'Moi', color: profile?.color || '#FCCCDC', prefs: [], position: 0 });
+    await insert('house_members', { household_id: h.id, user_id: me, name: profile?.display_name?.trim() || 'Moi', color: profile?.color || '#F59BB8', prefs: [], position: 0 });
     const rooms = [['Cuisine', 'ph:cooking-pot-fill', '#F5CF8B'], ['Salon', 'ph:couch-fill', '#F4A28C'], ['Salle de bain', 'ph:bathtub-fill', '#8BC2EC'], ['Chambre', 'ph:bed-fill', '#D2B6F1']];
     for (const [i, [n, icon, color]] of rooms.entries()) await insert('house_rooms', { household_id: h.id, name: n, icon, color, position: i });
     setPrefs({ menageHouse: h.id });
@@ -1073,7 +1073,7 @@ export function MenageHouse() {
   return (
     <main className="screen menage" style={{ gap: 12 }}>
       <header className="row" style={{ gap: 8 }}><BackButton to="/menage" /><h1 style={{ fontSize: 26 }}>Le foyer</h1></header>
-      <div className="mn-house-card" style={{ background: paint(H.C.member(H.mine) || '#FCCCDC', 'grain'), color: inkFor(H.C.member(H.mine) || '#FCCCDC'), ...tileVars(H.C.member(H.mine) || '#FCCCDC')}}>
+      <div className="mn-house-card" style={{ background: paint(H.C.member(H.mine) || '#F59BB8', 'grain'), color: inkFor(H.C.member(H.mine) || '#F59BB8'), ...tileVars(H.C.member(H.mine) || '#F59BB8')}}>
         <input className="mn-house-name" value={H.house.name} onChange={(e) => update('households', H.house.id, { name: e.target.value })} aria-label="Nom du foyer" style={{ color: 'inherit' }} />
         <span style={{ fontSize: 13, fontWeight: 600 }}>{H.members.length} personne{H.members.length > 1 ? 's' : ''} · {H.tasks.length} tâche{H.tasks.length > 1 ? 's' : ''} · {H.rooms.length} pièce{H.rooms.length > 1 ? 's' : ''}</span>
       </div>

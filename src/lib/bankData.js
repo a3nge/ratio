@@ -6,7 +6,7 @@ import { prepare, regularItems, ymdOf } from './bank.js';
 export { regularItems };
 import { planActuals, planAlerts, periodOf, planForDate, blockColors } from './monthPlan.js';
 
-const ACCOUNT_COLORS = ['#FCCCDC', '#8DB051', '#E4DDD3', '#C76B86', '#C3D7A0', '#E8A3B8'];
+const ACCOUNT_COLORS = ['#F68675', '#7FD6C8', '#F2B35B', '#B995F6', '#7AABFC', '#F59BB8'];
 /** Couleur d'un compte (choisie, sinon une couleur par défaut selon sa place) */
 export const accountColor = (a) => a?.color || ACCOUNT_COLORS[(a?.position || 0) % ACCOUNT_COLORS.length];
 /** Couleur lisible sur fond sombre pour les tracés (les couleurs foncées passent au rose) */

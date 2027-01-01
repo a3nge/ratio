@@ -1,7 +1,7 @@
 /* Ratio — routines : soins, médicaments, ménage… Des étapes dans l'ordre, cochées chaque jour. */
 
 export const ROUTINE_KINDS = [
-  { id: 'soin', label: 'Soins', one: 'Soin', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', color: '#FCCCDC',
+  { id: 'soin', label: 'Soins', one: 'Soin', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', color: '#F59BB8',
     how: '1 pression, visage et cou', product: 'Sérum, crème, nettoyant…' },
   { id: 'medicament', label: 'Médicaments', one: 'Médicament', icon: 'M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7zM7 10l7 7', color: '#8DB051',
     how: '1 comprimé, pendant le repas', product: 'Nom du médicament' },

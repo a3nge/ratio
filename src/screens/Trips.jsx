@@ -43,7 +43,7 @@ export function TripForm({ trip, onDone }) {
   const [start, setStart] = useState(trip?.start_date || today);
   const [end, setEnd] = useState(trip?.end_date || today);
   const [budget, setBudget] = useState(trip?.budget ?? '');
-  const [color, setColor] = useState(trip?.color || '#FCCCDC');
+  const [color, setColor] = useState(trip?.color || '#F59BB8');
   const [tbd, setTbd] = useState(!!trip?.dates_tbd);
   const categories = useStore((s) => s.categories);
   const span = useStore((s) => (trip ? s.events.find((e) => e.external_uid === 'trip:' + trip.id) : null));

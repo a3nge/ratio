@@ -54,7 +54,7 @@ function BankCard() {
 
 const TOOLS = [
   { id: 'agenda', to: '/agenda', label: 'Agenda', icon: 'calendar', bg: 'linear-gradient(140deg,#FCCCDC,#E4DDD3)', ink: '#1A1214' },
-  { id: 'todo', to: '/listes?type=todo', label: 'À faire', icon: 'check', bg: 'linear-gradient(140deg,#A24A5B,#702F3B)', ink: '#FCCCDC', blend: 'overlay' },
+  { id: 'todo', to: '/listes?type=todo', label: 'À faire', icon: 'check', bg: 'linear-gradient(140deg,#A24A5B,#702F3B)', ink: '#F59BB8', blend: 'overlay' },
   { id: 'achats', to: '/listes?type=achats', label: 'Achats', icon: 'bag', bg: 'linear-gradient(140deg,#F3EEE8,#E4DDD3)', ink: '#1A1214' },
   { id: 'courses', to: '/listes?type=courses', label: 'Courses', icon: 'cart', bg: 'linear-gradient(140deg,#B5CE8A,#8DB051)', ink: '#1A1214' },
   { id: 'chansons', to: '/listes?type=chansons', label: 'Chansons', icon: 'music', bg: 'linear-gradient(140deg,#FCCCDC,#C76B86)', ink: '#1A1214' },
@@ -65,7 +65,7 @@ const TOOLS = [
   { id: 'beneficiaires', to: '/beneficiaires', label: 'RIB', icon: 'M4 7h16v11H4zM4 11h16M8 15h3', bg: 'linear-gradient(140deg,#E4DDD3,#A3C784)', ink: '#1A1214', extra: true },
   { id: 'partage', to: '/partage', label: 'Partage', icon: 'M9 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 6a6 6 0 1 1 0 12M9 9.5v5M7.5 11h3', bg: 'linear-gradient(140deg,#FCCCDC,#F5CF8B)', ink: '#1A1214' },
   { id: 'menage', to: '/menage', label: 'Ménage', icon: 'M20 3l-7.2 7.2M9.5 9.2l5.3 5.3M9.5 9.2c-2.6-.4-5 1.2-6.5 4.3l7.5 7.5c3.1-1.5 4.7-3.9 4.3-6.5M5.8 16.2l2.4 2.4M7.9 13.9l2.2 2.2', bg: 'linear-gradient(140deg,#8BC2EC,#D2B6F1)', ink: '#1A1214' },
-  { id: 'rebours', to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#FCCCDC', blend: 'overlay' },
+  { id: 'rebours', to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#F59BB8', blend: 'overlay' },
   // Modules à ajouter si on le souhaite
   { id: 'listes', to: '/listes', label: 'Listes', icon: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', bg: 'linear-gradient(140deg,#C9BBA8,#9C8B76)', ink: '#1A1214', extra: true },
   { id: 'comptes', to: '/comptes', label: 'Comptes', icon: 'M3 7h18v12H3zM3 11h18M7 15h3', bg: 'linear-gradient(140deg,#C3D7A0,#5E7D35)', ink: '#1A1214', extra: true },
@@ -176,7 +176,7 @@ function TileSheet({ t, home, onClose }) {
             ))}
           </div>
         </div>
-        <ColorField label="Couleur de la tuile" value={fresh.custom || '#FCCCDC'} onChange={(c) => save({ colors: { ...(home.colors || {}), [t.id]: c } })} />
+        <ColorField label="Couleur de la tuile" value={fresh.custom || '#F59BB8'} onChange={(c) => save({ colors: { ...(home.colors || {}), [t.id]: c } })} />
       </div>
     </Sheet>
   );
@@ -207,7 +207,7 @@ function CountdownModule({ countdowns, lookup }) {
       </a>
     );
   }
-  const color = lookup.color(next) || '#FCCCDC';
+  const color = lookup.color(next) || '#F59BB8';
   const ink = inkFor(color);
   const start = eventStart(next);
   const p = untilParts(start, now);
@@ -230,7 +230,7 @@ function CountdownModule({ countdowns, lookup }) {
       {countdowns.length > 1 && (
         <section className="home-card cd-more">
           {countdowns.slice(1, 4).map((e) => {
-            const c = lookup.color(e) || '#FCCCDC';
+            const c = lookup.color(e) || '#F59BB8';
             return (
               <a key={e.id} className="hc-row" href={href('/evenement/' + e.id)}>
                 <span className="dot" style={{ background: c, width: 10, height: 10 }} aria-hidden="true" />
@@ -591,7 +591,7 @@ export default function Home({ query = {} }) {
         <div className="hc-rows">
           {todos.map((i) => (
             <label key={i.id} className="hc-row">
-              <input type="checkbox" checked={i.done} onChange={() => update('list_items', i.id, { done: !i.done })} style={{ width: 22, height: 22, margin: 0, accentColor: '#FCCCDC' }} />
+              <input type="checkbox" checked={i.done} onChange={() => update('list_items', i.id, { done: !i.done })} style={{ width: 22, height: 22, margin: 0, accentColor: '#F59BB8' }} />
               <span className="grow" style={{ minWidth: 0 }}><span className="title" style={{ display: 'block' }}>{i.text}</span><span className="meta">{lists.find((l) => l.id === i.list_id)?.name}{i.due_date ? ' · pour le ' + new Date(i.due_date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''}</span></span>
             </label>
           ))}

@@ -46,7 +46,7 @@ export default function Lists({ query }) {
   const [menu, setMenu] = useState(false);
   const types = useAllTypes();
   const typed = useStore((s) => s.listTypesAvailable);
-  const [color, setColor] = useState('#FCCCDC');
+  const [color, setColor] = useState('#F59BB8');
   const fOk = useStore((s) => s.listFoldersAvailable);
   const folders = useStore((s) => s.list_folders);
   const cur = fOk && query.dossier && folders.some((f) => f.id === query.dossier) ? query.dossier : null;
@@ -347,7 +347,7 @@ export default function Lists({ query }) {
             </div>
             <ColorField label="Couleur du dossier" value={fColor || '#3A3335'} onChange={(c) => setPrefs({ coursesFolder: { ...folderPref, color: c } })} />
           </div>
-          {folderIcon && <IconPicker value={folderPref.icon} color={fColor || '#FCCCDC'} onPick={(icon) => setPrefs({ coursesFolder: { ...folderPref, icon } })} onClose={() => setFolderIcon(false)} />}
+          {folderIcon && <IconPicker value={folderPref.icon} color={fColor || '#F59BB8'} onPick={(icon) => setPrefs({ coursesFolder: { ...folderPref, icon } })} onClose={() => setFolderIcon(false)} />}
         </Sheet>
       )}
       {!shown.length && !subFolders.length && <p className="empty">{curFolder ? 'Ce dossier est vide. Crée une liste ici avec « Créer », ou range-en une avec « Déplacer vers… » depuis ses réglages.' : `Aucune liste ici. Crée-en une avec le bouton « ${fOk ? 'Créer' : 'Liste'} » en bas.`}</p>}

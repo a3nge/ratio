@@ -403,7 +403,7 @@ export function LookSheet({ look, onChange, onClose: close, textures = false, ti
                 ))}
               </div>
             )}
-            <ComboPicker bg={baseOf(look.color || '#FCCCDC')} ink={elementInk(look.color)}
+            <ComboPicker bg={baseOf(look.color || '#F59BB8')} ink={elementInk(look.color)}
               onChange={({ bg, ink: k }) => onChange({ color: applyCombo(look.color, bg, k) })} />
           </div>
         )}
@@ -415,7 +415,7 @@ export function LookSheet({ look, onChange, onClose: close, textures = false, ti
 
 /** En tête de formulaire : la pastille icône + couleur (ouvre LookSheet), à côté du nom */
 export function LookButton({ icon, color, texture, name, onClick, size = 56, label = 'Changer l’icône et la couleur' }) {
-  const ink = inkFor(color || '#FCCCDC');
+  const ink = inkFor(color || '#F59BB8');
   return (
     <button type="button" className="look-btn" onClick={onClick} aria-label={label} style={{ width: size, height: size, background: texture ? paint(color, texture) : color }}>
       {icon ? <DayIcon icon={icon} color={ink} size={Math.round(size * 0.48)} fallback={name} /> : <span className="look-noicon" style={{ color: ink, fontSize: size * 0.42 }}>{(name || '+').slice(0, 1).toUpperCase()}</span>}

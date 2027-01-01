@@ -27,7 +27,7 @@ export function eventStart(e) {
 export const isTripEvent = (e) => typeof e.external_uid === 'string' && e.external_uid.startsWith('trip:');
 
 /** Couleur des voyages dans l'agenda (sans catégorie) : indépendante de la couleur du voyage dans Voyages */
-export const TRIP_AGENDA_DEFAULT = '#FCCCDC';
+export const TRIP_AGENDA_DEFAULT = '#F59BB8';
 let tripAgendaColor = TRIP_AGENDA_DEFAULT;
 export const setTripAgendaColor = (c) => { tripAgendaColor = c || TRIP_AGENDA_DEFAULT; };
 export const getTripAgendaColor = () => tripAgendaColor;

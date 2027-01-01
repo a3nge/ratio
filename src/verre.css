@@ -227,3 +227,24 @@ html[data-design="pj"] :is(.card, .pop, .hero, .list-card, .mn-room, .event-row,
 @media (prefers-reduced-transparency: reduce) {
   .dock-acc, .dock-nav, .glass-search, html[data-design="pj"] .bottom-sheet, html[data-design="pj"] .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--v-card2, #1e1e24); }
 }
+
+/* ---------- En-tête d'une liste : titre posé sur le halo de sa couleur, sans cadre ---------- */
+html[data-design="pj"] .pop.list-hero, html[data-design="pj"] .pop.list-hero[style*="--tile"] {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 0 0 !important; border-radius: 0 !important;
+}
+html[data-design="pj"] .list-hero h1 { font-size: clamp(34px, 11vw, 46px) !important; font-weight: 800; letter-spacing: -.035em; line-height: 1; }
+
+/* ---------- Comptes : chaque compte est une carte floue de sa couleur ---------- */
+html[data-design="pj"] .account-card {
+  position: relative; overflow: hidden; border-radius: 18px !important; min-height: 112px;
+  color: color-mix(in oklab, var(--acc) 22%, #111113) !important;
+  border: 1.5px solid rgba(255, 255, 255, .5) !important;
+  background:
+    radial-gradient(60% 90% at 0% 0%, color-mix(in oklab, var(--acc) 70%, white) 0%, transparent 72%),
+    radial-gradient(70% 90% at 100% 100%, color-mix(in oklab, var(--acc) 80%, #8B6CF0) 0%, transparent 72%),
+    linear-gradient(135deg, color-mix(in oklab, var(--acc) 85%, white), var(--acc)) !important;
+}
+html[data-design="pj"] .account-card :is(.muted, .acc-type, small) { color: inherit !important; opacity: .8; }
+html[data-design="pj"] .account-card svg :is(path, polyline) { stroke: currentColor !important; }
+/* Messages : au-dessus de la barre du bas */
+@media (max-width: 899px) { html[data-design="pj"] .app.with-nav ~ .toast, html[data-design="pj"] .toast { bottom: calc(var(--safe-bottom) + 146px); border-radius: 999px; } }

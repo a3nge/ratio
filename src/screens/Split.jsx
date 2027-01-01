@@ -23,7 +23,7 @@ import { NotifLink } from '../components/NotificationSettings.jsx';
 const eur = (n) => money(n, 'EUR');
 const pct = (n) => `${Math.round(n)} %`;
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const COLORS = ['#FCCCDC', '#A6C888', '#F5CF8B', '#C9B8E8', '#89A6C2', '#E4DDD3'];
+const COLORS = ['#F59BB8', '#8DBC58', '#F2B35B', '#B995F6', '#7AABFC', '#4FD8D8'];
 const DEFAULT_CATS = [['Courses', '#A6C888', 'ph:shopping-cart-fill'], ['Logement et charges', '#702F3B', 'ph:house-fill'], ['Sorties', '#F5CF8B', 'ph:popcorn-fill'], ['Maison', '#C9B8E8', 'ph:couch-fill']];
 
 /** Pastille d'une catégorie : son icône (ou son initiale) sur sa couleur grainée */
@@ -124,8 +124,8 @@ function Setup({ onCancel }) {
     e.preventDefault();
     if (!name.trim()) { toast('Donne un nom au groupe.'); return; }
     haptic('success');
-    const g = await insert('split_groups', { name: name.trim(), color: '#FCCCDC', owner_id: me });
-    await insert('split_members', { group_id: g.id, user_id: me, name: profile?.display_name?.trim() || 'Moi', color: '#FCCCDC', share: other.trim() ? mineShare : 100, position: 0 });
+    const g = await insert('split_groups', { name: name.trim(), color: '#F59BB8', owner_id: me });
+    await insert('split_members', { group_id: g.id, user_id: me, name: profile?.display_name?.trim() || 'Moi', color: '#F59BB8', share: other.trim() ? mineShare : 100, position: 0 });
     if (other.trim()) await insert('split_members', { group_id: g.id, user_id: null, name: other.trim(), color: '#A6C888', share: 100 - mineShare, position: 1 });
     for (const [i, [n, c, ic]] of DEFAULT_CATS.entries()) await insert('split_categories', { group_id: g.id, name: n, color: c, icon: ic, shares: null, position: i });
     go('/partage/' + g.id, { replace: true });

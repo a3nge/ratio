@@ -1,5 +1,7 @@
 import { ask } from '../lib/ask.js';
 import { useEffect, useRef, useState } from 'react';
+import { update } from '../lib/store.js';
+import { newerColor } from '../lib/colors.js';
 import { useStore, updateProfile, callFunction, signOut, resetDemo, toast, getState, setCollaborator, openPasswordChange } from '../lib/store.js';
 import { Face, personOf } from '../components/People.jsx';
 import { fileToAvatar } from '../lib/image.js';
@@ -168,6 +170,30 @@ function Appearance() {
   );
 }
 
+/** Remplace les couleurs de l'ancienne palette (rose poudré, lin, bordeaux…) par leurs équivalentes vives */
+function ModernizeColors() {
+  const st = useStore((x) => x);
+  const prefs = usePrefs();
+  const TABLES = ['lists', 'categories', 'calendars', 'trips', 'routines', 'house_rooms', 'split_groups'];
+  const todo = TABLES.flatMap((t) => (st[t] || []).filter((r) => newerColor(r.color)).map((r) => [t, r]));
+  const prefCols = Object.entries(prefs.listColors || {}).filter(([, c]) => newerColor(c));
+  const n = todo.length + prefCols.length;
+  if (!n) return null;
+  async function run() {
+    if (!await ask(`Passer ${n} couleur${n > 1 ? 's' : ''} à la nouvelle palette ? Rose poudré devient Rose, Lin devient Sable, Bordeaux devient Framboise… Tu pourras toujours les rechanger une à une.`)) return;
+    for (const [t, r] of todo) await update(t, r.id, { color: newerColor(r.color) });
+    if (prefCols.length) await setPrefs({ listColors: { ...(prefs.listColors || {}), ...Object.fromEntries(prefCols.map(([id, c]) => [id, newerColor(c)])) } });
+    toast('Couleurs mises à jour.');
+  }
+  return (
+    <div className="card stack" style={{ gap: 8 }}>
+      <b>Nouvelle palette</b>
+      <span className="muted small">{n} élément{n > 1 ? 's' : ''} (listes, catégories, voyages…) utilise{n > 1 ? 'nt' : ''} encore les couleurs d’avant.</span>
+      <button type="button" className="btn" onClick={run}>Passer à la nouvelle palette</button>
+    </div>
+  );
+}
+
 function ColorRow({ label, value, auto, onPick, onReset, sub, compact }) {
   const [open, setOpen] = useState(false);
   return (
@@ -232,6 +258,7 @@ function PleinJourAppearance() {
         <ColorRow label="Bouton principal" value={pj.button} sub="Auto : la couleur de la rubrique" onPick={(v) => save({ button: v })} onReset={() => save({ button: null })} />
       </div>
       <a className="card row" href={href('/reglages/police')}><Icon name="M4 20l6-16h1l6 16M7 14h8" size={18} /><span className="grow">Police des titres</span><Icon name="right" size={16} /></a>
+      <ModernizeColors />
     </>
   );
 }

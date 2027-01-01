@@ -1,22 +1,22 @@
 // Palette de Ratio : 4 couleurs « pop » + nuances harmonisées
 export const POP = [
-  { c: '#FCCCDC', name: 'Rose poudré' },
-  { c: '#702F3B', name: 'Bordeaux' },
-  { c: '#E4DDD3', name: 'Lin' },
-  { c: '#8DB051', name: 'Pousse' },
+  { c: '#F59BB8', name: 'Rose' },
+  { c: '#7AABFC', name: 'Bleu ciel' },
+  { c: '#8DBC58', name: 'Vert pousse' },
+  { c: '#F2B35B', name: 'Ambre' },
 ];
 export const HARMO = [
-  { c: '#E8A3B8', name: 'Rose' },
-  { c: '#C76B86', name: 'Framboise' },
-  { c: '#A24A5B', name: 'Vin' },
-  { c: '#4A1F28', name: 'Grenat' },
-  { c: '#C9BBA8', name: 'Grège' },
-  { c: '#9C8B76', name: 'Taupe' },
-  { c: '#C3D7A0', name: 'Sauge' },
-  { c: '#5E7D35', name: 'Olive' },
+  { c: '#F68675', name: 'Corail' },
+  { c: '#B995F6', name: 'Lavande' },
+  { c: '#4FD8D8', name: 'Lagon' },
+  { c: '#F6CF95', name: 'Sable' },
+  { c: '#E23E74', name: 'Framboise' },
+  { c: '#2F63F0', name: 'Bleu vif' },
+  { c: '#3FA34A', name: 'Vert' },
+  { c: '#8E8E9A', name: 'Gris' },
 ];
 export const ALL_COLORS = [...POP, ...HARMO];
-export const DEFAULT_COLOR = '#FCCCDC';
+export const DEFAULT_COLOR = '#F59BB8';
 
 function luminance(hex) {
   const h = hex.replace('#', '');
@@ -170,3 +170,11 @@ export function autoDuo(hex) {
 export const duoOf = (hex) => (hex ? customDuoOf(hex) || autoDuo(hex) : hex);
 /** Variables CSS d'un objet coloré : --tile et sa partenaire --tile2 */
 export const tileVars = (hex) => (hex ? { '--tile': hex, '--tile2': duoOf(hex) } : {});
+
+/* ---------- Ancienne palette → nouvelle (pour « Passer mes couleurs à la nouvelle palette ») ---------- */
+export const OLD_TO_NEW = {
+  '#FCCCDC': '#F59BB8', '#702F3B': '#E23E74', '#E4DDD3': '#F6CF95', '#8DB051': '#8DBC58',
+  '#E8A3B8': '#F59BB8', '#C76B86': '#E23E74', '#A24A5B': '#E23E74', '#4A1F28': '#B4456A',
+  '#C9BBA8': '#F6CF95', '#9C8B76': '#8E8E9A', '#C3D7A0': '#8DBC58', '#5E7D35': '#3FA34A',
+};
+export const newerColor = (hex) => (hex ? OLD_TO_NEW[String(hex).toUpperCase()] || null : null);
