@@ -20,10 +20,9 @@ html[data-design="pj"] body { font-family: Figtree, system-ui, -apple-system, sa
 
 /* ---------- Fond : aurore de la couleur de la rubrique (et de sa partenaire) ---------- */
 html[data-design="pj"] .app::before {
+  /* Une seule couleur de halo par page, qui descend du haut de l'écran */
   background:
-    radial-gradient(75% 36% at 0% 0%, color-mix(in oklab, var(--pj-halo) 80%, transparent) 0%, transparent 72%),
-    radial-gradient(60% 30% at 100% 10%, color-mix(in oklab, var(--pj-halo2) 60%, transparent) 0%, transparent 72%),
-    radial-gradient(90% 40% at 50% 112%, color-mix(in oklab, var(--pj-halo) 18%, transparent) 0%, transparent 70%),
+    radial-gradient(140% 48% at 50% -8%, color-mix(in oklab, var(--pj-halo) 85%, transparent) 0%, color-mix(in oklab, var(--pj-halo) 35%, transparent) 45%, transparent 80%),
     var(--bg);
 }
 
@@ -309,7 +308,7 @@ html[data-design="pj"] .settings-btn { order: 99; flex: none; }
 .pja-head b { font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
 .pja-gear { width: 32px; height: 32px; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .25); }
 .pja-row { display: flex; gap: 12px; align-items: center; }
-.pja-card { flex: 1; height: 64px; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid rgba(255, 255, 255, .4); background: radial-gradient(70% 140% at 100% 100%, var(--tile2) 0%, transparent 68%), var(--tile); }
+.pja-card { flex: 1; height: 64px; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid rgba(255, 255, 255, .4); background: radial-gradient(70% 90% at 0% 0%, var(--t1, var(--tile)) 0%, transparent 70%), radial-gradient(65% 85% at 100% 12%, var(--t2, var(--tile)) 0%, transparent 70%), radial-gradient(85% 90% at 60% 112%, var(--t3, var(--tile)) 0%, transparent 72%), var(--tile); }
 .pja-card small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .pja-card b { font-family: var(--display); font-size: 22px; }
 .pja-dock { display: flex; gap: 8px; align-items: center; }
@@ -333,18 +332,22 @@ html[data-design="pj"] .settings-btn { order: 99; flex: none; }
 /* ---------- Cartes floues : une seule recette pour toutes les couleurs (pas de reflet blanc) ---------- */
 html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
 .ess-now, .ess-fill, .cdv {
-  /* Règle 60-30-10 : la couleur principale couvre le bloc (le texte est posé dessus, en haut à gauche),
-     la deuxième est un accent : une lumière qui monte du coin en bas à droite, quelle que soit la paire choisie. */
-  background: radial-gradient(70% 95% at 100% 100%, var(--tile2, var(--tile)) 0%, transparent 65%), var(--tile) !important;
+  /* Une seule couleur choisie, fondue avec trois nuances proches (plus claire, plus vive, plus profonde) :
+     un flou doux qui donne texture et profondeur, sans jamais changer de couleur. */
   background:
-    radial-gradient(75% 100% at 104% 104%, var(--tile2, var(--tile)) 0%, color-mix(in oklch, var(--tile2, var(--tile)) 45%, var(--tile)) 30%, transparent 64%),
-    radial-gradient(40% 60% at 100% 0%, color-mix(in oklch, var(--tile2, var(--tile)) 22%, transparent) 0%, transparent 70%),
+    radial-gradient(70% 90% at 0% 0%, var(--t1, var(--tile)) 0%, transparent 70%),
+    radial-gradient(65% 85% at 100% 12%, var(--t2, var(--tile)) 0%, transparent 70%),
+    radial-gradient(85% 90% at 60% 112%, var(--t3, var(--tile)) 0%, transparent 72%),
     var(--tile) !important;
   border: 1.5px solid color-mix(in oklab, white 38%, transparent) !important;
 }
 html[data-design="pj"] .pop.list-hero[style*="--tile"] { background: transparent !important; border: 0 !important; }
 html[data-design="pj"] .account-card {
-  background: radial-gradient(75% 90% at 100% 100%, color-mix(in oklab, var(--acc) 82%, #000) 0%, transparent 72%), linear-gradient(135deg, var(--acc), color-mix(in oklab, var(--acc) 85%, #000)) !important;
+  background:
+    radial-gradient(70% 90% at 0% 0%, color-mix(in oklch, var(--acc) 84%, white) 0%, transparent 70%),
+    radial-gradient(65% 85% at 100% 12%, color-mix(in oklch, var(--acc) 88%, #E23E74) 0%, transparent 70%),
+    radial-gradient(85% 90% at 60% 112%, color-mix(in oklch, var(--acc) 85%, #000) 0%, transparent 72%),
+    var(--acc) !important;
 }
 
 /* ---------- Compte à rebours (Plein Jour) : une carte compacte ---------- */
@@ -392,7 +395,7 @@ html[data-design="pj"] .hc-head .hc-glass { margin: -4px 0; }
 .gp-item:active { transform: scale(.95); }
 .gp-none { align-self: center; color: var(--muted); min-height: 44px; }
 .tr-glass { display: grid; place-items: center; width: 48px; height: 48px; flex: none; }
-html[data-design="pj"] .tool-wide[style*="--tile"] { background: radial-gradient(70% 140% at 100% 100%, var(--tile2, var(--tile)) 0%, transparent 68%), var(--tile) !important; border: 1.5px solid color-mix(in oklab, white 38%, transparent); }
+html[data-design="pj"] .tool-wide[style*="--tile"] { background: radial-gradient(70% 90% at 0% 0%, var(--t1, var(--tile)) 0%, transparent 70%), radial-gradient(65% 85% at 100% 12%, var(--t2, var(--tile)) 0%, transparent 70%), var(--tile) !important; border: 1.5px solid color-mix(in oklab, white 38%, transparent); }
 html[data-design="pj"] .tool-wide-ico { background: none !important; }
 html[data-design="pj"] .hm-link { gap: 8px; }
 /* Pastilles qui contiennent une icône en verre : plus de fond, l'objet suffit */
@@ -432,3 +435,10 @@ html[data-design="pj"] :is(.dock-acc-badge, .ess-pill, .badge, .status-chip, .me
 html[data-design="pj"] .cdv-r { line-height: 1.1; gap: 2px; }
 html[data-design="pj"] textarea.input { padding-top: 12px !important; padding-bottom: 12px !important; line-height: 22px !important; }
 html[data-design="pj"] .mm-pair .mm-add .input, html[data-design="pj"] .mm-add .input { height: auto; min-height: 46px; padding-left: 14px !important; padding-right: 14px !important; }
+
+/* Titres et grands nombres posés sur un bloc coloré : même fondu de nuances proches, dans la couleur du texte */
+html[data-design="pj"] [style*="--i1"] :is(h1, h2, h3, .name, .count, .cdv-title, .cdv-num, .ess-title, .ess-num, .ess-big, .big, .bank-amount) {
+  background: linear-gradient(100deg, var(--i1) 0%, var(--i2) 55%, var(--i3) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+}
+.pja-preview .pja-aurora { background: radial-gradient(140% 70% at 50% -10%, color-mix(in oklab, var(--pa) 55%, transparent), transparent 75%) !important; }

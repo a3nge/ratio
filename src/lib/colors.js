@@ -192,7 +192,38 @@ export const duoOf = (hex) => (hex ? customDuoOf(hex) || autoDuo(hex) : hex);
 export function gradSpace(a, b) {
   try { return toOklch(a)[1] < 0.03 || toOklch(b)[1] < 0.03 ? 'oklab' : 'oklch'; } catch { return 'oklab'; }
 }
-export const tileVars = (hex) => (hex ? { '--tile': hex, '--tile2': duoOf(hex), '--tsp': gradSpace(hex, duoOf(hex)) } : {});
+/** Plein Jour : trois teintes proches d'une couleur (un peu plus claire et décalée, plus vive, plus profonde),
+ *  mélangées en flou dans le bloc pour lui donner texture et profondeur */
+const NEAR_CACHE = new Map();
+export function nearShades(hex) {
+  const k = String(hex || '').toUpperCase();
+  if (NEAR_CACHE.has(k)) return NEAR_CACHE.get(k);
+  let out = [hex, hex, hex];
+  try {
+    if (/^#[0-9A-F]{6}$/.test(k)) {
+      const [L, C, H] = toOklch(k);
+      const d = Math.PI / 180;
+      const grey = C < 0.03;
+      const mk = (dl, dc, dh) => fromOklch(Math.max(0.12, Math.min(0.97, L + dl)), grey ? C : Math.min(0.32, Math.max(0.02, C * dc)), H + (grey ? 0 : dh * d));
+      out = [mk(0.06, 0.88, -14), mk(-0.015, 1.18, 16), mk(-0.075, 1.05, 6)];
+    }
+  } catch { /* couleur illisible : teinte unie */ }
+  NEAR_CACHE.set(k, out);
+  return out;
+}
+/** Même dégradé pour le texte posé sur le bloc : trois nuances proches de sa couleur, toujours lisibles */
+function nearInks(hex) {
+  const ink = inkFor(hex);
+  const [a, b, c] = nearShades(hex);
+  const keep = (x) => (contrastOf(x, hex) >= 4.5 ? x : ink);
+  return [ink, keep(mix(ink, b, 0.2)), keep(mix(ink, a, 0.14))];
+}
+export const tileVars = (hex) => {
+  if (!hex) return {};
+  const [t1, t2, t3] = nearShades(hex);
+  const [i1, i2, i3] = nearInks(hex);
+  return { '--tile': hex, '--t1': t1, '--t2': t2, '--t3': t3, '--tile2': t2, '--i1': i1, '--i2': i2, '--i3': i3 };
+};
 
 /* ---------- Ancienne palette → nouvelle (pour « Passer mes couleurs à la nouvelle palette ») ---------- */
 export const OLD_TO_NEW = {

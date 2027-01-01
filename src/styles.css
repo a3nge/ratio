@@ -3171,3 +3171,5 @@ button.mp-card { width: 100%; text-align: left; font: inherit; }
 .tr-row:first-child { border-top: 0; }
 .tr-row > svg { color: var(--muted); flex: none; }
 .tr-tile { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; flex: none; font: 800 18px var(--display); }
+/* Icône et couleur : la liste d’icônes défile (la bibliothèque est une colonne bornée) */
+.look-body .picker { display: flex; flex-direction: column; }

@@ -6,7 +6,7 @@ import { useStore, update, toast } from '../lib/store.js';
 import { ask } from '../lib/ask.js';
 import { href } from '../lib/router.js';
 import { PJ_TABS, pjOf, RUB_ACCENT, colorLabel } from '../lib/design.js';
-import { POP_PJ, HARMO_PJ, newerColor, duoOf, inkFor } from '../lib/colors.js';
+import { POP_PJ, HARMO_PJ, newerColor, duoOf, inkFor, tileVars } from '../lib/colors.js';
 import { haptic } from '../lib/haptics.js';
 import GlassIcon from './GlassIcon.jsx';
 import ColorField from './ColorField.jsx';
@@ -59,7 +59,7 @@ function Preview({ id, cfg, pj }) {
       <span className="pja-head"><b style={{ color: ink }}>{label}</b><span className="pja-gear" /></span>
       <span className="pja-row">
         <GlassIcon kind={id} size={56} />
-        <span className="pja-card" style={{ '--tile': accent, '--tile2': duoOf(accent), color: inkFor(accent) }}><small>Carte</small><b>Aa</b></span>
+        <span className="pja-card" style={{ ...tileVars(accent), color: inkFor(accent) }}><small>Carte</small><b>Aa</b></span>
       </span>
       <span className="pja-dock"><span className="pja-nav">{[0, 1, 2, 3].map((i) => <i key={i} style={i === 1 ? { background: accent } : undefined} />)}</span><span className="pja-plus" style={{ background: accent, color: inkFor(accent) }}>+</span></span>
       <small className="pja-cap">{pj.iconMode === 'rubrique' ? 'Icônes aux couleurs des rubriques' : 'Aperçu en direct'}</small>

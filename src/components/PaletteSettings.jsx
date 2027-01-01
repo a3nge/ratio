@@ -21,7 +21,7 @@ export function ComboTile({ bg, ink, bg2, size = 48, onClick, label, pressed, ch
   const Tag = onClick ? 'button' : 'span';
   return (
     <Tag type={onClick ? 'button' : undefined} className={'combo-tile' + (pressed ? ' on' : '')} onClick={onClick} aria-label={label || name} title={name} aria-pressed={onClick ? !!pressed : undefined}
-      style={{ width: size, height: size, background: bg2 ? `radial-gradient(80% 110% at 100% 100%, ${bg2} 0%, transparent 70%), ${bg}` : bg, color: ink || auto }}>
+      style={{ width: size, height: size, background: bg, color: ink || auto }}>
       <Grain /><b>{children || 'Aa'}</b>
     </Tag>
   );
@@ -56,7 +56,6 @@ export function ComboPicker({ bg, ink, bg2, onChange, preview }) {
       <div className="combo-target-row">
         <div className="segmented combo-target" role="tablist" aria-label="Couleur à régler">
           <button type="button" role="tab" aria-selected={target === 'bg'} onClick={() => setTarget('bg')}><i style={{ background: bg }} />Fond</button>
-          {pjMode && <button type="button" role="tab" aria-selected={target === 'bg2'} onClick={() => setTarget('bg2')}><i style={{ background: bg2 || autoDuo(bg) }} />Fond 2{bg2 ? '' : ' · auto'}</button>}
           <button type="button" role="tab" aria-selected={target === 'ink'} onClick={() => setTarget('ink')}><i style={{ background: shown }} />Texte{ink ? '' : ' · auto'}</button>
         </div>
         <button type="button" className="combo-swap" onClick={() => { haptic(); onChange({ bg: shown, ink: bg }); }} aria-label="Inverser le fond et le texte" title="Inverser le fond et le texte">
@@ -91,16 +90,6 @@ export function ComboPicker({ bg, ink, bg2, onChange, preview }) {
           ))}
         </div>
       )}
-      {target === 'bg2' && (
-        <>
-          <span className="cf-duo-preview" style={{ '--tile': bg, '--tile2': bg2 || autoDuo(bg), '--tsp': gradSpace(bg, bg2 || autoDuo(bg)) }} aria-hidden="true" />
-          <div className="segmented light" role="radiogroup" aria-label="Deuxième fond">
-            <button type="button" role="radio" aria-checked={!bg2} onClick={() => { haptic(); onChange({ bg2: null }); }}>Automatique</button>
-            <button type="button" role="radio" aria-checked={!!bg2} onClick={() => { haptic(); onChange({ bg2: bg2 || autoDuo(bg) }); }}>Au choix</button>
-          </div>
-          {bg2 && <ColorField label="Deuxième fond" value={bg2} onChange={(c) => onChange({ bg2: c })} noPalettes noDuo />}
-        </>
-      )}
       {target === 'bg' && <ColorField label="Fond" value={bg} onChange={(c) => onChange({ bg: c, ink })} onCombo={(c) => onChange({ bg: c.bg, ink: c.ink || null, ...(c.bg2 ? { bg2: c.bg2 } : {}) })} noDuo={pjMode} />}
       {target === 'ink' && <ColorField label="Texte sur mesure" value={shown} onChange={(c) => onChange({ bg, ink: c })} noPalettes noDuo />}
     </div>
@@ -129,7 +118,7 @@ export default function PaletteSettings() {
   const [gen, setGen] = useState(false);
   return (
     <section className="stack" style={{ gap: 14 }}>
-      <p className="muted" style={{ margin: 0 }}>{isPJ(prefsP) ? 'Une palette regroupe des combos : un fond, un texte, et si tu veux un deuxième fond pour le dégradé. Tu les retrouves dans chaque choix de couleur : une pastille donne tout d’un coup.' : 'Une palette regroupe des combos fond + texte. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.'}</p>
+      <p className="muted" style={{ margin: 0 }}>{isPJ(prefsP) ? 'Une palette regroupe des combos fond + texte. En Plein Jour, chaque fond se fond en nuances proches de sa couleur. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.' : 'Une palette regroupe des combos fond + texte. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.'}</p>
       <TasteCard />
       {palettes.map((p) => (
         <button key={p.id} type="button" className="card palette-row" onClick={() => setEdit(p)}>
@@ -190,7 +179,7 @@ function PaletteSheet({ palette, onClose }) {
                   <ComboTile bg={c.bg} ink={c.ink} bg2={c.bg2} size={44} />
                   <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
                     <b className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{c.name || colorWord(c.bg)}</b>
-                    <span className="muted small">Fond {c.bg}{c.bg2 ? ` → ${c.bg2}` : ''} · texte {c.ink || 'auto'}</span>
+                    <span className="muted small">Fond {c.bg} · texte {c.ink || 'auto'}</span>
                   </span>
                 </button>
                 <span className="combo-handle" role="button" tabIndex={0} aria-label={`Déplacer le combo ${i + 1} (flèches haut et bas)`}
