@@ -186,7 +186,7 @@ export default function Agenda({ query }) {
             <button className="icon-btn ghost" aria-label={view === 'mois' ? 'Mois suivant' : view === 'jour' ? 'Jour suivant' : 'Semaine suivante'}
               onClick={() => (view === 'mois' ? shiftMonth(1) : view === 'jour' ? shiftDay(1) : shiftWeek(1))}><Icon name="right" /></button>
             </span>
-            <RubriqueGear id="agenda" />
+            <RubriqueGear id="agenda" className="icon-btn ghost" />
           </div>
         </div>
         <div className="segmented light ag-views" role="tablist" aria-label="Vue">

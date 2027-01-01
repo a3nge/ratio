@@ -1,3 +1,6 @@
+import GlassIcon from '../components/GlassIcon.jsx';
+import { isPJ } from '../lib/design.js';
+import { getPrefs } from '../lib/prefs.js';
 /* Types de listes : la liste des types, la modification d'un type (champs renommables, statuts) et les étiquettes. */
 import { useRef, useState } from 'react';
 import ColorButton from '../components/ColorButton.jsx';
@@ -20,10 +23,13 @@ const PEN = 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4';
 const EYE = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z';
 const EYE_OFF = 'M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1';
 
+/* Plein Jour : les types intégrés ont leur icône en verre */
+const TYPE_GLASS = { todo: 'taches', courses: 'courses', achats: 'achats', chansons: 'chansons', bucket: 'voyages', recettes: 'menus', autre: 'listes' };
 function TypeRow({ t, n }) {
   return (
     <a className="item-row" href={href('/listes/type/' + encodeURIComponent(t.ref))}>
-      <span className="type-ico" style={{ '--c': t.color }}><TypeIcon icon={t.icon} color={`color-mix(in oklab, ${t.color} 65%, white)`} size={18} fallback={t.name} /></span>
+      {isPJ(getPrefs()) && TYPE_GLASS[t.key] ? <GlassIcon kind={TYPE_GLASS[t.key]} size={36} />
+        : <span className="type-ico" style={{ '--c': t.color }}><TypeIcon icon={t.icon} color={`color-mix(in oklab, ${t.color} 65%, white)`} size={18} fallback={t.name} /></span>}
       <span className="grow"><b style={{ display: 'block' }}>{t.name}</b><span className="muted small">{t.mode === 'status' ? 'Statuts' : 'Case'} · {n} liste{n > 1 ? 's' : ''}</span></span>
       <Icon name="right" size={16} />
     </a>

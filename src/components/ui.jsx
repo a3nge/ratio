@@ -6,13 +6,14 @@ import ColorField from './ColorField.jsx';
 import GlassIcon from './GlassIcon.jsx';
 import { GLYPH } from '../lib/glyphs.js';
 import { openCreer } from '../lib/creer.js';
+import { isPJ } from '../lib/design.js';
 
 const PATHS = {
-  home: 'M4 11l8-7 8 7M6 10v10h12V10',
+  home: 'M4 11l8-7 8 7v9H4z',
   calendar: 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   menus: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1.5-3 4-3 7h3',
-  plane: 'M3 11l18-8-8 18-2-8z',
+  plane: 'M21 3L3 10.5l7 2.5 2.5 7L21 3zM10 13l5-5',
   plus: 'M12 5v14M5 12h14',
   back: 'M15 5l-7 7 7 7',
   left: 'M15 5l-7 7 7 7',
@@ -46,13 +47,20 @@ export function Icon({ name, size = 22, stroke = 1.8 }) {
 
 /** Filtre de grain, à inclure une seule fois dans la page */
 export function GrainDefs() {
-  return null;
+  return (
+    <svg aria-hidden="true" width="0" height="0" style={{ position: 'absolute' }}>
+      <filter id="grain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+    </svg>
+  );
 }
 
 /** Texture grainée à poser dans un bloc en position relative */
 /** Grain d'une zone colorée : le même partout (var(--grain)) */
 export function Grain() {
-  return null;
+  return <span aria-hidden="true" className="grain" />;
 }
 
 /** Poignée de réorganisation (≡), la même partout : toujours en fin de ligne */
@@ -79,22 +87,22 @@ export function BackButton({ to = '/', onClick }) {
 
 /** Tous les onglets possibles (la barre du bas en affiche 2 à 5, au choix) */
 export const TAB_CATALOG = [
-  { id: 'accueil', to: '/', label: 'Accueil', icon: GLYPH.accueil, match: (p) => !p[0] },
-  { id: 'agenda', to: '/agenda', label: 'Agenda', icon: GLYPH.agenda, match: (p) => ['agenda', 'evenement', 'categories', 'calendriers'].includes(p[0]) },
-  { id: 'listes', to: '/listes', label: 'Listes', icon: GLYPH.listes, match: (p) => ['listes', 'liste', 'element'].includes(p[0]) },
-  { id: 'menus', to: '/menus', label: 'Menus', icon: GLYPH.menus, match: (p) => p[0] === 'menus' },
-  { id: 'voyages', to: '/voyages', label: 'Voyages', icon: GLYPH.voyages, match: (p) => ['voyages', 'voyage'].includes(p[0]) },
-  { id: 'comptes', to: '/comptes', label: 'Comptes', icon: GLYPH.comptes, match: (p) => ['comptes', 'compte', 'operation'].includes(p[0]) },
-  { id: 'journee', to: '/journee', label: 'Journée', icon: GLYPH.journee, match: (p) => p[0] === 'journee' },
-  { id: 'partage', to: '/partage', label: 'Partage', icon: GLYPH.partage, match: (p) => p[0] === 'partage' },
-  { id: 'menage', to: '/menage', label: 'Ménage', icon: GLYPH.menage, match: (p) => p[0] === 'menage' },
-  { id: 'routines', to: '/routines', label: 'Routines', icon: GLYPH.routines, match: (p) => ['routines', 'routine'].includes(p[0]) },
-  { id: 'outils', to: '/outils', label: 'Outils', icon: GLYPH.outils, match: (p) => ['outils', 'personne'].includes(p[0]) },
-  { id: 'reglages', to: '/reglages', label: 'Réglages', icon: GLYPH.reglages, match: (p) => p[0] === 'reglages' },
+  { id: 'accueil', glyph: GLYPH.accueil, to: '/', label: 'Accueil', icon: 'home', match: (p) => !p[0] },
+  { id: 'agenda', glyph: GLYPH.agenda, to: '/agenda', label: 'Agenda', icon: 'calendar', match: (p) => ['agenda', 'evenement', 'categories', 'calendriers'].includes(p[0]) },
+  { id: 'listes', glyph: GLYPH.listes, to: '/listes', label: 'Listes', icon: 'list', match: (p) => ['listes', 'liste', 'element'].includes(p[0]) },
+  { id: 'menus', glyph: GLYPH.menus, to: '/menus', label: 'Menus', icon: 'menus', match: (p) => p[0] === 'menus' },
+  { id: 'voyages', glyph: GLYPH.voyages, to: '/voyages', label: 'Voyages', icon: 'plane', match: (p) => ['voyages', 'voyage'].includes(p[0]) },
+  { id: 'comptes', glyph: GLYPH.comptes, to: '/comptes', label: 'Comptes', icon: 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01', match: (p) => ['comptes', 'compte', 'operation'].includes(p[0]) },
+  { id: 'journee', glyph: GLYPH.journee, to: '/journee', label: 'Journée', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8', match: (p) => p[0] === 'journee' },
+  { id: 'partage', glyph: GLYPH.partage, to: '/partage', label: 'Partage', icon: 'M9 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 6a6 6 0 1 1 0 12M9 9.5v5M7.5 11h3', match: (p) => p[0] === 'partage' },
+  { id: 'menage', glyph: GLYPH.menage, to: '/menage', label: 'Ménage', icon: 'M20 3l-7.2 7.2M9.5 9.2l5.3 5.3M9.5 9.2c-2.6-.4-5 1.2-6.5 4.3l7.5 7.5c3.1-1.5 4.7-3.9 4.3-6.5M5.8 16.2l2.4 2.4M7.9 13.9l2.2 2.2', match: (p) => p[0] === 'menage' },
+  { id: 'routines', glyph: GLYPH.routines, to: '/routines', label: 'Routines', icon: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z', match: (p) => ['routines', 'routine'].includes(p[0]) },
+  { id: 'outils', glyph: GLYPH.outils, to: '/outils', label: 'Outils', icon: 'M12 3a4 4 0 0 1 4 4c0 1.5-.8 2.4-1.5 3.2-.6.7-1 1.3-1 2.3h-3c0-1-.4-1.6-1-2.3C8.8 9.4 8 8.5 8 7a4 4 0 0 1 4-4zM10 16h4M10.5 19h3', match: (p) => ['outils', 'personne'].includes(p[0]) },
+  { id: 'reglages', glyph: GLYPH.reglages, to: '/reglages', label: 'Réglages', icon: 'gear', match: (p) => p[0] === 'reglages' },
 ];
 /** Onglets choisis : [{ id, icon? }] ; par défaut « Comptes » remplace « Menus » dès qu'une banque est reliée */
 export function chosenTabs(prefs, banked) {
-  const def = ['accueil', 'agenda', 'listes', 'voyages', banked ? 'comptes' : 'menus'].map((id) => ({ id }));
+  const def = ['accueil', 'agenda', 'listes', banked ? 'comptes' : 'menus', 'voyages'].map((id) => ({ id }));
   const saved = (prefs?.tabs || []).filter((t) => TAB_CATALOG.some((c) => c.id === t.id));
   return (saved.length >= 2 ? saved : def).map((t) => ({ ...TAB_CATALOG.find((c) => c.id === t.id), icon: t.icon || TAB_CATALOG.find((c) => c.id === t.id).icon, customIcon: !!t.icon }));
 }
@@ -110,7 +118,9 @@ function LazyDayIcon({ icon, size }) {
 
 export function TabBar({ parts, hideOnMobile, banked = false }) {
   const prefs = usePrefs();
-  const tabs = chosenTabs(prefs, banked);
+  const pj = isPJ(prefs);
+  // Plein Jour : pictogrammes du nouveau jeu (sauf icône choisie à la main), icônes en verre sur ordinateur
+  const tabs = chosenTabs(prefs, banked).map((t) => (pj && !t.customIcon ? { ...t, icon: t.glyph || t.icon } : t));
   // Sur ordinateur, les autres sections restent accessibles sous la barre
   const extras = TAB_CATALOG.filter((c) => !tabs.some((t) => t.id === c.id) && (c.id !== 'comptes' || banked));
   return (
@@ -123,8 +133,8 @@ export function TabBar({ parts, hideOnMobile, banked = false }) {
         const on = t.match(parts);
         return (
           <a key={t.id} href={href(t.to)} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
-            {!t.customIcon && <GlassIcon kind={t.id} size={30} className="ti-glass" />}
-            <span className="ti-line"><TabIcon icon={t.icon} size={24} /></span>
+            {pj && !t.customIcon && <GlassIcon kind={t.id} size={30} className="ti-glass" />}
+            {pj ? <span className="ti-line"><TabIcon icon={t.icon} size={24} /></span> : <TabIcon icon={t.icon} size={24} />}
             {t.label}
           </a>
         );
@@ -132,14 +142,16 @@ export function TabBar({ parts, hideOnMobile, banked = false }) {
       {extras.some((t) => t.id !== 'reglages') && <span className="tab-group" aria-hidden="true">Plus</span>}
       {[...extras.filter((t) => t.id !== 'reglages'), ...extras.filter((t) => t.id === 'reglages')].map((t) => (
         <a key={t.id} className={'tab-extra' + (t.id === 'reglages' ? ' tab-bottom' : '') + (t.match(parts) ? ' on' : '')} href={href(t.to)} aria-current={t.match(parts) ? 'page' : undefined}>
-          <GlassIcon kind={t.id} size={30} className="ti-glass" />
-          <span className="ti-line"><TabIcon icon={t.icon} size={22} /></span>
+          {pj && <GlassIcon kind={t.id} size={30} className="ti-glass" />}
+          {pj ? <span className="ti-line"><TabIcon icon={t.glyph || t.icon} size={22} /></span> : <TabIcon icon={t.icon} size={22} />}
           {t.label}
         </a>
       ))}
-      <button type="button" className="tab-create" onClick={openCreer}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Créer
-      </button>
+      {pj && (
+        <button type="button" className="tab-create" onClick={openCreer}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Créer
+        </button>
+      )}
     </nav>
   );
 }

@@ -1,7 +1,5 @@
 import { ask } from '../lib/ask.js';
 import { useEffect, useRef, useState } from 'react';
-import { update } from '../lib/store.js';
-import { newerColor } from '../lib/colors.js';
 import { useStore, updateProfile, callFunction, signOut, resetDemo, toast, getState, setCollaborator, openPasswordChange } from '../lib/store.js';
 import { Face, personOf } from '../components/People.jsx';
 import { fileToAvatar } from '../lib/image.js';
@@ -13,11 +11,13 @@ import ColorField from '../components/ColorField.jsx';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { FONTS, loadAllFonts } from '../lib/fonts.js';
 import Sheet from '../components/Sheet.jsx';
-import { PJ_TABS, pjOf, isPJ, colorLabel, sameHueInk, RUB_ACCENT } from '../lib/design.js';
+import { PJ_TABS, pjOf, isPJ, colorLabel, sameHueInk } from '../lib/design.js';
 import { TAB_CATALOG, chosenTabs, TabIcon } from '../components/ui.jsx';
 import { IconPicker } from '../components/DayParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
+import GrainSettings from '../components/GrainSettings.jsx';
 import GlassIcon from '../components/GlassIcon.jsx';
+import PJAppearance from '../components/PJAppearance.jsx';
 import RubriqueSettings, { RUBRIQUES } from '../components/RubriqueSettings.jsx';
 import PaletteSettings from '../components/PaletteSettings.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
@@ -162,35 +162,23 @@ function Profile() {
 
 /* ---------- Apparence : deux designs, chacun avec ses réglages, gardés séparément ---------- */
 function Appearance() {
-  // Un seul design : le verre. Couleur de chaque rubrique, barre, police.
+  const prefs = usePrefs();
+  const pj = isPJ(prefs);
   return (
     <section className="stack" style={{ gap: 18 }}>
-      <PleinJourAppearance />
+      <div className="card stack" style={{ gap: 10 }}>
+        <span className="field-label">Design</span>
+        <div className="segmented light" role="radiogroup" aria-label="Design">
+          {[['original', 'Original'], ['pleinjour', 'Plein Jour']].map(([id, l]) => (
+            <button key={id} type="button" role="radio" aria-checked={(prefs.design || 'original') === id} onClick={() => setPrefs({ design: id === 'original' ? null : id })}>{l}</button>
+          ))}
+        </div>
+        <span className="muted small">{pj
+          ? 'Plein Jour : fond sombre, verre sur les commandes, une couleur par rubrique, icônes en verre. Tes réglages du design Original sont gardés de côté.'
+          : 'Original : le design d’origine de Ratio. Tes réglages Plein Jour sont gardés de côté si tu y reviens.'}</span>
+      </div>
+      {pj ? <PJAppearance /> : <ClassicAppearance />}
     </section>
-  );
-}
-
-/** Remplace les couleurs de l'ancienne palette (rose poudré, lin, bordeaux…) par leurs équivalentes vives */
-function ModernizeColors() {
-  const st = useStore((x) => x);
-  const prefs = usePrefs();
-  const TABLES = ['lists', 'categories', 'calendars', 'trips', 'routines', 'house_rooms', 'split_groups'];
-  const todo = TABLES.flatMap((t) => (st[t] || []).filter((r) => newerColor(r.color)).map((r) => [t, r]));
-  const prefCols = Object.entries(prefs.listColors || {}).filter(([, c]) => newerColor(c));
-  const n = todo.length + prefCols.length;
-  if (!n) return null;
-  async function run() {
-    if (!await ask(`Passer ${n} couleur${n > 1 ? 's' : ''} à la nouvelle palette ? Rose poudré devient Rose, Lin devient Sable, Bordeaux devient Framboise… Tu pourras toujours les rechanger une à une.`)) return;
-    for (const [t, r] of todo) await update(t, r.id, { color: newerColor(r.color) });
-    if (prefCols.length) await setPrefs({ listColors: { ...(prefs.listColors || {}), ...Object.fromEntries(prefCols.map(([id, c]) => [id, newerColor(c)])) } });
-    toast('Couleurs mises à jour.');
-  }
-  return (
-    <div className="card stack" style={{ gap: 8 }}>
-      <b>Nouvelle palette</b>
-      <span className="muted small">{n} élément{n > 1 ? 's' : ''} (listes, catégories, voyages…) utilise{n > 1 ? 'nt' : ''} encore les couleurs d’avant.</span>
-      <button type="button" className="btn" onClick={run}>Passer à la nouvelle palette</button>
-    </div>
   );
 }
 
@@ -236,7 +224,7 @@ function PleinJourAppearance() {
     <>
       <div className="stack" style={{ gap: 8 }}>
         <h2 className="caps">Onglets</h2>
-        <span className="muted small">Chaque rubrique a sa couleur : elle colore l’aurore du fond, l’onglet actif, le bouton « + » et le bouton principal. Change-la ici ; le fond reste sombre, sauf si tu lui donnes une couleur.</span>
+        <span className="muted small">Par défaut, tout est en noir et blanc. Donne une couleur de fond à un onglet (son texte, son verre et son bouton principal s’accordent tout seuls), et si tu veux un halo de couleur en haut de l’écran.</span>
         <div className="card-rows">
           {PJ_TABS.map((t) => {
             const c = pj.tabs?.[t.id] || {};
@@ -244,9 +232,9 @@ function PleinJourAppearance() {
               <div key={t.id} className="pj-tab">
                 <b>{t.label}</b>
                 <div className="pj-picks">
-                  <ColorRow compact="Couleur" label={`Couleur · ${t.label}`} value={c.halo} auto={RUB_ACCENT[t.id]} onPick={(v) => setTab(t.id, { halo: v })} onReset={() => setTab(t.id, { halo: null })} />
                   <ColorRow compact="Fond" label={`Fond · ${t.label}`} value={c.bg} onPick={(v) => setTab(t.id, { bg: v })} onReset={() => setTab(t.id, { bg: null, ink: null })} />
                   {c.bg && <ColorRow compact="Texte" label={`Texte · ${t.label}`} value={c.ink} auto={sameHueInk(c.bg)} onPick={(v) => setTab(t.id, { ink: v })} onReset={() => setTab(t.id, { ink: null })} />}
+                  <ColorRow compact="Halo" label={`Halo · ${t.label}`} value={c.halo} onPick={(v) => setTab(t.id, { halo: v })} onReset={() => setTab(t.id, { halo: null })} />
                 </div>
               </div>
             );
@@ -255,10 +243,10 @@ function PleinJourAppearance() {
       </div>
       <div className="card stack" style={{ gap: 14 }}>
         {seg('Couleur d’une liste, d’un voyage, d’une pièce… ouverts', 'listMode', [['aucun', 'Aucun'], ['halo', 'Halo'], ['complet', 'Complet']], 'Halo : une lueur de sa couleur en haut de la page. Complet : sa couleur devient le fond de la page.')}
-        <ColorRow label="Bouton principal" value={pj.button} sub="Auto : la couleur de la rubrique" onPick={(v) => save({ button: v })} onReset={() => save({ button: null })} />
+        {seg('Barre d’onglets', 'tabbar', [['flottante', 'Flottante'], ['attachee', 'Attachée']])}
+        <ColorRow label="Bouton principal" value={pj.button} sub="Auto : la couleur de fond de l’onglet (blanc sur le noir et blanc)" onPick={(v) => save({ button: v })} onReset={() => save({ button: null })} />
       </div>
-      <a className="card row" href={href('/reglages/police')}><Icon name="M4 20l6-16h1l6 16M7 14h8" size={18} /><span className="grow">Police des titres</span><Icon name="right" size={16} /></a>
-      <ModernizeColors />
+      <a className="card row" href={href('/reglages/police')}><Icon name="M4 20l6-16h1l6 16M7 14h8" size={18} /><span className="grow">Police des titres (Plein Jour)</span><Icon name="right" size={16} /></a>
     </>
   );
 }
@@ -289,6 +277,7 @@ function ClassicAppearance() {
         </div>
         {prefs.accent && <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => setPrefs({ accent: null })}>Revenir au rose Ratio</button>}
       </div>
+      <a className="card row" href={href('/reglages/grain')}><Icon name="M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01" size={18} /><span className="grow">Grain et textures</span><Icon name="right" size={16} /></a>
     </section>
   );
 }
@@ -334,14 +323,14 @@ function TabsSettings() {
   const editing = tabs.find((t) => t.id === iconFor);
   return (
     <section className="stack">
-      <p className="muted small" style={{ margin: 0 }}>De 2 à 5 onglets en bas de l’écran. Glisse ≡ pour l’ordre, touche une icône pour la changer.</p>
+      <p className="muted small" style={{ margin: 0 }}>{isPJ(prefs) ? 'Sur téléphone, les 4 premiers s’affichent dans la barre, avec « Plus » et le bouton « + ». Sur ordinateur, tous sont dans la barre latérale. Glisse ≡ pour l’ordre.' : 'De 2 à 5 onglets en bas de l’écran. Glisse ≡ pour l’ordre, touche une icône pour la changer.'}</p>
       <div className="tabs-preview" aria-hidden="true">
-        {tabs.map((t) => <span key={t.id}><TabIcon icon={t.icon} size={22} />{t.label}</span>)}
+        {tabs.map((t) => <span key={t.id}>{isPJ(prefs) && !t.customIcon ? <GlassIcon kind={t.id} size={26} /> : <TabIcon icon={t.icon} size={22} />}{t.label}</span>)}
       </div>
       <div className="card-rows" ref={listRef}>
         {tabs.map((t) => (
           <div key={t.id} data-id={t.id} className="drag-row item-row">
-            <button className="tab-icon-btn" onClick={() => setIconFor(t.id)} aria-label={`Changer l’icône de ${t.label}`}><TabIcon icon={t.icon} size={22} /></button>
+            <button className="tab-icon-btn" onClick={() => setIconFor(t.id)} aria-label={`Changer l’icône de ${t.label}`}>{isPJ(prefs) && !t.customIcon ? <GlassIcon kind={t.id} size={32} /> : <TabIcon icon={t.icon} size={22} />}</button>
             <span className="grow">{t.label}{t.customIcon ? <span className="muted small"> · icône perso</span> : null}</span>
             <button className="icon-btn sm ghost" disabled={tabs.length <= 2} aria-label={`Retirer ${t.label} de la barre`} onClick={() => save(tabs.filter((x) => x.id !== t.id))}><Icon name="M5 12h14" size={18} stroke={2.4} /></button>
             <DragHandle dnd={dnd} id={t.id} box={() => listRef.current} label={`${t.label}`} />
@@ -354,7 +343,7 @@ function TabsSettings() {
           <div className="card-rows">
             {others.map((c) => (
               <div key={c.id} className="item-row">
-                <span className="tab-icon-btn" style={{ opacity: 0.6 }}><TabIcon icon={c.icon} size={22} /></span>
+                <span className="tab-icon-btn" style={{ opacity: 0.6 }}>{isPJ(prefs) ? <GlassIcon kind={c.id} size={32} /> : <TabIcon icon={c.icon} size={22} />}</span>
                 <span className="grow">{c.label}</span>
                 <button className="icon-btn sm" disabled={tabs.length >= 5} aria-label={`Ajouter ${c.label} à la barre`} onClick={() => save([...tabs, { ...c, customIcon: false }])}><Icon name="plus" size={18} stroke={2.4} /></button>
               </div>
@@ -380,6 +369,7 @@ const GROUPS = [
     { id: 'compte', label: 'Compte', desc: 'Adresse, mot de passe, déconnexion', icon: 'logout' },
   ] },
   { title: 'Personnalisation', items: [
+    { id: 'grain', label: 'Grain', desc: 'Intensité, par type d’élément et par rubrique', icon: 'M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01' },
     { id: 'apparence', label: 'Apparence', desc: 'Couleur d’accent, texte sur l’accent', icon: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
     { id: 'police', label: 'Police des titres', desc: '17 styles au choix', icon: 'M4 20l6-16h1l6 16M7 14h8' },
     { id: 'palettes', label: 'Palettes', desc: 'Tes combos fond + texte, à retrouver partout', icon: 'M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.2-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
@@ -394,7 +384,7 @@ const GROUPS = [
 ];
 function rubDesc(r) {
   const own = r.links[0]?.[1].split(/[,;]| et /)[0];
-  return own ? `${own}, barre, accueil` : 'Barre et accueil';
+  return own ? `${own}, barre, accueil, grain` : 'Barre, accueil, grain';
 }
 const TITLES = { ...Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.id, i.label]))), agenda: 'Agenda' };
 
@@ -411,7 +401,7 @@ export default function Settings({ sub = '', query = {} }) {
         </header>
         {sub === 'profil' && <Profile />}
         {sub === 'apparence' && <Appearance />}
-        
+        {sub === 'grain' && <GrainSettings />}
         {sub === 'police' && <FontPicker />}
         {sub === 'onglets' && <TabsSettings />}
         {sub === 'notifications' && <NotificationSettings query={query} />}
@@ -455,8 +445,8 @@ export default function Settings({ sub = '', query = {} }) {
           <div className="card-rows settings-rows">
             {g.items.filter((i) => !(pjOn && i.id === 'grain')).map((i) => (
               <a key={i.id} className="item-row" href={href(i.to || '/reglages/' + i.id)}>
-                {i.id.startsWith('r-') ? <GlassIcon kind={i.id.slice(2)} size={34} /> : <span className="settings-ico"><Icon name={i.icon} size={18} /></span>}
-                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Couleur de chaque rubrique, police' : 'Design Original · couleur d’accent') : i.desc}</span></span>
+                {pjOn && i.id.startsWith('r-') ? <GlassIcon kind={i.id.slice(2)} size={34} /> : <span className="settings-ico"><Icon name={i.icon} size={18} /></span>}
+                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Design Plein Jour · couleurs des onglets' : 'Design Original · couleur d’accent') : i.desc}</span></span>
                 <Icon name="right" size={16} />
               </a>
             ))}

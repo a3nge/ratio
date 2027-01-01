@@ -1,11 +1,28 @@
 // Palette de Ratio : 4 couleurs « pop » + nuances harmonisées
 export const POP = [
+  { c: '#FCCCDC', name: 'Rose poudré' },
+  { c: '#702F3B', name: 'Bordeaux' },
+  { c: '#E4DDD3', name: 'Lin' },
+  { c: '#8DB051', name: 'Pousse' },
+];
+export const HARMO = [
+  { c: '#E8A3B8', name: 'Rose' },
+  { c: '#C76B86', name: 'Framboise' },
+  { c: '#A24A5B', name: 'Vin' },
+  { c: '#4A1F28', name: 'Grenat' },
+  { c: '#C9BBA8', name: 'Grège' },
+  { c: '#9C8B76', name: 'Taupe' },
+  { c: '#C3D7A0', name: 'Sauge' },
+  { c: '#5E7D35', name: 'Olive' },
+];
+/* Plein Jour : palette vive */
+export const POP_PJ = [
   { c: '#F59BB8', name: 'Rose' },
   { c: '#7AABFC', name: 'Bleu ciel' },
   { c: '#8DBC58', name: 'Vert pousse' },
   { c: '#F2B35B', name: 'Ambre' },
 ];
-export const HARMO = [
+export const HARMO_PJ = [
   { c: '#F68675', name: 'Corail' },
   { c: '#B995F6', name: 'Lavande' },
   { c: '#4FD8D8', name: 'Lagon' },
@@ -16,7 +33,7 @@ export const HARMO = [
   { c: '#8E8E9A', name: 'Gris' },
 ];
 export const ALL_COLORS = [...POP, ...HARMO];
-export const DEFAULT_COLOR = '#F59BB8';
+export const DEFAULT_COLOR = '#FCCCDC';
 
 function luminance(hex) {
   const h = hex.replace('#', '');
@@ -159,9 +176,9 @@ export function autoDuo(hex) {
   try {
     if (/^#[0-9A-F]{6}$/.test(k)) {
       const [L, C, H] = toOklch(k);
-      const L2 = L > 0.62 ? L - 0.1 : L + 0.09;
-      const C2 = C < 0.025 ? C : Math.min(Math.max(C * 1.18, 0.07), 0.3);
-      out = fromOklch(Math.max(0.15, Math.min(0.95, L2)), C2, H + (24 * Math.PI) / 180);
+      const L2 = L > 0.62 ? L - 0.07 : L + 0.06;
+      const C2 = C < 0.025 ? C : Math.min(Math.max(C * 1.08, 0.06), 0.3);
+      out = fromOklch(Math.max(0.15, Math.min(0.95, L2)), C2, H + (14 * Math.PI) / 180);
     }
   } catch { out = hex; }
   DUO_CACHE.set(k, out);

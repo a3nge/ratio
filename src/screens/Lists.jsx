@@ -1,3 +1,4 @@
+import { newColor, isPJ as isPJd } from '../lib/design.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tileVars } from '../lib/colors.js';
 import { TypeIcon } from '../components/ListFields.jsx';
@@ -46,7 +47,7 @@ export default function Lists({ query }) {
   const [menu, setMenu] = useState(false);
   const types = useAllTypes();
   const typed = useStore((s) => s.listTypesAvailable);
-  const [color, setColor] = useState('#F59BB8');
+  const [color, setColor] = useState(newColor);
   const fOk = useStore((s) => s.listFoldersAvailable);
   const folders = useStore((s) => s.list_folders);
   const cur = fOk && query.dossier && folders.some((f) => f.id === query.dossier) ? query.dossier : null;
@@ -228,13 +229,14 @@ export default function Lists({ query }) {
           : <h1 style={{ fontSize: 34 }}>Listes</h1>}
         <div className="row" style={{ gap: 8 }}>
         {curFolder && <button className="ag-chip" onClick={() => setFolderSheet(curFolder)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>}
+        {!curFolder && !isPJd(prefsC) && <button className="ag-chip" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} />Réglages</button>}
         {shown.length + subFolders.length > 1 && !inFolder && !curFolder && (
           <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging}
             onClick={() => { haptic(); setArranging((v) => !v); }}>
             <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
           </button>
         )}
-        {!curFolder && <button className="icon-btn settings-btn" aria-haspopup="dialog" aria-label="Réglages des listes" title="Réglages des listes" onClick={() => setMenu(true)}><Icon name="gear" size={20} /></button>}
+        {!curFolder && isPJd(prefsC) && <button className="icon-btn settings-btn" aria-haspopup="dialog" aria-label="Réglages des listes" title="Réglages des listes" onClick={() => setMenu(true)}><Icon name="gear" size={20} /></button>}
         </div>
       </header>
       {menu && (
@@ -347,7 +349,7 @@ export default function Lists({ query }) {
             </div>
             <ColorField label="Couleur du dossier" value={fColor || '#3A3335'} onChange={(c) => setPrefs({ coursesFolder: { ...folderPref, color: c } })} />
           </div>
-          {folderIcon && <IconPicker value={folderPref.icon} color={fColor || '#F59BB8'} onPick={(icon) => setPrefs({ coursesFolder: { ...folderPref, icon } })} onClose={() => setFolderIcon(false)} />}
+          {folderIcon && <IconPicker value={folderPref.icon} color={fColor || '#FCCCDC'} onPick={(icon) => setPrefs({ coursesFolder: { ...folderPref, icon } })} onClose={() => setFolderIcon(false)} />}
         </Sheet>
       )}
       {!shown.length && !subFolders.length && <p className="empty">{curFolder ? 'Ce dossier est vide. Crée une liste ici avec « Créer », ou range-en une avec « Déplacer vers… » depuis ses réglages.' : `Aucune liste ici. Crée-en une avec le bouton « ${fOk ? 'Créer' : 'Liste'} » en bas.`}</p>}

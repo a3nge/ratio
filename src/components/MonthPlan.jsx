@@ -1,3 +1,5 @@
+import { isPJ } from '../lib/design.js';
+import { getPrefs } from '../lib/prefs.js';
 /* Ratio — plan du mois, en deux temps : Préparer (répartir le salaire dans des enveloppes) puis Suivre.
    Le plan ne touche jamais aux comptes. Familles : épargne d'abord, fixe, quotidien, à mettre de côté. */
 import { ask } from '../lib/ask.js';
@@ -803,7 +805,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
         </div>
         <div className="row" style={{ gap: 8 }}>
           {status && <span className="muted small" style={{ textAlign: 'right' }}>{status}</span>}
-          {plan && <button className="icon-btn" aria-label="Réglages du plan" title="Réglages du plan" onClick={() => setSheet({ type: 'settings' })}><Icon name="gear" size={20} /></button>}
+          {plan && <button className="icon-btn" aria-label="Réglages du plan" title="Réglages du plan" onClick={() => setSheet({ type: 'settings' })}>{isPJ(getPrefs()) ? <Icon name="gear" size={20} /> : <Icon name={DOTS} size={20} stroke={2.6} />}</button>}
         </div>
       </div>
 

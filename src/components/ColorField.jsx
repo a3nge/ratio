@@ -1,7 +1,8 @@
 /* Ratio — choix d'une couleur, partout dans l'appli :
    Couleurs de Ratio · Nuancier (celui de la Journée) · Personnalisée (grille, spectre, curseurs, HEX, couleurs enregistrées). */
 import { useEffect, useRef, useState } from 'react';
-import { POP, inkFor, autoDuo, customDuoOf } from '../lib/colors.js';
+import { POP as POP_ORIG, POP_PJ, inkFor, autoDuo, customDuoOf } from '../lib/colors.js';
+import { isPJ } from '../lib/design.js';
 import { palettesOf } from '../lib/combos.js';
 import { DAY_COLORS, NUANCIER } from '../lib/day.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
@@ -43,7 +44,7 @@ const GRID = [
   ...[18, 26, 35, 44, 53, 62, 71, 80, 88].map((l) => GRID_HUES.map((h) => hslHex(h, l > 80 ? 75 : 85, l))),
 ];
 
-const SITE = POP;
+const SITE = [...POP_ORIG, ...POP_PJ];
 const tabOf = (v) => (SITE.some((x) => same(x.c, v)) ? 'ratio' : DAY_COLORS.some((x) => same(x.c, v)) ? 'nuancier' : 'perso');
 const tabOfP = (v, prefs) => { const t = tabOf(v); return t === 'perso' && palettesOf(prefs).some((p) => p.combos.some((c) => same(c.bg, v))) ? 'palettes' : t; };
 
@@ -89,6 +90,8 @@ function Sliders({ value, onPick }) {
 
 export default function ColorField({ value, onChange, label = 'Couleur', onCombo, noPalettes = false, noDuo = false }) {
   const prefs = usePrefs();
+  const pjMode = isPJ(prefs);
+  const POP = pjMode ? POP_PJ : POP_ORIG;
   const palettes = palettesOf(prefs);
   const saved = prefs.colors || [];
   const [tab, setTab] = useState(() => { const t = tabOfP(value, prefs); return noPalettes && t === 'palettes' ? 'perso' : t; });
@@ -219,7 +222,7 @@ export default function ColorField({ value, onChange, label = 'Couleur', onCombo
           </div>
         </div>
       )}
-      {!noDuo && normHex(value) && <DuoPart value={normHex(value)} />}
+      {pjMode && !noDuo && normHex(value) && <DuoPart value={normHex(value)} />}
     </div>
   );
 }
@@ -239,7 +242,7 @@ function DuoPart({ value }) {
   const partner = custom || autoDuo(value);
   const save = (c) => { haptic(); setPrefs({ duos: { ...(prefs.duos || {}), [value.toUpperCase()]: c } }); };
   const clear = () => { haptic(); const d = { ...(prefs.duos || {}) }; delete d[value.toUpperCase()]; setPrefs({ duos: d }); };
-  const ideas = [...new Set([autoDuo(value), shift(value, 40), shift(value, -40), shift(value, 0, 22), shift(value, 0, -22), shift(value, 180), ...POP.map((x) => x.c)].map((c) => c.toUpperCase()))]
+  const ideas = [...new Set([autoDuo(value), shift(value, 40), shift(value, -40), shift(value, 0, 22), shift(value, 0, -22), shift(value, 180), ...POP_PJ.map((x) => x.c)].map((c) => c.toUpperCase()))]
     .filter((c) => !same(c, value)).slice(0, 10);
   return (
     <div className="cf-duo">

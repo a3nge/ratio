@@ -284,3 +284,88 @@ html[data-design="pj"] .aday-ev b { font-size: 14px; font-weight: 700; }
 html[data-design="pj"] .aday-task { border-radius: 14px; }
 /* Agenda, vue Mois : grille nette, aujourd'hui à la couleur de la rubrique */
 html[data-design="pj"] .month-grid { border-radius: 22px; }
+
+/* ---------- Duo de couleurs (sélecteur) ---------- */
+.cf-duo { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line-soft, var(--line)); }
+.cf-duo .segmented { align-self: stretch; }
+.cf-duo-preview { display: block; height: 44px; border-radius: 16px; border: 1.5px solid rgba(255, 255, 255, .45); background: linear-gradient(110deg, var(--tile), var(--tile2)); }
+.cf-duo-custom { position: relative; display: grid; place-items: center; background: var(--surface) !important; color: var(--text); border: 1px dashed var(--line); overflow: hidden; }
+.cf-duo-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+/* Barre latérale : icônes en verre */
+.tabbar .ti-line { display: flex; }
+.tabbar .ti-glass { display: none; }
+@media (min-width: 900px) { .tabbar .ti-glass { display: block; } .tabbar .ti-glass + .ti-line { display: none; } }
+.tool .tile.tile-glass, .tile.tile-glass { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Réglages : la roue toujours en dernier, en haut à droite */
+html[data-design="pj"] .settings-btn { order: 99; flex: none; }
+html[data-design="pj"] .day-header .settings-btn { order: 2; }
+html[data-design="pj"] .day-header .day-tools { order: 3; }
+@media (max-width: 899px) { html[data-design="pj"] .day-header .day-tools { width: 100%; } }
+.gi { display: block; flex: none; overflow: visible; }
+
+/* ---------- Réglages › Apparence (Plein Jour) ---------- */
+.pja-preview { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 28px; min-height: 210px; background: var(--pbg); border: 1px solid var(--v-line, rgba(255, 255, 255, .1)); }
+.pja-aurora { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(80% 60% at 0% 0%, color-mix(in oklab, var(--pa) 55%, transparent), transparent 70%), radial-gradient(60% 50% at 100% 10%, color-mix(in oklab, var(--pa2) 40%, transparent), transparent 70%); }
+.pja-preview > * { position: relative; }
+.pja-head { display: flex; justify-content: space-between; align-items: center; }
+.pja-head b { font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+.pja-gear { width: 32px; height: 32px; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .25); }
+.pja-row { display: flex; gap: 12px; align-items: center; }
+.pja-card { flex: 1; height: 64px; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid rgba(255, 255, 255, .4); background: linear-gradient(135deg, var(--tile), var(--tile2)); }
+.pja-card small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.pja-card b { font-family: var(--display); font-size: 22px; }
+.pja-dock { display: flex; gap: 8px; align-items: center; }
+.pja-nav { flex: 1; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: space-around; padding: 0 12px; background: rgba(44, 44, 50, .5); border: 1px solid rgba(255, 255, 255, .18); }
+.pja-nav i { width: 22px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .45); }
+.pja-plus { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; font-weight: 800; font-size: 20px; border: 1px solid rgba(255, 255, 255, .4); }
+.pja-cap { position: absolute !important; right: 18px; top: 24px; display: none; }
+.pja-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--pad) * -1); padding: 2px var(--pad) 4px; }
+.pja-tabs::-webkit-scrollbar { display: none; }
+.pja-tab { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; padding: 10px 4px 8px; border-radius: 20px; border: 1px solid transparent; background: none; color: var(--muted); font: 600 12px Figtree, system-ui, sans-serif; }
+.pja-tab.on { background: var(--v-card2, rgba(255, 255, 255, .08)); border-color: var(--pj-stroke, rgba(255, 255, 255, .18)); color: var(--text); }
+.pja-field { display: flex; flex-direction: column; gap: 10px; }
+.pja-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.pja-sw { width: 44px; height: 44px; padding: 0; border-radius: 999px; border: 2px solid transparent; background: none; display: grid; place-items: center; position: relative; }
+.pja-sw.on { border-color: var(--text); }
+.pja-dot { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+.pja-auto { width: auto; padding: 0 12px 0 4px; grid-auto-flow: column; gap: 6px; border-radius: 999px; background: var(--v-card2, rgba(255, 255, 255, .08)); color: var(--text); font: 700 13px Figtree, system-ui, sans-serif; }
+.pja-auto .pja-dot { width: 28px; height: 28px; background: conic-gradient(#F59BB8, #7AABFC, #8DBC58, #F2B35B, #F59BB8); }
+.pja-more { background: var(--v-card2, rgba(255, 255, 255, .08)); color: var(--text); border: 1px dashed rgba(255, 255, 255, .3); }
+
+/* ---------- Cartes floues : une seule recette pour toutes les couleurs (pas de reflet blanc) ---------- */
+html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
+.ess-now, .ess-fill, .cdv {
+  background:
+    radial-gradient(75% 90% at 100% 100%, var(--tile2, var(--tile)) 0%, transparent 72%),
+    radial-gradient(70% 90% at 0% 0%, var(--tile) 0%, transparent 76%),
+    linear-gradient(135deg, var(--tile), var(--tile2, var(--tile))) !important;
+  border: 1.5px solid color-mix(in oklab, white 38%, transparent) !important;
+}
+html[data-design="pj"] .pop.list-hero[style*="--tile"] { background: transparent !important; border: 0 !important; }
+html[data-design="pj"] .account-card {
+  background: radial-gradient(75% 90% at 100% 100%, color-mix(in oklab, var(--acc) 82%, #000) 0%, transparent 72%), linear-gradient(135deg, var(--acc), color-mix(in oklab, var(--acc) 85%, #000)) !important;
+}
+
+/* ---------- Compte à rebours (Plein Jour) : une carte compacte ---------- */
+.cdv { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 24px; text-decoration: none; min-height: 0; }
+.cdv-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cdv-cap { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.cdv-title { font-family: var(--display); font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cdv-when { font-size: 13px; font-weight: 600; opacity: .85; }
+.cdv-r { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 76px; padding: 8px 10px; border-radius: 18px; background: rgba(0, 0, 0, .14); }
+.cdv-num { font-family: var(--display); font-size: 36px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.cdv-r small { font-size: 12px; font-weight: 700; }
+.cdv-hm { font-size: 11px; font-weight: 600; opacity: .8; margin-top: 2px; white-space: nowrap; }
+.home-widget.w-rebours .home-card.cd-more { margin-top: 10px; }
+/* Accueil : icônes en verre des modules */
+html[data-design="pj"] .hc-head { gap: 10px; }
+html[data-design="pj"] .hc-head .hc-glass { margin: -4px 0; }
+
+/* ---------- Barre latérale (ordinateur) : l'onglet choisi porte lui-même son fond (il suit la page au lieu de glisser après) ---------- */
+@media (min-width: 900px) {
+  html[data-design="pj"] .tabbar[data-ind]::before { display: none !important; }
+  html[data-design="pj"] .tabbar > a.on, html[data-design="pj"] .tabbar[data-ind] > a[data-ind-sel] { background: rgba(255, 255, 255, .14) !important; }
+  html[data-design="pj"] .tabbar, html[data-design="pj"] .tabbar.hide-mobile { padding-top: 28px; }
+  html[data-design="pj"] .tabbar .brand { padding: 4px 10px 20px; align-items: center; }
+  html[data-design="pj"] .tabbar .brand img { width: 34px; height: 34px; }
+}

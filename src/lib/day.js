@@ -82,13 +82,6 @@ export const grainLayers = (k) => (k > 0.01 ? layers(Math.min(1.5, k)) : 'none')
 const last = {};
 export function applyGrain(k = GRAIN_DEFAULT, kinds = {}, section = 'normal', zones = {}, objs = {}, sectionId = '') {
   if (typeof document === 'undefined') return;
-  // Le grain est retiré partout : toutes ses variables valent « none »
-  const root = document.documentElement.style;
-  for (const v of ALL_VARS) root.setProperty(v, 'none');
-  for (const list of Object.values(GRAIN_OBJECTS)) for (const o of list) root.setProperty('--g-' + o.id, 'none');
-  document.documentElement.dataset.rub = sectionId || '';
-  return;
-  // eslint-disable-next-line no-unreachable
   for (const x of GRAIN_KINDS) {
     const v = grainLayers(k * factorOf(kinds[x.id] || 'normal') * factorOf(section || 'normal') * factorOf(zones[x.id] || 'normal'));
     if (last[x.css] === v) continue;
@@ -359,3 +352,11 @@ export function scheduleSequence(items, placed, startMin, pause = 0, avoid = tru
 }
 
 export const newSubId = () => Math.random().toString(36).slice(2, 10);
+
+/** Plein Jour : aucun grain (toutes les variables à « none ») */
+export function clearGrain() {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement.style;
+  for (const v of ['--grain', '--grain-icon', '--grain-event', '--grain-hero', '--grain-badge', '--grain-face']) root.setProperty(v, 'none');
+  for (const list of Object.values(GRAIN_OBJECTS)) for (const o of list) root.setProperty('--g-' + o.id, 'none');
+}

@@ -82,6 +82,12 @@ export default function RubriqueSettings({ id }) {
 }
 
 /** Bouton « Réglages » à mettre dans l'en-tête d'une rubrique */
-export function RubriqueGear({ id }) {
-  return <a className="icon-btn settings-btn" href={href('/reglages/r-' + id)} aria-label="Réglages de la rubrique" title="Réglages de la rubrique"><Icon name="gear" size={20} /></a>;
+export function RubriqueGear({ id, className = 'icon-btn' }) {
+  const pj = isPJ(usePrefs());
+  return <a className={pj ? 'icon-btn settings-btn' : className} href={href('/reglages/r-' + id)} aria-label="Réglages de la rubrique" title="Réglages de la rubrique"><Icon name="gear" size={pj ? 20 : 18} /></a>;
+}
+
+/** Roue des réglages ajoutée seulement en Plein Jour (l'Original n'en avait pas à cet endroit) */
+export function RubriqueGearPJ({ id }) {
+  return isPJ(usePrefs()) ? <RubriqueGear id={id} /> : null;
 }

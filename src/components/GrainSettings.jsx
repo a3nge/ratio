@@ -1,3 +1,4 @@
+import { isPJ } from '../lib/design.js';
 /* Ratio — réglages du grain : intensité générale, niveau par type d'élément et par rubrique, aperçu en direct. */
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { GRAIN_DEFAULT, GRAIN_KINDS, GRAIN_LEVELS, GRAIN_SECTIONS, SECTION_KINDS, GRAIN_OBJECTS, grainLayers, sectionGrain, sectionZones, sectionObjects, mixHex } from '../lib/day.js';
@@ -45,10 +46,11 @@ function setObject(prefs, section, id, lvl) {
   setPrefs({ grainObjects: all });
 }
 /** Réglage du grain d'une rubrique : toute la rubrique, puis chaque type d'objet séparément (ex. événements courts / longs) */
-export function GrainQuick() {
-  return null;
+/** Plein Jour : pas de grain, donc pas de réglage */
+export function GrainQuick(props) {
+  return isPJ(usePrefs()) ? null : <GrainQuickInner {...props} />;
 }
-export function GrainQuickOld({ section, title = 'Grain dans cette rubrique' }) {
+function GrainQuickInner({ section, title = 'Grain dans cette rubrique' }) {
   const prefs = usePrefs();
   const k = prefs.grain ?? GRAIN_DEFAULT;
   const objs = sectionObjects(prefs, section);

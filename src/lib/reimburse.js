@@ -3,7 +3,7 @@
 export const REIMB_KINDS = [
   { id: 'sante', label: 'Santé', icon: 'M12 5v14M5 12h14', color: '#A6C888' },
   { id: 'frais', label: 'Note de frais', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7', color: '#E4DDD3' },
-  { id: 'pret', label: 'Argent prêté', icon: 'M7 7h11l-3-3M17 17H6l3 3', color: '#F59BB8' },
+  { id: 'pret', label: 'Argent prêté', icon: 'M7 7h11l-3-3M17 17H6l3 3', color: '#FCCCDC' },
   { id: 'achat', label: 'Retour d’achat', icon: 'M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0', color: '#F5CF8B' },
   { id: 'autre', label: 'Autre', icon: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', color: '#C9B8E8' },
 ];

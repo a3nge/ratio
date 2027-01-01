@@ -1,5 +1,4 @@
 import { RubriqueGear } from '../components/RubriqueSettings.jsx';
-import { tileVars } from '../lib/colors.js';
 import { ask } from '../lib/ask.js';
 import { MorphButton } from '../components/Quick.jsx';
 import { useMemo, useState } from 'react';
@@ -421,7 +420,7 @@ export default function Menus() {
           <div className="menu-pool">
             {shuffled(pool).map((m) => (
               <button key={m.id} className="menu-pool-card" onClick={() => setSheet({ type: 'place', meal: m })}
-                style={catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)), ...tileVars(catColor(m.category, cats))} : undefined}>
+                style={catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)), '--tile': catColor(m.category, cats) } : undefined}>
                 <Grain />
                 <b>{m.title}</b>
                 {mealMeta(m) && <span>{mealMeta(m)}</span>}
@@ -444,11 +443,11 @@ export default function Menus() {
       <header className="between" style={{ flexWrap: 'wrap', rowGap: 8 }}>
         <h1 style={{ fontSize: 34 }}>Menus</h1>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <RubriqueGear id="menus" />
           <button className={'ag-chip' + (people.length ? ' on' : '')} onClick={() => setSharing(true)}>
             {people.length ? <Faces people={people} size={20} /> : <Icon name={PEOPLE_ICON} size={16} />}{people.length ? 'Partagée' : 'Partager'}
           </button>
           <MorphButton className="ag-chip" onAction={() => sendToShopping(weekMeals)} done="Ajouté aux courses"><Icon name="cart" size={16} />Vers les courses</MorphButton>
-          <RubriqueGear id="menus" />
         </div>
       </header>
 
@@ -513,7 +512,7 @@ export default function Menus() {
               return (
                 <button key={s.id} className="pop" onClick={() => setEditing(s.id)}
                   style={{ border: 'none', borderRadius: 22, padding: '14px 16px', textAlign: 'left', width: '100%',
-                    ...(catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)), ...tileVars(catColor(m.category, cats))} : { background: s.bg, color: s.ink }) }}>
+                    ...(catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)), '--tile': catColor(m.category, cats) } : { background: s.bg, color: s.ink }) }}>
                   <Grain />
                   <span className="between" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                     <span>{s.label}{m.category ? <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}> · {m.category}</span> : null}</span>

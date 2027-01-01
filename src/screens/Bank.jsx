@@ -1,4 +1,4 @@
-import { RubriqueGear } from '../components/RubriqueSettings.jsx';
+import { RubriqueGear, RubriqueGearPJ } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import { fuzzyMatch } from '../lib/fuzzy.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -527,7 +527,7 @@ export default function Bank({ query }) {
   if (!available) {
     return (
       <main className="screen" style={{ gap: 14 }}>
-        <header className="row" style={{ gap: 8 }}><BackButton to="/" /><h1 className="grow" style={{ fontSize: 30 }}>Comptes</h1><RubriqueGear id="comptes" /></header>
+        <header className="row" style={{ gap: 8 }}><BackButton to="/" /><h1 className="grow" style={{ fontSize: 30 }}>Comptes</h1><RubriqueGearPJ id="comptes" /></header>
         <p className="banner">Les comptes bancaires ne sont pas encore installés : lance le fichier <b>015_comptes_bancaires.sql</b> dans Supabase (voir le guide).</p>
       </main>
     );
@@ -538,7 +538,7 @@ export default function Bank({ query }) {
         <header className="row" style={{ gap: 8 }}>
           <BackButton to={active.length ? '/comptes' : '/'} onClick={active.length ? () => { setAdding(false); setRenew(null); } : undefined} />
           <h1 className="grow" style={{ fontSize: 30 }}>Comptes</h1>
-          <RubriqueGear id="comptes" />
+          <RubriqueGearPJ id="comptes" />
         </header>
         <a className="item-row card" href={href('/beneficiaires')} style={{ textDecoration: 'none', color: 'inherit' }}>
           <Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={20} />

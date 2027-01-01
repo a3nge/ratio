@@ -19,7 +19,7 @@ export const kindOf = (id) => BOOKING_KINDS.find((k) => k.id === id) || LEGACY.f
 export const isTransportBooking = (b) => b.kind === 'transport' || Array.isArray(b.legs) && b.legs.length > 0 || ['vol', 'train', 'bus'].includes(b.kind);
 
 export const EXPENSE_CATS = [
-  { id: 'transport', label: 'Transport', color: '#F59BB8' },
+  { id: 'transport', label: 'Transport', color: '#FCCCDC' },
   { id: 'logement', label: 'Logement', color: '#E4DDD3' },
   { id: 'repas', label: 'Repas', color: '#8DB051' },
   { id: 'activites', label: 'Activités', color: '#C76B86' },

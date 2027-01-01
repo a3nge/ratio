@@ -1,3 +1,5 @@
+import { isPJ } from './design.js';
+import { getPrefs } from './prefs.js';
 /* Ratio — données bancaires partagées (accueil, comptes, plan du mois), sans les écrans eux-mêmes. */
 import { useMemo } from 'react';
 import { useStore, update } from './store.js';
@@ -6,9 +8,10 @@ import { prepare, regularItems, ymdOf } from './bank.js';
 export { regularItems };
 import { planActuals, planAlerts, periodOf, planForDate, blockColors } from './monthPlan.js';
 
-const ACCOUNT_COLORS = ['#F68675', '#7FD6C8', '#F2B35B', '#B995F6', '#7AABFC', '#F59BB8'];
+const ACCOUNT_COLORS = ['#FCCCDC', '#8DB051', '#E4DDD3', '#C76B86', '#C3D7A0', '#E8A3B8'];
+const ACCOUNT_COLORS_PJ = ['#F68675', '#7FD6C8', '#F2B35B', '#B995F6', '#7AABFC', '#F59BB8'];
 /** Couleur d'un compte (choisie, sinon une couleur par défaut selon sa place) */
-export const accountColor = (a) => a?.color || ACCOUNT_COLORS[(a?.position || 0) % ACCOUNT_COLORS.length];
+export const accountColor = (a) => a?.color || (isPJ(getPrefs()) ? ACCOUNT_COLORS_PJ : ACCOUNT_COLORS)[(a?.position || 0) % ACCOUNT_COLORS.length];
 /** Couleur lisible sur fond sombre pour les tracés (les couleurs foncées passent au rose) */
 export const strokeOf = (c) => (inkFor(c) === '#1A1214' ? c : '#FCCCDC');
 export const WALLET = 'M3 7a2 2 0 0 1 2-2h12v4M3 7v11a2 2 0 0 0 2 2h14V9H5a2 2 0 0 1-2-2zM16 14h.01';

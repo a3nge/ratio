@@ -52,7 +52,10 @@ export function useNow() {
 export default function Dock({ parts, banked }) {
   const prefs = usePrefs();
   const now = useNow();
-  const tabs = chosenTabs(prefs, banked).filter((t) => t.id !== 'plus' && t.id !== 'reglages').slice(0, 4);
+  const saved = (prefs?.tabs || []).length >= 2;
+  const base = chosenTabs(prefs, banked);
+  const order = saved ? base : ['accueil', 'agenda', 'listes', 'voyages'].map((id) => base.find((t) => t.id === id) || chosenTabs({ tabs: [{ id }, { id: 'accueil' }] }, banked)[0]);
+  const tabs = order.filter((t) => t && t.id !== 'plus' && t.id !== 'reglages').slice(0, 4).map((t) => (t.customIcon ? t : { ...t, icon: t.glyph || t.icon }));
   const anyOn = tabs.some((t) => t.match(parts));
   const plusOn = parts[0] === 'plus' || !anyOn;
   return (

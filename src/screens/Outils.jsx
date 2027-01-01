@@ -1,3 +1,4 @@
+import { isPJ } from '../lib/design.js';
 /* Ratio — Outils d'autiste : verrou (code, Face ID), accueil des outils, réglages */
 import { useEffect, useRef, useState } from 'react';
 import { useStore, toast } from '../lib/store.js';
@@ -154,6 +155,7 @@ function FaceOffer() {
 
 /* ---------- Accueil des outils ---------- */
 export function OutilsHome() {
+  const pjO = isPJ(usePrefs());
   const people = useStore((s) => s.people);
   const inquiries = useStore((s) => s.people_inquiries || []);
   const [wizard, setWizard] = useState(false);
@@ -167,7 +169,7 @@ export function OutilsHome() {
         <h1 style={{ fontSize: 32, lineHeight: 1.05 }}>Outils d’autiste</h1>
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="ag-chip" onClick={() => { lock(); haptic(); }}><LockIcon size={15} />Verrouiller</button>
-          <a className="icon-btn settings-btn" href={href('/outils/reglages')} aria-label="Réglages des outils" title="Réglages des outils"><Icon name="gear" size={20} /></a>
+          {pjO && <a className="icon-btn settings-btn" href={href('/outils/reglages')} aria-label="Réglages des outils" title="Réglages des outils"><Icon name="gear" size={20} /></a>}
         </div>
       </header>
       <p className="muted small" style={{ margin: '-6px 0 0' }}>Privé : visible par toi seul. Se verrouille tout seul après quelques minutes.</p>
@@ -208,6 +210,7 @@ export function OutilsHome() {
         <span className="q-lab" style={{ marginTop: 4 }}>Récemment</span>
         <div className="row pp-recent">{recent.map((p) => <a key={p.id} href={href('/personne/' + p.id)} aria-label={p.name}><PersonFace person={p} size={52} /><small>{p.name}</small></a>)}</div>
       </>}
+      {!pjO && <a className="ag-chip" style={{ alignSelf: 'flex-start' }} href={href('/outils/reglages')}><Icon name="gear" size={15} />Réglages des outils</a>}
       {wizard && <PersonWizard me={wizard === 'me'} onClose={() => setWizard(false)} onCreated={(p) => go('/personne/' + p.id)} />}
     </main>
   );

@@ -1,3 +1,5 @@
+import { isPJ, newColor } from '../lib/design.js';
+import { getPrefs } from '../lib/prefs.js';
 import { saveLook } from '../lib/store.js';
 import { tileVars } from '../lib/colors.js';
 import { RubriqueGear } from '../components/RubriqueSettings.jsx';
@@ -23,7 +25,9 @@ import { NotifLink } from '../components/NotificationSettings.jsx';
 const eur = (n) => money(n, 'EUR');
 const pct = (n) => `${Math.round(n)} %`;
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const COLORS = ['#F59BB8', '#8DBC58', '#F2B35B', '#B995F6', '#7AABFC', '#4FD8D8'];
+const COLORS_ORIG = ['#FCCCDC', '#A6C888', '#F5CF8B', '#C9B8E8', '#89A6C2', '#E4DDD3'];
+const COLORS_PJ = ['#F59BB8', '#8DBC58', '#F2B35B', '#B995F6', '#7AABFC', '#4FD8D8'];
+const colorsNow = () => (isPJ(getPrefs()) ? COLORS_PJ : COLORS_ORIG);
 const DEFAULT_CATS = [['Courses', '#A6C888', 'ph:shopping-cart-fill'], ['Logement et charges', '#702F3B', 'ph:house-fill'], ['Sorties', '#F5CF8B', 'ph:popcorn-fill'], ['Maison', '#C9B8E8', 'ph:couch-fill']];
 
 /** Pastille d'une catégorie : son icône (ou son initiale) sur sa couleur grainée */
@@ -124,8 +128,8 @@ function Setup({ onCancel }) {
     e.preventDefault();
     if (!name.trim()) { toast('Donne un nom au groupe.'); return; }
     haptic('success');
-    const g = await insert('split_groups', { name: name.trim(), color: '#F59BB8', owner_id: me });
-    await insert('split_members', { group_id: g.id, user_id: me, name: profile?.display_name?.trim() || 'Moi', color: '#F59BB8', share: other.trim() ? mineShare : 100, position: 0 });
+    const g = await insert('split_groups', { name: name.trim(), color: newColor(), owner_id: me });
+    await insert('split_members', { group_id: g.id, user_id: me, name: profile?.display_name?.trim() || 'Moi', color: '#FCCCDC', share: other.trim() ? mineShare : 100, position: 0 });
     if (other.trim()) await insert('split_members', { group_id: g.id, user_id: null, name: other.trim(), color: '#A6C888', share: 100 - mineShare, position: 1 });
     for (const [i, [n, c, ic]] of DEFAULT_CATS.entries()) await insert('split_categories', { group_id: g.id, name: n, color: c, icon: ic, shares: null, position: i });
     go('/partage/' + g.id, { replace: true });
@@ -404,7 +408,7 @@ function ExpenseSheet({ G, item, onClose }) {
   function addCat(e) {
     e?.preventDefault();
     if (!newCat.trim()) return;
-    insert('split_categories', { group_id: G.group.id, name: newCat.trim(), color: COLORS[G.cats.length % COLORS.length], shares: null, position: G.cats.length }).then((c) => set({ category_id: c.id }));
+    insert('split_categories', { group_id: G.group.id, name: newCat.trim(), color: colorsNow()[G.cats.length % colorsNow().length], shares: null, position: G.cats.length }).then((c) => set({ category_id: c.id }));
     setNewCat('');
   }
   function save(e) {
@@ -498,7 +502,7 @@ function ExpenseSheet({ G, item, onClose }) {
 /* ---------- Catégorie : nom, couleur, répartition propre ---------- */
 function CategorySheet({ G, item, onClose }) {
   const isNew = !item;
-  const [f, setF] = useState(() => item ? { ...item } : { name: '', color: COLORS[G.cats.length % COLORS.length], icon: null, shares: null });
+  const [f, setF] = useState(() => item ? { ...item } : { name: '', color: colorsNow()[G.cats.length % colorsNow().length], icon: null, shares: null });
   const [picker, setPicker] = useState(false);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const used = item ? G.expenses.filter((e) => e.category_id === item.id).length : 0;
@@ -571,7 +575,7 @@ function GroupSettings({ G, onCat }) {
     e.preventDefault();
     if (!guest.trim()) return;
     haptic('success');
-    insert('split_members', { group_id: G.group.id, user_id: null, name: guest.trim(), color: COLORS[(G.members.length + 1) % COLORS.length], share: 0, position: G.members.length });
+    insert('split_members', { group_id: G.group.id, user_id: null, name: guest.trim(), color: colorsNow()[(G.members.length + 1) % colorsNow().length], share: 0, position: G.members.length });
     setDraft((d) => ({ ...d }));
     setGuest('');
   }

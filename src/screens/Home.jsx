@@ -1,3 +1,4 @@
+import { isPJ } from '../lib/design.js';
 import { MenageModule, PartageModule, VoyagesModule, OutilsModule, ValiseModule, ProduitsModule, PersonnesModule, MENAGE_ICON, SPLIT_ICON, TOOLS_ICON, SUITCASE, BOTTLE, PEOPLE } from '../components/HomeModules.jsx';
 import { tileVars } from '../lib/colors.js';
 import { ask } from '../lib/ask.js';
@@ -7,7 +8,7 @@ import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
-import GlassIcon from '../components/GlassIcon.jsx';
+import GlassIcon, { HeadIcon } from '../components/GlassIcon.jsx';
 import Essentiel from '../components/Essentiel.jsx';
 import { Icon, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
@@ -15,7 +16,7 @@ import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routin
 import { leftToLive, money } from '../lib/bank.js';
 import { timing, ymdLocal, durLabel, toMin, nowMin, fromMin, endOf, paint, mixHex } from '../lib/day.js';
 import { inkFor } from '../lib/colors.js';
-import { usePrefs, setPrefs } from '../lib/prefs.js';
+import { usePrefs, setPrefs, getPrefs } from '../lib/prefs.js';
 import { useDragSort } from '../lib/dragSort.js';
 import { haptic } from '../lib/haptics.js';
 import Sheet from '../components/Sheet.jsx';
@@ -32,7 +33,7 @@ function BankCard() {
   if (!accounts.length) {
     return (
       <a className="home-card bank-home" href={href('/comptes')}>
-        <div className="hc-head"><span className="hc-ico" aria-hidden="true"><Icon name={WALLET} size={16} /></span><h2>Comptes</h2><span className="hc-link" aria-hidden="true"><Icon name="right" size={14} /></span></div>
+        <div className="hc-head"><HeadIcon title="Comptes"><span className="hc-ico" aria-hidden="true"><Icon name={WALLET} size={16} /></span></HeadIcon><h2>Comptes</h2><span className="hc-link" aria-hidden="true"><Icon name="right" size={14} /></span></div>
         <b className="bh-big bh-cta">Connecter ma banque</b>
         <span className="bh-sub">Comptes, dépenses et reste à vivre, en lecture seule.</span>
       </a>
@@ -42,7 +43,7 @@ function BankCard() {
   const until = new Date(ltl.until + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   return (
     <a className="home-card bank-home" href={href('/comptes')}>
-      <div className="hc-head"><span className="hc-ico" aria-hidden="true"><Icon name={WALLET} size={16} /></span><h2>Comptes</h2><span className="hc-link" aria-hidden="true"><Icon name="right" size={14} /></span></div>
+      <div className="hc-head"><HeadIcon title="Comptes"><span className="hc-ico" aria-hidden="true"><Icon name={WALLET} size={16} /></span></HeadIcon><h2>Comptes</h2><span className="hc-link" aria-hidden="true"><Icon name="right" size={14} /></span></div>
       <span className="bh-sub muted" style={{ marginTop: 6 }}>Reste à vivre</span>
       <b className="bh-big" style={{ marginTop: 0 }}>{money(ltl.left, 'EUR', true)}</b>
       <span className="bh-sub">jusqu’au {until}</span>
@@ -54,7 +55,7 @@ function BankCard() {
 
 const TOOLS = [
   { id: 'agenda', to: '/agenda', label: 'Agenda', icon: 'calendar', bg: 'linear-gradient(140deg,#FCCCDC,#E4DDD3)', ink: '#1A1214' },
-  { id: 'todo', to: '/listes?type=todo', label: 'À faire', icon: 'check', bg: 'linear-gradient(140deg,#A24A5B,#702F3B)', ink: '#F59BB8', blend: 'overlay' },
+  { id: 'todo', to: '/listes?type=todo', label: 'À faire', icon: 'check', bg: 'linear-gradient(140deg,#A24A5B,#702F3B)', ink: '#FCCCDC', blend: 'overlay' },
   { id: 'achats', to: '/listes?type=achats', label: 'Achats', icon: 'bag', bg: 'linear-gradient(140deg,#F3EEE8,#E4DDD3)', ink: '#1A1214' },
   { id: 'courses', to: '/listes?type=courses', label: 'Courses', icon: 'cart', bg: 'linear-gradient(140deg,#B5CE8A,#8DB051)', ink: '#1A1214' },
   { id: 'chansons', to: '/listes?type=chansons', label: 'Chansons', icon: 'music', bg: 'linear-gradient(140deg,#FCCCDC,#C76B86)', ink: '#1A1214' },
@@ -65,7 +66,7 @@ const TOOLS = [
   { id: 'beneficiaires', to: '/beneficiaires', label: 'RIB', icon: 'M4 7h16v11H4zM4 11h16M8 15h3', bg: 'linear-gradient(140deg,#E4DDD3,#A3C784)', ink: '#1A1214', extra: true },
   { id: 'partage', to: '/partage', label: 'Partage', icon: 'M9 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 6a6 6 0 1 1 0 12M9 9.5v5M7.5 11h3', bg: 'linear-gradient(140deg,#FCCCDC,#F5CF8B)', ink: '#1A1214' },
   { id: 'menage', to: '/menage', label: 'Ménage', icon: 'M20 3l-7.2 7.2M9.5 9.2l5.3 5.3M9.5 9.2c-2.6-.4-5 1.2-6.5 4.3l7.5 7.5c3.1-1.5 4.7-3.9 4.3-6.5M5.8 16.2l2.4 2.4M7.9 13.9l2.2 2.2', bg: 'linear-gradient(140deg,#8BC2EC,#D2B6F1)', ink: '#1A1214' },
-  { id: 'rebours', to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#F59BB8', blend: 'overlay' },
+  { id: 'rebours', to: '/evenement/nouveau?rebours=1', label: 'Rebours', icon: 'timer', bg: 'linear-gradient(140deg,#702F3B,#4A1F28)', ink: '#FCCCDC', blend: 'overlay' },
   // Modules à ajouter si on le souhaite
   { id: 'listes', to: '/listes', label: 'Listes', icon: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', bg: 'linear-gradient(140deg,#C9BBA8,#9C8B76)', ink: '#1A1214', extra: true },
   { id: 'comptes', to: '/comptes', label: 'Comptes', icon: 'M3 7h18v12H3zM3 11h18M7 15h3', bg: 'linear-gradient(140deg,#C3D7A0,#5E7D35)', ink: '#1A1214', extra: true },
@@ -95,9 +96,18 @@ const shapeOf = (t, home) => home.shapes?.[t.id] || home.shape || 'carre';
 /* Rubrique de l'accueil → icône en verre correspondante */
 const GLASS_KIND = { todo: 'taches', beneficiaires: 'rib', 'reglages-journee': 'actions' };
 function Tile({ t, size = 54 }) {
+  const pj = isPJ(usePrefs());
+  if (pj) {
+    return (
+      <span className="tile tile-glass" style={{ width: size + 4, height: size + 4 }}>
+        <GlassIcon kind={GLASS_KIND[t.id] || t.id} color={t.custom || undefined} size={size + 4} />
+      </span>
+    );
+  }
   return (
-    <span className="tile tile-glass" style={{ width: size + 4, height: size + 4 }}>
-      <GlassIcon kind={GLASS_KIND[t.id] || t.id} color={t.custom || undefined} size={size + 4} />
+    <span className="tile" style={{ background: t.bg, color: t.ink, width: size, height: size, borderRadius: size * 0.31, '--tile': t.c, '--tile-ink': t.c ? inkFor(t.c) : t.ink }}>
+      <Grain blend={t.blend || 'multiply'} />
+      <span style={{ position: 'relative', display: 'flex' }}><Icon name={t.icon} size={size * 0.44} /></span>
     </span>
   );
 }
@@ -176,7 +186,7 @@ function TileSheet({ t, home, onClose }) {
             ))}
           </div>
         </div>
-        <ColorField label="Couleur de la tuile" value={fresh.custom || '#F59BB8'} onChange={(c) => save({ colors: { ...(home.colors || {}), [t.id]: c } })} />
+        <ColorField label="Couleur de la tuile" value={fresh.custom || '#FCCCDC'} onChange={(c) => save({ colors: { ...(home.colors || {}), [t.id]: c } })} />
       </div>
     </Sheet>
   );
@@ -207,15 +217,32 @@ function CountdownModule({ countdowns, lookup }) {
       </a>
     );
   }
-  const color = lookup.color(next) || '#F59BB8';
+  const color = lookup.color(next) || '#FCCCDC';
   const ink = inkFor(color);
   const start = eventStart(next);
   const p = untilParts(start, now);
   const cat = next.category_id ? lookup.categoryName(next.category_id) : (next.trip_id ? 'Voyage' : null);
   const when = next.all_day ? cap(longDay(start)) : `${cap(longDay(start))} à ${hhmm(start)}`;
   const box = (n, l) => <span className="cd-box"><b>{n}</b><small>{l}</small></span>;
+  const pjMode = isPJ(getPrefs());
   return (
     <>
+      {pjMode ? (
+        <a className="cdv" href={href('/evenement/' + next.id)} style={{ ...tileVars(color), color: ink }}
+          aria-label={p.past ? `${next.title} : c’est maintenant` : `${next.title} dans ${p.d} jours, ${p.h} heures et ${p.min} minutes`}>
+          <span className="cdv-l">
+            <span className="cdv-cap">Compte à rebours{cat ? ` · ${cat}` : ''}</span>
+            <b className="cdv-title">{next.title}</b>
+            <span className="cdv-when">{when}</span>
+          </span>
+          {p.past ? <span className="cdv-r"><b className="cdv-num" style={{ fontSize: 20 }}>Maintenant</b></span> : (
+            <span className="cdv-r">
+              {p.d > 0 ? <><b className="cdv-num">{p.d}</b><small>{p.d > 1 ? 'jours' : 'jour'}</small><span className="cdv-hm">{p.h} h {p.min} min</span></>
+                : <><b className="cdv-num">{p.h}</b><small>h {p.min} min</small></>}
+            </span>
+          )}
+        </a>
+      ) : (
       <a className="hero cd-hero" href={href('/evenement/' + next.id)} style={{ background: `linear-gradient(140deg, ${color}, ${mixHex(color, '#E4DDD3', 0.35)})`, color: ink, '--ink': ink }}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="caps cd-cap" style={{ color: ink }}>Compte à rebours{cat ? ` · ${cat}` : ''}</span>
@@ -227,10 +254,11 @@ function CountdownModule({ countdowns, lookup }) {
         )}
         <span className="cd-when">{when}</span>
       </a>
+      )}
       {countdowns.length > 1 && (
         <section className="home-card cd-more">
           {countdowns.slice(1, 4).map((e) => {
-            const c = lookup.color(e) || '#F59BB8';
+            const c = lookup.color(e) || '#FCCCDC';
             return (
               <a key={e.id} className="hc-row" href={href('/evenement/' + e.id)}>
                 <span className="dot" style={{ background: c, width: 10, height: 10 }} aria-hidden="true" />
@@ -278,8 +306,10 @@ export function homeWidgets(prefs) {
     : w.type === 'repas' ? (prefs.home.widgets.some((x) => x.id === 'aujourdhui' || x.id === 'auj-menus') ? [] : [{ id: 'auj-menus', type: 'auj-menus', on: w.on }]) : [w]));
   const seen = new Set();
   const out = saved.filter((w) => !seen.has(w.id) && seen.add(w.id)).filter((w) => w.type && (BUILTIN.some((b) => b.id === w.id) || ADDABLE.some((a) => a.type === w.type)));
-  for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) { if (b.id === 'essentiel') out.unshift({ id: b.id, type: b.type, on: true, size: 'full' }); else out.push({ id: b.id, type: b.type, on: true }); }
-  return out;
+  const pj = isPJ(prefs);
+  for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) { if (b.id === 'essentiel') { if (pj) out.unshift({ id: b.id, type: b.type, on: true, size: 'full' }); } else out.push({ id: b.id, type: b.type, on: true }); }
+  // « L'essentiel » n'existe qu'en Plein Jour
+  return pj ? out : out.filter((w) => w.type !== 'essentiel');
 }
 const saveWidgets = (prefs, widgets) => setPrefs({ home: { ...(prefs.home || {}), widgets } });
 
@@ -291,7 +321,7 @@ function PinnedList({ w }) {
   return (
     <section className="home-card widget-list" style={{ '--c': list.color }}>
       <div className="hc-head">
-        <span className="hc-ico" aria-hidden="true" style={{ background: list.color, color: inkFor(list.color) }}><Icon name="check" size={16} /></span>
+        <HeadIcon title="Liste" color={list.color}><span className="hc-ico" aria-hidden="true" style={{ background: list.color, color: inkFor(list.color) }}><Icon name="check" size={16} /></span></HeadIcon>
         <h2>{list.name}</h2>
         <a className="link hc-link" href={href('/liste/' + list.id)}>Ouvrir<Icon name="right" size={14} /></a>
       </div>
@@ -452,7 +482,7 @@ function AddWidgetSheet({ prefs, onClose, onConfigure }) {
 function CardHead({ icon, title, to, link }) {
   return (
     <div className="hc-head">
-      <span className="hc-ico" aria-hidden="true"><Icon name={icon} size={16} /></span>
+      <HeadIcon icon={icon} title={title}><span className="hc-ico" aria-hidden="true"><Icon name={icon} size={16} /></span></HeadIcon>
       <h2>{title}</h2>
       {to && <a className="link hc-link" href={href(to)} aria-label={link}><span className="hc-link-t">{link}</span><Icon name="right" size={14} /></a>}
     </div>
@@ -591,7 +621,7 @@ export default function Home({ query = {} }) {
         <div className="hc-rows">
           {todos.map((i) => (
             <label key={i.id} className="hc-row">
-              <input type="checkbox" checked={i.done} onChange={() => update('list_items', i.id, { done: !i.done })} style={{ width: 22, height: 22, margin: 0, accentColor: '#F59BB8' }} />
+              <input type="checkbox" checked={i.done} onChange={() => update('list_items', i.id, { done: !i.done })} style={{ width: 22, height: 22, margin: 0, accentColor: '#FCCCDC' }} />
               <span className="grow" style={{ minWidth: 0 }}><span className="title" style={{ display: 'block' }}>{i.text}</span><span className="meta">{lists.find((l) => l.id === i.list_id)?.name}{i.due_date ? ' · pour le ' + new Date(i.due_date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''}</span></span>
             </label>
           ))}
@@ -686,8 +716,8 @@ export default function Home({ query = {} }) {
           <div className="home-head-top">
             <p className="eyebrow">{home.greeting !== false ? cap(longDay(now)) : ''}</p>
             <div className="row" style={{ gap: 8 }}>
-              <button className="icon-btn hw-edit-btn" onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : modules et rubriques" title="Modifier l’accueil"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
-              <a className="icon-btn settings-btn" href={href('/reglages')} aria-label="Réglages" title="Réglages"><Icon name="gear" size={20} /></a>
+              <button className={'icon-btn hw-edit-btn' + (isPJ(prefs) ? '' : ' sm')} onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : modules et rubriques" title="Modifier l’accueil"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
+              <a className={isPJ(prefs) ? 'icon-btn settings-btn' : 'icon-btn sm'} href={href('/reglages')} aria-label="Réglages" title="Réglages"><Icon name="gear" size={isPJ(prefs) ? 20 : 18} /></a>
             </div>
           </div>
           {home.greeting !== false && <h1 className="home-greet">{greeting(now)}</h1>}

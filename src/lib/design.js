@@ -1,6 +1,6 @@
 // Ratio — design « Plein Jour » (facultatif) : noir et blanc, Liquid Glass, couleurs par onglet.
 // Ses réglages vivent dans prefs.pj et ne touchent jamais à ceux du design d'origine (accent, police, grain…).
-import { usePrefs } from './prefs.js';
+import { usePrefs, getPrefs } from './prefs.js';
 import { customInkOf, duoOf } from './colors.js';
 
 /* ---------- Couleurs : OKLCH, contraste ---------- */
@@ -123,8 +123,7 @@ export function objectColor(parts, state, prefs) {
 
 export const PJ_DEFAULTS = { tabs: {}, listMode: 'halo', tabbar: 'flottante', font: null };
 export const pjOf = (prefs) => ({ ...PJ_DEFAULTS, ...(prefs?.pj || {}) });
-// Un seul design désormais : le verre (ex-« Plein Jour »), pour tout le monde
-export const isPJ = () => true;
+export const isPJ = (prefs) => prefs?.design === 'pleinjour';
 export function useDesign() { const p = usePrefs(); return { pj: isPJ(p), settings: pjOf(p) }; }
 
 const BASE = '#0B0B0E';
@@ -152,3 +151,5 @@ export const RUB_ACCENT = {
   accueil: '#F59BB8', agenda: '#7AABFC', listes: '#8DBC58', comptes: '#F2B35B', voyages: '#7AABFC', journee: '#F2B35B',
   menus: '#F68675', partage: '#F59BB8', menage: '#4FD8D8', routines: '#9BD46A', outils: '#B995F6', reglages: '#B995F6', plus: '#B995F6',
 };
+/** Couleur proposée pour un nouvel objet : rose poudré (Original), rose vif (Plein Jour) */
+export const newColor = () => (isPJ(getPrefs()) ? '#F59BB8' : '#FCCCDC');

@@ -12,7 +12,7 @@ import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
 import { applyFont } from './lib/fonts.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import { applyGrain, grainSectionOf, sectionGrain, sectionZones, sectionObjects, GRAIN_DEFAULT } from './lib/day.js';
+import { applyGrain, clearGrain, grainSectionOf, sectionGrain, sectionZones, sectionObjects, GRAIN_DEFAULT } from './lib/day.js';
 import { useRoute, isRoot } from './lib/router.js';
 import SwipeBack from './components/SwipeBack.jsx';
 import { GrainDefs, TabBar } from './components/ui.jsx';
@@ -171,8 +171,16 @@ export default function App() {
   const grainZonesHere = pj ? '{}' : JSON.stringify(sectionZones(allPrefs, grainSectionOf(parts[0])));
   const grainSec = grainSectionOf(parts[0]) || '';
   const grainObjsHere = pj ? '{}' : JSON.stringify(sectionObjects(allPrefs, grainSec));
-  useEffect(() => { applyGrain(grainK, JSON.parse(grainKinds), grainHere, JSON.parse(grainZonesHere), JSON.parse(grainObjsHere), pj ? '' : grainSec); }, [grainK, grainKinds, grainHere, grainZonesHere, grainObjsHere, grainSec, pj]);
+  useEffect(() => { if (pj) clearGrain(); else applyGrain(grainK, JSON.parse(grainKinds), grainHere, JSON.parse(grainZonesHere), JSON.parse(grainObjsHere), grainSec); }, [grainK, grainKinds, grainHere, grainZonesHere, grainObjsHere, grainSec, pj]);
   useEffect(() => { applyFont(font); }, [font]);
+  // Plein Jour : ses polices (Figtree, Bricolage extra-grasse) ne se chargent que dans ce design
+  useEffect(() => {
+    if (!pj || document.getElementById('pj-fonts')) return;
+    const l = document.createElement('link');
+    l.id = 'pj-fonts'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap';
+    document.head.appendChild(l);
+  }, [pj]);
   setTripAgendaColor(tripAgendaColor);
   setSameHueInk(pj ? sameHueInk : null);
   setInkPairs(allPrefs.inkPairs);
@@ -182,7 +190,7 @@ export default function App() {
     const root = document.documentElement.style;
     const html = document.documentElement;
     const p = applyPJ({ on: pj, bg: pjBg, ink: pjInk, halo: pjHalo, button: pj ? (pjSet.button || accentHere) : null });
-    document.documentElement.dataset.tab = tab;
+    if (pj) document.documentElement.dataset.tab = tab; else delete document.documentElement.dataset.tab;
     if (pj) html.dataset.tabbar = pjSet.tabbar; else delete html.dataset.tabbar;
     if (p) {
       root.setProperty('--pink', p.pink); root.setProperty('--on-pink', p.onPink); root.setProperty('--pink-text', p.pinkText);
@@ -203,7 +211,7 @@ export default function App() {
       <div className={'app' + (inApp ? ' with-nav' : '')}>
         <SwipeBack enabled={inApp && !isRoot(parts)}><ErrorBoundary resetKey={parts.join('/')}>{content}</ErrorBoundary></SwipeBack>
         {inApp && <TabBar parts={parts} hideOnMobile={!tabs} banked={banked} />}
-        {inApp && tabs && <Dock parts={parts} banked={banked} />}
+        {inApp && tabs && pj && <Dock parts={parts} banked={banked} />}
       </div>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {inApp && <SavingBadge />}
