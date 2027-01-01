@@ -186,6 +186,35 @@ const T = {
       h('ellipse', { key: 'h', cx: cx - r * 0.04, cy: cy - r * 0.16, rx: r * 0.11, ry: r * 0.06, fill: '#fff', opacity: 0.7 }),
     ];
   },
+  // Garnitures parsemées par-dessus (herbes, épices, graines…) : quelques éclats par portion
+  herb(c, cx, cy, r, rand) {
+    return Array.from({ length: 9 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.8); const L = r * 0.13, a = (rand() * 180).toFixed(0);
+      return h('path', { key: i, d: `M${x - L},${y} Q${x},${y - L * 0.9} ${x + L},${y} Q${x},${y + L * 0.9} ${x - L},${y}Z`, fill: c[i % c.length], transform: `rotate(${a} ${x.toFixed(1)} ${y.toFixed(1)})` }); });
+  },
+  pepper(c, cx, cy, r, rand) {
+    return Array.from({ length: 22 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.85); return h('circle', { key: i, cx: x, cy: y, r: r * (0.018 + rand() * 0.02), fill: c[i % c.length] }); });
+  },
+  seeds(c, cx, cy, r, rand) {
+    return Array.from({ length: 16 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.8); return h('ellipse', { key: i, cx: x, cy: y, rx: r * 0.045, ry: r * 0.024, fill: c[i % c.length], transform: `rotate(${(rand() * 180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})` }); });
+  },
+  nuts(c, cx, cy, r, rand) {
+    return Array.from({ length: 7 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.75); return h('path', { key: i, d: mound(x, y, r * 0.09, rand, 0.25, 6), fill: c[0], stroke: c[1], strokeWidth: r * 0.015 }); });
+  },
+  crumbs(c, cx, cy, r, rand) {
+    return Array.from({ length: 10 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.78); const s = r * (0.07 + rand() * 0.06);
+      return h('rect', { key: i, x: x - s / 2, y: y - s / 2, width: s, height: s, rx: s * 0.3, fill: c[i % 2], transform: `rotate(${(rand() * 90).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})` }); });
+  },
+  rings(c, cx, cy, r, rand) {
+    return Array.from({ length: 9 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.8); return h('circle', { key: i, cx: x, cy: y, r: r * (0.04 + rand() * 0.03), fill: 'none', stroke: c[i % c.length], strokeWidth: r * 0.025 }); });
+  },
+  flakes(c, cx, cy, r, rand) {
+    return Array.from({ length: 12 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.8); const s = r * 0.05;
+      return h('path', { key: i, d: `M${x - s},${y - s * 0.4} L${x + s},${y - s * 0.7} L${x + s * 0.6},${y + s * 0.6} Z`, fill: c[i % c.length] }); });
+  },
+  shreds(c, cx, cy, r, rand) {
+    return Array.from({ length: 16 }, (_, i) => { const [x, y] = inDisc(rand, cx, cy, r * 0.75); const L = r * (0.1 + rand() * 0.08), a = (rand() * 180).toFixed(0);
+      return h('rect', { key: i, x: x - L / 2, y: y - r * 0.02, width: L, height: r * 0.04, rx: r * 0.02, fill: c[i % c.length], transform: `rotate(${a} ${x.toFixed(1)} ${y.toFixed(1)})` }); });
+  },
   // Dés : tofu, feta, lardons, jambon
   cubes(c, cx, cy, r, rand, id, o = {}) {
     const out = [];
@@ -233,13 +262,13 @@ const S = {
   // Légumes
   'haricots verts': 'sticks|#5FA84A,#3E7E31,#9BD07E|w=.1,l=1.4,n=14,round=1', 'brocolis': 'florets|#4E9A3F,#3A7A2F,#A8CF78', 'carottes': 'slices|#EE8A2E,#F6A04A,#D46E16|n=6', 'petits pois': 'dots|#7CC251,#5A9A37,#B4E08A|s=.13,n=34',
   'courgettes': 'slices|#4E8A3A,#DCEBB4,#A9C97C|n=6,pattern=seeds', 'epinards': 'leaves|#3E7E36,#4F9343,#2F6528,#285A22', 'ratatouille': 'cubes|#C8462E,#8E2A1A,#F3A05A|n=12,s=.26', 'salade verte': 'leaves|#8CC657,#6FAE43,#A9D97A,#5B9A36',
-  'tomates': 'slices|#E3453A,#F0675A,#F6D26A|n=6,pattern=seeds', 'champignons': 'e:mushroom×3', 'chou-fleur': 'florets|#F4ECD6,#E3D6B4,#BFD9A0', 'poelee de legumes': 'cubes|#F0A040,#C06A1A,#8FC860|n=12,s=.26', 'legumes rotis': 'cubes|#E08A3A,#A85A1C,#F6C070|n=11,s=.3',
+  'tomates': 'slices|#E3453A,#F0675A,#F6D26A|n=6,pattern=seeds', 'champignons': 'slices|#A8825C,#D9C2A0,#8A6644|n=6', 'chou-fleur': 'florets|#F4ECD6,#E3D6B4,#BFD9A0', 'poelee de legumes': 'cubes|#F0A040,#C06A1A,#8FC860|n=12,s=.26', 'legumes rotis': 'cubes|#E08A3A,#A85A1C,#F6C070|n=11,s=.3',
   'aubergines': 'slices|#5B3468,#F2E6C8,#C9B48A|n=6,pattern=seeds', 'poivrons': 'e:bell-pepper×2', 'mais': 'dots|#F7D13D,#DDB11F,#FFEC8A|s=.12,n=40', 'avocat': 'e:avocado', 'concombre': 'slices|#4F9A3C,#D9EDB8,#A8CE84|n=6,pattern=seeds',
   'betteraves': 'cubes|#9A2548,#6A1530,#C95A7C|n=10', 'poireaux': 'slices|#8FBF5A,#EEF3D2,#C9DE9E|n=6', 'potiron': 'cubes|#F08C2C,#C4661A,#FFC07A|n=9', 'endives': 'leaves|#F4F1C8,#E8E2A6,#D9E8A2,#CFD98C', 'asperges': 'sticks|#7FB04A,#5A8A30,#B6D98A|w=.12,l=1.5,n=8,round=1',
   'carottes rapees': 'strands|#F29A3E,#E27E1E,#FFC078', 'crudites': 'e:green-salad',
   // Fromages
-  'fromage': 'e:cheese-wedge', 'camembert': 'e:cheese-wedge', 'comte': 'e:cheese-wedge', 'emmental rape': 'strands|#F8E08A,#EFCB5A,#FFF1BE', 'mozzarella': 'slices|#FFFFFF,#F7F3EA,#EDE6D6|n=5', 'chevre': 'slices|#FAF7EE,#F1EBDC,#E0D6C0|n=4',
-  'raclette': 'sauce|#F6D36A,#FBE49A', 'parmesan': 'strands|#F6E6A8,#E6CF7E,#FFF6D2', 'brie': 'e:cheese-wedge', 'roquefort': 'e:cheese-wedge',
+  'fromage': 'e:cheese-wedge', 'camembert': 'e:cheese-wedge', 'comte': 'e:cheese-wedge', 'emmental rape': 'shreds|#F8E08A,#EFCB5A', 'mozzarella': 'slices|#FFFFFF,#F7F3EA,#EDE6D6|n=5', 'chevre': 'slices|#FAF7EE,#F1EBDC,#E0D6C0|n=4',
+  'raclette': 'sauce|#F6D36A,#FBE49A', 'parmesan': 'shreds|#F6E6A8,#E6CF7E', 'brie': 'e:cheese-wedge', 'roquefort': 'e:cheese-wedge',
   // Sauces
   'sauce': 'sauce|#C9462E,#E0613F', 'sauce tomate': 'sauce|#D9412E,#EA5F44', 'bolognaise': 'sauce|#A6402A,#C65A3C', 'carbonara': 'sauce|#F4E2AE,#FBEFC8', 'pesto': 'sauce|#5F9A35,#7CB84C', 'bechamel': 'sauce|#F8F2E2,#FFFAEE',
   'sauce au poivre': 'sauce|#B28A5A,#C9A372', 'sauce curry': 'sauce|#E8A23A,#F2BE5C', 'creme fraiche': 'mash|#FBF7EC,#EFE7D2,#FFFFFF', 'vinaigrette': 'sauce|#D9B04A,#EACB6E', 'sauce soja': 'sauce|#4A2A1A,#6B3F28', 'ketchup': 'sauce|#D8322A,#EC4B3E',
@@ -254,6 +283,46 @@ const S = {
   'yaourt': 'mash|#FBFAF6,#EDE9DF,#FFFFFF', 'fromage blanc': 'mash|#FBFAF6,#EDE9DF,#FFFFFF', 'compote': 'mash|#EBC97A,#D2A850,#FFF0C4', 'mousse au chocolat': 'mash|#6B3E26,#4E2A18,#9A6A4A', 'creme dessert': 'mash|#7A4A2E,#5A321C,#A87858',
   'gateau': 'e:shortcake', 'gateau au chocolat': 'e:birthday-cake', 'tarte aux pommes': 'e:pie', 'cheesecake': 'e:shortcake', 'brownie': 'cubes|#5A3420,#3C2012,#7E5238|n=4,s=.5', 'fondant': 'e:cupcake',
   'glace': 'e:ice-cream', 'tiramisu': 'cubes|#C9A27A,#8E6A48,#F4E6CE|n=2,s=.75', 'creme brulee': 'e:custard', 'flan': 'e:custard', 'cookies': 'e:cookie×3', 'riz au lait': 'grains|#FBF5E6,#EFE4CA,#FFFFFF',
+  // Ajouts : féculents, viandes, poissons, végétarien, légumes
+  'ble': 'grains|#E3C27E,#C9A35A,#F3DCA6', 'orzo': 'grains|#F3D58A,#DDB55E,#FFE9B4', 'patate douce': 'nuggets|#EE8E3C,#C2661C,#FFB877|n=6,s=.36,crumb=0', 'patate douce rotie': 'nuggets|#E97F2E,#B95A12,#FFAE6A|n=6,s=.36,crumb=0',
+  'frites de patate douce': 'sticks|#EE8A34,#C2641A,#FFB474|n=14,w=.16', 'puree de patate douce': 'mash|#F2A052,#D37E2E,#FFD3A0', 'galettes de riz': 'slices|#F4E9CF,#FBF4E2,#E6D8B6|n=4', 'pommes dauphines': 'nuggets|#E7AE4E,#B97E22,#FFD68C|n=7,s=.3,round=1', 'croquettes': 'sticks|#E2A44C,#B0742A,#F8D08A|w=.3,l=.6,n=6,round=1',
+  'wedges': 'sticks|#E8A945,#B9761E,#FFD58A|w=.3,l=.6,n=9', 'pommes grenaille': 'nuggets|#E9C070,#B88C3C,#FFE2A2|n=7,s=.3,round=1,crumb=0', 'pain pita': 'e:flatbread', 'pain grille': 'e:bread', 'bagel': 'e:bagel', 'ciabatta': 'e:bread',
+  'poulet tikka': 'nuggets|#D9642E,#A8461A,#F59A62|n=6,s=.33', 'brochettes de poulet': 'sticks|#E8B36A,#B97E3A,#FFD9A0|w=.3,l=1.3,n=2,round=1', 'poulet pane': 'slab|#E2A44C,#B0742A,#FFF,#B0742A|crumb=1', 'pilons': 'e:poultry-leg×3',
+  'brochettes de boeuf': 'sticks|#8E4A30,#5B2A1A,#B9705A|w=.3,l=1.3,n=2,round=1', 'carpaccio': 'slices|#C8505A,#D9707A,#F0C9CC|n=6', 'tartare': 'mash|#B4404A,#8E2A32,#E27A82', 'boeuf hache': 'nuggets|#7D4430,#4F2718,#A8684E|n=9,s=.24',
+  'travers de porc': 'e:meat-on-bone×2', 'porc effiloche': 'strands|#B0683E,#7E4324,#D8935E', 'chorizo': 'slices|#C0392B,#D9544A,#F2B38C|n=6', 'jambon cru': 'slab|#D8675E,#B04A42,#F4D6CE,#B04A42|stripes=1', 'saucisson': 'slices|#9A3A3A,#B84E4A,#F2D9C8|n=6,pattern=seeds', 'filet mignon': 'slices|#E6B09A,#F2C8B4,#C98A72|n=5',
+  'kefta': 'sticks|#8A5034,#5E3020,#B57A58|w=.28,l=.9,n=3,round=1', 'charcuterie': 'slices|#D87A78,#E89C98,#F8D8D2|n=6', 'pate': 'cubes|#B07A58,#80553A,#D4A080|n=2,s=.6', 'rillettes': 'mash|#C9966E,#A8774E,#E8C4A0', 'foie gras': 'cubes|#F0CFA0,#D2AE78,#FFE9C8|n=2,s=.6',
+  'saumon fume': 'slices|#F48A66,#F7A488,#FFD2C0|n=5', 'dorade': 'e:fish', 'bar': 'e:fish', 'thon en boite': 'nuggets|#C9A58A,#9E7C62,#E8CBB2|n=8,s=.26,crumb=0', 'poisson frit': 'e:fried-shrimp×2', 'surimi': 'sticks|#F7F0E8,#E0553F,#FFFFFF|w=.22,l=.7,n=6', 'crabe': 'e:crab', 'homard': 'e:lobster', 'huitres': 'e:oyster×3', 'gambas': 'e:shrimp×3',
+  'haricots blancs': 'dots|#F3E9D2,#D6C8A8,#FFFFFF|oval=1,s=.13,n=28', 'feves': 'dots|#9CCB6A,#6E9E44,#C8E59E|oval=1,s=.15,n=20', 'edamame': 'e:pea-pod×3', 'seitan': 'cubes|#B88E60,#8A6440,#D8B486|n=8', 'tempeh': 'cubes|#D9B27A,#A9824A,#F0D4A2|n=7',
+  'houmous': 'mash|#E9CFA0,#CBA870,#F8E6C4', 'guacamole': 'mash|#8DB84A,#6A9330,#B6D97A',
+  'radis': 'slices|#D9405A,#F8F0F2,#F2C8D0|n=6', 'chou': 'leaves|#A9CF7A,#8DBB5A,#C6E29E,#7DAA4A', 'chou rouge': 'strands|#8E3A78,#6E2A5C,#B966A2', 'choux de bruxelles': 'dots|#7FB04A,#5A8A30,#A8D078|s=.2,n=12', 'chou de bruxelles': 'dots|#7FB04A,#5A8A30,#A8D078|s=.2,n=12',
+  'fenouil': 'slices|#DCEBB8,#F4F8E6,#BFD890|n=5', 'navets': 'slices|#F4EEF2,#FFFFFF,#C98AB2|n=5', 'artichaut': 'leaves|#8AA85A,#6E8E44,#A9C47A,#5A7838', 'celeri': 'sticks|#A9CF7A,#7FAA50,#D0E8A8|w=.14,l=1,n=9', 'pois gourmands': 'e:pea-pod×3',
+  'oignons': 'e:onion×2', 'salade de tomates': 'slices|#E3453A,#F0675A,#F6D26A|n=6,pattern=seeds', 'taboule': 'grains|#EAD28E,#5FA84A,#E3453A', 'coleslaw': 'strands|#F4F1DC,#EE9A3E,#C8DCA0', 'roquette': 'leaves|#4E8A3A,#5E9E44,#3E7530,#355F28', 'mache': 'leaves|#5E9E44,#72B04E,#4A8A36,#3E7530',
+  'panais': 'sticks|#F2E4BC,#D3BE86,#FFF4D6|w=.2,l=.9,n=8', 'butternut': 'cubes|#F29A3A,#C8741C,#FFC27A|n=9', 'legumes vapeur': 'cubes|#F08A2E,#4E9A3F,#F7D13D|n=12,s=.24', 'piperade': 'strands|#E0453A,#F2C14E,#5FA84A', 'gaspacho': 'sauce|#E0503F,#EE6E58',
+  'poelee de champignons': 'slices|#9A7450,#C9AE88,#7A5836|n=7', 'tomates cerises': 'dots|#E3453A,#B92E24,#FF9A8E|s=.2,n=10', 'petits pois carottes': 'dots|#7CC251,#EE8A2E,#B4E08A|s=.13,n=30', 'olives': 'e:olive×3', 'cornichons': 'sticks|#6E8E3A,#4E6A24,#9CB862|w=.22,l=.6,n=6,round=1',
+  // Herbes, épices, garnitures (parsemées par-dessus)
+  'herbes': 'herb|#4E9A3F,#6FB84E,#3C7A30', 'persil': 'herb|#4E9A3F,#6FB84E,#3C7A30', 'basilic': 'herb|#3E8A34,#58A844', 'ciboulette': 'rings|#5FA84A,#4A8E38', 'coriandre': 'herb|#5CAA48,#7CC25E', 'menthe': 'herb|#4FAF6A,#6FC884',
+  'aneth': 'shreds|#6FAE4A,#8CC462', 'thym': 'pepper|#6E8A4A,#8AA060', 'romarin': 'shreds|#4E7A48,#6A9260', 'epices': 'pepper|#8E4A2A,#C0662E', 'poivre': 'pepper|#2A2420,#4A3E36', 'paprika': 'pepper|#C0392B,#D9542E',
+  'piment': 'flakes|#D9362B,#B82A20', 'curry en poudre': 'pepper|#E0A22E,#C8861A', 'cannelle': 'pepper|#8E5A2E,#A8703E', 'fleur de sel': 'crumbs|#FFFFFF,#F2EEE8', 'herbes de provence': 'pepper|#6E8A4A,#8E7A4A',
+  'graines': 'seeds|#F4E8C8,#E0D0A4', 'sesame': 'seeds|#F4E8C8,#E0D0A4', 'graines de sesame': 'seeds|#F4E8C8,#E0D0A4', 'graines de courge': 'seeds|#5E8A3A,#7AA04E', 'graines de tournesol': 'seeds|#8A8070,#C8BCA8', 'graines de chia': 'pepper|#3A3632,#6E6860',
+  'fruits secs': 'nuts|#B07A48,#7E5230', 'noix': 'nuts|#B07A48,#7E5230', 'amandes': 'nuts|#E8CFA6,#B9905E', 'amandes effilees': 'shreds|#F2E0BE,#E0C89A', 'pignons': 'seeds|#F2DDA6,#DCC07E', 'cacahuetes': 'nuts|#D9A566,#A8763A', 'noisettes': 'nuts|#A8703E,#7A4C24',
+  'oignons frits': 'flakes|#C8862E,#A8661C,#E0A24E', 'croutons': 'crumbs|#E2A44C,#C8862E', 'capres': 'dots|#6E8A3A,#4E6A24,#9CB862|s=.05,n=10', 'ail': 'crumbs|#F8F2E2,#EDE4CC', 'echalote': 'rings|#C98AA8,#E3B2C8', 'echalotes': 'rings|#C98AA8,#E3B2C8', 'oignon rouge': 'rings|#A83E6E,#C8609A',
+  'zeste de citron': 'shreds|#F2D23A,#F7E06A', 'copeaux de parmesan': 'flakes|#F6E6A8,#E6CF7E', 'fromage rape': 'shreds|#F8E08A,#EFCB5A', 'gruyere rape': 'shreds|#F8E08A,#EFCB5A', 'chapelure': 'pepper|#D9A24E,#B8842E', 'creme': 'mash|#FBF7EC,#EFE7D2,#FFFFFF', 'citron': 'e:lemon',
+  // Plats en plus
+  'hot-dog': 'e:hot-dog', 'hot dog': 'e:hot-dog', 'moussaka': 'slab|#8E4A6E,#F2D58E,#F6E2B0,#6E3452|ry=.75,stripes=1', 'bibimbap': 'e:curry-rice', 'pad thai': 'strands|#E8B45E,#C8863A,#F5D08A', 'nems': 'e:burrito×2', 'samoussas': 'e:stuffed-flatbread×2',
+  'gyozas': 'e:dumpling×3', 'gyoza': 'e:dumpling×3', 'dim sum': 'e:dumpling×3', 'tajine': 'e:pot-of-food', 'chakchouka': 'egg|#F6B028', 'burrito': 'e:burrito', 'quesadilla': 'e:flatbread', 'nachos': 'flakes|#F2C14E,#E0A22E', 'empanadas': 'e:dumpling×2', 'bo bun': 'strands|#F7F2E6,#8CC657,#E3B06A',
+  'gratin de legumes': 'mash|#EDB85A,#C98A2E,#FFE09A', 'parmentier': 'mash|#EBC46E,#C9973E,#FFE6A6', 'welsh': 'mash|#F2B83A,#D9962A,#FFDC80', 'bruschetta': 'e:bread', 'avocado toast': 'e:avocado', 'oeufs benedicte': 'egg|#F6B028', 'raclette (plat)': 'sauce|#F6D36A,#FBE49A',
+  'club sandwich': 'e:sandwich', 'dahl': 'sauce|#E8A23A,#F2BE5C', 'fajitas': 'e:burrito',
+  // Desserts en plus
+  'donut': 'e:doughnut', 'crumble': 'crumbs|#D9A24E,#B8842E', 'panna cotta': 'e:custard', 'eclair': 'sticks|#5A3420,#3C2012,#F2E2C4|w=.34,l=1.2,n=2,round=1', 'muffin': 'e:cupcake', 'pain perdu': 'e:bread', 'gaufre': 'e:waffle', 'macarons': 'dots|#F2A7C0,#D9789A,#FFD2E0|s=.2,n=7',
+  'madeleines': 'nuggets|#EDB860,#C9902E,#FFDC96|n=4,s=.4,crumb=0', 'tarte au citron': 'e:pie', 'chocolat': 'e:chocolate-bar', 'ile flottante': 'mash|#FBF7EE,#F2C14E,#FFFFFF', 'smoothie bowl': 'mash|#C75A9A,#A8407A,#F2A0C8', 'profiteroles': 'nuggets|#E9C48A,#5A3420,#FFE6BC|n=4,s=.4,crumb=0,round=1',
+  'ananas': 'e:pineapple', 'cerises': 'e:cherries', 'myrtilles': 'e:blueberries', 'framboises': 'dots|#D9365A,#B0243F,#F27A92|s=.16,n=12', 'peche': 'e:peach', 'noix de coco': 'e:coconut',
+  // Petit-déjeuner en plus
+  'muesli': 'grains|#E3C08A,#B98E58,#8E5A3A', 'granola': 'crumbs|#D9A24E,#A8742A', 'beurre': 'e:butter', 'confiture': 'e:honey-pot', 'miel': 'e:honey-pot', 'pate a tartiner': 'mash|#6B3E26,#4E2A18,#9A6A4A', 'bacon grille': 'e:bacon',
+  // Condiments et sauces ajoutés
+  'condiment': 'mash|#E3B436,#C9951E,#FFE27A', 'harissa': 'mash|#C8362A,#A8281E,#E86A5A', 'tzatziki': 'mash|#F4F6EE,#CFE0BE,#FFFFFF', 'aioli': 'mash|#FAF0C8,#EDDC9E,#FFFFFF', 'creme de balsamique': 'sauce|#3A1E1A,#5A2E28', 'sriracha': 'mash|#D8322A,#B82418,#F07060',
+  'sauce barbecue': 'sauce|#6E2E1E,#8E3E2A', 'sauce samourai': 'mash|#F29A4A,#D97A2A,#FFC48A', 'sauce algerienne': 'mash|#F2A04A,#D9802A,#FFCA8A', 'sauce fromagere': 'sauce|#F6C84E,#FBDA7A', 'sauce fromage': 'sauce|#F6C84E,#FBDA7A', 'sauce champignons': 'sauce|#C9A47A,#DCBC94',
+  'beurre blanc': 'sauce|#F8EED0,#FCF6E2', 'sauce aigre-douce': 'sauce|#E0462E,#F0683E', 'aigre-douce': 'sauce|#E0462E,#F0683E', 'sauce teriyaki': 'sauce|#5A2E1A,#7A4228', 'sauce arrabbiata': 'sauce|#C8301E,#E04A30', 'jus de viande': 'sauce|#7A4226,#95583A',
+  'huile d’olive': 'sauce|#C9B33A,#DCC85A', 'sauce piquante': 'sauce|#C8301E,#E04A30', 'bearnaise': 'sauce|#F2D46A,#F8E496', 'hollandaise': 'sauce|#F6D35A,#FBE286', 'samourai': 'mash|#F29A4A,#D97A2A,#FFC48A', 'sauce tomate-basilic': 'sauce|#D9412E,#EA5F44',
   // Petit-déjeuner
   'croissant': 'e:croissant', 'pain au chocolat': 'e:croissant', 'cereales': 'dots|#E9B45A,#C48A30,#FFDC96|s=.15,n=26', 'tartines': 'e:bread', 'pancakes': 'e:pancakes', 'porridge': 'grains|#EAD9B4,#D6BE8C,#FFF4DA', 'brioche': 'e:bread',
 };
@@ -288,11 +357,32 @@ export function artOf(item) {
   if (fam && SF[key(fam)]) return parse(SF[key(fam)]);
   // Nom libre (« Risotto aux champignons », « Gratin de mamie ») : le premier aliment connu qu'il contient
   const words = ` ${key(item.n)} `;
-  const hit = NAMES.find((k) => words.includes(` ${k} `) || words.includes(` ${k}s `));
+  // Le premier mot reconnu dans le nom (« Risotto aux champignons » → risotto), le plus long à égalité
+  let hit = null, best = Infinity;
+  for (const k of NAMES) {
+    const at = Math.min(...[words.indexOf(` ${k} `), words.indexOf(` ${k}s `)].filter((x) => x >= 0), Infinity);
+    if (at < best) { best = at; hit = k; }
+  }
   if (hit) return parse(SF[hit]);
   return { k: 'mash', c: ['#E9DCCB', '#D4C2A8', '#FFFFFF'], o: {}, unknown: true };
 }
 export const hasArt = (item) => !artOf(item)?.unknown;
+
+/** Rôle dans l'assiette : en fond (sauces), en petite touche au bord (condiments), parsemé dessus
+ *  (herbes, épices, graines, fromage râpé), ou au centre (le reste) avec un ordre : féculent, protéine, légume */
+const TOP = new Set(['herb', 'pepper', 'seeds', 'nuts', 'crumbs', 'rings', 'flakes', 'shreds']);
+const DOLLOP = new Set(['ketchup', 'mayonnaise', 'moutarde', 'sauce blanche', 'harissa', 'tzatziki', 'aioli', 'sriracha', 'sauce samourai', 'samourai', 'sauce algerienne', 'creme fraiche', 'creme', 'condiment']);
+const GROUP_RANK = { 'Féculents': 0, 'Plats': 0, 'Viandes': 1, 'Poissons et fruits de mer': 1, 'Œufs et végétarien': 1, 'Légumes': 2, 'Fromages': 3, 'Desserts et fruits': 3, 'Petit-déjeuner': 2 };
+export function roleOf(item) {
+  const spec = artOf(item);
+  if (!spec) return { role: 'main', rank: 2, spec };
+  const k = key(item.a || item.n);
+  if (spec.k && TOP.has(spec.k) && !item.a) return { role: 'top', spec };
+  if (DOLLOP.has(k)) return { role: 'dollop', spec };
+  if (spec.k === 'sauce' && !item.a) return { role: 'bed', spec };
+  const f = foodOf(item.n);
+  return { role: 'main', spec, rank: f ? (GROUP_RANK[f.group] ?? 2) : 2 };
+}
 
 /** Éléments SVG d'une portion dessinée */
 export function drawPortion(spec, cx, cy, r, seed, id) {

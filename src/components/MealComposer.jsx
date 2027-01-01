@@ -118,6 +118,9 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
           </div>
         )}
 
+        <label className="field"><span className="field-label">Nom du plat</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={itemsTitle(items) || 'Lasagnes de mamie, Curry du dimanche…'} />
+          <span className="muted small">{name.trim() ? 'Affiché à la place des aliments, qui restent dessinés dans l’assiette.' : 'Laisse vide pour afficher les aliments de l’assiette.'}</span></label>
         <label className="field"><span className="field-label">Ajouter un élément</span>
           <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nuggets, spaghetti, haricots verts…" enterKeyHint="done"
             onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) { e.preventDefault(); add(results[0] && fold(results[0].name) === fold(q.trim()) ? results[0].name : q.trim(), results[0]?.parent); } }} /></label>
@@ -157,12 +160,10 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
         )}
 
         <button type="button" className="mc-more" aria-expanded={details} onClick={() => setDetails(!details)}>
-          <span>Nom, temps, ingrédients…</span><Icon name={details ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={16} />
+          <span>Temps, personnes, ingrédients…</span><Icon name={details ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={16} />
         </button>
         {details && (
           <div className="stack" style={{ gap: 12 }}>
-            <label className="field"><span className="field-label">Nom du repas (facultatif)</span>
-              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={itemsTitle(items) || 'Repas du dimanche'} /></label>
             {extras && cats.length > 0 && (
               <div className="field"><span className="field-label">Catégorie</span>
                 <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0 }}>

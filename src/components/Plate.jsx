@@ -3,22 +3,24 @@
  * dessinés — portions (pâtes, riz, purée, frites…) ou illustrations d'aliments entiers.
  */
 import { useEffect, useId, useState } from 'react';
-import { artOf, drawPortion, rng } from '../lib/foodArt.js';
+import { artOf, drawPortion, rng, roleOf } from '../lib/foodArt.js';
 
 const C = 100, R = 92, W = 68;
 
-// Emplacements dans le creux (en % de son diamètre)
+// Emplacements du centre (en % du creux) : le premier (féculent ou plat) est le plus grand,
+// les suivants se posent autour en le chevauchant un peu
 function spots(n) {
   if (n <= 1) return [{ x: 50, y: 50, s: 78 }];
-  if (n === 2) return [{ x: 30, y: 52, s: 58 }, { x: 70, y: 48, s: 58 }];
-  if (n === 3) return [{ x: 51, y: 28, s: 52 }, { x: 28, y: 67, s: 52 }, { x: 73, y: 66, s: 52 }];
-  if (n === 4) return [{ x: 30, y: 30, s: 48 }, { x: 70, y: 30, s: 48 }, { x: 30, y: 70, s: 48 }, { x: 70, y: 70, s: 48 }];
+  if (n === 2) return [{ x: 36, y: 56, s: 64 }, { x: 70, y: 40, s: 52 }];
+  if (n === 3) return [{ x: 35, y: 60, s: 60 }, { x: 66, y: 32, s: 48 }, { x: 72, y: 70, s: 44 }];
+  if (n === 4) return [{ x: 34, y: 62, s: 56 }, { x: 64, y: 30, s: 46 }, { x: 74, y: 68, s: 40 }, { x: 32, y: 27, s: 38 }];
   const ring = Math.min(n - 1, 7);
-  return [{ x: 50, y: 50, s: 40 }, ...Array.from({ length: ring }, (_, i) => {
+  return [{ x: 50, y: 50, s: 42 }, ...Array.from({ length: ring }, (_, i) => {
     const a = (-90 + (360 / ring) * i) * (Math.PI / 180);
     return { x: 50 + Math.cos(a) * 31, y: 50 + Math.sin(a) * 31, s: ring > 5 ? 30 : 35 };
   })];
 }
+const at = (spot) => ({ cx: C - W + (spot.x / 100) * W * 2, cy: C - W + (spot.y / 100) * W * 2, r: (spot.s / 100) * W });
 
 // Illustrations chargées à part (une fois), pour ne pas alourdir le reste de l'appli
 let EMOJI = null;
@@ -41,13 +43,7 @@ function Emoji({ name, cx, cy, size, rot, emoji }) {
   return <g transform={`translate(${(cx - size / 2).toFixed(1)} ${(cy - size / 2).toFixed(1)}) rotate(${rot} ${size / 2} ${size / 2}) scale(${s.toFixed(3)})`} dangerouslySetInnerHTML={{ __html: body }} />;
 }
 
-function Portion({ item, spot, i, uid, emoji }) {
-  const spec = artOf(item);
-  const cx = C - W + (spot.x / 100) * W * 2;
-  const cy = C - W + (spot.y / 100) * W * 2;
-  const r = (spot.s / 100) * W;
-  const seed = item.n + i;
-  if (!spec) return null;
+function Art({ item, spec, cx, cy, r, seed, id, emoji, big = 1.85 }) {
   if (spec.e) {
     const rand = rng(seed);
     if (spec.n > 1) {
@@ -56,11 +52,11 @@ function Portion({ item, spot, i, uid, emoji }) {
         return <Emoji key={k} name={spec.e} cx={cx + Math.cos(a) * r * 0.42} cy={cy + Math.sin(a) * r * 0.42} size={r * 1.15} rot={(rand() * 50 - 25).toFixed(0)} emoji={emoji} />;
       })}</g>;
     }
-    return <Emoji name={spec.e} cx={cx} cy={cy} size={r * 1.85} rot={(rand() * 30 - 15).toFixed(0)} emoji={emoji} />;
+    return <Emoji name={spec.e} cx={cx} cy={cy} size={r * big} rot={(rand() * 30 - 15).toFixed(0)} emoji={emoji} />;
   }
   return (
     <g>
-      {drawPortion(spec, cx, cy, r, seed, `${uid}c${i}`)}
+      {drawPortion(spec, cx, cy, r, seed, id)}
       {spec.unknown && <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={Math.max(8, r / 3.4)} fontWeight="700" fill="#6B5440">{item.n.length > 12 ? item.n.slice(0, 11) + '…' : item.n}</text>}
     </g>
   );
@@ -69,8 +65,22 @@ function Portion({ item, spot, i, uid, emoji }) {
 export default function Plate({ items = [], size = 160, label }) {
   const uid = 'pl' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const list = items.filter((x) => x?.n);
-  const at = spots(list.length);
+  const roles = list.map((it, i) => ({ it, i, ...roleOf(it) }));
+  // Centre : féculents et plats d'abord (le plus grand emplacement), puis protéines, légumes, le reste
+  const mains = roles.filter((x) => x.role === 'main').sort((a, b) => a.rank - b.rank || a.i - b.i);
+  const beds = roles.filter((x) => x.role === 'bed');
+  const dollops = roles.filter((x) => x.role === 'dollop');
+  const tops = roles.filter((x) => x.role === 'top');
+  const places = spots(Math.max(1, mains.length)).map(at);
   const emoji = useEmoji(list.some((it) => artOf(it)?.e));
+  // Sauces en fond : sous le centre (la 1re sous le féculent, les suivantes sous les autres), plus larges que la portion
+  const bedAt = (k) => {
+    if (!mains.length) return { cx: C, cy: C, r: W * (beds.length > 1 ? 0.6 : 0.86) };
+    const p = places[k % places.length];
+    return { cx: p.cx + 2, cy: p.cy + 3, r: Math.min(W * 0.9, p.r * 1.25) };
+  };
+  // Condiments : une petite touche sur le bord du creux, en haut à droite puis autour
+  const dollopAt = (k) => { const a = (-50 + k * 48) * (Math.PI / 180); return { cx: C + Math.cos(a) * W * 0.76, cy: C + Math.sin(a) * W * 0.76, r: W * 0.17 }; };
   return (
     <svg className="plate" width={size} height={size} viewBox="0 0 208 208" role="img"
       aria-label={label || (list.length ? 'Assiette : ' + list.map((x) => x.n).join(', ') : 'Assiette vide')}>
@@ -83,7 +93,13 @@ export default function Plate({ items = [], size = 160, label }) {
       <circle cx={C} cy={C} r={W} fill="#FFFFFF" />
       {/* reflet en aplat sur le marli */}
       <path d={`M ${C - R * 0.8} ${C - R * 0.34} A ${R * 0.87} ${R * 0.87} 0 0 1 ${C - R * 0.3} ${C - R * 0.8}`} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
-      {list.slice(0, at.length).map((it, i) => <Portion key={it.n + i} item={it} spot={at[i]} i={i} uid={uid} emoji={emoji} />)}
+      {beds.map((x, k) => { const p = bedAt(k); return <Art key={'b' + x.i} item={x.it} spec={x.spec} {...p} seed={x.it.n + x.i} id={`${uid}b${x.i}`} emoji={emoji} />; })}
+      {mains.map((x, k) => k < places.length && <Art key={'m' + x.i} item={x.it} spec={x.spec} {...places[k]} seed={x.it.n + x.i} id={`${uid}m${x.i}`} emoji={emoji} />)}
+      {dollops.map((x, k) => { const p = dollopAt(k); return <Art key={'d' + x.i} item={x.it} spec={{ ...x.spec, k: x.spec.k === 'sauce' ? 'sauce' : 'mash' }} {...p} seed={x.it.n + x.i} id={`${uid}d${x.i}`} emoji={emoji} />; })}
+      {/* Garnitures parsemées sur le dessus de chaque portion (ou sur tout le creux s'il n'y a rien d'autre) */}
+      {tops.map((x) => (mains.length ? places.slice(0, mains.length) : [{ cx: C, cy: C, r: W * 0.8 }]).map((p, k) => (
+        <g key={'t' + x.i + '-' + k}>{drawPortion(x.spec, p.cx, p.cy, p.r, x.it.n + x.i + k, `${uid}t${x.i}${k}`)}</g>
+      )))}
     </svg>
   );
 }

@@ -485,6 +485,7 @@ export default function Menus() {
               <h2>Déjà prévus</h2>
               {placedList.map(({ d, m }) => (
                 <div key={m.id} className="placed-row">
+                  {pj && <Plate items={plateOf(m)} size={48} />}
                   <span className="placed-day">{JOURS_COURT[d.getDay()]}. {d.getDate()}<span>{SLOTS.find((x) => x.id === m.slot).label}</span></span>
                   <span className="grow ellipsis">{m.title}</span>
                   <button className="link" onClick={() => toPool(m)}>Sans jour</button>
@@ -523,6 +524,7 @@ export default function Menus() {
                     <span className="mp-meal-text">
                       <span className="caps">{s.label}{m?.category ? ` · ${m.category}` : ''}</span>
                       {m ? <b>{m.title}</b> : <b className="muted">Assiette vide</b>}
+                      {m?.items?.length > 0 && m.title !== m.items.map((x) => x.n).join(' · ') && <span className="small mp-elems">{m.items.map((x) => x.n).join(' · ')}</span>}
                       {m ? (mealMeta(m) && <span className="muted small">{mealMeta(m)}</span>) : <span className="mp-add"><Icon name="plus" size={15} stroke={2.4} />Composer l’assiette</span>}
                     </span>
                   </button>

@@ -1,4 +1,5 @@
 import { isPJ } from '../lib/design.js';
+import Plate from '../components/Plate.jsx';
 import { MenageModule, PartageModule, VoyagesModule, OutilsModule, ValiseModule, ProduitsModule, PersonnesModule, MENAGE_ICON, SPLIT_ICON, TOOLS_ICON, SUITCASE, BOTTLE, PEOPLE } from '../components/HomeModules.jsx';
 import { tileVars } from '../lib/colors.js';
 import { ask } from '../lib/ask.js';
@@ -405,6 +406,27 @@ function NextDays({ lookup, events }) {
 }
 
 function MealsWidget({ meals }) {
+  const pj = isPJ(usePrefs());
+  if (pj) {
+    // Plein Jour : les deux assiettes du jour, midi et dîner
+    return (
+      <section className="home-card">
+        <CardHead icon="menus" title="Repas" to="/menus" link="Menus" />
+        <div className="hc-plates">
+          {['midi', 'diner'].map((slot) => {
+            const m = meals.find((x) => x.slot === slot);
+            return (
+              <a key={slot} className="hc-plate" href={href('/menus')}>
+                <Plate items={m ? (m.items?.length ? m.items : [{ n: m.title }]) : []} size={64} />
+                <span className="caps">{slot === 'midi' ? 'Midi' : 'Dîner'}</span>
+                <b>{m?.title || <span className="muted">Rien de prévu</span>}</b>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="home-card">
       <CardHead icon="menus" title="Repas" to="/menus" link="Menus" />

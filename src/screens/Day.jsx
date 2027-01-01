@@ -7,6 +7,7 @@ import PlaceInput from '../components/PlaceInput.jsx';
 import { useStore, insert, update, remove, toast, shareItem, unshareItem, getState, readLocalPrefs } from '../lib/store.js';
 import { usePrefs, setPrefs, getPrefs } from '../lib/prefs.js';
 import { isPJ } from '../lib/design.js';
+import Plate from '../components/Plate.jsx';
 import { makeLookup, eventsOnDay, isLong, isTripEvent } from '../lib/events.js';
 import { ShareSheet, Face, Faces, usePerson, PEOPLE_ICON } from '../components/People.jsx';
 import { go, href } from '../lib/router.js';
@@ -572,6 +573,7 @@ function TaskView({ t, onEdit, onClose, onParallel, onPlace, viewDate }) {
             {meal && (
               <a className="item-row" href={href('/menus')}>
                 <Icon name="M7 3v8a2 2 0 0 0 2 2v8M7 3v5M11 3v5M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9" size={18} />
+                {isPJ(getPrefs()) && <Plate items={meal.items?.length ? meal.items : [{ n: meal.title }]} size={44} />}
                 <span className="grow">{meal.title}<span className="muted small"> · {MEAL_SLOT[meal.slot] || 'Repas'} dans les Menus</span></span>
                 <Icon name="right" size={16} />
               </a>
