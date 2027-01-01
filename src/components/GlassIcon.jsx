@@ -41,6 +41,8 @@ export const KIND_ICON = {
   outils: 'ph:lock-fill', reglages: { d: GEAR, vb: 24 }, plus: 'ph:squares-four-fill', rebours: 'ph:timer-fill', actions: 'ph:lightning-fill',
 };
 /** Couleur d'une icône de rubrique : au choix (Réglages) > couleur de la rubrique > d'origine */
+/** Couleur d'icône d'une rubrique (celle des modules de l'accueil), comme GlassIcon la calcule */
+export function iconColorOf(kind, prefs) { return colorOf(kind, prefs) || GLASS[kind]?.c?.[1] || '#B995F6'; }
 function colorOf(kind, prefs) {
   const pj = pjOf(prefs);
   const per = pj.tabs?.[kind]?.icon || {};

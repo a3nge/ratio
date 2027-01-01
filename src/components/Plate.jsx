@@ -4,6 +4,7 @@
  */
 import { useEffect, useId, useState } from 'react';
 import { artOf, drawPortion, rng, roleOf } from '../lib/foodArt.js';
+import { toOklch, fromOklch } from '../lib/colors.js';
 
 const C = 100, R = 92, W = 68;
 
@@ -62,7 +63,43 @@ function Art({ item, spec, cx, cy, r, seed, id, emoji, big = 1.85 }) {
   );
 }
 
-export default function Plate({ items = [], size = 160, label }) {
+/* Teinte des aliments dans une couleur (ex. celle du module Repas de l'accueil)
+   color : garde le relief (clair/foncé) et prend la teinte ; duo : camaïeu de la couleur ; wash : couleurs d'origine, lavées de la teinte */
+function hexRgb(hex) { const n = parseInt(String(hex).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255); }
+/** Nuances bien distinctes d'une couleur, une par aliment : plus claire, plus foncée, teinte décalée… */
+function tintShades(hex) {
+  try {
+    const [L, C, H] = toOklch(String(hex).toUpperCase());
+    const d = Math.PI / 180;
+    const mk = (dl, dc, dh) => fromOklch(Math.max(0.3, Math.min(0.92, L + dl)), Math.min(0.3, C * dc), H + dh * d);
+    return { main: [mk(0, 1.1, 0), mk(-0.2, 1.15, 16), mk(0.13, 0.9, -18), mk(-0.32, 1.05, 8), mk(0.06, 1.25, 30), mk(-0.1, 0.8, -30)], bed: mk(-0.26, 0.9, 6), dollop: mk(0.16, 0.7, -10), top: mk(-0.36, 1.1, 20) };
+  } catch { return { main: [hex], bed: hex, dollop: hex, top: hex }; }
+}
+function tintFilter(id, hex, mode) {
+  if (mode === 'duo') {
+    const [r, g, b] = hexRgb(hex);
+    const dark = [r * 0.35, g * 0.35, b * 0.35], light = [r + (1 - r) * 0.85, g + (1 - g) * 0.85, b + (1 - b) * 0.85];
+    const t = (i) => `${dark[i].toFixed(3)} ${[r, g, b][i].toFixed(3)} ${light[i].toFixed(3)}`;
+    return (
+      <filter id={id} colorInterpolationFilters="sRGB">
+        <feColorMatrix type="saturate" values="0" />
+        <feComponentTransfer><feFuncR type="table" tableValues={t(0)} /><feFuncG type="table" tableValues={t(1)} /><feFuncB type="table" tableValues={t(2)} /></feComponentTransfer>
+      </filter>
+    );
+  }
+  return (
+    <filter id={id} colorInterpolationFilters="sRGB">
+      <feFlood floodColor={hex} result="f" />
+      <feBlend in="f" in2="SourceGraphic" mode="color" result="b" />
+      <feComposite in="b" in2="SourceGraphic" operator="in" result="c" />
+      {/* un peu plus de contraste dans chaque aliment, pour garder ses détails lisibles */}
+      {mode === 'color' && <feComponentTransfer in="c"><feFuncR type="linear" slope="1.25" intercept="-.1" /><feFuncG type="linear" slope="1.25" intercept="-.1" /><feFuncB type="linear" slope="1.25" intercept="-.1" /></feComponentTransfer>}
+      {mode === 'wash' && <feComposite in="c" in2="SourceGraphic" operator="arithmetic" k2=".55" k3=".45" />}
+    </filter>
+  );
+}
+
+export default function Plate({ items = [], size = 160, label, tint = null, tintMode = 'color' }) {
   const uid = 'pl' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const list = items.filter((x) => x?.n);
   const roles = list.map((it, i) => ({ it, i, ...roleOf(it) }));
@@ -80,6 +117,7 @@ export default function Plate({ items = [], size = 160, label }) {
     return { cx: p.cx + 2, cy: p.cy + 3, r: Math.min(W * 0.9, p.r * 1.25) };
   };
   // Condiments : une petite touche sur le bord du creux, en haut à droite puis autour
+  const tf = (k) => (tint && tintMode === 'color' ? `url(#${uid}${k})` : undefined);
   const dollopAt = (k) => { const a = (-50 + k * 48) * (Math.PI / 180); return { cx: C + Math.cos(a) * W * 0.76, cy: C + Math.sin(a) * W * 0.76, r: W * 0.17 }; };
   return (
     <svg className="plate" width={size} height={size} viewBox="0 0 208 208" role="img"
@@ -93,13 +131,17 @@ export default function Plate({ items = [], size = 160, label }) {
       <circle cx={C} cy={C} r={W} fill="#FFFFFF" />
       {/* reflet en aplat sur le marli */}
       <path d={`M ${C - R * 0.8} ${C - R * 0.34} A ${R * 0.87} ${R * 0.87} 0 0 1 ${C - R * 0.3} ${C - R * 0.8}`} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
-      {beds.map((x, k) => { const p = bedAt(k); return <Art key={'b' + x.i} item={x.it} spec={x.spec} {...p} seed={x.it.n + x.i} id={`${uid}b${x.i}`} emoji={emoji} />; })}
-      {mains.map((x, k) => k < places.length && <Art key={'m' + x.i} item={x.it} spec={x.spec} {...places[k]} seed={x.it.n + x.i} id={`${uid}m${x.i}`} emoji={emoji} />)}
-      {dollops.map((x, k) => { const p = dollopAt(k); return <Art key={'d' + x.i} item={x.it} spec={{ ...x.spec, k: x.spec.k === 'sauce' ? 'sauce' : 'mash' }} {...p} seed={x.it.n + x.i} id={`${uid}d${x.i}`} emoji={emoji} />; })}
+      {tint && <defs>{tintFilter(uid + 'tint', tint, tintMode)}{tintMode === 'color' && (() => { const sh = tintShades(tint); return [
+        ...sh.main.map((c, k) => tintFilter(`${uid}tm${k}`, c, 'color')), tintFilter(`${uid}tb`, sh.bed, 'color'), tintFilter(`${uid}td`, sh.dollop, 'color'), tintFilter(`${uid}tt`, sh.top, 'color')]; })()}</defs>}
+      <g filter={tint && tintMode !== 'color' ? `url(#${uid}tint)` : undefined}>
+      {beds.map((x, k) => { const p = bedAt(k); return <g key={'bg' + x.i} filter={tf('tb')}><Art key={'b' + x.i} item={x.it} spec={x.spec} {...p} seed={x.it.n + x.i} id={`${uid}b${x.i}`} emoji={emoji} /></g>; })}
+      {mains.map((x, k) => k < places.length && <g key={'m' + x.i} filter={tf('tm' + (k % 6))}><Art item={x.it} spec={x.spec} {...places[k]} seed={x.it.n + x.i} id={`${uid}m${x.i}`} emoji={emoji} /></g>)}
+      {dollops.map((x, k) => { const p = dollopAt(k); return <g key={'dg' + x.i} filter={tf('td')}><Art key={'d' + x.i} item={x.it} spec={{ ...x.spec, k: x.spec.k === 'sauce' ? 'sauce' : 'mash' }} {...p} seed={x.it.n + x.i} id={`${uid}d${x.i}`} emoji={emoji} /></g>; })}
       {/* Garnitures parsemées sur le dessus de chaque portion (ou sur tout le creux s'il n'y a rien d'autre) */}
       {tops.map((x) => (mains.length ? places.slice(0, mains.length) : [{ cx: C, cy: C, r: W * 0.8 }]).map((p, k) => (
-        <g key={'t' + x.i + '-' + k}>{drawPortion(x.spec, p.cx, p.cy, p.r, x.it.n + x.i + k, `${uid}t${x.i}${k}`)}</g>
+        <g key={'t' + x.i + '-' + k} filter={tf('tt')}>{drawPortion(x.spec, p.cx, p.cy, p.r, x.it.n + x.i + k, `${uid}t${x.i}${k}`)}</g>
       )))}
+      </g>
     </svg>
   );
 }

@@ -9,7 +9,7 @@ import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
-import GlassIcon, { HeadIcon } from '../components/GlassIcon.jsx';
+import GlassIcon, { HeadIcon, iconColorOf } from '../components/GlassIcon.jsx';
 import { Icon, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
@@ -406,8 +406,10 @@ function NextDays({ lookup, events }) {
 }
 
 function MealsWidget({ meals }) {
-  const pj = isPJ(usePrefs());
+  const prefs = usePrefs();
+  const pj = isPJ(prefs);
   if (pj) {
+    const tint = iconColorOf('menus', prefs);
     // Plein Jour : les deux assiettes du jour, midi et dîner
     return (
       <section className="home-card">
@@ -417,7 +419,7 @@ function MealsWidget({ meals }) {
             const m = meals.find((x) => x.slot === slot);
             return (
               <a key={slot} className="hc-plate" href={href('/menus')}>
-                <Plate items={m ? (m.items?.length ? m.items : [{ n: m.title }]) : []} size={64} />
+                <Plate items={m ? (m.items?.length ? m.items : [{ n: m.title }]) : []} size={64} tint={tint} />
                 <span className="caps">{slot === 'midi' ? 'Midi' : 'Dîner'}</span>
                 <b>{m?.title || <span className="muted">Rien de prévu</span>}</b>
               </a>
