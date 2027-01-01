@@ -288,7 +288,7 @@ html[data-design="pj"] .month-grid { border-radius: 22px; }
 /* ---------- Duo de couleurs (sélecteur) ---------- */
 .cf-duo { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line-soft, var(--line)); }
 .cf-duo .segmented { align-self: stretch; }
-.cf-duo-preview { display: block; height: 44px; border-radius: 16px; border: 1.5px solid rgba(255, 255, 255, .45); background: linear-gradient(110deg, var(--tile), var(--tile2)); background: linear-gradient(110deg in var(--tsp, oklch), var(--tile), var(--tile2)); }
+.cf-duo-preview { display: block; height: 44px; border-radius: 16px; border: 1.5px solid rgba(255, 255, 255, .45); background: radial-gradient(60% 160% at 100% 100%, var(--tile2) 0%, transparent 70%), var(--tile); }
 .cf-duo-custom { position: relative; display: grid; place-items: center; background: var(--surface) !important; color: var(--text); border: 1px dashed var(--line); overflow: hidden; }
 .cf-duo-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
 /* Barre latérale : icônes en verre */
@@ -309,7 +309,7 @@ html[data-design="pj"] .settings-btn { order: 99; flex: none; }
 .pja-head b { font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
 .pja-gear { width: 32px; height: 32px; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .25); }
 .pja-row { display: flex; gap: 12px; align-items: center; }
-.pja-card { flex: 1; height: 64px; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid rgba(255, 255, 255, .4); background: linear-gradient(135deg, var(--tile), var(--tile2)); background: linear-gradient(135deg in var(--tsp, oklch), var(--tile), var(--tile2)); }
+.pja-card { flex: 1; height: 64px; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid rgba(255, 255, 255, .4); background: radial-gradient(70% 140% at 100% 100%, var(--tile2) 0%, transparent 68%), var(--tile); }
 .pja-card small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .pja-card b { font-family: var(--display); font-size: 22px; }
 .pja-dock { display: flex; gap: 8px; align-items: center; }
@@ -333,11 +333,13 @@ html[data-design="pj"] .settings-btn { order: 99; flex: none; }
 /* ---------- Cartes floues : une seule recette pour toutes les couleurs (pas de reflet blanc) ---------- */
 html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
 .ess-now, .ess-fill, .cdv {
-  background: linear-gradient(135deg, var(--tile), var(--tile2, var(--tile))) !important;
-  /* Dégradé en OKLCH : il tourne sur le cercle des teintes au lieu de traverser le gris (Oklab pour les gris) */
+  /* Règle 60-30-10 : la couleur principale couvre le bloc (le texte est posé dessus, en haut à gauche),
+     la deuxième est un accent : une lumière qui monte du coin en bas à droite, quelle que soit la paire choisie. */
+  background: radial-gradient(70% 95% at 100% 100%, var(--tile2, var(--tile)) 0%, transparent 65%), var(--tile) !important;
   background:
-    radial-gradient(80% 100% at 100% 100%, color-mix(in oklch, var(--tile2, var(--tile)) 70%, transparent) 0%, transparent 70%),
-    linear-gradient(135deg in var(--tsp, oklch), var(--tile), var(--tile2, var(--tile))) !important;
+    radial-gradient(75% 100% at 104% 104%, var(--tile2, var(--tile)) 0%, color-mix(in oklch, var(--tile2, var(--tile)) 45%, var(--tile)) 30%, transparent 64%),
+    radial-gradient(40% 60% at 100% 0%, color-mix(in oklch, var(--tile2, var(--tile)) 22%, transparent) 0%, transparent 70%),
+    var(--tile) !important;
   border: 1.5px solid color-mix(in oklab, white 38%, transparent) !important;
 }
 html[data-design="pj"] .pop.list-hero[style*="--tile"] { background: transparent !important; border: 0 !important; }
@@ -390,7 +392,7 @@ html[data-design="pj"] .hc-head .hc-glass { margin: -4px 0; }
 .gp-item:active { transform: scale(.95); }
 .gp-none { align-self: center; color: var(--muted); min-height: 44px; }
 .tr-glass { display: grid; place-items: center; width: 48px; height: 48px; flex: none; }
-html[data-design="pj"] .tool-wide[style*="--tile"] { background: linear-gradient(135deg, var(--tile), var(--tile2)) !important; background: linear-gradient(135deg in var(--tsp, oklch), var(--tile), var(--tile2, var(--tile))) !important; border: 1.5px solid color-mix(in oklab, white 38%, transparent); }
+html[data-design="pj"] .tool-wide[style*="--tile"] { background: radial-gradient(70% 140% at 100% 100%, var(--tile2, var(--tile)) 0%, transparent 68%), var(--tile) !important; border: 1.5px solid color-mix(in oklab, white 38%, transparent); }
 html[data-design="pj"] .tool-wide-ico { background: none !important; }
 html[data-design="pj"] .hm-link { gap: 8px; }
 /* Pastilles qui contiennent une icône en verre : plus de fond, l'objet suffit */
@@ -405,3 +407,28 @@ html[data-design="pj"] .screen > header > .between > h1:has(.ag-title) { font-si
 @media (min-width: 900px) { html[data-design="pj"] .day-now-pj { display: block; } }
 
 @media (max-width: 899px) { html[data-design="pj"] .mm-pair > * { width: 100%; box-sizing: border-box; } }
+
+/* ---------- Textes : bien centrés, jamais coupés net ---------- */
+/* Champs : le texte au milieu de la hauteur, sur une ligne comme sur plusieurs */
+html[data-design="pj"] :is(input.input, textarea.input, select.input) { box-sizing: border-box; min-height: 48px; padding-top: 12px; padding-bottom: 12px; line-height: 22px; }
+html[data-design="pj"] textarea.input { resize: none; }
+html[data-design="pj"] .mm-add { align-items: center; }
+/* Placeholders longs : points de suspension plutôt qu'une coupure */
+html[data-design="pj"] input::placeholder { text-overflow: ellipsis; }
+html[data-design="pj"] .glass-search input { text-overflow: ellipsis; }
+/* Rangées qui défilent de côté : elles s'estompent au bord au lieu de s'arrêter net */
+html[data-design="pj"] :is(.chips:not([style*="wrap"]), .tl-caser-row, .pja-tabs) {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent);
+}
+/* Titres très grands : une hauteur de ligne qui laisse la place aux accents et aux jambages (É, p, g) */
+html[data-design="pj"] .screen > :is(header, .between, .row, div) > h1,
+html[data-design="pj"] .screen > :is(header, .between, .row) > div > h1,
+html[data-design="pj"] .screen > h1 { line-height: 1.08 !important; padding-top: 2px; }
+html[data-design="pj"] .home-greet, html[data-design="pj"] .screen > header .eyebrow + h1 { line-height: 1.02 !important; }
+html[data-design="pj"] :is(.ess-title, .cdv-title, .list-hero h1) { line-height: 1.1 !important; }
+/* Petites pastilles et compteurs : texte centré verticalement */
+html[data-design="pj"] :is(.dock-acc-badge, .ess-pill, .badge, .status-chip, .meta-chip, .tl-chip) { display: inline-flex; align-items: center; line-height: 1.15; }
+html[data-design="pj"] .cdv-r { line-height: 1.1; gap: 2px; }
+html[data-design="pj"] textarea.input { padding-top: 12px !important; padding-bottom: 12px !important; line-height: 22px !important; }
+html[data-design="pj"] .mm-pair .mm-add .input, html[data-design="pj"] .mm-add .input { height: auto; min-height: 46px; padding-left: 14px !important; padding-right: 14px !important; }

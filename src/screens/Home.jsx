@@ -90,16 +90,20 @@ function homeTools(prefs) {
 }
 
 /** Forme d'une tuile : celle choisie pour elle, sinon celle de toutes les tuiles */
-const shapeOf = (t, home) => home.shapes?.[t.id] || home.shape || 'carre';
+// Plein Jour : des icônes sans bloc, toujours (pas de tuiles en rectangle)
+const shapeOf = (t, home) => (isPJ(getPrefs()) ? 'carre' : home.shapes?.[t.id] || home.shape || 'carre');
 
 /* Rubrique de l'accueil → icône en verre correspondante */
 const GLASS_KIND = { todo: 'taches', beneficiaires: 'rib', 'reglages-journee': 'actions' };
 function Tile({ t, size = 54 }) {
-  const pj = isPJ(usePrefs());
+  const prefsT = usePrefs();
+  const pj = isPJ(prefsT);
   if (pj) {
+    // Couleur propre à l'icône de l'accueil (indépendante de la couleur d'origine des icônes et des tuiles de l'Original)
+    const c = prefsT.home?.iconColors?.[t.id];
     return (
       <span className="tile tile-glass" style={{ width: size + 4, height: size + 4 }}>
-        <GlassIcon kind={GLASS_KIND[t.id] || t.id} color={t.custom || undefined} size={size + 4} />
+        <GlassIcon kind={GLASS_KIND[t.id] || t.id} color={c || undefined} size={size - 2} />
       </span>
     );
   }
@@ -168,6 +172,22 @@ function ToolsSheet({ prefs, onClose }) {
 function TileSheet({ t, home, onClose }) {
   const save = (patch) => setPrefs({ home: { ...home, ...patch } });
   const fresh = homeTools({ home }).shown.concat(homeTools({ home }).hidden).find((x) => x.id === t.id) || t;
+  if (isPJ(getPrefs())) {
+    const ic = home.iconColors?.[t.id];
+    return (
+      <Sheet title={`Icône ${t.label}`} onClose={onClose}>
+        <div className="stack" style={{ gap: 14 }}>
+          <div className="between">
+            <button className="link" style={{ color: 'var(--muted)', minHeight: 44 }} disabled={!ic} onClick={() => { const c = { ...(home.iconColors || {}) }; delete c[t.id]; save({ iconColors: c }); }}>Couleur d’origine</button>
+            <b>{t.label}</b>
+            <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
+          </div>
+          <div className="row" style={{ justifyContent: 'center', padding: '6px 0' }}><Tile t={fresh} size={76} /></div>
+          <ColorField label="Couleur de l’icône" value={ic || '#F59BB8'} onChange={(c) => save({ iconColors: { ...(home.iconColors || {}), [t.id]: c } })} noDuo />
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <Sheet title={`Tuile ${t.label}`} onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
@@ -713,16 +733,16 @@ export default function Home({ query = {} }) {
           </header>
           <div className="card hw-opts">
             <Toggle label="Salutation et date en haut" checked={home.greeting !== false} onChange={(v) => setPrefs({ home: { ...home, greeting: v } })} />
-            <div className="field">
+            {!isPJ(prefs) && <div className="field">
               <span className="field-label">Forme des tuiles</span>
               <div className="segmented light" role="radiogroup" aria-label="Forme des tuiles">
                 {[['carre', 'Carrées'], ['large', 'Rectangles']].map(([id, l]) => (
                   <button key={id} type="button" role="radio" aria-checked={(home.shape || 'carre') === id} onClick={() => setPrefs({ home: { ...home, shape: id, shapes: {} } })}>{l}</button>
                 ))}
               </div>
-            </div>
+            </div>}
           </div>
-          <p className="muted small hw-help">Glisse <b>≡</b> pour déplacer un module, <b>½</b> pour sa largeur, l’œil pour le masquer. Touche une tuile pour sa couleur, <b>−</b> pour la retirer, <b>+</b> pour l’ajouter.</p>
+          <p className="muted small hw-help">Glisse <b>≡</b> pour déplacer un module, <b>½</b> pour sa largeur, l’œil pour le masquer. Touche une {isPJ(prefs) ? 'icône' : 'tuile'} pour sa couleur, <b>−</b> pour la retirer, <b>+</b> pour l’ajouter.</p>
         </>
       ) : (
         <header className="home-head">

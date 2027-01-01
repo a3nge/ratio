@@ -178,9 +178,9 @@ export function autoDuo(hex) {
   try {
     if (/^#[0-9A-F]{6}$/.test(k)) {
       const [L, C, H] = toOklch(k);
-      const L2 = L > 0.62 ? L - 0.07 : L + 0.06;
-      const C2 = C < 0.025 ? C : Math.min(Math.max(C * 1.08, 0.06), 0.3);
-      out = fromOklch(Math.max(0.15, Math.min(0.95, L2)), C2, H + (14 * Math.PI) / 180);
+      const L2 = L > 0.62 ? L - 0.04 : L + 0.05;
+      const C2 = C < 0.025 ? C : Math.min(Math.max(C * 1.3, 0.1), 0.32);
+      out = fromOklch(Math.max(0.15, Math.min(0.95, L2)), C2, H + (38 * Math.PI) / 180);
     }
   } catch { out = hex; }
   DUO_CACHE.set(k, out);

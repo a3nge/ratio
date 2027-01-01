@@ -21,7 +21,7 @@ export function ComboTile({ bg, ink, bg2, size = 48, onClick, label, pressed, ch
   const Tag = onClick ? 'button' : 'span';
   return (
     <Tag type={onClick ? 'button' : undefined} className={'combo-tile' + (pressed ? ' on' : '')} onClick={onClick} aria-label={label || name} title={name} aria-pressed={onClick ? !!pressed : undefined}
-      style={{ width: size, height: size, background: bg2 ? `linear-gradient(135deg in ${gradSpace(bg, bg2)}, ${bg}, ${bg2})` : bg, color: ink || auto }}>
+      style={{ width: size, height: size, background: bg2 ? `radial-gradient(80% 110% at 100% 100%, ${bg2} 0%, transparent 70%), ${bg}` : bg, color: ink || auto }}>
       <Grain /><b>{children || 'Aa'}</b>
     </Tag>
   );

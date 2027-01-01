@@ -60,7 +60,7 @@ export default function Plus() {
       </header>
       <label className="glass-search">
         <Icon name={GLYPH.recherche} size={18} />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher partout : une liste, un événement…" aria-label="Chercher partout" enterKeyHint="search" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher partout" aria-label="Chercher partout" enterKeyHint="search" />
         {q && <button type="button" className="gs-x" aria-label="Effacer la recherche" onClick={() => setQ('')}><Icon name="close" size={16} /></button>}
       </label>
       {q.trim().length >= 2 ? (

@@ -1,8 +1,6 @@
 import { DATA_PATHS } from '../lib/iconSet.js';
 import { usePrefs } from '../lib/prefs.js';
-import GlassIcon from './GlassIcon.jsx';
-import GlassPicker, { parseGlass } from './GlassPicker.jsx';
-import { glassFor } from './glassLib.jsx';
+import GlassIcon, { GlassGlyph, fromOldGlass } from './GlassIcon.jsx';
 import { isPJ } from '../lib/design.js';
 /* Ratio — Journée : icône (embarquée ou Iconify), choix d'icône, de couleur et de texture, personnes. */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -55,11 +53,11 @@ export function iconSvg(icon) {
 
 /** Icône d'une tâche : hors ligne (instantanée), sinon chargée depuis Iconify ; à défaut, l'initiale */
 export function DayIcon({ icon, color = 'currentColor', size = 24, fallback = '' }) {
-  // Icône en verre choisie (« glass:… »), ou, en Plein Jour, l'équivalent en verre d'une ancienne icône
+  // Icône choisie dans la version précédente (« glass:… ») : son équivalent dans la bibliothèque, plat
   const pjMode = isPJ(usePrefs());
-  const g = parseGlass(icon) || (pjMode && glassFor(icon) ? { kind: glassFor(icon), tint: null } : null);
-  if (g) return <GlassIcon kind={g.kind} color={g.tint || undefined} size={size} />;
-  if (pjMode && DATA_PATHS[icon]) return <GlassIcon kind={DATA_PATHS[icon]} size={Math.round(size * 1.3)} />;
+  const old = fromOldGlass(icon);
+  if (old) icon = old.icon;
+  if (pjMode && DATA_PATHS[icon]) return <GlassIcon kind={DATA_PATHS[icon]} size={Math.round(size * 1.2)} />;
   // Tracé SVG brut (« M… ») : icônes d'origine des types et listes intelligentes
   if (typeof icon === 'string' && /^M[\d.\s-]/.test(icon)) return <span style={{ color, display: 'inline-flex', flexShrink: 0 }} aria-hidden="true"><Icon name={icon} size={size} /></span>;
   return <DayIconInner icon={icon} color={color} size={size} fallback={fallback} />;
@@ -138,9 +136,10 @@ export function PaintedIcon({ icon, color, texture, size = 24, fallback = '' }) 
   useIconLib(local);
   const remote = useRemoteSvg(icon);
   const pjP = isPJ(usePrefs());
-  // Icône en verre : teintée de la couleur de l'activité (ou de la teinte choisie)
-  const gl = parseGlass(icon) || (pjP && glassFor(icon) ? { kind: glassFor(icon), tint: null } : null);
-  if (gl) return <GlassIcon kind={gl.kind} color={gl.tint || color} size={size} />;
+  // Plein Jour : l'icône sans bloc de couleur devient du verre, de la couleur de l'activité
+  const old = fromOldGlass(icon);
+  if (old) icon = old.icon;
+  if (pjP && icon && /^(ph|mdi):/.test(icon)) return <GlassGlyph icon={icon} color={old?.tint || color} size={size} />;
   const svg = iconSvg(icon);
   if (!svg && (remote === 'loading' || (local && !LIB) || (!remote && icon && !isEmojiIcon(icon)))) return <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden="true" />;
   // Émojis et icônes en plusieurs couleurs : montrées telles quelles, un peu éteintes tant que l'activité n'est pas faite
@@ -225,7 +224,7 @@ export function IconPicker({ value, color, onPick, onClose }) {
 }
 /** Le contenu du choix d'icône, utilisable seul (IconPicker) ou dans le choix « Icône et couleur » */
 export function IconPickerBody(props) {
-  return isPJ(usePrefs()) ? <GlassPicker {...props} /> : <IconPickerLines {...props} />;
+  return <IconPickerLines {...props} />;
 }
 function IconPickerLines({ value, color, onPick, onClose, withHead = false }) {
   const lib = useIconLib(true);
