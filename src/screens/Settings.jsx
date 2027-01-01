@@ -15,7 +15,7 @@ import { PJ_TABS, pjOf, isPJ, colorLabel, sameHueInk } from '../lib/design.js';
 import { TAB_CATALOG, chosenTabs, TabIcon } from '../components/ui.jsx';
 import { IconPicker } from '../components/DayParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
-import GrainSettings from '../components/GrainSettings.jsx';
+import GlassIcon from '../components/GlassIcon.jsx';
 import RubriqueSettings, { RUBRIQUES } from '../components/RubriqueSettings.jsx';
 import PaletteSettings from '../components/PaletteSettings.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
@@ -275,7 +275,6 @@ function ClassicAppearance() {
         </div>
         {prefs.accent && <button className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => setPrefs({ accent: null })}>Revenir au rose Ratio</button>}
       </div>
-      <a className="card row" href={href('/reglages/grain')}><Icon name="M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01" size={18} /><span className="grow">Grain et textures</span><Icon name="right" size={16} /></a>
     </section>
   );
 }
@@ -367,7 +366,6 @@ const GROUPS = [
     { id: 'compte', label: 'Compte', desc: 'Adresse, mot de passe, déconnexion', icon: 'logout' },
   ] },
   { title: 'Personnalisation', items: [
-    { id: 'grain', label: 'Grain', desc: 'Intensité, par type d’élément et par rubrique', icon: 'M4 4h.01M9 4h.01M14 4h.01M19 4h.01M6.5 8h.01M11.5 8h.01M16.5 8h.01M4 12h.01M9 12h.01M14 12h.01M19 12h.01M6.5 16h.01M11.5 16h.01M16.5 16h.01M4 20h.01M9 20h.01M14 20h.01M19 20h.01' },
     { id: 'apparence', label: 'Apparence', desc: 'Couleur d’accent, texte sur l’accent', icon: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
     { id: 'police', label: 'Police des titres', desc: '17 styles au choix', icon: 'M4 20l6-16h1l6 16M7 14h8' },
     { id: 'palettes', label: 'Palettes', desc: 'Tes combos fond + texte, à retrouver partout', icon: 'M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.2-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01' },
@@ -382,7 +380,7 @@ const GROUPS = [
 ];
 function rubDesc(r) {
   const own = r.links[0]?.[1].split(/[,;]| et /)[0];
-  return own ? `${own}, barre, accueil, grain` : 'Barre, accueil, grain';
+  return own ? `${own}, barre, accueil` : 'Barre et accueil';
 }
 const TITLES = { ...Object.fromEntries(GROUPS.flatMap((g) => g.items.map((i) => [i.id, i.label]))), agenda: 'Agenda' };
 
@@ -399,7 +397,7 @@ export default function Settings({ sub = '', query = {} }) {
         </header>
         {sub === 'profil' && <Profile />}
         {sub === 'apparence' && <Appearance />}
-        {sub === 'grain' && <GrainSettings />}
+        
         {sub === 'police' && <FontPicker />}
         {sub === 'onglets' && <TabsSettings />}
         {sub === 'notifications' && <NotificationSettings query={query} />}
@@ -443,7 +441,7 @@ export default function Settings({ sub = '', query = {} }) {
           <div className="card-rows settings-rows">
             {g.items.filter((i) => !(pjOn && i.id === 'grain')).map((i) => (
               <a key={i.id} className="item-row" href={href(i.to || '/reglages/' + i.id)}>
-                <span className="settings-ico"><Icon name={i.icon} size={18} /></span>
+                {i.id.startsWith('r-') ? <GlassIcon kind={i.id.slice(2)} size={34} /> : <span className="settings-ico"><Icon name={i.icon} size={18} /></span>}
                 <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Design Plein Jour · couleurs des onglets' : 'Design Original · couleur d’accent') : i.desc}</span></span>
                 <Icon name="right" size={16} />
               </a>

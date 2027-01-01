@@ -1,7 +1,7 @@
 /* ================================================================
    Ratio — design « Plein Jour » (Réglages › Apparence).
    Actif seulement avec html[data-design="pj"] : le design d'origine n'est pas touché.
-   Noir et blanc par défaut, couleur de fond par onglet, Liquid Glass, léger dégradé et léger grain.
+   Noir et blanc par défaut, couleur de fond par onglet, Liquid Glass, léger dégradé, sans grain.
    ================================================================ */
 html[data-design="pj"] { --pj-blur: 22px; color-scheme: dark; }
 html[data-design="pj"][data-pj-light] { color-scheme: light; }
@@ -17,10 +17,6 @@ html[data-design="pj"] .app::before {
     radial-gradient(120% 70% at 100% 112%, var(--pj-deep) 0%, transparent 74%),
     var(--bg);
   transition: background .4s ease;
-}
-html[data-design="pj"] .app::after {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background-image: var(--grain); mix-blend-mode: overlay; opacity: .55;
 }
 
 /* ---------- Liquid Glass ---------- */
@@ -40,7 +36,7 @@ html[data-design="pj"] .chips button[aria-pressed="true"] { background: var(--te
 html[data-design="pj"] .segmented button[aria-selected="true"], html[data-design="pj"] .segmented button[aria-checked="true"] { background: var(--text); color: var(--bg); }
 /* Bouton principal : la couleur de fond de l'onglet (blanc sur le noir et blanc), avec un léger relief */
 html[data-design="pj"] :is(.btn.primary, .icon-btn.primary, .icon-btn.on) {
-  background-color: var(--pink); background-image: var(--grain), linear-gradient(160deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .1));
+  background-color: var(--pink); background-image: linear-gradient(160deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .1));
   background-blend-mode: overlay, normal; color: var(--on-pink);
   border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .6), 0 8px 20px -8px rgba(0, 0, 0, .55);
 }
@@ -94,7 +90,7 @@ html[data-design="pj"] .cell.blank, html[data-design="pj"] .cell.out { backgroun
 /* Événement sur plusieurs jours : la case entière garde sa couleur (et son dégradé entre couleurs), avec un reflet et un grain légers */
 html[data-design="pj"] .cell.long::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image: var(--grain), linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .08));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .08));
   background-blend-mode: overlay, normal;
 }
 html[data-design="pj"] .cell.long > * { position: relative; z-index: 1; }
@@ -258,7 +254,7 @@ html[data-design="pj"] .pj-dots b { font-size: 9px; line-height: 1; font-weight:
 html[data-design="pj"] .month-grid .cell.long { position: relative; z-index: 1; border-radius: 0; }
 html[data-design="pj"] .month-grid .cell.long.span-start { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
 html[data-design="pj"] .month-grid .cell.long.span-end { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
-html[data-design="pj"] .month-grid .cell.long::after { border-radius: inherit; background-image: var(--grain), linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .1)); }
+html[data-design="pj"] .month-grid .cell.long::after { border-radius: inherit; background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .1)); }
 html[data-design="pj"] .month-grid .cell.long .pj-dots i { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .6); }
 
 /* ================= Liste ouverte : titre classique, sans bloc ; lignes sans fond gris ================= */
@@ -342,7 +338,7 @@ html[data-design="pj"] .month-grid .cell .num { height: 20px; line-height: 20px;
 html[data-design="pj"] .pj-lab {
   display: block; width: 100%; box-sizing: border-box; flex: none; padding: 0 3px; border-radius: 4px;
   font-size: 9px; line-height: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
-  color: var(--on-c); background-color: var(--c); background-image: var(--grain), linear-gradient(160deg, rgba(255, 255, 255, .25), rgba(0, 0, 0, .08)); background-blend-mode: overlay, normal;
+  color: var(--on-c); background-color: var(--c); background-image: linear-gradient(160deg, rgba(255, 255, 255, .25), rgba(0, 0, 0, .08)); background-blend-mode: overlay, normal;
 }
 html[data-design="pj"] .pj-more { font-size: 9px; font-weight: 800; line-height: 11px; color: var(--muted); }
 html[data-design="pj"] .cell.long .pj-more { color: inherit; opacity: .8; }
@@ -412,3 +408,32 @@ html[data-design="pj"] .q-screen .q-foot { background: linear-gradient(180deg, t
 /* Bouton « À faire / Fait » d'une fiche : lisible sur le fond Plein Jour (et non sur la couleur de la liste) */
 html[data-design="pj"] .list-hero .done-toggle { --ink: var(--text) !important; --bg: var(--bg) !important; }
 html[data-design="pj"] .next-chip { background: var(--text); color: var(--bg); }
+
+/* ================= Cartes floues : la couleur et sa partenaire (--tile → --tile2) =================
+   Comme des cercles de couleur très floutés ; coins arrondis, contour blanc fin. */
+html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"] {
+  background:
+    radial-gradient(55% 80% at 6% 0%, color-mix(in oklab, var(--tile) 82%, white) 0%, transparent 72%),
+    radial-gradient(60% 85% at 100% 6%, color-mix(in oklab, var(--tile2, var(--tile)) 90%, white) 0%, transparent 70%),
+    radial-gradient(75% 75% at 72% 100%, var(--tile2, var(--tile)) 0%, transparent 72%),
+    radial-gradient(60% 75% at 0% 100%, color-mix(in oklab, var(--tile) 70%, var(--tile2, var(--tile))) 0%, transparent 70%),
+    linear-gradient(135deg, var(--tile), var(--tile2, var(--tile))) !important;
+  border: 1.5px solid rgba(255, 255, 255, .42) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .5), 0 14px 32px -14px rgba(0, 0, 0, .6);
+}
+html[data-design="pj"] :is(.list-card, .mn-room)[style*="--tile"]::after { background: none; }
+html[data-design="pj"] .trip-hero[style*="--tile"] { border-top: 0 !important; border-left: 0 !important; border-right: 0 !important; }
+
+/* Fond de l'onglet : le halo prend aussi la partenaire de sa couleur */
+@property --pj-halo2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+html[data-design="pj"] .app::before {
+  background:
+    radial-gradient(170% 62% at 50% -14%, var(--pj-halo) 0%, color-mix(in oklab, var(--pj-halo) 62%, transparent) 38%, color-mix(in oklab, var(--pj-halo) 22%, transparent) 62%, transparent 86%),
+    radial-gradient(80% 45% at 100% -6%, color-mix(in oklab, var(--pj-halo2) 70%, transparent) 0%, transparent 70%),
+    radial-gradient(130% 70% at 0% -12%, var(--pj-glow) 0%, transparent 62%),
+    radial-gradient(120% 70% at 100% 112%, var(--pj-deep) 0%, transparent 74%),
+    var(--bg);
+}
+
+/* Réglages : un seul bouton, la roue dentée, toujours en haut à droite */
+html[data-design="pj"] .settings-btn { border-radius: 999px; }

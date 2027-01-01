@@ -1,4 +1,5 @@
 import { MenageModule, PartageModule, VoyagesModule, OutilsModule, ValiseModule, ProduitsModule, PersonnesModule, MENAGE_ICON, SPLIT_ICON, TOOLS_ICON, SUITCASE, BOTTLE, PEOPLE } from '../components/HomeModules.jsx';
+import { tileVars } from '../lib/colors.js';
 import { ask } from '../lib/ask.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, update, getState } from '../lib/store.js';
@@ -6,6 +7,7 @@ import { isDemo } from '../lib/supabase.js';
 import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
+import GlassIcon from '../components/GlassIcon.jsx';
 import { Icon, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
@@ -89,11 +91,12 @@ function homeTools(prefs) {
 /** Forme d'une tuile : celle choisie pour elle, sinon celle de toutes les tuiles */
 const shapeOf = (t, home) => home.shapes?.[t.id] || home.shape || 'carre';
 
+/* Rubrique de l'accueil → icône en verre correspondante */
+const GLASS_KIND = { todo: 'taches', beneficiaires: 'rib', 'reglages-journee': 'actions' };
 function Tile({ t, size = 54 }) {
   return (
-    <span className="tile" style={{ background: t.bg, color: t.ink, width: size, height: size, borderRadius: size * 0.31, '--tile': t.c, '--tile-ink': t.c ? inkFor(t.c) : t.ink }}>
-      <Grain blend={t.blend || 'multiply'} />
-      <span style={{ position: 'relative', display: 'flex' }}><Icon name={t.icon} size={size * 0.44} /></span>
+    <span className="tile tile-glass" style={{ width: size + 4, height: size + 4 }}>
+      <GlassIcon kind={GLASS_KIND[t.id] || t.id} color={t.custom || undefined} size={size + 4} />
     </span>
   );
 }
@@ -620,7 +623,7 @@ export default function Home({ query = {} }) {
                 <span className="tool-wide-label">{t.label}</span>
               </>
             ) : <><Tile t={t} />{t.label}</>;
-            const wideStyle = wide ? { background: t.bg, color: t.ink, '--tile': t.c, '--tile-ink': inkFor(t.c) } : undefined;
+            const wideStyle = wide ? { background: t.bg, color: t.ink, ...tileVars(t.c), '--tile-ink': inkFor(t.c) } : undefined;
             if (editing) {
               return (
                 <div key={t.id} className={'tool tool-edit' + (wide ? ' tool-wide' : '')} style={wideStyle}>
@@ -680,8 +683,8 @@ export default function Home({ query = {} }) {
           <div className="home-head-top">
             <p className="eyebrow">{home.greeting !== false ? cap(longDay(now)) : ''}</p>
             <div className="row" style={{ gap: 8 }}>
-              <button className="icon-btn sm hw-edit-btn" onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : modules et rubriques" title="Modifier l’accueil"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
-              <a className="icon-btn sm" href={href('/reglages')} aria-label="Réglages" title="Réglages"><Icon name="gear" size={18} /></a>
+              <button className="icon-btn hw-edit-btn" onClick={() => { haptic(); setEditing(true); }} aria-label="Modifier l’accueil : modules et rubriques" title="Modifier l’accueil"><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} /></button>
+              <a className="icon-btn settings-btn" href={href('/reglages')} aria-label="Réglages" title="Réglages"><Icon name="gear" size={20} /></a>
             </div>
           </div>
           {home.greeting !== false && <h1 className="home-greet">{greeting(now)}</h1>}

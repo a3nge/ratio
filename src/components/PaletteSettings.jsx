@@ -89,7 +89,7 @@ export function ComboPicker({ bg, ink, onChange, preview }) {
       )}
       {target === 'bg'
         ? <ColorField label="Fond" value={bg} onChange={(c) => onChange({ bg: c, ink })} onCombo={(c) => onChange({ bg: c.bg, ink: c.ink || null })} />
-        : <ColorField label="Texte sur mesure" value={shown} onChange={(c) => onChange({ bg, ink: c })} noPalettes />}
+        : <ColorField label="Texte sur mesure" value={shown} onChange={(c) => onChange({ bg, ink: c })} noPalettes noDuo />}
     </div>
   );
 }

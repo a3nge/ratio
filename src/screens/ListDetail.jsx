@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { tileVars } from '../lib/colors.js';
 import { tagColor as tagColorOf } from '../lib/tags.js';
 import { isPJ } from '../lib/design.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -603,13 +604,13 @@ export default function ListDetail({ id }) {
             <Icon name={PEOPLE_ICON} size={16} />{faces.length ? `Partagée · ${faces.length}` : 'Partager'}
           </button>
           <button className="ag-chip" aria-label="Exporter la liste en PDF" onClick={() => setPdf(true)}><Icon name="M7 3h7l5 5v13H7zM14 3v5h5M10 14h6M10 17h4" size={16} /><span className="chip-lab">PDF</span></button>
-          <button className={'ag-chip' + (settings ? ' on' : '')} aria-expanded={settings} aria-label="Réglages de la liste" onClick={() => setSettings((v) => !v)}>
-            <Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} /><span className="chip-lab">Réglages</span>
+          <button className={'icon-btn settings-btn' + (settings ? ' on' : '')} aria-expanded={settings} aria-label="Réglages de la liste" title="Réglages de la liste" onClick={() => setSettings((v) => !v)}>
+            <Icon name="gear" size={20} />
           </button>
         </div>
       </header>
 
-      <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink, '--tile': accent }}>
+      <section className="pop list-hero" style={{ background: `radial-gradient(130% 120% at 100% 0%, #E4DDD3 0%, ${accent} 60%)`, color: ink, ...tileVars(accent)}}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="list-hero-top">
           <span className="caps" style={{ color: ink, opacity: 0.8 }}>{type.name}{faces.length ? ' · partagée' : ''}</span>

@@ -1,4 +1,5 @@
 import { saveLook } from '../lib/store.js';
+import { tileVars } from '../lib/colors.js';
 import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { ask } from '../lib/ask.js';
 import ColorButton from '../components/ColorButton.jsx';
@@ -100,7 +101,7 @@ export default function Split({ id, query = {} }) {
           const mine = members.find((m) => m.user_id === me);
           const net = mine ? sum.by[mine.id]?.net || 0 : 0;
           return (
-            <a key={g.id} className="sp-group" href={href('/partage/' + g.id)} style={{ background: paint(g.color, 'grain'), color: inkFor(g.color), '--tile': g.color }}>
+            <a key={g.id} className="sp-group" href={href('/partage/' + g.id)} style={{ background: paint(g.color, 'grain'), color: inkFor(g.color), ...tileVars(g.color)}}>
               <b style={{ fontSize: 18 }}>{g.name}</b>
               <span className="row" style={{ gap: 4 }}>{members.map((m) => <Face key={m.id} m={m} size={24} mine={m.id === mine?.id} />)}</span>
               <span className="small" style={{ fontWeight: 600 }}>{Math.abs(net) < 0.01 ? 'À l’équilibre' : net > 0 ? `On te doit ${eur(net)}` : `Tu dois ${eur(-net)}`}</span>
@@ -224,7 +225,7 @@ function GroupScreen({ id, query, single, onNew }) {
         </div>
       </header>
 
-      <section className="sp-hero" style={{ background: paint(G.group.color, 'grain'), color: inkFor(G.group.color), '--tile': G.group.color }}>
+      <section className="sp-hero" style={{ background: paint(G.group.color, 'grain'), color: inkFor(G.group.color), ...tileVars(G.group.color)}}>
         {myMoves.length === 0
           ? <><b className="sp-hero-big">À l’équilibre</b><span className="small">{!sum.total.amount ? 'Aucune dépense pour l’instant.' : sum.total.reached ? `Chacun a payé sa part sur ${eur(sum.total.amount)} de dépenses.` : 'Les remboursements entre vous compensent l’écart de participation.'}</span></>
           : myMoves.map((m, i) => (

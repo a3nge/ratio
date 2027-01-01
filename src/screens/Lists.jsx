@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { tileVars } from '../lib/colors.js';
 import { TypeIcon } from '../components/ListFields.jsx';
 import { FolderCard, FolderSheet, FolderShareSheet, MoveSheet, CreateChooser, SmartStrip, SmartSheet, FOLDER_ICON } from '../components/ListFolders.jsx';
 import { childFolders, folderPath, moveList, createFolder } from '../lib/folders.js';
@@ -102,7 +103,7 @@ export default function Lists({ query }) {
   const fInk = fColor ? inkFor(fColor) : 'var(--text)';
   const folderCard = courses.length ? (
     <button key="dossier-courses" type="button" className="list-card folder-card" onClick={() => { haptic(); setFilter('courses'); setKind('courses'); }} aria-label={`Dossier Courses : ${courses.length} liste${courses.length > 1 ? 's' : ''}`}
-      style={fColor ? { background: `linear-gradient(150deg, ${fColor}E6, ${fColor})`, color: fInk, '--tile': fColor } : undefined}>
+      style={fColor ? { background: `linear-gradient(150deg, ${fColor}E6, ${fColor})`, color: fInk, ...tileVars(fColor)} : undefined}>
       {fColor && <Grain blend={fInk === '#1A1214' ? 'multiply' : 'overlay'} />}
       <span className="folder-tab" aria-hidden="true" style={fColor ? { background: fInk, opacity: 0.35 } : undefined} />
       <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -227,13 +228,13 @@ export default function Lists({ query }) {
           : <h1 style={{ fontSize: 34 }}>Listes</h1>}
         <div className="row" style={{ gap: 8 }}>
         {curFolder && <button className="ag-chip" onClick={() => setFolderSheet(curFolder)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={15} />Modifier</button>}
-        {!curFolder && <button className="ag-chip" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" size={16} />Réglages</button>}
         {shown.length + subFolders.length > 1 && !inFolder && !curFolder && (
           <button className={'ag-chip' + (arranging ? ' on' : '')} aria-pressed={arranging}
             onClick={() => { haptic(); setArranging((v) => !v); }}>
             <Icon name={arranging ? 'M5 12l5 5L20 7' : 'M4 7h16M4 12h16M4 17h16'} size={16} />{arranging ? 'Terminé' : 'Réorganiser'}
           </button>
         )}
+        {!curFolder && <button className="icon-btn settings-btn" aria-haspopup="dialog" aria-label="Réglages des listes" title="Réglages des listes" onClick={() => setMenu(true)}><Icon name="gear" size={20} /></button>}
         </div>
       </header>
       {menu && (
@@ -313,7 +314,7 @@ export default function Lists({ query }) {
             <a key={l.id} data-id={l.id} className="list-card" href={href('/liste/' + l.id)}
               onClick={(e) => { if (arranging) e.preventDefault(); }}
               onPointerDown={(e) => down(e, l.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-              aria-roledescription={arranging ? 'carte déplaçable' : undefined} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink, '--tile': l.color }}>
+              aria-roledescription={arranging ? 'carte déplaçable' : undefined} style={{ background: `linear-gradient(150deg, ${l.color}E6, ${l.color})`, color: ink, ...tileVars(l.color)}}>
               <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
               <span style={{ position: 'relative', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 {l.icon && <DayIcon icon={l.icon} color={ink} size={18} fallback={l.name} />}

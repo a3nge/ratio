@@ -1,4 +1,5 @@
 :root {
+  --grain: none; --grain-icon: none; --grain-event: none; --grain-hero: none; --grain-badge: none; --grain-face: none;
   --bg: #141213;
   --surface: #1F1B1C;
   --surface-2: #2A2526;
@@ -1053,7 +1054,7 @@ html[data-nav="soft"]::view-transition-new(root) { animation: vt-fade-in .22s ea
 .tl-col { position: relative; min-width: 0; }
 .tl-cell { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: 42px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 8px; padding: 6px; border-radius: 22px; background: var(--surface); cursor: pointer; }
 .tl-cell .tl-pill { grid-row: 1 / 3; width: 42px; min-height: 0; border-radius: 21px; }
-.tl-cell .tl-body { padding: 2px 0; justify-content: flex-start; }
+.tl-cell .tl-body { grid-row: 1 / 3; align-self: center; padding: 2px 0; justify-content: center; }
 .tl-cell .tl-title { font-size: 15px; }
 .tl-cell .tl-time { font-size: 12px; }
 .tl-cell .tl-check { position: absolute; right: 6px; bottom: 6px; }
@@ -3171,3 +3172,61 @@ button.mp-card { width: 100%; text-align: left; font: inherit; }
 .tr-row:first-child { border-top: 0; }
 .tr-row > svg { color: var(--muted); flex: none; }
 .tr-tile { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; flex: none; font: 800 18px var(--display); }
+.settings-btn { order: 99; flex: none; }
+
+/* ================= Icônes en verre (pile / décalée) ================= */
+.gi { position: relative; display: block; flex: none; width: var(--s); height: var(--s); }
+.gi > span { position: absolute; }
+.gi svg { width: calc(var(--s) * .36); height: calc(var(--s) * .36); }
+.gi-pile .gi-back { left: 8%; right: 8%; top: 14%; height: 46%; border-radius: calc(var(--s) * .2); background: linear-gradient(135deg, var(--g1), var(--g2)); box-shadow: inset 0 calc(var(--s) * .04) calc(var(--s) * .04) rgba(255, 255, 255, .25); }
+.gi-pile .gi-front {
+  left: 8%; right: 8%; top: 34%; bottom: 6%; border-radius: calc(var(--s) * .2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--gi);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, .96) 100%);
+  -webkit-backdrop-filter: blur(calc(var(--s) * .09)) saturate(170%); backdrop-filter: blur(calc(var(--s) * .09)) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: inset 0 calc(var(--s) * .04) calc(var(--s) * .04) rgba(255, 255, 255, .25), 0 calc(var(--s) * .06) calc(var(--s) * .12) rgba(0, 0, 0, .22);
+}
+.gi-pile .gi-front svg { margin-top: calc(var(--s) * .06); }
+.gi-ring { left: 30%; top: 4%; width: 8%; height: 20%; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+.gi-ring-r { left: auto; right: 30%; }
+.gi-day { font-size: calc(var(--s) * .13); line-height: 1; color: #fff; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .18); font-weight: 800; }
+.gi-date { font-size: calc(var(--s) * .3); line-height: .95; color: #111113; letter-spacing: -.03em; font-weight: 800; }
+.gi-decale .gi-back { right: 3%; top: 8%; width: 54%; height: 62%; border-radius: 26%; background: linear-gradient(160deg, var(--g1), var(--g2)); }
+.gi-decale .gi-front {
+  left: 3%; top: 26%; width: 72%; height: 68%; border-radius: 26%; display: flex; align-items: center; justify-content: center; color: var(--gi);
+  background: color-mix(in srgb, var(--gf) 60%, transparent);
+  -webkit-backdrop-filter: blur(calc(var(--s) * .09)); backdrop-filter: blur(calc(var(--s) * .09));
+  box-shadow: 0 calc(var(--s) * .06) calc(var(--s) * .12) rgba(0, 0, 0, .2);
+}
+.gi-decale .gi-front::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(135deg, #fff, rgba(255, 255, 255, 0) 65%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.gi-decale .gi-front svg { margin-top: calc(var(--s) * .06); position: relative; }
+.gi-maison .gi-back, .gi-maison .gi-front { border-radius: 46% 46% 22% 22% / 40% 40% 22% 22%; }
+.gi-dome { position: relative; width: 44%; height: 26%; margin-top: 22%; border-radius: 999px 999px 14% 14%; background: linear-gradient(180deg, #fff 30%, rgba(255, 255, 255, .55)); }
+@media (prefers-reduced-transparency: reduce) { .gi .gi-front { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* Barre d'onglets : icônes au trait sur mobile, en verre dans la barre latérale (ordinateur) */
+.tabbar .ti-glass { display: none; }
+@media (min-width: 900px) {
+  .tabbar .ti-glass { display: block; }
+  .tabbar .ti-glass + .ti-line { display: none; }
+}
+.tabbar .ti-line { display: flex; }
+.tool .tile.tile-glass, .tile.tile-glass { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ================= Duo de couleurs ================= */
+.cf-duo { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line-soft, var(--line)); }
+.cf-duo .segmented { align-self: stretch; }
+.cf-duo-preview { display: block; height: 44px; border-radius: 16px; border: 1.5px solid rgba(255, 255, 255, .45); background:
+  radial-gradient(60% 120% at 0% 0%, color-mix(in oklab, var(--tile) 70%, white) 0%, transparent 70%),
+  radial-gradient(70% 140% at 100% 100%, var(--tile2) 0%, transparent 70%),
+  linear-gradient(110deg, var(--tile), var(--tile2)); }
+.cf-duo-custom { position: relative; display: grid; place-items: center; background: var(--surface) !important; color: var(--text); border: 1px dashed var(--line); overflow: hidden; }
+.cf-duo-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+/* Journée : la roue reste en haut à droite, les outils passent dessous */
+.day-header .settings-btn { order: 2; }
+.day-header .day-tools { order: 3; }
+@media (max-width: 899px) { .day-header .day-tools { width: 100%; } }

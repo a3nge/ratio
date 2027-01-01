@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
 import { usePrefs } from './lib/prefs.js';
-import { inkFor, readableOnDark, setSameHueInk, setInkPairs } from './lib/colors.js';
+import { inkFor, readableOnDark, setSameHueInk, setInkPairs, setDuos } from './lib/colors.js';
 import { isPJ, pjOf, applyPJ, tabOfRoute, objectColor, sameHueInk } from './lib/design.js';
 import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
@@ -171,6 +171,7 @@ export default function App() {
   setTripAgendaColor(tripAgendaColor);
   setSameHueInk(pj ? sameHueInk : null);
   setInkPairs(allPrefs.inkPairs);
+  setDuos(allPrefs.duos);
   useEffect(() => { if (ready) migrateOldPairs(allPrefs); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const root = document.documentElement.style;

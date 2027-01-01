@@ -137,3 +137,36 @@ export function hueMid(a, b) {
     return fromOklch((L1 + L2) / 2, Math.max(C1, C2) * 0.92, H);
   } catch { return null; }
 }
+
+/* ---------- Duos de couleurs : chaque couleur a une partenaire, automatique ou choisie ----------
+   Les dégradés (cartes floues, icônes en verre, halos) vont de la couleur à sa partenaire.
+   prefs.duos = { '#COULEUR': '#PARTENAIRE' } pour celles que l'utilisateur a choisies lui-même. */
+let duos = {};
+let duosKey = '';
+export function setDuos(map) {
+  const key = JSON.stringify(map || {});
+  if (key === duosKey) return;
+  duosKey = key;
+  duos = Object.fromEntries(Object.entries(map || {}).filter(([a, b]) => a && b).map(([a, b]) => [String(a).toUpperCase(), b]));
+}
+export const customDuoOf = (hex) => (hex ? duos[String(hex).toUpperCase()] || null : null);
+const DUO_CACHE = new Map();
+/** Partenaire automatique : teinte voisine (+24°), un peu plus soutenue, clarté légèrement décalée */
+export function autoDuo(hex) {
+  const k = String(hex || '').toUpperCase();
+  if (DUO_CACHE.has(k)) return DUO_CACHE.get(k);
+  let out = hex;
+  try {
+    if (/^#[0-9A-F]{6}$/.test(k)) {
+      const [L, C, H] = toOklch(k);
+      const L2 = L > 0.62 ? L - 0.1 : L + 0.09;
+      const C2 = C < 0.025 ? C : Math.min(Math.max(C * 1.18, 0.07), 0.3);
+      out = fromOklch(Math.max(0.15, Math.min(0.95, L2)), C2, H + (24 * Math.PI) / 180);
+    }
+  } catch { out = hex; }
+  DUO_CACHE.set(k, out);
+  return out;
+}
+export const duoOf = (hex) => (hex ? customDuoOf(hex) || autoDuo(hex) : hex);
+/** Variables CSS d'un objet coloré : --tile et sa partenaire --tile2 */
+export const tileVars = (hex) => (hex ? { '--tile': hex, '--tile2': duoOf(hex) } : {});

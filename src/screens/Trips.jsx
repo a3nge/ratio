@@ -1,4 +1,5 @@
 import { NameLook } from '../components/DayParts.jsx';
+import { tileVars } from '../lib/colors.js';
 import { isSharedRow, saveLook } from '../lib/store.js';
 import { RubriqueGear } from '../components/RubriqueSettings.jsx';
 import { useState } from 'react';
@@ -198,7 +199,7 @@ export default function Trips() {
     const dayN = ongoing ? Math.round((parseYmd(today) - parseYmd(t.start_date)) / 86400000) + 1 : 0;
     const total = Math.round((parseYmd(t.end_date) - parseYmd(t.start_date)) / 86400000) + 1;
     return (
-      <a className="pop tr-hero" href={href('/voyage/' + t.id)} style={{ background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink, '--tile': t.color }}>
+      <a className="pop tr-hero" href={href('/voyage/' + t.id)} style={{ background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink, ...tileVars(t.color)}}>
         <Grain />
         <span className="between" style={{ alignItems: 'flex-start' }}>
           <span className="caps" style={{ color: ink, display: 'inline-flex', gap: 6, alignItems: 'center' }}>{ongoing ? 'En cours' : 'Prochain voyage'}{shared(t) && <><Icon name={PEOPLE_ICON} size={14} stroke={2.2} /><span className="sr-only">partagé</span></>}</span>

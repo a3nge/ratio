@@ -370,9 +370,12 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
       [...l.tasks].sort((a2, b2) => toMin(a2.start) - toMin(b2.start)).forEach((t) => {
         const top = Yc(toMin(t.start));
         const h = Math.max(4, Yc(endOf(t)) - top);
-        const ly = Math.max(top, prevBottom + 4);
-        prevBottom = ly + (n > 1 ? LABEL_SPACE + 10 + (laneW < 160 ? 34 : 0) : lineH(t));
-        items.push({ t, top, h, ly, laneX, laneW, n, person: l.person });
+        // Texte centré sur la hauteur de la capsule ; décalé plus bas seulement s'il chevaucherait le précédent
+        const lh = n > 1 ? LABEL_SPACE + 10 + (laneW < 160 ? 34 : 0) : lineH(t);
+        const mid = top + Math.max(0, (h - lh) / 2);
+        const ly = Math.max(mid, prevBottom + 4);
+        prevBottom = ly + lh;
+        items.push({ t, top, h, ly, laneX, laneW, n, person: l.person, pushed: ly > mid + 2 });
       });
       bottom = Math.max(bottom, prevBottom);
     });
@@ -433,7 +436,7 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
           {branches.map((b2, i) => <path key={i} d={branchPath(b2)} />)}
         </svg>
       )}
-      {items.map(({ t, top, h, ly, laneX, laneW, n, person }) => {
+      {items.map(({ t, top, h, ly, laneX, laneW, n, person, pushed }) => {
         const tm = timing(t, date, now);
         const pw = n > 1 ? 32 : 40;
         const x = laneX + (40 - pw) / 2;
@@ -443,7 +446,7 @@ function Timeline({ tasks, date, now, people, lists, onOpen }) {
             <span className="tlx-pill-wrap" style={{ top, left: x, height: h, width: pw }}>
               <Pill t={t} tm={tm} width={pw} onClick={() => onOpen(t)} />
             </span>
-            {ly > top + 2 && <span className="tlx-leader" style={{ top: top + Math.min(h, 12) / 2, left: x + pw + 2, height: ly - top + 8 - Math.min(h, 12) / 2 }} aria-hidden="true" />}
+            {pushed && <span className="tlx-leader" style={{ top: top + Math.min(h, 12) / 2, left: x + pw + 2, height: ly - top + 8 - Math.min(h, 12) / 2 }} aria-hidden="true" />}
             <div lang="fr" className={'tlx-label' + (n > 1 ? ' lane' : '') + (n > 1 && laneW < 160 ? ' narrow' : '')} style={{ top: ly, left: x + pw + (n > 1 && laneW < 160 ? 6 : 10), width: laneX + laneW - x - pw - (n > 1 && laneW < 160 ? 4 : 14) }} onClick={() => onOpen(t)} role="button" tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter') onOpen(t); }}>
               <span className={'tl-time' + (tm.state === 'current' && !t.done ? ' live' : '')}>{p && <Avatar person={p} size={14} />}<span className="ellipsis">{n > 1 ? (laneW < 160 ? t.start : `${t.start} · ${durLabel(t.duration)}`) : timeText(t, tm)}</span></span>
@@ -1339,13 +1342,14 @@ export default function Day({ query }) {
           <Icon name="right" size={20} stroke={2.4} />
           <input type="date" value={date} onChange={(e) => e.target.value && changeDate(e.target.value)} aria-label="Choisir le jour" />
         </label>
+
+        <a className="icon-btn settings-btn" href={href('/journee/reglages')} aria-label="Réglages de la journée" title="Réglages de la journée"><Icon name="gear" size={20} /></a>
         <div className="row day-tools" style={{ gap: 8 }}>
           {date !== todayIso && <button className="ag-chip" onClick={() => changeDate(todayIso)}>Aujourd’hui</button>}
           {linksOk && <button className="ag-chip" onClick={() => setSheet({ type: 'share' })}><Icon name={PEOPLE_ICON} size={16} />Partager</button>}
           <button className="ag-chip" onClick={() => (tasks.length ? setSheet({ type: 'pdf' }) : toast('Ajoute une activité pour exporter la journée en PDF.'))}>
             <Icon name="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5" size={16} />PDF
           </button>
-          <a className="icon-btn" href={href('/journee/reglages')} aria-label="Réglages de la journée"><Icon name="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" size={20} /></a>
         </div>
       </header>
 

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { tileVars } from '../lib/colors.js';
 import { useStore, update } from '../lib/store.js';
 import { mapPlace } from '../lib/maps.js';
 import { href } from '../lib/router.js';
@@ -138,7 +139,7 @@ export default function EventView({ id, query = {} }) {
       </header>
       {editable && <a className="q-fab" href={href(`/evenement/${ev.id}/modifier${query.date ? '?date=' + query.date : ''}`)}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={19} />Modifier</a>}
 
-      <section className="pop view-hero" style={{ background: `linear-gradient(140deg, ${color}, ${color}E0)`, color: ink, '--tile': color }}>
+      <section className="pop view-hero" style={{ background: `linear-gradient(140deg, ${color}, ${color}E0)`, color: ink, ...tileVars(color)}}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="caps" style={{ color: ink, opacity: 0.85 }}>
           {tripEvent ? 'Voyage' : subscribed ? (subscribed.name || 'Calendrier abonné') : (category ? lookup.categoryName(category.id) : 'Sans catégorie')}

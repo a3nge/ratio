@@ -165,7 +165,10 @@ export function OutilsHome() {
     <main className="screen" style={{ gap: 14 }}>
       <header className="between" style={{ alignItems: 'flex-start' }}>
         <h1 style={{ fontSize: 32, lineHeight: 1.05 }}>Outils d’autiste</h1>
-        <button type="button" className="ag-chip" onClick={() => { lock(); haptic(); }}><LockIcon size={15} />Verrouiller</button>
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="ag-chip" onClick={() => { lock(); haptic(); }}><LockIcon size={15} />Verrouiller</button>
+          <a className="icon-btn settings-btn" href={href('/outils/reglages')} aria-label="Réglages des outils" title="Réglages des outils"><Icon name="gear" size={20} /></a>
+        </div>
       </header>
       <p className="muted small" style={{ margin: '-6px 0 0' }}>Privé : visible par toi seul. Se verrouille tout seul après quelques minutes.</p>
       <a className="pp-tool" href={href('/outils/personnes')} style={{ '--c': '#C9A2F0' }}>
@@ -205,7 +208,6 @@ export function OutilsHome() {
         <span className="q-lab" style={{ marginTop: 4 }}>Récemment</span>
         <div className="row pp-recent">{recent.map((p) => <a key={p.id} href={href('/personne/' + p.id)} aria-label={p.name}><PersonFace person={p} size={52} /><small>{p.name}</small></a>)}</div>
       </>}
-      <a className="ag-chip" style={{ alignSelf: 'flex-start' }} href={href('/outils/reglages')}><Icon name="gear" size={15} />Réglages des outils</a>
       {wizard && <PersonWizard me={wizard === 'me'} onClose={() => setWizard(false)} onCreated={(p) => go('/personne/' + p.id)} />}
     </main>
   );

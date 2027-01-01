@@ -803,7 +803,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
         </div>
         <div className="row" style={{ gap: 8 }}>
           {status && <span className="muted small" style={{ textAlign: 'right' }}>{status}</span>}
-          {plan && <button className="icon-btn" aria-label="Réglages du plan" onClick={() => setSheet({ type: 'settings' })}><Icon name={DOTS} size={20} stroke={2.6} /></button>}
+          {plan && <button className="icon-btn" aria-label="Réglages du plan" title="Réglages du plan" onClick={() => setSheet({ type: 'settings' })}><Icon name="gear" size={20} /></button>}
         </div>
       </div>
 

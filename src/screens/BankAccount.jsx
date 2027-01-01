@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { tileVars } from '../lib/colors.js';
 import { fuzzyMatch } from '../lib/fuzzy.js';
 import { update } from '../lib/store.js';
 import { balanceSeries, monthStats, money, signed, monthOf, shiftMonth, accountName, isSavings, bankCat, BANK_CATEGORIES } from '../lib/bank.js';
@@ -77,11 +78,11 @@ export default function BankAccount({ id }) {
     <main className="screen no-tabs" style={{ gap: 16 }}>
       <header className="between">
         <BackButton to="/comptes" />
-        {account && <button className="icon-btn" aria-label="Réglages du compte" onClick={() => setSettings(true)}><Icon name="gear" size={20} /></button>}
+        {account && <button className="icon-btn settings-btn" aria-label="Réglages du compte" title="Réglages du compte" onClick={() => setSettings(true)}><Icon name="gear" size={20} /></button>}
       </header>
 
       {account ? (
-        <section className="pop bank-total" style={{ background: `radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, ${accountColor(account)} 62%)`, color: inkFor(accountColor(account)), '--tile': accountColor(account) }}>
+        <section className="pop bank-total" style={{ background: `radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, ${accountColor(account)} 62%)`, color: inkFor(accountColor(account)), ...tileVars(accountColor(account))}}>
           <Grain blend={inkFor(accountColor(account)) === '#1A1214' ? 'multiply' : 'overlay'} />
           <span className="caps" style={{ color: 'inherit', opacity: 0.75 }}>{account.bank_name} · {isSavings(account) ? 'Épargne' : 'Compte courant'}</span>
           <h1 style={{ fontSize: 24, margin: '4px 0 2px', position: 'relative' }}>{title}</h1>

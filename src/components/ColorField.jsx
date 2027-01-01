@@ -1,7 +1,7 @@
 /* Ratio — choix d'une couleur, partout dans l'appli :
    Couleurs de Ratio · Nuancier (celui de la Journée) · Personnalisée (grille, spectre, curseurs, HEX, couleurs enregistrées). */
 import { useEffect, useRef, useState } from 'react';
-import { POP, inkFor } from '../lib/colors.js';
+import { POP, inkFor, autoDuo, customDuoOf } from '../lib/colors.js';
 import { palettesOf } from '../lib/combos.js';
 import { DAY_COLORS, NUANCIER } from '../lib/day.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
@@ -87,7 +87,7 @@ function Sliders({ value, onPick }) {
   );
 }
 
-export default function ColorField({ value, onChange, label = 'Couleur', onCombo, noPalettes = false }) {
+export default function ColorField({ value, onChange, label = 'Couleur', onCombo, noPalettes = false, noDuo = false }) {
   const prefs = usePrefs();
   const palettes = palettesOf(prefs);
   const saved = prefs.colors || [];
@@ -219,6 +219,51 @@ export default function ColorField({ value, onChange, label = 'Couleur', onCombo
           </div>
         </div>
       )}
+      {!noDuo && normHex(value) && <DuoPart value={normHex(value)} />}
+    </div>
+  );
+}
+
+/* ---------- Deuxième couleur : automatique, ou choisie ----------
+   Chaque couleur a une partenaire pour les dégradés (cartes floues, icônes en verre). Par défaut elle se choisit seule. */
+function shift(hex, dh, dl = 0) {
+  // variante de teinte et de clarté, pour les suggestions
+  const [h, sat, l] = hexHsl(hex);
+  return hslHex((h + dh + 360) % 360, Math.max(sat, 35), Math.max(12, Math.min(90, l + dl)));
+}
+function DuoPart({ value }) {
+  const prefs = usePrefs();
+  const custom = customDuoOf(value);
+  const [two, setTwo] = useState(!!custom);
+  useEffect(() => setTwo(!!customDuoOf(value)), [value]);
+  const partner = custom || autoDuo(value);
+  const save = (c) => { haptic(); setPrefs({ duos: { ...(prefs.duos || {}), [value.toUpperCase()]: c } }); };
+  const clear = () => { haptic(); const d = { ...(prefs.duos || {}) }; delete d[value.toUpperCase()]; setPrefs({ duos: d }); };
+  const ideas = [...new Set([autoDuo(value), shift(value, 40), shift(value, -40), shift(value, 0, 22), shift(value, 0, -22), shift(value, 180), ...POP.map((x) => x.c)].map((c) => c.toUpperCase()))]
+    .filter((c) => !same(c, value)).slice(0, 10);
+  return (
+    <div className="cf-duo">
+      <span className="field-label">Dégradé</span>
+      <div className="segmented light" role="radiogroup" aria-label="Couleurs du dégradé">
+        <button type="button" role="radio" aria-checked={!two} onClick={() => { setTwo(false); if (custom) clear(); }}>Une couleur</button>
+        <button type="button" role="radio" aria-checked={two} onClick={() => { setTwo(true); if (!custom) save(autoDuo(value)); }}>Deux couleurs</button>
+      </div>
+      <span className="cf-duo-preview" style={{ '--tile': value, '--tile2': partner }} aria-hidden="true" />
+      {two ? (
+        <>
+          <span className="muted small">Deuxième couleur</span>
+          <div className="swatches">
+            {ideas.map((c) => (
+              <button key={c} type="button" className={'swatch' + (same(c, partner) ? ' on' : '')} style={{ background: c }}
+                aria-label={`Deuxième couleur ${c}`} aria-pressed={same(c, partner)} onClick={() => save(c)} />
+            ))}
+            <label className="swatch cf-duo-custom" aria-label="Autre deuxième couleur">
+              <Icon name="plus" size={16} stroke={2.4} />
+              <input type="color" value={partner} onChange={(e) => save(normHex(e.target.value) || partner)} />
+            </label>
+          </div>
+        </>
+      ) : <span className="muted small">La deuxième couleur se choisit toute seule, assortie à la première.</span>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { tileVars } from '../lib/colors.js';
 import { useStore, insert, update, toast } from '../lib/store.js';
 import { href } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
@@ -143,7 +144,7 @@ export default function RoutineView({ id }) {
         <a className="btn" href={href('/routine/' + routine.id + '/modifier')}><Icon name="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" size={18} />Modifier</a>
       </header>
 
-      <section className="pop routine-hero" style={{ background: `radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, ${routine.color} 62%)`, color: ink, '--tile': routine.color }}>
+      <section className="pop routine-hero" style={{ background: `radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, ${routine.color} 62%)`, color: ink, ...tileVars(routine.color)}}>
         <Grain blend={ink === '#1A1214' ? 'multiply' : 'overlay'} />
         <span className="caps" style={{ color: 'inherit', opacity: 0.75 }}>{k.label} · {momentOf(routine.moment).label} · {daysLabel(routine.days)}</span>
         <h1 style={{ fontSize: 30, margin: '4px 0 6px', overflowWrap: 'anywhere' }}>{routine.name}</h1>

@@ -527,7 +527,7 @@ export default function Bank({ query }) {
   if (!available) {
     return (
       <main className="screen" style={{ gap: 14 }}>
-        <header className="row" style={{ gap: 8 }}><BackButton to="/" /><h1 style={{ fontSize: 30 }}>Comptes</h1></header>
+        <header className="row" style={{ gap: 8 }}><BackButton to="/" /><h1 className="grow" style={{ fontSize: 30 }}>Comptes</h1><RubriqueGear id="comptes" /></header>
         <p className="banner">Les comptes bancaires ne sont pas encore installés : lance le fichier <b>015_comptes_bancaires.sql</b> dans Supabase (voir le guide).</p>
       </main>
     );
@@ -537,7 +537,8 @@ export default function Bank({ query }) {
       <main className="screen" style={{ gap: 14 }}>
         <header className="row" style={{ gap: 8 }}>
           <BackButton to={active.length ? '/comptes' : '/'} onClick={active.length ? () => { setAdding(false); setRenew(null); } : undefined} />
-          <h1 style={{ fontSize: 30 }}>Comptes</h1>
+          <h1 className="grow" style={{ fontSize: 30 }}>Comptes</h1>
+          <RubriqueGear id="comptes" />
         </header>
         <a className="item-row card" href={href('/beneficiaires')} style={{ textDecoration: 'none', color: 'inherit' }}>
           <Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={20} />

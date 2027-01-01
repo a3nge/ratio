@@ -1,4 +1,5 @@
 import { ask } from '../lib/ask.js';
+import { tileVars } from '../lib/colors.js';
 import { MorphButton } from '../components/Quick.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Sheet from '../components/Sheet.jsx';
@@ -697,7 +698,7 @@ export default function Trip({ id, query }) {
   return (
     <main className="screen" style={{ paddingTop: 0, gap: 16, ...themed }}>
       <header className="pop trip-hero" style={{
-        background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${trip.color} 55%)`, color: ink, '--tile': trip.color }}>
+        background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${trip.color} 55%)`, color: ink, ...tileVars(trip.color)}}>
         <Grain />
         <div className="between">
           <BackButton to="/voyages" />

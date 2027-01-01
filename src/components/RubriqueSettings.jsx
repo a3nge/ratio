@@ -82,6 +82,6 @@ export default function RubriqueSettings({ id }) {
 }
 
 /** Bouton « Réglages » à mettre dans l'en-tête d'une rubrique */
-export function RubriqueGear({ id, className = 'icon-btn' }) {
-  return <a className={className} href={href('/reglages/r-' + id)} aria-label="Réglages de la rubrique" title="Réglages de la rubrique"><Icon name="gear" size={18} /></a>;
+export function RubriqueGear({ id }) {
+  return <a className="icon-btn settings-btn" href={href('/reglages/r-' + id)} aria-label="Réglages de la rubrique" title="Réglages de la rubrique"><Icon name="gear" size={20} /></a>;
 }

@@ -1,7 +1,7 @@
 // Ratio — design « Plein Jour » (facultatif) : noir et blanc, Liquid Glass, couleurs par onglet.
 // Ses réglages vivent dans prefs.pj et ne touchent jamais à ceux du design d'origine (accent, police, grain…).
 import { usePrefs } from './prefs.js';
-import { customInkOf } from './colors.js';
+import { customInkOf, duoOf } from './colors.js';
 
 /* ---------- Couleurs : OKLCH, contraste ---------- */
 const hx = (h) => { const s = String(h || '').replace('#', ''); const f = s.length === 3 ? s.split('').map((c) => c + c).join('') : s; return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255); };
@@ -130,7 +130,7 @@ const BASE = '#111113';
 /** Applique (ou retire) le design Plein Jour sur la page */
 export function applyPJ({ on, bg, ink, halo, button }) {
   const html = document.documentElement; const root = html.style;
-  const KEYS = ['--bg', '--surface', '--surface-2', '--line', '--line-soft', '--text', '--muted', '--faint', '--pj-glow', '--pj-deep', '--pj-glass', '--pj-glass2', '--pj-stroke', '--pj-shine', '--pj-halo', '--pj-ink'];
+  const KEYS = ['--bg', '--surface', '--surface-2', '--line', '--line-soft', '--text', '--muted', '--faint', '--pj-glow', '--pj-deep', '--pj-glass', '--pj-glass2', '--pj-stroke', '--pj-shine', '--pj-halo', '--pj-halo2', '--pj-ink'];
   if (!on) { delete html.dataset.design; delete html.dataset.pjLight; KEYS.forEach((k) => root.removeProperty(k)); return null; }
   html.dataset.design = 'pj';
   const t = bg ? themeFrom(bg, ink) : { bg: BASE, glow: '#1d1d21', deep: '#08080a', ink: ink || '#f4f4f2', muted: '#a8a8ad', light: false, glass: 'rgba(255, 255, 255, 0.07)', glass2: 'rgba(255, 255, 255, 0.13)', stroke: 'rgba(255, 255, 255, 0.13)', shine: 'rgba(255, 255, 255, 0.2)', line: 'rgba(255, 255, 255, 0.1)' };
@@ -140,7 +140,7 @@ export function applyPJ({ on, bg, ink, halo, button }) {
   set('--surface', t.glass); set('--surface-2', t.glass2); set('--line', t.stroke); set('--line-soft', t.line);
   set('--text', t.ink); set('--pj-ink', t.ink); set('--muted', t.muted); set('--faint', t.muted);
   set('--pj-glass', t.glass); set('--pj-glass2', t.glass2); set('--pj-stroke', t.stroke); set('--pj-shine', t.shine);
-  if (halo) set('--pj-halo', haloOf(halo, t.light)); else root.removeProperty('--pj-halo');
+  if (halo) { set('--pj-halo', haloOf(halo, t.light)); set('--pj-halo2', haloOf(duoOf(halo), t.light)); } else { root.removeProperty('--pj-halo'); root.removeProperty('--pj-halo2'); }
   // Bouton principal : la couleur de fond de l'onglet, ou blanc sur le noir et blanc
   const btn = button || (bg ? t.bg : '#F2F2F2');
   return { pink: btn, onPink: sameHueInk(btn), pinkText: t.ink, light: t.light };

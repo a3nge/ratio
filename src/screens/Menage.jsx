@@ -1,4 +1,5 @@
 import { RubriqueGear } from '../components/RubriqueSettings.jsx';
+import { tileVars } from '../lib/colors.js';
 import { ask } from '../lib/ask.js';
 import { useLiveError, FieldError, checkEmail, checkCalUrl } from '../components/LiveError.jsx';
 // Ratio — Ménage : le foyer, ses pièces, ses tâches récurrentes, qui les fait, et les échanges pour garder l'équilibre.
@@ -521,7 +522,7 @@ function Rooms({ H, onAdd }) {
           const late = H.tasks.some((t) => t.room_id === r.id && stateOf(t, today) === 'retard');
           const ink = inkFor(c);
           return (
-            <a key={r.id} className="mn-room" href={href('/menage/piece/' + r.id)} style={{ background: paint(c, 'grain'), color: ink, '--tile': c }}>
+            <a key={r.id} className="mn-room" href={href('/menage/piece/' + r.id)} style={{ background: paint(c, 'grain'), color: ink, ...tileVars(c)}}>
               {late && <span className="mn-flag" style={{ color: H.C.late }}>En retard</span>}
               <DayIcon icon={r.icon} color={ink} size={28} fallback={r.name} />
               <span className="stack" style={{ gap: 8 }}>
@@ -547,7 +548,7 @@ function WholeHouseCard({ H, today }) {
   const f = list.length ? list.reduce((s, t) => s + roomFreshness('__', [{ ...t, room_id: '__' }], H.done, today), 0) / list.length : 1;
   const late = list.some((t) => stateOf(t, today) === 'retard');
   return (
-    <a className="mn-room" href={href('/menage/piece/maison')} style={{ background: paint(c, 'grain'), color: ink, '--tile': c }}>
+    <a className="mn-room" href={href('/menage/piece/maison')} style={{ background: paint(c, 'grain'), color: ink, ...tileVars(c)}}>
       {late && <span className="mn-flag" style={{ color: H.C.late }}>En retard</span>}
       <DayIcon icon={r.icon} color={ink} size={28} fallback={r.name} />
       <span className="stack" style={{ gap: 8 }}>
@@ -640,7 +641,7 @@ export function MenageRoom({ id }) {
   });
   return (
     <main className="screen menage" style={{ gap: 14, paddingTop: 0 }}>
-      <div className="mn-room-head" style={{ background: paint(c, 'grain'), color: ink, '--tile': c }}>
+      <div className="mn-room-head" style={{ background: paint(c, 'grain'), color: ink, ...tileVars(c)}}>
         <div className="between">
           <button className="link" style={{ color: ink, fontWeight: 600, padding: '10px 0' }} onClick={() => back('/menage?vue=pieces')}>‹ Pièces</button>
           <button className="icon-btn" style={{ background: 'rgba(26,18,20,.12)', color: ink }} aria-label={whole ? 'Couleur de Toute la maison' : 'Modifier la pièce'} onClick={() => setSheet({ type: whole ? 'wholeColor' : 'room' })}><Icon name="M4 20h4L19 9l-4-4L4 16z" size={18} /></button>
@@ -1072,7 +1073,7 @@ export function MenageHouse() {
   return (
     <main className="screen menage" style={{ gap: 12 }}>
       <header className="row" style={{ gap: 8 }}><BackButton to="/menage" /><h1 style={{ fontSize: 26 }}>Le foyer</h1></header>
-      <div className="mn-house-card" style={{ background: paint(H.C.member(H.mine) || '#FCCCDC', 'grain'), color: inkFor(H.C.member(H.mine) || '#FCCCDC'), '--tile': H.C.member(H.mine) || '#FCCCDC' }}>
+      <div className="mn-house-card" style={{ background: paint(H.C.member(H.mine) || '#FCCCDC', 'grain'), color: inkFor(H.C.member(H.mine) || '#FCCCDC'), ...tileVars(H.C.member(H.mine) || '#FCCCDC')}}>
         <input className="mn-house-name" value={H.house.name} onChange={(e) => update('households', H.house.id, { name: e.target.value })} aria-label="Nom du foyer" style={{ color: 'inherit' }} />
         <span style={{ fontSize: 13, fontWeight: 600 }}>{H.members.length} personne{H.members.length > 1 ? 's' : ''} · {H.tasks.length} tâche{H.tasks.length > 1 ? 's' : ''} · {H.rooms.length} pièce{H.rooms.length > 1 ? 's' : ''}</span>
       </div>

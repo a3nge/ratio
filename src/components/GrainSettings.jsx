@@ -45,7 +45,10 @@ function setObject(prefs, section, id, lvl) {
   setPrefs({ grainObjects: all });
 }
 /** Réglage du grain d'une rubrique : toute la rubrique, puis chaque type d'objet séparément (ex. événements courts / longs) */
-export function GrainQuick({ section, title = 'Grain dans cette rubrique' }) {
+export function GrainQuick() {
+  return null;
+}
+export function GrainQuickOld({ section, title = 'Grain dans cette rubrique' }) {
   const prefs = usePrefs();
   const k = prefs.grain ?? GRAIN_DEFAULT;
   const objs = sectionObjects(prefs, section);
