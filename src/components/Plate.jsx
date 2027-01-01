@@ -66,8 +66,8 @@ export default function Plate({ items = [], size = 160, label }) {
   const uid = 'pl' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const list = items.filter((x) => x?.n);
   const roles = list.map((it, i) => ({ it, i, ...roleOf(it) }));
-  // Centre : féculents et plats d'abord (le plus grand emplacement), puis protéines, légumes, le reste
-  const mains = roles.filter((x) => x.role === 'main').sort((a, b) => a.rank - b.rank || a.i - b.i);
+  // Centre : dans l'ordre du repas (le 1er a le plus grand emplacement) ; l'ordre se règle en composant l'assiette
+  const mains = roles.filter((x) => x.role === 'main');
   const beds = roles.filter((x) => x.role === 'bed');
   const dollops = roles.filter((x) => x.role === 'dollop');
   const tops = roles.filter((x) => x.role === 'top');

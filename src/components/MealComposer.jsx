@@ -2,21 +2,24 @@
  * Composer un repas élément par élément (« Nuggets », « Pâtes › Spaghetti »…), avec l'assiette en direct.
  * Chaque élément est dessiné à plat dans l'assiette ; on peut le préciser ou changer son dessin.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useDragSort } from '../lib/dragSort.js';
 import Sheet from './Sheet.jsx';
 import Plate from './Plate.jsx';
-import { Icon } from './ui.jsx';
+import { Icon, DragHandle } from './ui.jsx';
 import { DurationField } from './ListParts.jsx';
 import { FOOD_GROUPS, searchFoods, kidsOf, foodOf, itemsTitle } from '../lib/foods.js';
-import { ART_CHOICES, hasArt } from '../lib/foodArt.js';
+import { ART_CHOICES, hasArt, roleOf } from '../lib/foodArt.js';
 import { fold } from '../lib/fuzzy.js';
 import { usePrefs } from '../lib/prefs.js';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { haptic } from '../lib/haptics.js';
 import { ymd } from '../lib/dates.js';
 
+const ROLE_LABEL = { main: 'au centre', bed: 'en fond', dollop: 'au bord', top: 'parsemé' };
+
 /** Préciser un élément (« Pâtes » → « Spaghetti ») ou choisir son dessin */
-function ItemSheet({ item, onChange, onRemove, onClose }) {
+function ItemSheet({ item, onChange, onRemove, onClose, onMove, index, count }) {
   const parent = item.p || (foodOf(item.n)?.kids ? item.n : null);
   const kids = parent ? kidsOf(parent) : [];
   const known = hasArt({ n: item.n, p: item.p });
@@ -53,6 +56,12 @@ function ItemSheet({ item, onChange, onRemove, onClose }) {
           </div>
           <span className="muted small">Illustrations : Fluent Emoji (Microsoft).</span>
         </div>
+        {count > 1 && (
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn grow" disabled={index === 0} onClick={() => onMove(-1)}><Icon name="M12 19V5M6 11l6-6 6 6" size={16} />Avant</button>
+            <button type="button" className="btn grow" disabled={index === count - 1} onClick={() => onMove(1)}><Icon name="M12 5v14M6 13l6 6 6-6" size={16} />Après</button>
+          </div>
+        )}
         <button type="button" className="q-danger" onClick={onRemove}><Icon name="trash" size={17} />Retirer de l’assiette</button>
       </div>
     </Sheet>
@@ -66,7 +75,13 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
   const prepOk = useStore((st) => st.mealPrepAvailable);
   const cats = prefs.mealCategories || [];
   const start = meal?.items?.length ? meal.items : meal?.title ? [{ n: meal.title }] : [];
-  const [items, setItems] = useState(start);
+  const uid = useRef(0);
+  const tag = (x) => ({ ...x, _k: 'k' + (uid.current++) });
+  const [items, setItems] = useState(() => start.map(tag));
+  const listRef = useRef(null);
+  const dnd = useDragSort((ids) => { haptic(); setItems((xs) => ids.map((k) => xs.find((x) => x._k === k)).filter(Boolean)); });
+  const clean = (xs) => xs.map(({ _k, ...x }) => x);
+  const move = (i, d) => setItems((xs) => { const j = i + d; if (j < 0 || j >= xs.length) return xs; const c = [...xs]; [c[i], c[j]] = [c[j], c[i]]; setOpen(j); return c; });
   const [name, setName] = useState(meal?.items?.length && meal.title !== itemsTitle(meal.items) ? meal.title : '');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);        // index de l'élément ouvert
@@ -81,7 +96,15 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
 
   const add = (n, p) => {
     haptic();
-    setItems((xs) => (xs.some((x) => fold(x.n) === fold(n)) ? xs : [...xs, p ? { n, p } : { n }]));
+    setItems((xs) => {
+      if (xs.some((x) => fold(x.n) === fold(n))) return xs;
+      const it = tag(p ? { n, p } : { n });
+      // Rangé à sa place logique : un féculent avant la viande, la viande avant les légumes (modifiable ensuite)
+      const r = roleOf(it);
+      if (r.role !== 'main') return [...xs, it];
+      const at = xs.findIndex((x) => { const q = roleOf(x); return q.role === 'main' && q.rank > r.rank; });
+      return at < 0 ? [...xs, it] : [...xs.slice(0, at), it, ...xs.slice(at)];
+    });
     setQ('');
     setFamily(null);
   };
@@ -90,7 +113,8 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
   async function save() {
     if (!items.length && !name.trim()) { toast('Ajoute au moins un élément à l’assiette.'); return; }
     const title = name.trim() || itemsTitle(items);
-    const row = { title, ...(itemsOk ? { items: items.length ? items : null } : {}), ingredients: ingredients.trim() || null, notes: notes.trim() || null,
+    const saved = clean(items);
+    const row = { title, ...(itemsOk ? { items: saved.length ? saved : null } : {}), ingredients: ingredients.trim() || null, notes: notes.trim() || null,
       ...(prepOk ? { prep_minutes: prep } : {}), ...(extras ? { servings, category } : {}) };
     haptic();
     if (meal) await update('meals', meal.id, row);
@@ -100,7 +124,7 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
   async function del() { await remove('meals', meal.id); onDone(); }
 
   return (
-    <Sheet title={heading} onClose={onDone} full>
+    <Sheet title={heading} onClose={onDone}>
       <div className="stack mc" style={{ gap: 14 }}>
         <div className="q-head">
           <button type="button" className="q-x" aria-label="Fermer" onClick={onDone}><Icon name="close" size={18} /></button>
@@ -109,12 +133,20 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
         <div className="mc-hero"><Plate items={items} size={200} /></div>
 
         {items.length > 0 && (
-          <div className="mc-items" aria-label="Dans l’assiette">
-            {items.map((it, i) => (
-              <button key={it.n + i} type="button" className="mc-item" onClick={() => setOpen(i)} aria-label={`${it.n} : préciser ou changer le dessin`}>
-                {it.p && <small>{it.p} ›</small>}<span>{it.n}</span>
-              </button>
-            ))}
+          <div className="field">
+            <span className="field-label">Dans l’assiette <span className="muted">· glisse ≡ pour réordonner</span></span>
+            <div className="mc-list" ref={listRef}>
+              {items.map((it, i) => (
+                <div key={it._k} data-id={it._k} className="drag-row mc-row">
+                  <button type="button" className="mc-row-main" onClick={() => setOpen(i)} aria-label={`${it.n} : préciser, changer le dessin ou déplacer`}>
+                    <Plate items={[it]} size={36} />
+                    <span className="grow">{it.p && <small>{it.p} › </small>}<b>{it.n}</b></span>
+                    <small className="muted">{ROLE_LABEL[roleOf(it).role]}</small>
+                  </button>
+                  {items.length > 1 && <DragHandle dnd={dnd} id={it._k} box={() => listRef.current} label={it.n} />}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -199,8 +231,8 @@ export default function MealComposer({ meal, date, slot, heading, ownerId, onDon
         <div className="q-foot"><button type="button" className="btn primary q-main" onClick={save}>{meal ? 'Enregistrer' : 'Mettre au menu'}</button></div>
       </div>
       {open != null && items[open] && (
-        <ItemSheet item={items[open]} onClose={() => setOpen(null)}
-          onChange={(it) => setItems((xs) => xs.map((x, i) => (i === open ? it : x)))}
+        <ItemSheet item={items[open]} index={open} count={items.length} onMove={(d) => move(open, d)} onClose={() => setOpen(null)}
+          onChange={(it) => setItems((xs) => xs.map((x, i) => (i === open ? { ...it, _k: x._k } : x)))}
           onRemove={() => { setItems((xs) => xs.filter((_, i) => i !== open)); setOpen(null); }} />
       )}
     </Sheet>

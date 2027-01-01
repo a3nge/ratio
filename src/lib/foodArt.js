@@ -39,39 +39,45 @@ function smooth(pts, closed) {
 const inDisc = (rand, cx, cy, r) => { const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * r; return [cx + Math.cos(a) * d, cy + Math.sin(a) * d]; };
 
 const T = {
-  // Pâtes longues, nouilles : un nid de fils ondulés
-  strands(c, cx, cy, r, rand, id) {
-    const base = mound(cx, cy, r * 0.96, rand, 0.05);
-    const out = [h('path', { key: 'b', d: base, fill: c[0] })];
-    const lines = [];
-    for (let i = 0; i < 22; i++) {
-      const [x, y] = inDisc(rand, cx, cy, r * 0.7);
-      const a = rand() * Math.PI;
-      const L = r * (0.8 + rand() * 0.7);
-      const pts = Array.from({ length: 5 }, (_, j) => {
-        const t = j / 4 - 0.5, w = (j % 2 ? 1 : -1) * r * 0.13 * (0.6 + rand());
-        return [x + Math.cos(a) * L * t - Math.sin(a) * w, y + Math.sin(a) * L * t + Math.cos(a) * w];
-      });
-      lines.push(h('path', { key: 'l' + i, d: smooth(pts, false), fill: 'none', stroke: i % 3 ? c[1] : c[2], strokeWidth: r * (i % 3 ? 0.075 : 0.05), strokeLinecap: 'round' }));
-    }
-    out.push(h('g', { key: 'g', clipPath: `url(#${id})` }, lines));
-    out.push(h('clipPath', { key: 'c', id }, h('path', { d: base })));
-    return out;
+  // Pâtes longues, nouilles : un nid de fils emmêlés, sans contour (les bords sont faits des fils eux-mêmes)
+  strands(c, cx, cy, r, rand) {
+    const paths = Array.from({ length: 30 }, () => {
+      const [x, y] = inDisc(rand, cx, cy, r * 0.5);
+      let a = rand() * Math.PI * 2;
+      const step = r * (0.2 + rand() * 0.1);
+      const pts = [[x, y]];
+      for (let j = 0; j < 6; j++) {
+        a += (rand() - 0.5) * 1.6;
+        const [px, py] = pts[pts.length - 1];
+        let nx = px + Math.cos(a) * step, ny = py + Math.sin(a) * step;
+        // les fils restent dans le nid : au-delà du bord, ils repartent vers le centre
+        if (Math.hypot(nx - cx, ny - cy) > r * 0.92) { a += Math.PI * 0.8; nx = px + Math.cos(a) * step; ny = py + Math.sin(a) * step; }
+        pts.push([nx, ny]);
+      }
+      return smooth(pts, false);
+    });
+    return [
+      ...paths.map((d, i) => h('path', { key: 'u' + i, d, fill: 'none', stroke: c[1], strokeWidth: r * 0.11, strokeLinecap: 'round' })),
+      ...paths.map((d, i) => h('path', { key: 'm' + i, d, fill: 'none', stroke: c[0], strokeWidth: r * 0.075, strokeLinecap: 'round' })),
+      ...paths.filter((_, i) => i % 3 === 0).map((d, i) => h('path', { key: 'h' + i, d, fill: 'none', stroke: c[2], strokeWidth: r * 0.028, strokeLinecap: 'round', opacity: 0.9 })),
+    ];
   },
-  // Riz, semoule, quinoa : des grains
-  grains(c, cx, cy, r, rand, id) {
-    const base = mound(cx, cy, r * 0.95, rand, 0.05);
-    const g = [];
-    for (let i = 0; i < 80; i++) {
-      const [x, y] = inDisc(rand, cx, cy, r * 0.93);
-      g.push(h('ellipse', { key: i, cx: x, cy: y, rx: r * 0.075, ry: r * 0.034, transform: `rotate(${(rand() * 180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})`, fill: c[1 + (i % 2)] }));
-    }
-    return [h('clipPath', { key: 'c', id }, h('path', { d: base })), h('path', { key: 'b', d: base, fill: c[0] }), h('g', { key: 'g', clipPath: `url(#${id})` }, g)];
+  // Riz, semoule, quinoa : un tas de grains, sans contour (bord irrégulier fait des grains)
+  grains(c, cx, cy, r, rand) {
+    const lobes = Array.from({ length: 5 }, () => rand());
+    const edge = (a) => r * (0.78 + 0.18 * Math.sin(a * 2 + lobes[0] * 6) * lobes[1] + 0.1 * Math.sin(a * 3 + lobes[2] * 6));
+    const pick = () => { const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * edge(a); return [cx + Math.cos(a) * d, cy + Math.sin(a) * d]; };
+    const grain = (key, [x, y], fill, k = 1) => h('ellipse', { key, cx: x, cy: y, rx: r * 0.08 * k, ry: r * 0.036 * k, transform: `rotate(${(rand() * 180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})`, fill });
+    return [
+      ...Array.from({ length: 110 }, (_, i) => grain('u' + i, pick(), c[1], 1.15)),
+      ...Array.from({ length: 150 }, (_, i) => grain('m' + i, pick(), i % 5 === 0 ? c[2] : c[0])),
+    ];
   },
   // Purée, compote, yaourt : une forme lisse, un tourbillon
   mash(c, cx, cy, r, rand) {
     return [
-      h('path', { key: 'b', d: mound(cx, cy, r * 0.92, rand, 0.06), fill: c[0] }),
+      h('path', { key: 'u', d: mound(cx + r * 0.04, cy + r * 0.06, r * 0.86, rand, 0.16, 7), fill: c[1] }),
+      h('path', { key: 'b', d: mound(cx, cy, r * 0.84, rand, 0.16, 7), fill: c[0] }),
       h('path', { key: 's1', d: `M${cx - r * 0.45},${cy + r * 0.1} a${r * 0.45},${r * 0.4} 0 1,1 ${r * 0.72},${r * 0.22}`, fill: 'none', stroke: c[1], strokeWidth: r * 0.07, strokeLinecap: 'round' }),
       h('path', { key: 's2', d: `M${cx - r * 0.18},${cy + r * 0.05} a${r * 0.2},${r * 0.18} 0 1,1 ${r * 0.3},${r * 0.12}`, fill: 'none', stroke: c[1], strokeWidth: r * 0.06, strokeLinecap: 'round' }),
       h('ellipse', { key: 'h', cx: cx - r * 0.38, cy: cy - r * 0.42, rx: r * 0.16, ry: r * 0.08, fill: c[2] || '#fff', opacity: 0.7, transform: `rotate(-30 ${cx - r * 0.38} ${cy - r * 0.42})` }),
@@ -80,7 +86,7 @@ const T = {
   // Sauce : une flaque brillante
   sauce(c, cx, cy, r, rand) {
     return [
-      h('path', { key: 'b', d: mound(cx, cy, r * 0.86, rand, 0.14, 9), fill: c[0] }),
+      h('path', { key: 'b', d: mound(cx, cy, r * 0.88, rand, 0.22, 8), fill: c[0] }),
       h('path', { key: 'i', d: mound(cx + r * 0.05, cy + r * 0.05, r * 0.6, rand, 0.12, 8), fill: c[1] }),
       h('ellipse', { key: 'h', cx: cx - r * 0.3, cy: cy - r * 0.35, rx: r * 0.14, ry: r * 0.06, fill: '#fff', opacity: 0.6, transform: `rotate(-30 ${cx - r * 0.3} ${cy - r * 0.35})` }),
     ];
@@ -141,8 +147,8 @@ const T = {
   },
   // Salade, épinards : des feuilles
   leaves(c, cx, cy, r, rand) {
-    const out = [h('path', { key: 'b', d: mound(cx, cy, r * 0.82, rand, 0.1), fill: c[c.length - 1] })];
-    for (let i = 0; i < 12; i++) {
+    const out = [];
+    for (let i = 0; i < 18; i++) {
       const [x, y] = inDisc(rand, cx, cy, r * 0.45);
       const a = Math.atan2(y - cy, x - cx) * 180 / Math.PI + (rand() * 60 - 30);
       const L = r * (0.5 + rand() * 0.25), W = L * 0.5;

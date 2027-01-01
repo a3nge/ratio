@@ -70,7 +70,7 @@ function tones(c) {
 }
 
 /** Une icône plate de la bibliothèque, transformée en verre de sa couleur */
-export function GlassGlyph({ icon, d, vb: vbIn, color = '#F59BB8', size = 24, className = '' }) {
+export function GlassGlyph({ icon, d, vb: vbIn, color = '#F59BB8', size = 24, className = '', sheen = false }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const svg = d ? null : glyphSvg(icon);
   useLib(!d && !svg && !!icon);
@@ -89,24 +89,28 @@ export function GlassGlyph({ icon, d, vb: vbIn, color = '#F59BB8', size = 24, cl
         <linearGradient id={id('G')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c1} /><stop offset="1" stopColor={c2} /></linearGradient>
         <linearGradient id={id('H')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity={dk ? 0.7 : 0.42} /><stop offset=".45" stopColor="#fff" stopOpacity={dk ? 0.16 : 0.08} /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
         <mask id={id('M')} maskUnits="userSpaceOnUse" x={box[0]} y={box[1]} width={box[2]} height={box[3]}><g dangerouslySetInnerHTML={{ __html: paint('#fff') }} /></mask>
+        {sheen && <linearGradient id={id('R')} x1="0" y1="0" x2="1" y2="1"><stop offset=".18" stopColor="#fff" stopOpacity="0" /><stop offset=".4" stopColor="#fff" stopOpacity=".75" /><stop offset=".62" stopColor="#fff" stopOpacity="0" /></linearGradient>}
+        {sheen && <filter id={id('B')} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation={vb * 0.05} /></filter>}
         <filter id={id('S')} x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy={vb * 0.035} stdDeviation={vb * 0.035} floodColor={dk ? '#000' : c2} floodOpacity={dk ? 0.35 : 0.45} /></filter>
       </defs>
       {dk && <g opacity=".55" strokeWidth={vb * 0.05} strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: paint('none').replace(/fill="none"/g, 'fill="none" stroke="#fff"') }} />}
       <g filter={`url(#${id('S')})`} dangerouslySetInnerHTML={{ __html: paint(`url(#${id('G')})`) }} />
       <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill={`url(#${id('H')})`} mask={`url(#${id('M')})`} />
+      {/* reflet : un pan de lumière en diagonale, adouci (flou), limité à la forme de l'icône */}
+      {sheen && <g mask={`url(#${id('M')})`}><rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill={`url(#${id('R')})`} filter={`url(#${id('B')})`} opacity=".8" /></g>}
       <g mask={`url(#${id('M')})`} strokeOpacity=".5" strokeWidth={vb * 0.035} dangerouslySetInnerHTML={{ __html: paint('none').replace(/fill="none"/g, 'fill="none" stroke="#fff"') }} />
     </svg>
   );
 }
 
 /** Icône d'une rubrique (ou d'un objet de Ratio) en verre */
-export default function GlassIcon({ kind, icon, color, size = 44, className = '' }) {
+export default function GlassIcon({ kind, icon, color, size = 44, className = '', sheen = false }) {
   const prefs = usePrefs();
   const chosen = color || colorOf(kind, prefs) || (GLASS[kind]?.c?.[1]) || '#B995F6';
   const k = icon || KIND_ICON[kind] || 'ph:squares-four-fill';
   return typeof k === 'object'
-    ? <GlassGlyph d={k.d} vb={k.vb} color={chosen} size={size} className={className} />
-    : <GlassGlyph icon={k} color={chosen} size={size} className={className} />;
+    ? <GlassGlyph d={k.d} vb={k.vb} color={chosen} size={size} className={className} sheen={sheen} />
+    : <GlassGlyph icon={k} color={chosen} size={size} className={className} sheen={sheen} />;
 }
 
 /* Icône d'en-tête des modules de l'accueil : en verre en Plein Jour, pastille d'origine sinon */

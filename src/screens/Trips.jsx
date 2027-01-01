@@ -1,4 +1,4 @@
-import GlassIcon from '../components/GlassIcon.jsx';
+import GlassIcon, { GlassGlyph, fromOldGlass } from '../components/GlassIcon.jsx';
 import { DayIcon, PaintedIcon } from '../components/DayParts.jsx';
 import { isPJ } from '../lib/design.js';
 import { getPrefs } from '../lib/prefs.js';
@@ -183,11 +183,11 @@ function prepOf(t, st) {
 /** Vignette d'un voyage : son icône ; en Plein Jour, une valise en verre à sa couleur s'il n'en a pas ; sinon son initiale */
 const letterTile = (t) => {
   if (isPJ(getPrefs())) {
-    // Pastille de verre teintée de la couleur du voyage ; icône éclaircie si la couleur est sombre, pour rester visible
+    // L'icône seule, en verre de la couleur du voyage, avec un reflet adouci ; éclaircie si la couleur est trop sombre pour le fond
     const c = t.color || '#7AABFC';
-    const dark = contrastOf(c, '#0B0B0E') < 5;
-    const ico = dark ? mix(c, '#FFFFFF', 0.55) : c;
-    return <span className={'tr-glass' + (dark ? ' is-dark' : '')} style={{ '--c': c }} aria-hidden="true">{t.icon ? <PaintedIcon icon={t.icon} color={ico} size={28} /> : <GlassIcon kind="voyages" color={ico} size={30} />}</span>;
+    const ico = contrastOf(c, '#0B0B0E') < 3.5 ? mix(c, '#FFFFFF', 0.35) : c;
+    const flat = t.icon && /^(ph|mdi):/.test(fromOldGlass(t.icon)?.icon || t.icon) ? (fromOldGlass(t.icon)?.icon || t.icon) : null;
+    return <span className="tr-glass" aria-hidden="true">{flat ? <GlassGlyph icon={flat} color={ico} size={40} sheen /> : t.icon ? <PaintedIcon icon={t.icon} color={ico} size={40} /> : <GlassIcon kind="voyages" color={ico} size={44} sheen />}</span>;
   }
   if (t.icon) return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true"><DayIcon icon={t.icon} color={inkFor(t.color)} size={24} /></span>;
   return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true">{t.name.trim().charAt(0).toUpperCase()}</span>;
