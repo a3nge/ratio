@@ -442,3 +442,16 @@ html[data-design="pj"] [style*="--i1"] :is(h1, h2, h3, .name, .count, .cdv-title
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
 }
 .pja-preview .pja-aurora { background: radial-gradient(140% 70% at 50% -10%, color-mix(in oklab, var(--pa) 55%, transparent), transparent 75%) !important; }
+
+/* Voyage : les pastilles et icônes prennent la couleur du voyage (plus de bleu ni de blanc imposés) */
+html[data-design="pj"] .tj-n { background: var(--pink); color: var(--on-pink); }
+html[data-design="pj"] .tj-n.home { background: color-mix(in oklch, var(--pink) 55%, white); color: #1A1214; }
+html[data-design="pj"] .tj-n.night { background: color-mix(in oklch, var(--pink) 22%, transparent); color: var(--pink-text, var(--pink)); }
+html[data-design="pj"] .tj-n.ride { background: color-mix(in oklch, var(--pink) 16%, var(--surface-2)); color: var(--pink-text, var(--pink)); }
+html[data-design="pj"] .tj-n.idea { background: none; color: var(--pink-text, var(--muted)); border-color: color-mix(in oklch, var(--pink) 60%, transparent); }
+html[data-design="pj"] .ti-ico { color: var(--pink-text, var(--pink)); }
+html[data-design="pj"] .ti-ico.idea { color: color-mix(in oklch, var(--pink-text, var(--pink)) 60%, var(--muted)); }
+html[data-design="pj"] .plan-add-ico { color: var(--pink-text, var(--pink)); }
+html[data-design="pj"] .pm-pin[style*="#7AABFC"] { background: var(--pink, #7AABFC) !important; color: var(--on-pink, #0D1A3A); }
+html[data-design="pj"] .to-dot { background: var(--pink, #7AABFC); }
+html[data-design="pj"] .ti-when { background: color-mix(in oklch, var(--pink, #7AABFC) 22%, transparent); }

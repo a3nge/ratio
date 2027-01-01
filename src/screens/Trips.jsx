@@ -1,5 +1,5 @@
 import GlassIcon from '../components/GlassIcon.jsx';
-import { DayIcon } from '../components/DayParts.jsx';
+import { DayIcon, PaintedIcon } from '../components/DayParts.jsx';
 import { isPJ } from '../lib/design.js';
 import { getPrefs } from '../lib/prefs.js';
 import { newColor } from '../lib/design.js';
@@ -182,7 +182,7 @@ function prepOf(t, st) {
 
 /** Vignette d'un voyage : son icône ; en Plein Jour, une valise en verre à sa couleur s'il n'en a pas ; sinon son initiale */
 const letterTile = (t) => {
-  if (isPJ(getPrefs())) return <span className="tr-glass" aria-hidden="true">{t.icon ? <DayIcon icon={t.icon} size={46} /> : <GlassIcon kind="voyages" color={t.color} size={46} />}</span>;
+  if (isPJ(getPrefs())) return <span className="tr-glass" aria-hidden="true">{t.icon ? <PaintedIcon icon={t.icon} color={t.color} size={42} /> : <GlassIcon kind="voyages" color={t.color} size={46} />}</span>;
   if (t.icon) return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true"><DayIcon icon={t.icon} color={inkFor(t.color)} size={24} /></span>;
   return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true">{t.name.trim().charAt(0).toUpperCase()}</span>;
 };

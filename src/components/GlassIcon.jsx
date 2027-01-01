@@ -6,7 +6,7 @@
 // Sur un bloc coloré, l'icône reste plate (voir DayIcon).
 import { useEffect, useId, useState } from 'react';
 import { BUNDLED } from '../lib/dayIcons.js';
-import { contrastOf, mix } from '../lib/colors.js';
+import { contrastOf, mix, toOklch, fromOklch } from '../lib/colors.js';
 import { usePrefs } from '../lib/prefs.js';
 import { pjOf, RUB_ACCENT } from '../lib/design.js';
 import { GLASS } from '../lib/glyphs.js';
@@ -50,10 +50,23 @@ function colorOf(kind, prefs) {
   return null;
 }
 /** Deux tons du verre : clair en haut, soutenu en bas, assez lumineux pour se voir sur le fond sombre */
+/* Les teintes du verre restent celles de la couleur choisie : même teinte, même saturation.
+   Seule la clarté varie (reflet clair en haut, couleur exacte en bas) ; une couleur trop sombre
+   pour le fond est juste remontée jusqu'à être visible (3:1). */
 function tones(c) {
-  const lum = contrastOf(c, '#000000');
-  const base = lum < 4 ? mix(c, '#FFFFFF', 0.25) : c;
-  return [mix(base, '#FFFFFF', 0.42), base];
+  try {
+    const hex = String(c || '').toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(hex)) throw 0;
+    let [L, C, H] = toOklch(hex);
+    let base = hex;
+    for (let i = 0; i < 20 && contrastOf(base, '#0B0B0E') < 3; i++) { L += 0.025; base = fromOklch(Math.min(0.97, L), C, H); }
+    const light = fromOklch(Math.min(0.97, L + 0.13), C * 0.9, H);
+    return [light, base];
+  } catch {
+    const lum = contrastOf(c, '#000000');
+    const base = lum < 4 ? mix(c, '#FFFFFF', 0.25) : c;
+    return [mix(base, '#FFFFFF', 0.3), base];
+  }
 }
 
 /** Une icône plate de la bibliothèque, transformée en verre de sa couleur */
@@ -72,7 +85,7 @@ export function GlassGlyph({ icon, d, vb: vbIn, color = '#F59BB8', size = 24, cl
     <svg className={'gi ' + className} width={size} height={size} viewBox={box.join(' ')} aria-hidden="true" style={{ overflow: 'visible' }}>
       <defs>
         <linearGradient id={id('G')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c1} /><stop offset="1" stopColor={c2} /></linearGradient>
-        <linearGradient id={id('H')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".62" /><stop offset=".45" stopColor="#fff" stopOpacity=".08" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id={id('H')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset=".45" stopColor="#fff" stopOpacity=".08" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
         <mask id={id('M')} maskUnits="userSpaceOnUse" x={box[0]} y={box[1]} width={box[2]} height={box[3]}><g dangerouslySetInnerHTML={{ __html: paint('#fff') }} /></mask>
         <filter id={id('S')} x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy={vb * 0.035} stdDeviation={vb * 0.035} floodColor={c2} floodOpacity=".45" /></filter>
       </defs>

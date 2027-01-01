@@ -120,7 +120,7 @@ export function shadeOf(hex, i) {
 /* ---------- OKLCH : pour trouver la teinte « entre deux » sur le cercle chromatique ---------- */
 const s2l = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const l2s = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-function toOklch(hex) {
+export function toOklch(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => s2l(parseInt(hex.slice(i, i + 2), 16) / 255));
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
@@ -130,7 +130,7 @@ function toOklch(hex) {
   const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
   return [L, Math.hypot(A, B), Math.atan2(B, A)];
 }
-function fromOklch(L, C, H) {
+export function fromOklch(L, C, H) {
   for (let k = 0; k < 40; k++) {
     const A = C * Math.cos(H), B = C * Math.sin(H);
     const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
@@ -205,18 +205,38 @@ export function nearShades(hex) {
       const d = Math.PI / 180;
       const grey = C < 0.03;
       const mk = (dl, dc, dh) => fromOklch(Math.max(0.12, Math.min(0.97, L + dl)), grey ? C : Math.min(0.32, Math.max(0.02, C * dc)), H + (grey ? 0 : dh * d));
-      out = [mk(0.06, 0.88, -14), mk(-0.015, 1.18, 16), mk(-0.075, 1.05, 6)];
+      // Nuances bien distinctes (clarté, saturation et teinte) : le fondu se voit, sans changer de couleur
+      out = [mk(0.11, 0.78, -24), mk(-0.02, 1.32, 22), mk(-0.14, 1.12, 9)];
     }
   } catch { /* couleur illisible : teinte unie */ }
   NEAR_CACHE.set(k, out);
   return out;
 }
-/** Même dégradé pour le texte posé sur le bloc : trois nuances proches de sa couleur, toujours lisibles */
+/** Même dégradé pour le texte posé sur le bloc : trois nuances de la teinte du bloc, bien distinctes,
+ *  chacune lisible (au moins 4,5:1, visé 7:1) sur toutes les nuances du bloc */
 function nearInks(hex) {
   const ink = inkFor(hex);
-  const [a, b, c] = nearShades(hex);
-  const keep = (x) => (contrastOf(x, hex) >= 4.5 ? x : ink);
-  return [ink, keep(mix(ink, b, 0.2)), keep(mix(ink, a, 0.14))];
+  try {
+    const bgs = [hex, ...nearShades(hex)];
+    const worst = (x) => Math.min(...bgs.map((b) => contrastOf(x, b)));
+    const [, C, H] = toOklch(String(hex).toUpperCase());
+    const d = Math.PI / 180;
+    const dark = contrastOf(ink, '#000000') < contrastOf(ink, '#FFFFFF');
+    const grey = C < 0.03;
+    const make = (L, c, dh) => {
+      // On assombrit (ou éclaircit) jusqu'à 7:1, et au pire on garde l'encre de base
+      for (let i = 0; i < 14; i++) {
+        const x = fromOklch(L, grey ? 0 : c, H + dh * d);
+        if (worst(x) >= 7) return x;
+        L += dark ? -0.02 : 0.015;
+        if (L < 0.08 || L > 0.99) break;
+      }
+      return worst(ink) >= 4.5 ? ink : ink;
+    };
+    return dark
+      ? [make(0.26, 0.13, -18), make(0.34, 0.17, 20), make(0.2, 0.09, 0)]
+      : [make(0.97, 0.03, -18), make(0.9, 0.09, 20), make(0.95, 0.05, 0)];
+  } catch { return [ink, ink, ink]; }
 }
 export const tileVars = (hex) => {
   if (!hex) return {};
