@@ -6,8 +6,8 @@ import { useStore, insert, update, toast } from '../lib/store.js';
 import { go, href } from '../lib/router.js';
 import { ymd, parseYmd, daysUntil, MOIS_COURT } from '../lib/dates.js';
 import { inkFor } from '../lib/colors.js';
-import { syncTripEvent, eur } from '../lib/trips.js';
-import { Icon, Grain, Swatches } from '../components/ui.jsx';
+import { syncTripEvent, eur, budgetLines } from '../lib/trips.js';
+import { Icon, Grain, Swatches, Toggle } from '../components/ui.jsx';
 import PlaceInput from '../components/PlaceInput.jsx';
 import { PEOPLE_ICON } from '../components/People.jsx';
 import ColorField from '../components/ColorField.jsx';
@@ -16,14 +16,17 @@ import { RangeCalendar, rangeText, Fold, Foot } from '../components/Quick.jsx';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { TRIP_AGENDA_DEFAULT } from '../lib/events.js';
 
+const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export function dateRange(trip) {
   const a = parseYmd(trip.start_date), b = parseYmd(trip.end_date);
+  if (trip.dates_tbd) return `${MOIS_LONG[a.getMonth()]}${a.getFullYear() !== new Date().getFullYear() ? ' ' + a.getFullYear() : ''} · dates à fixer`;
   const n = Math.round((b - a) / 86400000) + 1;
   const left = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? `${a.getDate()}` : `${a.getDate()} ${MOIS_COURT[a.getMonth()]}`;
   return `${left} → ${b.getDate()} ${MOIS_COURT[b.getMonth()]} · ${n} jour${n > 1 ? 's' : ''}`;
 }
 
 export function countdownLabel(trip) {
+  if (trip.dates_tbd) return 'Esquisse';
   const n = daysUntil(parseYmd(trip.start_date));
   if (n > 1) return `J-${n}`;
   if (n === 1) return 'Demain';
@@ -40,6 +43,7 @@ export function TripForm({ trip, onDone }) {
   const [end, setEnd] = useState(trip?.end_date || today);
   const [budget, setBudget] = useState(trip?.budget ?? '');
   const [color, setColor] = useState(trip?.color || '#FCCCDC');
+  const [tbd, setTbd] = useState(!!trip?.dates_tbd);
   const categories = useStore((s) => s.categories);
   const span = useStore((s) => (trip ? s.events.find((e) => e.external_uid === 'trip:' + trip.id) : null));
   const [cat, setCat] = useState(span?.category_id || null);
@@ -53,6 +57,7 @@ export function TripForm({ trip, onDone }) {
     if (!name.trim()) { toast('Donne un nom au voyage.'); return; }
     if (end < start) { toast('Le retour doit être après le départ.'); return; }
     const row = { name: name.trim(), destination: destination?.label || null, start_date: start, end_date: end, budget: budget === '' ? null : Number(budget), color };
+    if (tbd || trip?.dates_tbd) row.dates_tbd = tbd;
     // Coordonnées OpenStreetMap (colonnes de 011_listes_voyages.sql) : envoyées seulement si utiles
     if (destination?.lat != null || trip?.destination_lat != null) { row.destination_lat = destination?.lat ?? null; row.destination_lon = destination?.lon ?? null; }
     let saved;
@@ -87,6 +92,8 @@ export function TripForm({ trip, onDone }) {
       </div>
       <div className="q-sec">
         {isNew ? <h3 className="q-q">Quand ?</h3> : <span className="q-lab">Dates</span>}
+        <Toggle label="Dates pas encore fixées" checked={tbd} onChange={setTbd} />
+        {tbd && <span className="q-why" style={{ textAlign: 'left', marginTop: -4 }}>Choisis des dates approximatives : le voyage reste une esquisse, tu les fixeras plus tard.</span>}
         <RangeCalendar start={start} end={end} onChange={({ start: a, end: b }) => { setStart(a); setEnd(b); }} />
       </div>
     </>
@@ -151,51 +158,102 @@ export function TripForm({ trip, onDone }) {
   );
 }
 
+/** État de préparation d'un voyage : réservations, valise, idées */
+function prepOf(t, st) {
+  const bookings = st.bookings.filter((b) => b.trip_id === t.id && b.reservation !== false);
+  const toReserve = bookings.filter((b) => b.status === 'a_reserver').sort((a, b) => String(a.deadline || '9').localeCompare(String(b.deadline || '9')));
+  const packing = st.packing.filter((p) => p.trip_id === t.id && !p.is_box);
+  const packed = packing.filter((p) => p.done).length;
+  const items = (st.trip_items || []).filter((x) => x.trip_id === t.id);
+  const unplaced = items.filter((x) => !x.day).length;
+  const total = bookings.length + packing.length + items.length;
+  const done = (bookings.length - toReserve.length) + packed + (items.length - unplaced);
+  return { toReserve, packing, packed, items, unplaced, total, done };
+}
+
+const letterTile = (t) => <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true">{t.name.trim().charAt(0).toUpperCase()}</span>;
+
 export default function Trips() {
   const trips = useStore((s) => s.trips);
   const me = useStore((s) => s.session?.user?.id);
   const shares = useStore((s) => s.shares);
+  const bookings = useStore((s) => s.bookings);
+  const packing = useStore((s) => s.packing);
+  const tripItems = useStore((s) => s.trip_items);
+  const expenses = useStore((s) => s.expenses);
+  const st = { bookings, packing, trip_items: tripItems };
   const [creating, setCreating] = useState(false);
   const today = ymd(new Date());
-  const upcoming = trips.filter((t) => t.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
-  const past = trips.filter((t) => t.end_date < today).sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const upcoming = trips.filter((t) => t.end_date >= today || t.dates_tbd).sort((a, b) => (a.dates_tbd - b.dates_tbd) || a.start_date.localeCompare(b.start_date));
+  const past = trips.filter((t) => t.end_date < today && !t.dates_tbd).sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const hero = upcoming.find((t) => !t.dates_tbd);
+  const rest = upcoming.filter((t) => t !== hero);
+  const shared = (t) => (me && t.user_id && t.user_id !== me) || shares.some((x) => x.kind === 'trip' && x.trip_id === t.id);
 
-  const card = (t) => {
+  const heroCard = (t) => {
     const ink = inkFor(t.color);
+    const p = prepOf(t, st);
+    const n = daysUntil(parseYmd(t.start_date));
+    const ongoing = today >= t.start_date;
+    const dayN = ongoing ? Math.round((parseYmd(today) - parseYmd(t.start_date)) / 86400000) + 1 : 0;
+    const total = Math.round((parseYmd(t.end_date) - parseYmd(t.start_date)) / 86400000) + 1;
     return (
-      <a key={t.id} className="pop" href={href('/voyage/' + t.id)}
-        style={{ display: 'block', borderRadius: 24, padding: '16px 18px', background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink, '--tile': t.color }}>
+      <a className="pop tr-hero" href={href('/voyage/' + t.id)} style={{ background: `radial-gradient(120% 140% at 100% 0%, #E4DDD3 0%, ${t.color} 55%)`, color: ink, '--tile': t.color }}>
         <Grain />
-        <span className="between" style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{dateRange(t)}
-            {((me && t.user_id && t.user_id !== me) || shares.some((x) => x.kind === 'trip' && x.trip_id === t.id)) && <><Icon name={PEOPLE_ICON} size={14} stroke={2.2} /><span className="sr-only">partagé</span></>}</span>
-          <span className="pill" style={{ background: 'rgba(20,18,19,0.14)', color: ink, fontSize: 12 }}>{countdownLabel(t)}</span>
+        <span className="between" style={{ alignItems: 'flex-start' }}>
+          <span className="caps" style={{ color: ink, display: 'inline-flex', gap: 6, alignItems: 'center' }}>{ongoing ? 'En cours' : 'Prochain voyage'}{shared(t) && <><Icon name={PEOPLE_ICON} size={14} stroke={2.2} /><span className="sr-only">partagé</span></>}</span>
+          <span className="pill" style={{ background: 'rgba(20,18,19,0.14)', color: ink }}>{ongoing ? `jour ${dayN} sur ${total}` : n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`}</span>
         </span>
-        <span style={{ display: 'block', fontFamily: 'var(--display)', fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.05, marginTop: 18 }}>{t.name}</span>
-        <span style={{ display: 'block', fontSize: 13, marginTop: 4 }}>{t.destination || ' '}{t.budget ? ` · budget ${eur(t.budget)}` : ''}</span>
+        <b className="tr-hero-name">{t.name}</b>
+        <span style={{ fontSize: 15, fontWeight: 500 }}>{dateRange(t)}{t.destination && t.destination.split(',')[0] !== t.name ? ` · ${t.destination.split(',')[0]}` : ''}</span>
+        {!ongoing && p.total > 0 && (
+          <span className="tr-prep">
+            <span className="between" style={{ fontWeight: 600, fontSize: 14 }}><span>Préparation</span><span>{p.done} sur {p.total}</span></span>
+            <span className="tr-bar"><span style={{ width: `${Math.round((p.done / p.total) * 100)}%` }} /></span>
+            {p.toReserve.length > 0 && <span className="tr-line"><Icon name="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" size={16} />{p.toReserve.length} réservation{p.toReserve.length > 1 ? 's' : ''} à faire{p.toReserve[0].deadline ? `, la 1re avant le ${parseYmd(p.toReserve[0].deadline).getDate()} ${MOIS_COURT[parseYmd(p.toReserve[0].deadline).getMonth()]}` : ''}</span>}
+            {p.packing.length > 0 && <span className="tr-line"><Icon name="M7 7h10v13H7zM9 7V4h6v3" size={16} />Valise prête à {Math.round((p.packed / p.packing.length) * 100)} %</span>}
+            {p.unplaced > 0 && <span className="tr-line"><Icon name="M4 20h4L19 9l-4-4L4 16z" size={16} />{p.unplaced} idée{p.unplaced > 1 ? 's' : ''} pas encore placée{p.unplaced > 1 ? 's' : ''}</span>}
+          </span>
+        )}
+      </a>
+    );
+  };
+  const row = (t, isPast) => {
+    const p = prepOf(t, st);
+    const spent = isPast ? budgetLines(t, bookings, expenses, tripItems || []).planned : 0;
+    const n = daysUntil(parseYmd(t.start_date));
+    const meta = isPast
+      ? [`${MOIS_COURT[parseYmd(t.start_date).getMonth()]} ${parseYmd(t.start_date).getFullYear()}`, `${Math.round((parseYmd(t.end_date) - parseYmd(t.start_date)) / 86400000) + 1} jours`, spent > 0 && eur(spent)]
+      : [t.dates_tbd ? dateRange(t) : `${dateRange(t)} · dans ${n} jours`, p.items.length && `${p.items.length} idée${p.items.length > 1 ? 's' : ''}`];
+    return (
+      <a key={t.id} className="tr-row" href={href('/voyage/' + t.id)}>
+        {letterTile(t)}
+        <span className="grow" style={{ minWidth: 0 }}><b style={{ display: 'block' }}>{t.name}</b><span className="muted small">{meta.filter(Boolean).join(' · ')}</span></span>
+        {t.dates_tbd ? <span className="mp-tag est">esquisse</span> : <Icon name="right" size={18} />}
       </a>
     );
   };
 
   return (
-    <main className="screen" style={{ gap: 16 }}>
+    <main className="screen" style={{ gap: 20 }}>
       <header className="between">
         <h1 style={{ fontSize: 34 }}>Voyages</h1>
         <RubriqueGear id="voyages" />
       </header>
       <button className="q-fab" onClick={() => setCreating(true)}><Icon name="plus" size={20} stroke={2.4} />Voyage</button>
       {creating && <Sheet title="Nouveau voyage" onClose={() => setCreating(false)}><TripForm onDone={(t) => { setCreating(false); if (t) go('/voyage/' + t.id); }} /></Sheet>}
-      <div className="trip-grid">{upcoming.map(card)}</div>
-      {!upcoming.length && !creating && <p className="empty">Aucun voyage prévu. Crée-en un avec le bouton « Voyage » en bas.</p>}
+      {hero && heroCard(hero)}
+      {rest.length > 0 && (
+        <section className="stack" style={{ gap: 10 }}>
+          <h2 className="caps">En préparation</h2>
+          <div className="mp-card">{rest.map((t) => row(t, false))}</div>
+        </section>
+      )}
+      {!upcoming.length && !creating && <p className="empty">Aucun voyage prévu. Crée-en un avec le bouton « Voyage » en bas : les dates peuvent attendre.</p>}
       {past.length > 0 && (
-        <section className="stack">
-          <h2 className="caps">Voyages passés</h2>
-          {past.map((t) => (
-            <a key={t.id} className="event-row" href={href('/voyage/' + t.id)}>
-              <span className="bar" style={{ background: t.color }} />
-              <span className="grow"><span className="title" style={{ display: 'block' }}>{t.name}</span><span className="meta">{dateRange(t)}</span></span>
-            </a>
-          ))}
+        <section className="stack" style={{ gap: 10 }}>
+          <h2 className="caps">Souvenirs</h2>
+          <div className="mp-card">{past.map((t) => row(t, true))}</div>
         </section>
       )}
     </main>

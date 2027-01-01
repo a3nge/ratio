@@ -1,4 +1,4 @@
-/* Ratio — programme du voyage : une esquisse (idées à placer, rien n'est figé) et le programme jour par jour.
+/* Ratio — pièces du programme de voyage : fiche d'un élément, choix de ce qu'on ajoute, carte d'un élément.
    Activités, visites, repas et dépenses (courses…) s'ajoutent ici, avec un lieu et un montant facultatifs ;
    le budget les reprend automatiquement. */
 import { useMemo, useState } from 'react';
@@ -21,7 +21,7 @@ const SKETCH = 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4M3 21h18';
 const CAL = 'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4';
 
 /** Devine le type d'une idée tapée vite (« courses », « resto »…) */
-function guessKind(t) {
+export function guessKind(t) {
   const s = t.toLowerCase();
   if (/course|supermarch|march[ée]|souvenir|taxi|essence|pharmacie|achat/.test(s)) return { kind: 'depense', category: /course|supermarch|march/.test(s) ? 'repas' : 'divers' };
   if (/resto|restaurant|d[ée]jeuner|d[îi]ner|petit[- ]d[ée]j|brunch|caf[ée]|bar |pique|glace|past[ée]is/.test(s)) return { kind: 'repas', category: 'repas' };
@@ -149,7 +149,7 @@ function eventRow(trip, row) {
 }
 
 /* ---------- Choisir quoi ajouter à un jour ---------- */
-function AddChooser({ trip, day, onPick, onClose }) {
+export function AddChooser({ trip, day, onPick, onClose }) {
   const opts = [
     ...ITEM_KINDS.filter((k) => k.id !== 'autre').map((k) => ({ id: k.id, label: k.id === 'depense' ? 'Dépense (courses…)' : k.label, icon: k.icon, do: () => onPick({ kind: k.id }) })),
     { id: 'idee', label: 'Une idée, sans engagement', icon: SKETCH, do: () => onPick({ kind: 'activite', status: 'idee' }) },
@@ -169,7 +169,7 @@ function AddChooser({ trip, day, onPick, onClose }) {
 }
 
 /* ---------- Carte d'un élément ---------- */
-function ItemCard({ x, onOpen, compact = false }) {
+export function ItemCard({ x, onOpen, compact = false }) {
   const k = itemKindOf(x.kind);
   const when = x.time || momentOf(x.moment)?.label || '';
   return (
@@ -188,125 +188,3 @@ function ItemCard({ x, onOpen, compact = false }) {
   );
 }
 
-/* ---------- Programme ---------- */
-export default function TripPlan({ trip, onTab, onTrajet, agendaToggle }) {
-  const events = useStore((s) => s.events);
-  const bookings = useStore((s) => s.bookings);
-  const expenses = useStore((s) => s.expenses);
-  const itemsAll = useStore((s) => s.trip_items) || [];
-  const ok = useStore((s) => s.tripItemsAvailable);
-  const categories = useStore((s) => s.categories);
-  const calendars = useStore((s) => s.calendars);
-  const trips = useStore((s) => s.trips);
-  const lookup = useMemo(() => makeLookup(categories, calendars, trips), [categories, calendars, trips]);
-  const [view, setView] = useState(() => { try { return localStorage.getItem('ratio-trip-view') || 'programme'; } catch { return 'programme'; } });
-  const [sheet, setSheet] = useState(null); // { item } | { preset }
-  const [adding, setAdding] = useState(null); // jour
-  const [quick, setQuick] = useState('');
-  const setV = (v) => { setView(v); try { localStorage.setItem('ratio-trip-view', v); } catch { /* */ } };
-
-  const items = itemsAll.filter((x) => x.trip_id === trip.id).sort((a, b) => (a.position || 0) - (b.position || 0));
-  const mine = events.filter((e) => e.trip_id === trip.id && !isSpanEvent(e, trip) && !items.some((x) => x.event_id === e.id));
-  const days = tripDays(trip);
-  const rides = bookings.filter((b) => b.trip_id === trip.id && isTransportBooking(b)).flatMap((b) => {
-    const { aller, retour } = legsByDirection(Array.isArray(b.legs) ? b.legs : []);
-    return [['Aller', aller], ['Retour', retour]].filter(([, l]) => l.length && l[0].depart_at).map(([dir, l]) => ({
-      key: b.id + dir, id: b.id, day: ymd(new Date(l[0].depart_at)), at: l[0].depart_at, title: aller.length && retour.length ? `${dir} · ${b.title}` : b.title, meta: legSummary(l), mode: l[0].mode,
-    }));
-  });
-  const sketch = view === 'esquisse';
-  const shown = items.filter((x) => sketch || x.status === 'prevu');
-  const pool = items.filter((x) => !x.day);
-  const extra = [...new Set([...mine.map((e) => spanOf(e)[0]), ...rides.map((r) => r.day), ...items.map((x) => x.day).filter(Boolean)].filter((d) => d < trip.start_date || d > trip.end_date))].map(parseYmd);
-  const all = [...days, ...extra].sort((a, b) => a - b);
-  const { planned, ideasTotal } = budgetLines(trip, bookings, expenses, itemsAll);
-  const ideasN = items.filter((x) => x.status === 'idee').length;
-
-  async function quickAdd(e) {
-    e.preventDefault();
-    const t = quick.trim();
-    if (!t) return;
-    haptic();
-    await insert('trip_items', { trip_id: trip.id, title: t, status: 'idee', ...guessKind(t), position: Date.now() / 1000 });
-    setQuick('');
-  }
-
-  if (!ok) return <p className="banner soft">Pour l’esquisse et les activités avec lieu et montant, lance la migration 046_voyages_esquisse.sql dans Supabase.</p>;
-
-  return (
-    <section className="stack" style={{ gap: 14 }}>
-      <div className="segmented" role="tablist" aria-label="Vue du programme">
-        <button role="tab" aria-selected={sketch} onClick={() => setV('esquisse')}><Icon name={SKETCH} size={15} />Esquisse{ideasN ? ` · ${ideasN}` : ''}</button>
-        <button role="tab" aria-selected={!sketch} onClick={() => setV('programme')}><Icon name={CAL} size={15} />Jour par jour</button>
-      </div>
-
-      {sketch && (
-        <>
-          <p className="muted small" style={{ margin: 0 }}>Note tes envies sans rien figer : ajoute des idées, place-les sur un jour ou un moment, change d’avis. Passe-les en « Prévu » quand c’est décidé.</p>
-          <div className="plan-sum" role="status">
-            <span><b>{ideasN}</b> idée{ideasN > 1 ? 's' : ''}</span>
-            <span><b>{eur(planned)}</b> prévus</span>
-            {ideasTotal > 0 && <span><b>~{eur(ideasTotal)}</b> d’idées</span>}
-          </div>
-          <form className="mm-add" onSubmit={quickAdd}>
-            <Icon name="plus" size={18} stroke={2} />
-            <AutoText className="input" value={quick} onChange={(e) => setQuick(e.target.value)} placeholder="Une idée : marché, musée, courses…" aria-label="Ajouter une idée" enterKeyHint="done" />
-            {quick.trim() && <button className="btn sm primary">Ajouter</button>}
-          </form>
-          <div className="stack" style={{ gap: 8 }}>
-            <h3 className="caps">À placer{pool.length ? ` · ${pool.length}` : ''}</h3>
-            {pool.map((x) => <ItemCard key={x.id} x={x} onOpen={() => setSheet({ item: x })} />)}
-            {!pool.length && <p className="muted small" style={{ margin: 0 }}>Les idées sans jour attendent ici.</p>}
-          </div>
-        </>
-      )}
-
-      {all.map((d) => {
-        const key = ymd(d);
-        const n = days.findIndex((x) => ymd(x) === key);
-        const evs = mine.filter((e) => spanOf(e)[0] === key).map((e) => ({ type: 'event', e, sort: e.all_day ? '99:98' : hhmm(new Date(e.starts_at)) }));
-        const rs = rides.filter((r) => r.day === key).map((r) => ({ type: 'ride', r, sort: hhmm(new Date(r.at)) }));
-        const its = shown.filter((x) => x.day === key).map((x) => ({ type: 'item', x, sort: itemSortKey(x) }));
-        const list = [...evs, ...rs, ...its].sort((a, b) => a.sort.localeCompare(b.sort));
-        return (
-          <div key={key} className="stack plan-day" style={{ gap: 8 }}>
-            <div className="between">
-              <h2 style={{ fontSize: 16 }}>{n >= 0 ? `Jour ${n + 1} · ` : ''}{longDay(d)}</h2>
-              <button className="link plan-add-btn" onClick={() => (sketch ? setSheet({ preset: { day: key, status: 'idee' } }) : setAdding(key))}>
-                <Icon name="plus" size={15} stroke={2.4} />{sketch ? 'Idée' : 'Ajouter'}
-              </button>
-            </div>
-            {list.map((o) => {
-              if (o.type === 'item') return <ItemCard key={o.x.id} x={o.x} compact={sketch} onOpen={() => setSheet({ item: o.x })} />;
-              if (o.type === 'ride') return (
-                <button key={o.r.key} className="event-row plan-fixed" onClick={() => onTrajet(o.r.id)} style={{ width: '100%', border: 'none', textAlign: 'left' }}>
-                  <span className="time">{hhmm(new Date(o.r.at))}</span>
-                  <span className="ride-icon" aria-hidden="true"><Icon name={TRANSPORTS.find((t) => t.id === o.r.mode)?.d || 'plane'} size={14} stroke={1.8} /></span>
-                  <span className="grow"><span className="title" style={{ display: 'block' }}>{o.r.title}</span><span className="meta">{o.r.meta}</span></span>
-                </button>
-              );
-              const e = o.e;
-              return (
-                <div key={e.id} className={'prog-row plan-fixed' + (e.show_in_agenda === false ? ' off-agenda' : '')}>
-                  <a className="event-row" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>
-                    <span className="time">{e.all_day ? 'Journée' : hhmm(new Date(e.starts_at))}</span>
-                    <span className="dot" style={{ background: lookup.color(e) }} />
-                    <span className="grow">
-                      <span className="title" style={{ display: 'block' }}>{e.title}</span>
-                      <span className="meta">{[transportSummary(e) || null, e.location].filter(Boolean).join(' · ') || lookup.source(e)}{e.show_in_agenda === false ? ' · pas dans l’agenda' : ''}</span>
-                    </span>
-                  </a>
-                  {!sketch && agendaToggle && agendaToggle(e)}
-                </div>
-              );
-            })}
-            {!list.length && <p className="muted small" style={{ margin: 0 }}>{sketch ? 'Rien d’esquissé ce jour-là.' : 'Rien de prévu ce jour-là.'}</p>}
-          </div>
-        );
-      })}
-      {adding && <AddChooser trip={trip} day={adding} onClose={() => setAdding(null)}
-        onPick={(p) => { const day = adding; setAdding(null); if (p.trajet) onTrajet('new', day); else setSheet({ preset: { ...p, day } }); }} />}
-      {sheet && <ItemSheet key={sheet.item?.id || 'new'} trip={trip} item={sheet.item} preset={sheet.preset} onClose={() => setSheet(null)} />}
-    </section>
-  );
-}

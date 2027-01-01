@@ -32,7 +32,7 @@ async function fetchRoute(mode, from, to, depart) {
 
 /** { minutes, km, traffic } du trajet le plus rapide selon Google, ou null (calcul en cours ou indisponible) */
 export function useRouteTime(mode, from, to, depart) {
-  const ready = !off && mode !== 'avion' && from?.lat != null && to?.lat != null;
+  const ready = !off && !!mode && mode !== 'avion' && from?.lat != null && to?.lat != null;
   const k = ready ? keyOf(mode, from, to, depart) : '';
   const [res, setRes] = useState({ k: '', v: null, loading: false });
   useEffect(() => {

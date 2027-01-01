@@ -1,4 +1,4 @@
-import { getState, insert, update } from './store.js';
+import { getState, insert, update, remove } from './store.js';
 import { parseYmd, addDays, ymd } from './dates.js';
 
 const LEGACY = [
@@ -51,6 +51,8 @@ export const isSpanEvent = (e, trip) => e.external_uid === 'trip:' + trip.id;
 export async function syncTripEvent(trip, categoryId) {
   const st = getState();
   const ev = st.events.find((e) => e.external_uid === 'trip:' + trip.id);
+  // Dates à fixer : le voyage n'apparaît pas encore dans l'agenda
+  if (trip.dates_tbd) { if (ev) await remove('events', ev.id); return null; }
   const row = { title: trip.name, all_day: true, start_date: trip.start_date, end_date: trip.end_date, starts_at: null, ends_at: null, trip_id: trip.id, location: trip.destination || null };
   if (trip.destination_lat != null || ev?.location_lat != null) { row.location_lat = trip.destination_lat ?? null; row.location_lon = trip.destination_lon ?? null; }
   // Catégorie dans l'agenda (undefined : on ne change rien ; null : la couleur du voyage)
