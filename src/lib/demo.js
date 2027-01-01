@@ -87,7 +87,8 @@ export function demoData() {
   list_items.find((x) => x.text === 'Réserver l’hôtel à Lisbonne').tags = ['urgent'];
   const meal = (n, slot, title, tags, ingredients = '') => ({ id: id('m' + n + slot), date: d(n), slot, title, tags, ingredients, notes: null, created_at: now });
   const meals = [
-    meal(0, 'midi', 'Bowl quinoa, légumes rôtis', 'Végé · 25 min', 'Quinoa\nCourgette\nPois chiches'),
+    { ...meal(0, 'midi', 'Bowl quinoa, légumes rôtis', 'Végé · 25 min', 'Courgette'), items: [{ n: 'Quinoa' }, { n: 'Légumes rôtis' }, { n: 'Pois chiches' }] },
+    { ...meal(0, 'diner', 'Nuggets · Spaghetti · Haricots verts', null), items: [{ n: 'Nuggets', p: 'Poulet' }, { n: 'Spaghetti', p: 'Pâtes' }, { n: 'Haricots verts' }] },
     meal(1, 'midi', 'Salade de lentilles et feta', 'Végé · 15 min', 'Lentilles\nFeta\nÉchalote'),
     meal(1, 'diner', 'Soupe de potimarron', 'Végé · 40 min', 'Potimarron\nCrème fraîche\nOignon'),
     meal(2, 'diner', 'Curry de pois chiches', '30 min', 'Pois chiches\nLait de coco\nCurry\nRiz'),

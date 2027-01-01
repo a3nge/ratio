@@ -15,6 +15,12 @@ import { usePrefs, setPrefs } from '../lib/prefs.js';
 import ColorField from '../components/ColorField.jsx';
 import { inkFor } from '../lib/colors.js';
 import { guessAisle, aisleContext } from '../lib/aisles.js';
+import { isPJ } from '../lib/design.js';
+import Plate from '../components/Plate.jsx';
+import MealComposer from '../components/MealComposer.jsx';
+
+/** Éléments à poser dans l'assiette : ceux du repas, sinon son nom (repas d'avant) */
+const plateOf = (m) => (m?.items?.length ? m.items : m?.title ? [{ n: m.title }] : []);
 
 // Couleurs des repas : tirées de la couleur d'accent (midi en version douce, dîner en pleine couleur)
 const SLOTS = [
@@ -254,6 +260,7 @@ function MealForm({ meal, date, slot, onDone, onToPool, ownerId }) {
 /** Prévoir un menu de la semaine pour un jour et un repas */
 function PlaceMeal({ meal, days, get, onClose, onEdit }) {
   const [day, setDay] = useState(null);
+  const pj = isPJ(usePrefs());
   async function place(d, slot) {
     const taken = get(d, slot);
     if (taken && !await ask(`« ${taken.title} » est déjà prévu ce ${SLOTS.find((s) => s.id === slot).label.toLowerCase()}. Le remettre dans les menus de la semaine ?`)) return;
@@ -270,6 +277,7 @@ function PlaceMeal({ meal, days, get, onClose, onEdit }) {
           <button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button>
           <button className="link" style={{ minHeight: 44 }} onClick={onEdit}>Modifier</button>
         </div>
+        {pj && <div className="mc-hero"><Plate items={plateOf(meal)} size={180} /></div>}
         <div>
           <b style={{ fontFamily: 'var(--display)', fontSize: 24, lineHeight: 1.15 }}>{meal.title}</b>
           {mealMeta(meal) && <p className="muted small" style={{ margin: '4px 0 0' }}>{mealMeta(meal)}</p>}
@@ -300,6 +308,7 @@ function PlaceMeal({ meal, days, get, onClose, onEdit }) {
 
 /** Piocher dans les menus de la semaine pour un repas vide */
 function PickFromPool({ pool, date, slot, onClose }) {
+  const pj = isPJ(usePrefs());
   async function take(m) {
     haptic();
     await update('meals', m.id, { date: ymd(date), slot });
@@ -315,7 +324,8 @@ function PickFromPool({ pool, date, slot, onClose }) {
         </div>
         <div className="menu-pool">
           {shuffled(pool).map((m) => (
-            <button key={m.id} className="menu-pool-card" onClick={() => take(m)}>
+            <button key={m.id} className={pj ? 'mp-plate' : 'menu-pool-card'} onClick={() => take(m)}>
+              {pj && <Plate items={plateOf(m)} size={96} />}
               <b>{m.title}</b>
               {mealMeta(m) && <span>{mealMeta(m)}</span>}
             </button>
@@ -331,7 +341,7 @@ function PickFromPool({ pool, date, slot, onClose }) {
 export async function sendToShopping(weekMeals) {
   const wanted = [];
   for (const m of weekMeals) {
-    for (const line of (m.ingredients || '').split('\n')) {
+    for (const line of [...(m.items || []).map((x) => x.n), ...(m.ingredients || '').split('\n')]) {
       const t = line.trim();
       if (t && !wanted.some((w) => w.toLowerCase() === t.toLowerCase())) wanted.push(t);
     }
@@ -380,6 +390,8 @@ export default function Menus() {
   const [editing, setEditing] = useState(null); // 'midi' | 'diner' | null
   const [sheet, setSheet] = useState(null);     // { type: 'place' | 'pick' | 'pool-edit' | 'pool-new' | 'week', … }
   const libres = wk.mode === 'libres';
+  const pj = isPJ(prefs);
+  const [composing, setComposing] = useState(null);   // Plein Jour : { meal?, date, slot }
 
   const byKey = useMemo(() => new Map(meals.map((m) => [`${m.date}|${m.slot}`, m])), [meals]);
   const get = (d, slot) => byKey.get(`${ymd(d)}|${slot}`);
@@ -410,7 +422,7 @@ export default function Menus() {
     <section className="stack menu-pool-section" aria-label="Menus de la semaine, sans jour">
       <div className="between">
         <h2>{libres ? 'Plats de la semaine' : 'Menus de la semaine'}</h2>
-        <button className="link" onClick={() => setSheet({ type: 'pool-new' })}>+ Ajouter</button>
+        <button className="link" onClick={() => (pj ? setComposing({ date: wk.start, slot: POOL }) : setSheet({ type: 'pool-new' }))}>+ Ajouter</button>
       </div>
       <p className="muted small" style={{ margin: 0 }}>{libres ? 'Sans jour ni ordre : choisis selon ton envie et ton temps. Touche un plat pour le prévoir quand même un jour.' : 'Sans jour ni ordre : choisis selon ton envie du moment.'}</p>
       {sheet?.type === 'pool-new' && <MealForm date={wk.start} slot={POOL} ownerId={ownerId} onDone={() => setSheet(null)} />}
@@ -418,7 +430,13 @@ export default function Menus() {
       {pool.length > 0 ? (
         <>
           <div className="menu-pool">
-            {shuffled(pool).map((m) => (
+            {shuffled(pool).map((m) => pj ? (
+              <button key={m.id} className="mp-plate" onClick={() => setSheet({ type: 'place', meal: m })}>
+                <Plate items={plateOf(m)} size={104} />
+                <b>{m.title}</b>
+                {mealMeta(m) && <span>{mealMeta(m)}</span>}
+              </button>
+            ) : (
               <button key={m.id} className="menu-pool-card" onClick={() => setSheet({ type: 'place', meal: m })}
                 style={catColor(m.category, cats) ? { background: `linear-gradient(140deg, ${catColor(m.category, cats)}, color-mix(in oklab, ${catColor(m.category, cats)} 70%, #E4DDD3))`, color: inkFor(catColor(m.category, cats)), '--tile': catColor(m.category, cats) } : undefined}>
                 <Grain />
@@ -430,7 +448,7 @@ export default function Menus() {
           {libres && pool.length > 1 && <button className="btn block" onClick={surprise}><Icon name="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M17 4l3 3-3 3M17 14l3 3-3 3" size={18} />Une idée au hasard</button>}
         </>
       ) : sheet?.type !== 'pool-new' && (
-        <button className="empty" style={{ background: 'transparent', width: '100%', cursor: 'pointer' }} onClick={() => setSheet({ type: 'pool-new' })}>
+        <button className="empty" style={{ background: 'transparent', width: '100%', cursor: 'pointer' }} onClick={() => (pj ? setComposing({ date: wk.start, slot: POOL }) : setSheet({ type: 'pool-new' }))}>
           Note ici les plats prévus cette semaine, sans leur donner de jour.
         </button>
       )}
@@ -495,7 +513,24 @@ export default function Menus() {
           </div>
 
           <section className="stack" aria-label={`Repas du ${longDay(sel)}`}>
-            {SLOTS.map((s) => {
+            {pj && SLOTS.map((s) => {
+              const m = get(sel, s.id);
+              return (
+                <div key={s.id} className={'mp-meal' + (m ? '' : ' is-empty')}>
+                  <button type="button" className="mp-meal-main" onClick={() => setComposing({ meal: m, date: sel, slot: s.id })}
+                    aria-label={m ? `${s.label} : ${m.title}. Modifier` : `${s.label} : composer l’assiette`}>
+                    <Plate items={plateOf(m)} size={132} />
+                    <span className="mp-meal-text">
+                      <span className="caps">{s.label}{m?.category ? ` · ${m.category}` : ''}</span>
+                      {m ? <b>{m.title}</b> : <b className="muted">Assiette vide</b>}
+                      {m ? (mealMeta(m) && <span className="muted small">{mealMeta(m)}</span>) : <span className="mp-add"><Icon name="plus" size={15} stroke={2.4} />Composer l’assiette</span>}
+                    </span>
+                  </button>
+                  {!m && pool.length > 0 && <button type="button" className="btn sm mp-pick" onClick={() => setSheet({ type: 'pick', slot: s.id })}>Piocher dans la semaine · {pool.length}</button>}
+                </div>
+              );
+            })}
+            {!pj && SLOTS.map((s) => {
               const m = get(sel, s.id);
               if (editing === s.id) return <MealForm key={s.id + ymd(sel)} meal={m} date={sel} slot={s.id} ownerId={ownerId} onDone={() => setEditing(null)} onToPool={() => toPool(m)} />;
               if (!m) {
@@ -533,7 +568,12 @@ export default function Menus() {
         </>
       )}
       {sheet?.type === 'place' && (
-        <PlaceMeal meal={sheet.meal} days={days} get={get} onClose={() => setSheet(null)} onEdit={() => setSheet({ type: 'pool-edit', meal: sheet.meal })} />
+        <PlaceMeal meal={sheet.meal} days={days} get={get} onClose={() => setSheet(null)} onEdit={() => (pj ? (setSheet(null), setComposing({ meal: sheet.meal, date: wk.start, slot: POOL })) : setSheet({ type: 'pool-edit', meal: sheet.meal }))} />
+      )}
+      {composing && (
+        <MealComposer key={(composing.meal?.id || 'new') + ymd(composing.date) + composing.slot} meal={composing.meal} date={composing.date} slot={composing.slot} ownerId={ownerId}
+          heading={composing.slot === POOL ? 'Plat de la semaine' : `${SLOTS.find((x) => x.id === composing.slot).label} · ${longDay(composing.date)}`}
+          onDone={() => setComposing(null)} onToPool={composing.meal ? () => { toPool(composing.meal); setComposing(null); } : null} />
       )}
       {sheet?.type === 'pick' && <PickFromPool pool={pool} date={sel} slot={sheet.slot} onClose={() => setSheet(null)} />}
       {sharing && (

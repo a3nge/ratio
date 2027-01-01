@@ -18,7 +18,7 @@ export const MENAGE_TABLES = ['households', 'house_members', 'house_rooms', 'hou
 export const TABLES = ['categories', 'calendars', 'events', 'lists', 'list_items', 'meals', 'trips', 'bookings', 'expenses', 'trip_items', 'packing', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES];
 // Tables facultatives : si 015_comptes_bancaires.sql n'est pas encore lancé, l'application fonctionne sans
 const OPTIONAL = new Set(['trip_items', ...BANK_TABLES, ...ROUTINE_TABLES, ...DAY_TABLES, ...MENAGE_TABLES, ...PAYEE_TABLES, ...SPLIT_TABLES, ...REIMB_TABLES, ...LUGGAGE_TABLES, ...LIST_TABLES, ...PEOPLE_TABLES]);
-const DEMO_KEY = 'ratio-demo-v24';
+const DEMO_KEY = 'ratio-demo-v25';
 
 let state = {
   ready: false,
@@ -348,7 +348,7 @@ export async function loadAll() {
   if (isDemo) {
     const data = readDemo();
     TABLES.forEach((t) => { if (!data[t]) data[t] = []; });
-    set({ ...data, ready: true, restockDateAvailable: true, peopleAccountAvailable: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true, tripItemsAvailable: true });
+    set({ ...data, ready: true, restockDateAvailable: true, peopleAccountAvailable: true, peopleAvailable: true, peopleToolsAvailable: true, packBoxesAvailable: true, bankAvailable: true, routinesAvailable: true, dayAvailable: true, mealPrepAvailable: true, dayBacklogAvailable: true, mealExtrasAvailable: true, mealItemsAvailable: true, dayCategoriesAvailable: true, tripSplitAvailable: true, recurrenceAvailable: true, listIconsAvailable: true, dayLinksAvailable: true, menageAvailable: true, productsAvailable: true, scentAvailable: true, payeesAvailable: true, cardsAvailable: true, icalHiddenAvailable: true, splitAvailable: true, reimbAvailable: true, splitShopAvailable: true, luggageAvailable: true, packVolumeAvailable: true, dayHouseAvailable: true, listTypesAvailable: true, listFoldersAvailable: true, tripItemsAvailable: true });
     remapNuancier();
     return;
   }
@@ -380,6 +380,8 @@ export async function loadAll() {
     patch.mealPrepAvailable = !(await supabase.from('meals').select('prep_minutes').limit(1)).error;
     // Activités sans jour de la Journée (023_journee_a_caser.sql)
     patch.mealExtrasAvailable = !(await supabase.from('meals').select('servings,category').limit(1)).error;
+    // Éléments de repas en photo (050_menus_elements.sql)
+    patch.mealItemsAvailable = !(await supabase.from('meals').select('items').limit(1)).error;
     patch.dayCategoriesAvailable = patch.dayAvailable && !(await supabase.from('day_presets').select('kind,parent_id').limit(1)).error;
     patch.recurrenceAvailable = !(await supabase.from('events').select('recurrence').limit(1)).error;
     patch.splitShopAvailable = !(await supabase.from('split_expenses').select('shop').limit(1)).error;
