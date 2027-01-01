@@ -77,6 +77,8 @@ export function GlassGlyph({ icon, d, vb: vbIn, color = '#F59BB8', size = 24, cl
   const vb = d ? vbIn || 24 : svg?.vb || 256;
   if (!d && !svg) return <span className={'gi ' + className} style={{ width: size, height: size, display: 'inline-block' }} aria-hidden="true" />;
   const [c1, c2] = tones(color);
+  // Couleur sombre sur fond sombre : reflet plus franc et liseré clair, pour que l'icône se détache
+  const dk = (() => { try { return contrastOf(String(color), '#0B0B0E') < 4.5; } catch { return false; } })();
   const id = (n) => `${n}${uid}`;
   const paint = (fill) => (d ? `<path fill="${fill}" fill-rule="evenodd" d="${d}"/>` : svg.body.replace(/fill="currentColor"/g, `fill="${fill}"`).replace(/stroke="currentColor"/g, `stroke="${fill}"`));
   const pad = vb * 0.08;
@@ -85,10 +87,11 @@ export function GlassGlyph({ icon, d, vb: vbIn, color = '#F59BB8', size = 24, cl
     <svg className={'gi ' + className} width={size} height={size} viewBox={box.join(' ')} aria-hidden="true" style={{ overflow: 'visible' }}>
       <defs>
         <linearGradient id={id('G')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c1} /><stop offset="1" stopColor={c2} /></linearGradient>
-        <linearGradient id={id('H')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset=".45" stopColor="#fff" stopOpacity=".08" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id={id('H')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity={dk ? 0.7 : 0.42} /><stop offset=".45" stopColor="#fff" stopOpacity={dk ? 0.16 : 0.08} /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
         <mask id={id('M')} maskUnits="userSpaceOnUse" x={box[0]} y={box[1]} width={box[2]} height={box[3]}><g dangerouslySetInnerHTML={{ __html: paint('#fff') }} /></mask>
-        <filter id={id('S')} x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy={vb * 0.035} stdDeviation={vb * 0.035} floodColor={c2} floodOpacity=".45" /></filter>
+        <filter id={id('S')} x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy={vb * 0.035} stdDeviation={vb * 0.035} floodColor={dk ? '#fff' : c2} floodOpacity={dk ? 0.22 : 0.45} /></filter>
       </defs>
+      {dk && <g opacity=".55" strokeWidth={vb * 0.05} strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: paint('none').replace(/fill="none"/g, 'fill="none" stroke="#fff"') }} />}
       <g filter={`url(#${id('S')})`} dangerouslySetInnerHTML={{ __html: paint(`url(#${id('G')})`) }} />
       <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} fill={`url(#${id('H')})`} mask={`url(#${id('M')})`} />
       <g mask={`url(#${id('M')})`} strokeOpacity=".5" strokeWidth={vb * 0.035} dangerouslySetInnerHTML={{ __html: paint('none').replace(/fill="none"/g, 'fill="none" stroke="#fff"') }} />

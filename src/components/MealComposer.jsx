@@ -66,7 +66,7 @@ function ItemSheet({ item, onChange, onRemove, onClose }) {
               </div>
             )}
           <label className="mc-remember"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Garder cette photo pour chaque « {item.n} »</label>
-          <span className="muted small">Photos libres de Wikipédia et Wikimedia Commons.</span>
+          <span className="muted small">Photos libres de Wikipédia, Wikimedia Commons et TheMealDB.</span>
         </div>
         <button type="button" className="btn block" onClick={() => fileRef.current?.click()}><Icon name="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" size={18} />Prendre ou choisir ma photo</button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={own} />

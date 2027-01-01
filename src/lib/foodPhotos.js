@@ -1,5 +1,5 @@
 /**
- * Photos réelles des éléments de repas, trouvées sur Wikipédia et Wikimedia Commons (libres, sans clé).
+ * Photos réelles des éléments de repas, trouvées sur Wikipédia, Wikimedia Commons et TheMealDB (libres, sans clé).
  * Ordre : la photo choisie pour ce repas → celle choisie une fois pour cet aliment (préférences)
  * → l'image de la page Wikipédia → la première photo de Commons.
  * Les résultats sont gardés dans le navigateur : une recherche par aliment, pas plus.
@@ -36,14 +36,26 @@ async function commons(q, n = 12) {
   } catch { return []; }
 }
 
+/** Vraies photos de plats servis (TheMealDB, base de recettes libre) : utiles pour les plats et accompagnements */
+async function mealdb(q) {
+  try {
+    const word = String(q || '').replace(/\b(dish|cooked|plate|bowl)\b/g, '').trim();
+    if (!word) return [];
+    const r = await fetch(`https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(word)}`);
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.meals || []).slice(0, 6).map((m) => m.strMealThumb).filter(Boolean);
+  } catch { return []; }
+}
+
 /** Plusieurs photos possibles pour un aliment (pour en choisir une autre) */
 export async function photoChoices(name) {
   const f = foodOf(name);
   const k = 'c:' + fold(name);
   const c = load();
   if (c[k]?.length) return c[k];
-  const [w, list] = await Promise.all([wikiThumb(f?.wiki || name), commons(f?.q || name, 15)]);
-  const out = [...new Set([w, ...list].filter(Boolean))];
+  const [w, list, served] = await Promise.all([wikiThumb(f?.wiki || name), commons(f?.q || name, 15), mealdb(f?.q || name)]);
+  const out = [...new Set([w, ...served, ...list].filter(Boolean))];
   if (out.length) { c[k] = out; save(); }
   return out;
 }

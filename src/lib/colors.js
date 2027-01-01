@@ -233,6 +233,17 @@ function nearInks(hex) {
       }
       return worst(ink) >= 4.5 ? ink : ink;
     };
+    // Couleur de texte choisie dans un ensemble texte/fond : elle est gardée,
+    // le dégradé n'en prend que des nuances proches, chacune lisible sur le bloc
+    if (customInkOf(hex)) {
+      const [iL, iC, iH] = toOklch(String(ink).toUpperCase());
+      const near = (dl, dc, dh) => {
+        const x = fromOklch(Math.max(0.04, Math.min(0.99, iL + dl)), iC < 0.03 ? iC : Math.min(0.3, iC * dc), iH + (iC < 0.03 ? 0 : dh * d));
+        return worst(x) >= 4.5 ? x : ink;
+      };
+      const up = dark ? -1 : 1;   // vers plus de contraste
+      return [near(0.05 * up, 1.1, -14), ink, near(-0.06 * up, 1.25, 16)];
+    }
     return dark
       ? [make(0.26, 0.13, -18), make(0.34, 0.17, 20), make(0.2, 0.09, 0)]
       : [make(0.97, 0.03, -18), make(0.9, 0.09, 20), make(0.95, 0.05, 0)];
