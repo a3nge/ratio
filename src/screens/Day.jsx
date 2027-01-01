@@ -1398,6 +1398,19 @@ export default function Day({ query }) {
         </section>
       )}
 
+      {unplaced.filter((t) => !t.done).length > 0 && (
+        <section className="tl-caser" aria-label="À caser aujourd’hui">
+          <span className="caps">À caser · touche pour placer</span>
+          <div className="tl-caser-row">
+            {unplaced.filter((t) => !t.done).map((t) => (
+              <button key={t.id} type="button" className="tl-caser-chip" onClick={() => { haptic(); setSheet({ type: 'place', id: t.id }); }}>
+                <i style={{ background: t.color }} aria-hidden="true" /><b className="ellipsis">{t.title}</b><span>{durLabel(t.duration)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {own.length > 0 && (
         <div className="between small muted day-summary">
           <span>{done}/{own.length} fait{done > 1 ? 'es' : 'e'}{placed.length ? ` · de ${placed.map((t) => t.start).sort()[0]} à ${fromMin(Math.max(...placed.map(endOf)))}` : ''}</span>

@@ -70,8 +70,8 @@ export default function Creer() {
   useEffect(() => {
     const on = () => {
       // Action principale de la page affichée (ex. « Voyage », « Activité ») : proposée en premier
-      const fab = document.querySelector('.screen .q-fab');
-      setHere(fab ? { label: fab.textContent.trim(), el: fab } : null);
+      const fab = document.querySelector('.screen .q-fab, .screen .q-addbar');
+      setHere(fab ? { label: (fab.classList.contains('q-addbar') ? fab.firstElementChild?.textContent || '' : fab.textContent).trim().replace(/…$/, ''), el: fab } : null);
       setText(''); setOpen(true);
     };
     window.addEventListener('ratio:creer', on);

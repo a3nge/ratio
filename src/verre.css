@@ -248,3 +248,39 @@ html[data-design="pj"] .account-card :is(.muted, .acc-type, small) { color: inhe
 html[data-design="pj"] .account-card svg :is(path, polyline) { stroke: currentColor !important; }
 /* Messages : au-dessus de la barre du bas */
 @media (max-width: 899px) { html[data-design="pj"] .app.with-nav ~ .toast, html[data-design="pj"] .toast { bottom: calc(var(--safe-bottom) + 146px); border-radius: 999px; } }
+
+/* ---------- Barre d'ajout d'une liste : en verre, à la place du bandeau, juste au-dessus de la barre ---------- */
+html[data-design="pj"] .q-addbar {
+  min-height: 56px; height: auto; padding: 5px 5px 5px 18px; border-radius: 999px; color: var(--muted); font-size: 16px;
+  background: var(--pj-glass); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0 var(--pj-shine), inset 0 -1px 1px rgba(0, 0, 0, .25), 0 12px 30px -8px rgba(0, 0, 0, .55);
+}
+html[data-design="pj"] .q-addbar-btn { border-radius: 999px; }
+@media (max-width: 899px) {
+  html[data-design="pj"] .app:has(.q-addbar) .dock-acc { display: none; }
+  html[data-design="pj"] .q-addbar { left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 84px); z-index: 31; }
+  html[data-design="pj"] .screen:has(> .q-addbar) { padding-bottom: calc(var(--safe-bottom) + 170px); }
+}
+@media (min-width: 900px) {
+  html[data-design="pj"] .screen > .q-addbar { --side: max(0px, calc((100vw - 264px - 1000px) / 2)); left: calc(264px + var(--side) + 48px); right: calc(var(--side) + 48px); }
+}
+
+/* ---------- Journée : « À caser » en pastilles, en haut ---------- */
+.tl-caser { display: flex; flex-direction: column; gap: 8px; }
+.tl-caser-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad) 2px; }
+.tl-caser-row::-webkit-scrollbar { display: none; }
+.tl-caser-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 240px; padding: 0 16px 0 14px; border-radius: 999px; color: var(--text); font: 600 14px Figtree, system-ui, sans-serif;
+  background: var(--pj-glass); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--pj-stroke); box-shadow: inset 0 1px 0 var(--pj-shine); }
+.tl-caser-chip i { width: 10px; height: 10px; border-radius: 999px; flex: none; }
+.tl-caser-chip b { font-weight: 600; min-width: 0; }
+.tl-caser-chip span { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.tl-caser-chip:active { transform: scale(.96); }
+/* Capsules de la frise : verre net, contour clair */
+html[data-design="pj"] .tl-pill { border: 1.5px solid rgba(255, 255, 255, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 22px -10px rgba(0, 0, 0, .6); }
+html[data-design="pj"] .tlx-label .tl-title { font-size: 17px; font-weight: 700; }
+/* ---------- Agenda, vue Jour : blocs teintés de leur couleur, liseré vif à gauche ---------- */
+html[data-design="pj"] .aday-ev { border-radius: 14px; padding: 7px 10px; background: color-mix(in oklab, var(--c) 30%, var(--v-card)); box-shadow: inset 4px 0 0 var(--c); border: 1px solid color-mix(in oklab, var(--c) 35%, transparent); }
+html[data-design="pj"] .aday-ev b { font-size: 14px; font-weight: 700; }
+html[data-design="pj"] .aday-task { border-radius: 14px; }
+/* Agenda, vue Mois : grille nette, aujourd'hui à la couleur de la rubrique */
+html[data-design="pj"] .month-grid { border-radius: 22px; }
