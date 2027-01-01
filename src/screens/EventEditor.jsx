@@ -47,9 +47,12 @@ function initialForm(ev, query, categories) {
     };
   }
   const day = query.jour || ymd(new Date());
+  // Depuis « Créer » : titre et heure lus dans la phrase
+  const h0 = /^\d{2}:\d{2}$/.test(query.heure || '') ? query.heure : '09:00';
+  const h1 = `${String(Math.min(23, Number(h0.slice(0, 2)) + 1)).padStart(2, '0')}:${h0.slice(3)}`;
   return {
-    title: '', category_id: '', all_day: false,
-    start: `${day}T09:00`, end: `${day}T10:00`, startDate: day, endDate: day,
+    title: query.titre || '', category_id: '', all_day: false,
+    start: `${day}T${h0}`, end: `${day}T${h1}`, startDate: day, endDate: day,
     // Rappel par défaut choisi dans Réglages → Notifications
     reminder: (() => { const p = { ...readLocalPrefs(), ...(getState().profile?.prefs || {}) }; const v = p.notif?.events?.defaultLead; return v == null || v === '' ? '' : String(v); })(),
     countdown: query.rebours === '1', place: null, notes: '', legs: [],
@@ -137,7 +140,7 @@ export default function EventEditor({ id, query }) {
   const hasMore = !!(f.trip_id || f.recurrence?.freq || f.countdown || f.ical_hidden || f.legs.length || f.notes);
   const [more, setMore] = useState(hasMore);
   const isNew = !ev;
-  const draft = useDraft('event', isNew && !query.jour && !query.voyage);
+  const draft = useDraft('event', isNew && !query.jour && !query.voyage && !query.titre);
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     const d = draft.read();

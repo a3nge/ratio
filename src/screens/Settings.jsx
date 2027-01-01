@@ -11,7 +11,7 @@ import ColorField from '../components/ColorField.jsx';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { FONTS, loadAllFonts } from '../lib/fonts.js';
 import Sheet from '../components/Sheet.jsx';
-import { PJ_TABS, pjOf, isPJ, colorLabel, sameHueInk } from '../lib/design.js';
+import { PJ_TABS, pjOf, isPJ, colorLabel, sameHueInk, RUB_ACCENT } from '../lib/design.js';
 import { TAB_CATALOG, chosenTabs, TabIcon } from '../components/ui.jsx';
 import { IconPicker } from '../components/DayParts.jsx';
 import { useDragSort } from '../lib/dragSort.js';
@@ -160,22 +160,10 @@ function Profile() {
 
 /* ---------- Apparence : deux designs, chacun avec ses réglages, gardés séparément ---------- */
 function Appearance() {
-  const prefs = usePrefs();
-  const pj = isPJ(prefs);
+  // Un seul design : le verre. Couleur de chaque rubrique, barre, police.
   return (
     <section className="stack" style={{ gap: 18 }}>
-      <div className="card stack" style={{ gap: 10 }}>
-        <span className="field-label">Design</span>
-        <div className="segmented light" role="radiogroup" aria-label="Design">
-          {[['original', 'Original'], ['pleinjour', 'Plein Jour']].map(([id, l]) => (
-            <button key={id} type="button" role="radio" aria-checked={(prefs.design || 'original') === id} onClick={() => setPrefs({ design: id === 'original' ? null : id })}>{l}</button>
-          ))}
-        </div>
-        <span className="muted small">{pj
-          ? 'Plein Jour : noir et blanc, Liquid Glass, une couleur de fond par onglet. Tes réglages du design Original sont gardés de côté.'
-          : 'Original : le design d’origine de Ratio. Tes réglages Plein Jour sont gardés de côté si tu y reviens.'}</span>
-      </div>
-      {pj ? <PleinJourAppearance /> : <ClassicAppearance />}
+      <PleinJourAppearance />
     </section>
   );
 }
@@ -222,7 +210,7 @@ function PleinJourAppearance() {
     <>
       <div className="stack" style={{ gap: 8 }}>
         <h2 className="caps">Onglets</h2>
-        <span className="muted small">Par défaut, tout est en noir et blanc. Donne une couleur de fond à un onglet (son texte, son verre et son bouton principal s’accordent tout seuls), et si tu veux un halo de couleur en haut de l’écran.</span>
+        <span className="muted small">Chaque rubrique a sa couleur : elle colore l’aurore du fond, l’onglet actif, le bouton « + » et le bouton principal. Change-la ici ; le fond reste sombre, sauf si tu lui donnes une couleur.</span>
         <div className="card-rows">
           {PJ_TABS.map((t) => {
             const c = pj.tabs?.[t.id] || {};
@@ -230,9 +218,9 @@ function PleinJourAppearance() {
               <div key={t.id} className="pj-tab">
                 <b>{t.label}</b>
                 <div className="pj-picks">
+                  <ColorRow compact="Couleur" label={`Couleur · ${t.label}`} value={c.halo} auto={RUB_ACCENT[t.id]} onPick={(v) => setTab(t.id, { halo: v })} onReset={() => setTab(t.id, { halo: null })} />
                   <ColorRow compact="Fond" label={`Fond · ${t.label}`} value={c.bg} onPick={(v) => setTab(t.id, { bg: v })} onReset={() => setTab(t.id, { bg: null, ink: null })} />
                   {c.bg && <ColorRow compact="Texte" label={`Texte · ${t.label}`} value={c.ink} auto={sameHueInk(c.bg)} onPick={(v) => setTab(t.id, { ink: v })} onReset={() => setTab(t.id, { ink: null })} />}
-                  <ColorRow compact="Halo" label={`Halo · ${t.label}`} value={c.halo} onPick={(v) => setTab(t.id, { halo: v })} onReset={() => setTab(t.id, { halo: null })} />
                 </div>
               </div>
             );
@@ -241,10 +229,9 @@ function PleinJourAppearance() {
       </div>
       <div className="card stack" style={{ gap: 14 }}>
         {seg('Couleur d’une liste, d’un voyage, d’une pièce… ouverts', 'listMode', [['aucun', 'Aucun'], ['halo', 'Halo'], ['complet', 'Complet']], 'Halo : une lueur de sa couleur en haut de la page. Complet : sa couleur devient le fond de la page.')}
-        {seg('Barre d’onglets', 'tabbar', [['flottante', 'Flottante'], ['attachee', 'Attachée']])}
-        <ColorRow label="Bouton principal" value={pj.button} sub="Auto : la couleur de fond de l’onglet (blanc sur le noir et blanc)" onPick={(v) => save({ button: v })} onReset={() => save({ button: null })} />
+        <ColorRow label="Bouton principal" value={pj.button} sub="Auto : la couleur de la rubrique" onPick={(v) => save({ button: v })} onReset={() => save({ button: null })} />
       </div>
-      <a className="card row" href={href('/reglages/police')}><Icon name="M4 20l6-16h1l6 16M7 14h8" size={18} /><span className="grow">Police des titres (Plein Jour)</span><Icon name="right" size={16} /></a>
+      <a className="card row" href={href('/reglages/police')}><Icon name="M4 20l6-16h1l6 16M7 14h8" size={18} /><span className="grow">Police des titres</span><Icon name="right" size={16} /></a>
     </>
   );
 }
@@ -442,7 +429,7 @@ export default function Settings({ sub = '', query = {} }) {
             {g.items.filter((i) => !(pjOn && i.id === 'grain')).map((i) => (
               <a key={i.id} className="item-row" href={href(i.to || '/reglages/' + i.id)}>
                 {i.id.startsWith('r-') ? <GlassIcon kind={i.id.slice(2)} size={34} /> : <span className="settings-ico"><Icon name={i.icon} size={18} /></span>}
-                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Design Plein Jour · couleurs des onglets' : 'Design Original · couleur d’accent') : i.desc}</span></span>
+                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Couleur de chaque rubrique, police' : 'Design Original · couleur d’accent') : i.desc}</span></span>
                 <Icon name="right" size={16} />
               </a>
             ))}

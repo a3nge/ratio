@@ -4,7 +4,10 @@ import { useStore } from './lib/store.js';
 import { completeFromUrl } from './lib/bankApi.js';
 import { usePrefs } from './lib/prefs.js';
 import { inkFor, readableOnDark, setSameHueInk, setInkPairs, setDuos } from './lib/colors.js';
-import { isPJ, pjOf, applyPJ, tabOfRoute, objectColor, sameHueInk } from './lib/design.js';
+import { isPJ, pjOf, applyPJ, tabOfRoute, objectColor, sameHueInk, RUB_ACCENT } from './lib/design.js';
+import Creer from './components/Creer.jsx';
+import Dock from './components/Dock.jsx';
+import Plus from './screens/Plus.jsx';
 import { LoadScreen, SavingBadge } from './components/Loading.jsx';
 import { setTripAgendaColor } from './lib/events.js';
 import { applyFont } from './lib/fonts.js';
@@ -132,6 +135,7 @@ export default function App() {
         content = <Suspense fallback={<Loading />}><Gate><Person key={parts[1] + (parts[2] || '')} id={parts[1]} sub={parts[2]} query={query} /></Gate></Suspense>;
         if (parts[2] === 'image') tabs = false;
         break;
+      case 'plus': content = <Plus />; break;
       case 'voyages': content = <Trips />; break;
       case 'voyage': content = <Trip key={parts[1]} id={parts[1]} query={query} />; break;
       default: content = <Home key={query.modifier || ''} query={query} />;
@@ -158,7 +162,8 @@ export default function App() {
   const tabCfg = pjSet.tabs?.[tab] || {};
   const pjBg = pj ? (objColor && pjSet.listMode === 'complet' ? objColor : tabCfg.bg || null) : null;
   const pjInk = pj && !(objColor && pjSet.listMode === 'complet') ? tabCfg.ink || null : null;
-  const pjHalo = pj ? ((objColor && pjSet.listMode === 'halo' ? objColor : null) || tabCfg.halo || null) : null;
+  const accentHere = tabCfg.halo || (tabCfg.bg ? null : RUB_ACCENT[tab]) || null;
+  const pjHalo = pj ? ((objColor && pjSet.listMode === 'halo' ? objColor : null) || accentHere) : null;
   // Grain : intensité générale × niveau du type d'élément × niveau de la rubrique affichée (Plein Jour : léger, fixe)
   const grainK = pj ? 0.5 : (allPrefs.grain ?? GRAIN_DEFAULT);
   const grainKinds = pj ? '{}' : JSON.stringify(allPrefs.grainKinds || {});
@@ -176,7 +181,8 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement.style;
     const html = document.documentElement;
-    const p = applyPJ({ on: pj, bg: pjBg, ink: pjInk, halo: pjHalo, button: pj ? pjSet.button : null });
+    const p = applyPJ({ on: pj, bg: pjBg, ink: pjInk, halo: pjHalo, button: pj ? (pjSet.button || accentHere) : null });
+    document.documentElement.dataset.tab = tab;
     if (pj) html.dataset.tabbar = pjSet.tabbar; else delete html.dataset.tabbar;
     if (p) {
       root.setProperty('--pink', p.pink); root.setProperty('--on-pink', p.onPink); root.setProperty('--pink-text', p.pinkText);
@@ -190,16 +196,18 @@ export default function App() {
     if (accent) root.setProperty('--pink', accent); else root.removeProperty('--pink');
     root.setProperty('--on-pink', ink);
     root.setProperty('--pink-text', text);
-  }, [accent, accentInk, pj, pjBg, pjInk, pjHalo, pjSet.tabbar, pjSet.button]);
+  }, [accent, accentInk, pj, pjBg, pjInk, pjHalo, pjSet.tabbar, pjSet.button, accentHere, tab]);
   return (
     <>
       <GrainDefs />
       <div className={'app' + (inApp ? ' with-nav' : '')}>
         <SwipeBack enabled={inApp && !isRoot(parts)}><ErrorBoundary resetKey={parts.join('/')}>{content}</ErrorBoundary></SwipeBack>
         {inApp && <TabBar parts={parts} hideOnMobile={!tabs} banked={banked} />}
+        {inApp && tabs && <Dock parts={parts} banked={banked} />}
       </div>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {inApp && <SavingBadge />}
+      {inApp && <Creer />}
       <AskHost />
     </>
   );

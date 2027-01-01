@@ -99,12 +99,12 @@ export function colorLabel(hex) {
 export const PJ_TABS = [
   { id: 'accueil', label: 'Accueil' }, { id: 'agenda', label: 'Agenda' }, { id: 'listes', label: 'Listes' }, { id: 'comptes', label: 'Comptes' },
   { id: 'voyages', label: 'Voyages' }, { id: 'journee', label: 'Journée' }, { id: 'menus', label: 'Menus' }, { id: 'partage', label: 'Partage' },
-  { id: 'menage', label: 'Ménage' }, { id: 'routines', label: 'Routines' }, { id: 'outils', label: 'Outils d’autiste' }, { id: 'reglages', label: 'Réglages' },
+  { id: 'menage', label: 'Ménage' }, { id: 'routines', label: 'Routines' }, { id: 'outils', label: 'Outils d’autiste' }, { id: 'reglages', label: 'Réglages' }, { id: 'plus', label: 'Plus' },
 ];
 const ROUTE_TAB = {
   '': 'accueil', agenda: 'agenda', evenement: 'agenda', categories: 'agenda', calendriers: 'agenda',
   listes: 'listes', liste: 'listes', element: 'listes', comptes: 'comptes', compte: 'comptes', operation: 'comptes', beneficiaires: 'comptes',
-  voyages: 'voyages', voyage: 'voyages', journee: 'journee', menus: 'menus', partage: 'partage', menage: 'menage',
+  voyages: 'voyages', voyage: 'voyages', journee: 'journee', menus: 'menus', partage: 'partage', menage: 'menage', plus: 'plus',
   routines: 'routines', routine: 'routines', reglages: 'reglages', outils: 'outils', personne: 'outils',
 };
 export const tabOfRoute = (parts) => ROUTE_TAB[parts[0] || ''] || 'accueil';
@@ -123,17 +123,18 @@ export function objectColor(parts, state, prefs) {
 
 export const PJ_DEFAULTS = { tabs: {}, listMode: 'halo', tabbar: 'flottante', font: null };
 export const pjOf = (prefs) => ({ ...PJ_DEFAULTS, ...(prefs?.pj || {}) });
-export const isPJ = (prefs) => prefs?.design === 'pleinjour';
+// Un seul design désormais : le verre (ex-« Plein Jour »), pour tout le monde
+export const isPJ = () => true;
 export function useDesign() { const p = usePrefs(); return { pj: isPJ(p), settings: pjOf(p) }; }
 
-const BASE = '#111113';
+const BASE = '#0B0B0E';
 /** Applique (ou retire) le design Plein Jour sur la page */
 export function applyPJ({ on, bg, ink, halo, button }) {
   const html = document.documentElement; const root = html.style;
   const KEYS = ['--bg', '--surface', '--surface-2', '--line', '--line-soft', '--text', '--muted', '--faint', '--pj-glow', '--pj-deep', '--pj-glass', '--pj-glass2', '--pj-stroke', '--pj-shine', '--pj-halo', '--pj-halo2', '--pj-ink'];
   if (!on) { delete html.dataset.design; delete html.dataset.pjLight; KEYS.forEach((k) => root.removeProperty(k)); return null; }
   html.dataset.design = 'pj';
-  const t = bg ? themeFrom(bg, ink) : { bg: BASE, glow: '#1d1d21', deep: '#08080a', ink: ink || '#f4f4f2', muted: '#a8a8ad', light: false, glass: 'rgba(255, 255, 255, 0.07)', glass2: 'rgba(255, 255, 255, 0.13)', stroke: 'rgba(255, 255, 255, 0.13)', shine: 'rgba(255, 255, 255, 0.2)', line: 'rgba(255, 255, 255, 0.1)' };
+  const t = bg ? themeFrom(bg, ink) : { bg: BASE, glow: '#141418', deep: '#060608', ink: ink || '#F5F5F5', muted: '#CFCFD4', light: false, glass: 'rgba(44, 44, 50, 0.42)', glass2: 'rgba(255, 255, 255, 0.12)', stroke: 'rgba(255, 255, 255, 0.18)', shine: 'rgba(255, 255, 255, 0.32)', line: 'rgba(255, 255, 255, 0.08)' };
   if (t.light) html.dataset.pjLight = '1'; else delete html.dataset.pjLight;
   const set = (k, v) => root.setProperty(k, v);
   set('--bg', t.bg); set('--pj-glow', t.glow); set('--pj-deep', t.deep);
@@ -145,3 +146,9 @@ export function applyPJ({ on, bg, ink, halo, button }) {
   const btn = button || (bg ? t.bg : '#F2F2F2');
   return { pink: btn, onPink: sameHueInk(btn), pinkText: t.ink, light: t.light };
 }
+
+/* Couleur de chaque rubrique (aurore du fond, onglet actif, bouton « + », bouton principal) ; modifiable par onglet */
+export const RUB_ACCENT = {
+  accueil: '#F59BB8', agenda: '#7AABFC', listes: '#8DBC58', comptes: '#F2B35B', voyages: '#7AABFC', journee: '#F2B35B',
+  menus: '#F68675', partage: '#F59BB8', menage: '#4FD8D8', routines: '#9BD46A', outils: '#B995F6', reglages: '#B995F6', plus: '#B995F6',
+};

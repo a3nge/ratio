@@ -26,7 +26,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
    et un champ actif n'est jamais caché sous la barre d'onglets ou l'en-tête */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; scroll-padding: calc(var(--safe-top) + 72px) 0 calc(var(--safe-bottom) + 120px); }
 body {
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: Figtree, system-ui, -apple-system, sans-serif;
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -3190,8 +3190,8 @@ button.mp-card { width: 100%; text-align: left; font: inherit; }
 .gi-pile .gi-front svg { margin-top: calc(var(--s) * .06); }
 .gi-ring { left: 30%; top: 4%; width: 8%; height: 20%; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
 .gi-ring-r { left: auto; right: 30%; }
-.gi-day { font-size: calc(var(--s) * .13); line-height: 1; color: #fff; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .18); font-weight: 800; }
-.gi-date { font-size: calc(var(--s) * .3); line-height: .95; color: #111113; letter-spacing: -.03em; font-weight: 800; }
+.gi b.gi-day { font-size: calc(var(--s) * .13); line-height: 1; color: #fff; letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .18); font-weight: 800; }
+.gi b.gi-date { font-size: calc(var(--s) * .3); line-height: .95; color: #111113; letter-spacing: -.03em; font-weight: 800; }
 .gi-decale .gi-back { right: 3%; top: 8%; width: 54%; height: 62%; border-radius: 26%; background: linear-gradient(160deg, var(--g1), var(--g2)); }
 .gi-decale .gi-front {
   left: 3%; top: 26%; width: 72%; height: 68%; border-radius: 26%; display: flex; align-items: center; justify-content: center; color: var(--gi);

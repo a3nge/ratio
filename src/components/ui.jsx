@@ -5,6 +5,7 @@ import { href, back } from '../lib/router.js';
 import ColorField from './ColorField.jsx';
 import GlassIcon from './GlassIcon.jsx';
 import { GLYPH } from '../lib/glyphs.js';
+import { openCreer } from '../lib/creer.js';
 
 const PATHS = {
   home: 'M4 11l8-7 8 7M6 10v10h12V10',
@@ -93,7 +94,7 @@ export const TAB_CATALOG = [
 ];
 /** Onglets choisis : [{ id, icon? }] ; par défaut « Comptes » remplace « Menus » dès qu'une banque est reliée */
 export function chosenTabs(prefs, banked) {
-  const def = ['accueil', 'agenda', 'listes', banked ? 'comptes' : 'menus', 'voyages'].map((id) => ({ id }));
+  const def = ['accueil', 'agenda', 'listes', 'voyages', banked ? 'comptes' : 'menus'].map((id) => ({ id }));
   const saved = (prefs?.tabs || []).filter((t) => TAB_CATALOG.some((c) => c.id === t.id));
   return (saved.length >= 2 ? saved : def).map((t) => ({ ...TAB_CATALOG.find((c) => c.id === t.id), icon: t.icon || TAB_CATALOG.find((c) => c.id === t.id).icon, customIcon: !!t.icon }));
 }
@@ -136,6 +137,9 @@ export function TabBar({ parts, hideOnMobile, banked = false }) {
           {t.label}
         </a>
       ))}
+      <button type="button" className="tab-create" onClick={openCreer}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Créer
+      </button>
     </nav>
   );
 }

@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './pleinjour.css';
+import './verre.css';
 import { startSlidingTabs } from './lib/motion.js';
 import { startSquircles } from './lib/squircle.js';
 import { startBounce } from './lib/bounce.js';

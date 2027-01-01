@@ -8,6 +8,7 @@ import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
 import GlassIcon from '../components/GlassIcon.jsx';
+import Essentiel from '../components/Essentiel.jsx';
 import { Icon, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
@@ -246,6 +247,7 @@ function CountdownModule({ countdowns, lookup }) {
 
 /* ---------- Widgets de l'accueil ---------- */
 const BUILTIN = [
+  { id: 'essentiel', type: 'essentiel', label: 'L’essentiel', icon: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z' },
   { id: 'rebours', type: 'rebours', label: 'Compte à rebours', icon: 'timer' },
   { id: 'maintenant', type: 'maintenant', label: 'Journée en cours', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8' },
   { id: 'auj-agenda', type: 'auj-agenda', label: 'Aujourd’hui · Agenda', icon: 'calendar' },
@@ -276,7 +278,7 @@ export function homeWidgets(prefs) {
     : w.type === 'repas' ? (prefs.home.widgets.some((x) => x.id === 'aujourdhui' || x.id === 'auj-menus') ? [] : [{ id: 'auj-menus', type: 'auj-menus', on: w.on }]) : [w]));
   const seen = new Set();
   const out = saved.filter((w) => !seen.has(w.id) && seen.add(w.id)).filter((w) => w.type && (BUILTIN.some((b) => b.id === w.id) || ADDABLE.some((a) => a.type === w.type)));
-  for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) out.push({ id: b.id, type: b.type, on: true });
+  for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) { if (b.id === 'essentiel') out.unshift({ id: b.id, type: b.type, on: true, size: 'full' }); else out.push({ id: b.id, type: b.type, on: true }); }
   return out;
 }
 const saveWidgets = (prefs, widgets) => setPrefs({ home: { ...(prefs.home || {}), widgets } });
@@ -528,6 +530,7 @@ export default function Home({ query = {} }) {
   const dnd = useDragSort((ids) => saveWidgets(prefs, ids.map((id) => widgets.find((w) => w.id === id))));
   const put = (w, patch) => { haptic(); saveWidgets(prefs, widgets.map((x) => (x.id === w.id ? { ...x, ...patch } : x))); };
   const render = {
+    essentiel: () => <Essentiel />,
     rebours: () => <CountdownModule countdowns={countdowns} lookup={lookup} />,
     menage: () => <MenageModule />,
     partage: () => <PartageModule />,
@@ -545,7 +548,7 @@ export default function Home({ query = {} }) {
         const live = today.find((t) => timing(t, t.date, nowD).state === 'current');
         const nextT = live ? null : today.filter((t) => timing(t, t.date, nowD).state === 'future').sort((a, b) => toMin(a.start) - toMin(b.start))[0];
         const t = live || nextT;
-        if (!t) return null;
+        if (!t || widgets.some((w) => w.type === 'essentiel' && w.on !== false)) return null;
         const tm = timing(t, t.date, nowD);
         return (
           <a className="now-card home-now" href={href('/journee')} style={{ '--c': t.color }}>
