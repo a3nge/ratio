@@ -10,16 +10,18 @@ import { ask } from '../lib/ask.js';
 import Sheet from './Sheet.jsx';
 import ColorField from './ColorField.jsx';
 import { Icon, Grain } from './ui.jsx';
+import { isPJ } from '../lib/design.js';
+import { autoDuo, gradSpace } from '../lib/colors.js';
 
 const SPARK = 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z';
 
 /** Pastille « Aa » d'un combo */
-export function ComboTile({ bg, ink, size = 48, onClick, label, pressed, children, name }) {
+export function ComboTile({ bg, ink, bg2, size = 48, onClick, label, pressed, children, name }) {
   const { auto } = inkSuggestions(bg);
   const Tag = onClick ? 'button' : 'span';
   return (
     <Tag type={onClick ? 'button' : undefined} className={'combo-tile' + (pressed ? ' on' : '')} onClick={onClick} aria-label={label || name} title={name} aria-pressed={onClick ? !!pressed : undefined}
-      style={{ width: size, height: size, background: bg, color: ink || auto }}>
+      style={{ width: size, height: size, background: bg2 ? `linear-gradient(135deg in ${gradSpace(bg, bg2)}, ${bg}, ${bg2})` : bg, color: ink || auto }}>
       <Grain /><b>{children || 'Aa'}</b>
     </Tag>
   );
@@ -40,8 +42,9 @@ export function ReadBadge({ bg, ink }) {
  * Choix d'un combo : un seul sélecteur, pour le fond ou pour le texte.
  * ink = null → texte automatique (une variante lisible du fond).
  */
-export function ComboPicker({ bg, ink, onChange, preview }) {
+export function ComboPicker({ bg, ink, bg2, onChange, preview }) {
   const prefs = usePrefs();
+  const pjMode = isPJ(prefs);
   const [target, setTarget] = useState('bg');
   const { auto, list } = inkSuggestions(bg);
   const shown = ink || auto;
@@ -53,6 +56,7 @@ export function ComboPicker({ bg, ink, onChange, preview }) {
       <div className="combo-target-row">
         <div className="segmented combo-target" role="tablist" aria-label="Couleur à régler">
           <button type="button" role="tab" aria-selected={target === 'bg'} onClick={() => setTarget('bg')}><i style={{ background: bg }} />Fond</button>
+          {pjMode && <button type="button" role="tab" aria-selected={target === 'bg2'} onClick={() => setTarget('bg2')}><i style={{ background: bg2 || autoDuo(bg) }} />Fond 2{bg2 ? '' : ' · auto'}</button>}
           <button type="button" role="tab" aria-selected={target === 'ink'} onClick={() => setTarget('ink')}><i style={{ background: shown }} />Texte{ink ? '' : ' · auto'}</button>
         </div>
         <button type="button" className="combo-swap" onClick={() => { haptic(); onChange({ bg: shown, ink: bg }); }} aria-label="Inverser le fond et le texte" title="Inverser le fond et le texte">
@@ -87,9 +91,18 @@ export function ComboPicker({ bg, ink, onChange, preview }) {
           ))}
         </div>
       )}
-      {target === 'bg'
-        ? <ColorField label="Fond" value={bg} onChange={(c) => onChange({ bg: c, ink })} onCombo={(c) => onChange({ bg: c.bg, ink: c.ink || null })} />
-        : <ColorField label="Texte sur mesure" value={shown} onChange={(c) => onChange({ bg, ink: c })} noPalettes noDuo />}
+      {target === 'bg2' && (
+        <>
+          <span className="cf-duo-preview" style={{ '--tile': bg, '--tile2': bg2 || autoDuo(bg), '--tsp': gradSpace(bg, bg2 || autoDuo(bg)) }} aria-hidden="true" />
+          <div className="segmented light" role="radiogroup" aria-label="Deuxième fond">
+            <button type="button" role="radio" aria-checked={!bg2} onClick={() => { haptic(); onChange({ bg2: null }); }}>Automatique</button>
+            <button type="button" role="radio" aria-checked={!!bg2} onClick={() => { haptic(); onChange({ bg2: bg2 || autoDuo(bg) }); }}>Au choix</button>
+          </div>
+          {bg2 && <ColorField label="Deuxième fond" value={bg2} onChange={(c) => onChange({ bg2: c })} noPalettes noDuo />}
+        </>
+      )}
+      {target === 'bg' && <ColorField label="Fond" value={bg} onChange={(c) => onChange({ bg: c, ink })} onCombo={(c) => onChange({ bg: c.bg, ink: c.ink || null, ...(c.bg2 ? { bg2: c.bg2 } : {}) })} noDuo={pjMode} />}
+      {target === 'ink' && <ColorField label="Texte sur mesure" value={shown} onChange={(c) => onChange({ bg, ink: c })} noPalettes noDuo />}
     </div>
   );
 }
@@ -109,20 +122,21 @@ export function ComboPreview({ bg, ink, name = 'Maison' }) {
 
 /* ---------- Réglages › Palettes ---------- */
 export default function PaletteSettings() {
+  const prefsP = usePrefs();
   const prefs = usePrefs();
   const palettes = palettesOf(prefs);
   const [edit, setEdit] = useState(null);
   const [gen, setGen] = useState(false);
   return (
     <section className="stack" style={{ gap: 14 }}>
-      <p className="muted" style={{ margin: 0 }}>Une palette regroupe des combos fond + texte. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.</p>
+      <p className="muted" style={{ margin: 0 }}>{isPJ(prefsP) ? 'Une palette regroupe des combos : un fond, un texte, et si tu veux un deuxième fond pour le dégradé. Tu les retrouves dans chaque choix de couleur : une pastille donne tout d’un coup.' : 'Une palette regroupe des combos fond + texte. Tu les retrouves dans chaque choix de couleur : une pastille donne le fond et le texte d’un coup.'}</p>
       <TasteCard />
       {palettes.map((p) => (
         <button key={p.id} type="button" className="card palette-row" onClick={() => setEdit(p)}>
           <span className="grow stack" style={{ gap: 8, minWidth: 0 }}>
             <b>{p.name}</b>
             <span className="palette-tiles">
-              {p.combos.slice(0, 7).map((c) => <ComboTile key={c.id} bg={c.bg} ink={c.ink} name={c.name} size={34} />)}
+              {p.combos.slice(0, 7).map((c) => <ComboTile key={c.id} bg={c.bg} ink={c.ink} bg2={c.bg2} name={c.name} size={34} />)}
               {p.combos.length > 7 && <span className="muted small">+{p.combos.length - 7}</span>}
               {!p.combos.length && <span className="muted small">Vide</span>}
             </span>
@@ -173,10 +187,10 @@ function PaletteSheet({ palette, onClose }) {
             {combos.map((c, i) => (
               <div key={c.id} className="combo-row">
                 <button type="button" className="combo-row-main" onClick={() => setEditing({ combo: c, index: i })} aria-label={`Modifier le combo ${c.name || i + 1}`}>
-                  <ComboTile bg={c.bg} ink={c.ink} size={44} />
+                  <ComboTile bg={c.bg} ink={c.ink} bg2={c.bg2} size={44} />
                   <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
                     <b className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{c.name || colorWord(c.bg)}</b>
-                    <span className="muted small">Fond {c.bg} · texte {c.ink || 'auto'}</span>
+                    <span className="muted small">Fond {c.bg}{c.bg2 ? ` → ${c.bg2}` : ''} · texte {c.ink || 'auto'}</span>
                   </span>
                 </button>
                 <span className="combo-handle" role="button" tabIndex={0} aria-label={`Déplacer le combo ${i + 1} (flèches haut et bas)`}
@@ -218,7 +232,7 @@ function ComboSheet({ combo, isNew, onSave, onDelete, onClose }) {
         <div className="scroll-sheet-body">
         <label className="field"><span className="field-label">Nom du combo</span>
           <input className="input" value={c.name || ''} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={colorWord(c.bg)} /></label>
-        <ComboPicker bg={c.bg} ink={c.ink} onChange={(p) => setC({ ...c, ...p })} preview={(bg, ink) => <ComboPreview bg={bg} ink={ink} name={c.name || colorWord(bg)} />} />
+        <ComboPicker bg={c.bg} ink={c.ink} bg2={c.bg2} onChange={(p) => setC({ ...c, ...p })} preview={(bg, ink) => <ComboPreview bg={bg} ink={ink} name={c.name || colorWord(bg)} />} />
         {!isNew && <button type="button" className="q-danger" onClick={onDelete}><Icon name="trash" size={17} />Retirer de la palette</button>}
         </div>
         <div className="q-foot"><button type="button" className="btn primary block q-main" onClick={() => onSave({ ...c, name: (c.name || '').trim() || colorWord(c.bg) })}>{isNew ? 'Ajouter à la palette' : 'Enregistrer le combo'}</button></div>

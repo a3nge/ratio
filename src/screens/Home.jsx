@@ -9,7 +9,6 @@ import { href } from '../lib/router.js';
 import { cap, longDay, greeting, daysUntil, hhmm, shortDay, ymd } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, nextCountdowns, eventStart, spanOf } from '../lib/events.js';
 import GlassIcon, { HeadIcon } from '../components/GlassIcon.jsx';
-import Essentiel from '../components/Essentiel.jsx';
 import { Icon, Grain, Toggle, DragHandle } from '../components/ui.jsx';
 import { useBank, WALLET, useCurrentPlanAlerts } from '../lib/bankData.js';
 import { isPlannedOn, stepsOn, progress, MOMENTS, momentOf } from '../lib/routines.js';
@@ -204,10 +203,28 @@ function untilParts(target, now = new Date()) {
   return { past: ms <= 0, d: Math.floor(m / 1440), h: Math.floor((m % 1440) / 60), min: m % 60 };
 }
 const partsText = (p) => (p.d ? `${p.d} j ${p.h} h` : p.h ? `${p.h} h ${p.min} min` : `${p.min} min`);
-function CountdownModule({ countdowns, lookup }) {
+/** Plein Jour : comptes à rebours encore à venir ; s'il n'y en a plus, les prochains événements de l'agenda */
+function pjCountdowns(events, now = new Date()) {
+  const future = (e) => eventStart(e) > now;
+  const flagged = events.filter((e) => e.countdown && future(e)).sort((a, b) => eventStart(a) - eventStart(b));
+  if (flagged.length) return flagged;
+  return events.filter((e) => future(e) && !e.recurrence?.freq).sort((a, b) => eventStart(a) - eventStart(b)).slice(0, 4).map((e) => ({ ...e, _auto: true }));
+}
+function CountdownModule({ countdowns: flaggedList, lookup }) {
   useTick(30000);
   const now = new Date();
+  const pjNow = isPJ(getPrefs());
+  const events = useStore((s) => s.events);
+  const countdowns = pjNow ? pjCountdowns(events || [], now) : flaggedList;
   const next = countdowns[0];
+  if (!next && pjNow) {
+    return (
+      <a className="cdv cdv-empty" href={href('/evenement/nouveau?rebours=1')}>
+        <span className="cdv-l"><span className="cdv-cap">Compte à rebours</span><b className="cdv-title">Rien à venir</b><span className="cdv-when">Touche pour ajouter un événement à suivre</span></span>
+        <span className="cdv-r"><b className="cdv-num">+</b></span>
+      </a>
+    );
+  }
   if (!next) {
     return (
       <a className="hero cd-hero" href={href('/evenement/nouveau?rebours=1')}>
@@ -231,7 +248,7 @@ function CountdownModule({ countdowns, lookup }) {
         <a className="cdv" href={href('/evenement/' + next.id)} style={{ ...tileVars(color), color: ink }}
           aria-label={p.past ? `${next.title} : c’est maintenant` : `${next.title} dans ${p.d} jours, ${p.h} heures et ${p.min} minutes`}>
           <span className="cdv-l">
-            <span className="cdv-cap">Compte à rebours{cat ? ` · ${cat}` : ''}</span>
+            <span className="cdv-cap">{next._auto ? 'Prochain événement' : 'Compte à rebours'}{cat ? ` · ${cat}` : ''}</span>
             <b className="cdv-title">{next.title}</b>
             <span className="cdv-when">{when}</span>
           </span>
@@ -275,7 +292,6 @@ function CountdownModule({ countdowns, lookup }) {
 
 /* ---------- Widgets de l'accueil ---------- */
 const BUILTIN = [
-  { id: 'essentiel', type: 'essentiel', label: 'L’essentiel', icon: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z' },
   { id: 'rebours', type: 'rebours', label: 'Compte à rebours', icon: 'timer' },
   { id: 'maintenant', type: 'maintenant', label: 'Journée en cours', icon: 'M12 3v18M8 7h8M8 12h8M8 17h8' },
   { id: 'auj-agenda', type: 'auj-agenda', label: 'Aujourd’hui · Agenda', icon: 'calendar' },
@@ -306,10 +322,8 @@ export function homeWidgets(prefs) {
     : w.type === 'repas' ? (prefs.home.widgets.some((x) => x.id === 'aujourdhui' || x.id === 'auj-menus') ? [] : [{ id: 'auj-menus', type: 'auj-menus', on: w.on }]) : [w]));
   const seen = new Set();
   const out = saved.filter((w) => !seen.has(w.id) && seen.add(w.id)).filter((w) => w.type && (BUILTIN.some((b) => b.id === w.id) || ADDABLE.some((a) => a.type === w.type)));
-  const pj = isPJ(prefs);
-  for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) { if (b.id === 'essentiel') { if (pj) out.unshift({ id: b.id, type: b.type, on: true, size: 'full' }); } else out.push({ id: b.id, type: b.type, on: true }); }
-  // « L'essentiel » n'existe qu'en Plein Jour
-  return pj ? out : out.filter((w) => w.type !== 'essentiel');
+  for (const b of BUILTIN) if (!out.some((w) => w.id === b.id)) out.push({ id: b.id, type: b.type, on: true });
+  return out.filter((w) => w.type !== 'essentiel');
 }
 const saveWidgets = (prefs, widgets) => setPrefs({ home: { ...(prefs.home || {}), widgets } });
 
@@ -560,7 +574,6 @@ export default function Home({ query = {} }) {
   const dnd = useDragSort((ids) => saveWidgets(prefs, ids.map((id) => widgets.find((w) => w.id === id))));
   const put = (w, patch) => { haptic(); saveWidgets(prefs, widgets.map((x) => (x.id === w.id ? { ...x, ...patch } : x))); };
   const render = {
-    essentiel: () => <Essentiel />,
     rebours: () => <CountdownModule countdowns={countdowns} lookup={lookup} />,
     menage: () => <MenageModule />,
     partage: () => <PartageModule />,
@@ -578,7 +591,7 @@ export default function Home({ query = {} }) {
         const live = today.find((t) => timing(t, t.date, nowD).state === 'current');
         const nextT = live ? null : today.filter((t) => timing(t, t.date, nowD).state === 'future').sort((a, b) => toMin(a.start) - toMin(b.start))[0];
         const t = live || nextT;
-        if (!t || widgets.some((w) => w.type === 'essentiel' && w.on !== false)) return null;
+        if (!t) return null;
         const tm = timing(t, t.date, nowD);
         return (
           <a className="now-card home-now" href={href('/journee')} style={{ '--c': t.color }}>
@@ -652,7 +665,7 @@ export default function Home({ query = {} }) {
             const body = wide ? (
               <>
                 <Grain blend={t.blend || 'multiply'} />
-                <span className="tool-wide-ico"><Icon name={t.icon} size={22} /></span>
+                <span className="tool-wide-ico">{isPJ(prefs) ? <GlassIcon kind={GLASS_KIND[t.id] || t.id} color={t.custom || undefined} size={32} /> : <Icon name={t.icon} size={22} />}</span>
                 <span className="tool-wide-label">{t.label}</span>
               </>
             ) : <><Tile t={t} />{t.label}</>;

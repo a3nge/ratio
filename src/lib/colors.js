@@ -64,12 +64,14 @@ let sameHue = null;
 export const setSameHueInk = (fn) => { sameHue = fn; };
 /* Ensembles fond / texte choisis par l'utilisateur : la couleur du texte (et de l'icône) posée sur un fond donné */
 let pairs = {};
+let bases = {};
 let pairsKey = '';
 export function setInkPairs(list) {
   const key = JSON.stringify(list || []);
   if (key === pairsKey) return;
   pairsKey = key;
   pairs = Object.fromEntries((list || []).filter((p) => p?.bg && p?.ink).map((p) => [String(p.bg).toUpperCase(), p.ink]));
+  bases = Object.fromEntries((list || []).filter((p) => p?.bg && p?.base).map((p) => [String(p.bg).toUpperCase(), String(p.base).toUpperCase()]));
 }
 export const customInkOf = (hex) => (hex ? pairs[String(hex).toUpperCase()] || null : null);
 /** Rapport de contraste WCAG entre deux couleurs */
@@ -166,7 +168,7 @@ export function setDuos(map) {
   duosKey = key;
   duos = Object.fromEntries(Object.entries(map || {}).filter(([a, b]) => a && b).map(([a, b]) => [String(a).toUpperCase(), b]));
 }
-export const customDuoOf = (hex) => (hex ? duos[String(hex).toUpperCase()] || null : null);
+export const customDuoOf = (hex) => { if (!hex) return null; const k = String(hex).toUpperCase(); return duos[k] || (bases[k] && duos[bases[k]]) || null; };
 const DUO_CACHE = new Map();
 /** Partenaire automatique : teinte voisine (+24°), un peu plus soutenue, clarté légèrement décalée */
 export function autoDuo(hex) {
@@ -186,7 +188,11 @@ export function autoDuo(hex) {
 }
 export const duoOf = (hex) => (hex ? customDuoOf(hex) || autoDuo(hex) : hex);
 /** Variables CSS d'un objet coloré : --tile et sa partenaire --tile2 */
-export const tileVars = (hex) => (hex ? { '--tile': hex, '--tile2': duoOf(hex) } : {});
+/** Espace de dégradé : OKLCH (teintes vives, pas de gris au milieu), Oklab si l'une des deux couleurs est grise */
+export function gradSpace(a, b) {
+  try { return toOklch(a)[1] < 0.03 || toOklch(b)[1] < 0.03 ? 'oklab' : 'oklch'; } catch { return 'oklab'; }
+}
+export const tileVars = (hex) => (hex ? { '--tile': hex, '--tile2': duoOf(hex), '--tsp': gradSpace(hex, duoOf(hex)) } : {});
 
 /* ---------- Ancienne palette → nouvelle (pour « Passer mes couleurs à la nouvelle palette ») ---------- */
 export const OLD_TO_NEW = {

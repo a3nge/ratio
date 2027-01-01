@@ -1,3 +1,7 @@
+import { DATA_PATHS } from '../lib/iconSet.js';
+import GlassIcon from './GlassIcon.jsx';
+import { isPJ } from '../lib/design.js';
+import { getPrefs } from '../lib/prefs.js';
 /* Briques des listes typées : saisie d'un champ perso, étiquettes, statuts. */
 import { useRef, useState } from 'react';
 import { Icon, DateInput } from './ui.jsx';
@@ -163,6 +167,7 @@ export function StatusPicker({ type, value, onChange, label = 'Statut' }) {
 
 /** Icône d'un type : tracé intégré (« M… ») ou icône choisie dans la bibliothèque */
 export function TypeIcon({ icon, color = 'currentColor', size = 18, fallback = '' }) {
+  if (DATA_PATHS[icon] && isPJ(getPrefs())) return <GlassIcon kind={DATA_PATHS[icon]} size={Math.round(size * 1.6)} />;
   if (icon && /^M[\d.\s-]/.test(icon)) return <span style={{ color, display: 'inline-flex', flexShrink: 0 }}><Icon name={icon} size={size} /></span>;
   return <DayIcon icon={icon} color={color} size={size} fallback={fallback} />;
 }

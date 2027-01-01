@@ -150,8 +150,8 @@ export default function ColorField({ value, onChange, label = 'Couleur', onCombo
                 {pl.combos.map((c) => (
                   <button key={c.id} type="button" className={'cf-combo' + (same(c.bg, value) ? ' on' : '')}
                     aria-label={`${c.name || c.bg} (${pl.name})`} aria-pressed={same(c.bg, value)}
-                    onClick={() => { haptic(); if (onCombo) onCombo(c); else onChange(c.bg); }}>
-                    <span className="cf-combo-tile" style={{ background: c.bg, color: c.ink || inkFor(c.bg) }}><Grain /><b>Aa</b></span>
+                    onClick={() => { haptic(); if (c.bg2) setPrefs({ duos: { ...(prefs.duos || {}), [String(c.bg).toUpperCase()]: c.bg2 } }); if (onCombo) onCombo(c); else onChange(c.bg); }}>
+                    <span className="cf-combo-tile" style={{ background: c.bg2 ? `linear-gradient(135deg, ${c.bg}, ${c.bg2})` : c.bg, color: c.ink || inkFor(c.bg) }}><Grain /><b>Aa</b></span>
                     <span className="cf-combo-name">{c.name || c.bg}</span>
                   </button>
                 ))}

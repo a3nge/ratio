@@ -60,7 +60,7 @@ export default function Dock({ parts, banked }) {
   const plusOn = parts[0] === 'plus' || !anyOn;
   return (
     <div className="dock">
-      {now && (
+      {now && parts[0] !== 'journee' && (
         <a className="dock-acc" href={href(now.to)} aria-label={`${now.live ? 'En cours' : 'Ensuite'} : ${now.title}, ${now.meta}`}>
           <span className="dock-acc-dot" style={{ background: now.color || 'var(--pink)' }} aria-hidden="true" />
           <span className="dock-acc-text"><b>{now.title}</b><span> · {now.meta}</span></span>

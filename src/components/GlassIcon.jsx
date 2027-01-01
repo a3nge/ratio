@@ -6,10 +6,11 @@
 //  · les détails par-dessus (anneaux, lignes, fermoir…).
 // Couleurs : celles d'origine, celles de la rubrique, ou une couleur choisie (Réglages › Apparence), et sa partenaire.
 import { useId } from 'react';
-import { duoOf, contrastOf, mix } from '../lib/colors.js';
+import { duoOf, contrastOf, mix, hueMid } from '../lib/colors.js';
 import { usePrefs } from '../lib/prefs.js';
 import { pjOf, RUB_ACCENT } from '../lib/design.js';
 import { GLASS } from '../lib/glyphs.js';
+import { EXTRA_SHAPES, EXTRA_COLORS } from './glassLib.jsx';
 
 const JOURS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
 const lightFirst = (a, b) => (contrastOf(a, '#FFFFFF') < contrastOf(b, '#FFFFFF') ? [a, b] : [b, a]);
@@ -160,18 +161,20 @@ function colorOf(kind, prefs) {
 export default function GlassIcon({ kind, color, size = 44, date, className = '' }) {
   const prefs = usePrefs();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const base = GLASS[kind] || GLASS.listes;
+  const base = GLASS[kind] || (EXTRA_COLORS[kind] ? { c: EXTRA_COLORS[kind] } : GLASS.listes);
   const chosen = color || colorOf(kind, prefs);
   const [c1, c2] = chosen ? lightFirst(chosen, duoOf(chosen)) : base.c;
   const ink = deepInk(c2);
+  const mid = hueMid(c1, c2);
   const day = date || new Date();
-  const shape = (SHAPES[kind] || SHAPES.listes)({ ink, day: JOURS[day.getDay()], date: day.getDate() });
+  const shape = (SHAPES[kind] || EXTRA_SHAPES[kind] || SHAPES.listes)({ ink, day: JOURS[day.getDay()], date: day.getDate() });
+  const ft = shape.frontTransform;
   const id = (n) => `${n}${uid}`;
   const tintFront = mix(c1, c2, 0.45);
   return (
     <svg className={'gi ' + className} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ '--s': `${size}px` }}>
       <defs>
-        <linearGradient id={id('G')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c1} /><stop offset="1" stopColor={c2} /></linearGradient>
+        <linearGradient id={id('G')} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c1} />{mid && <stop offset=".5" stopColor={mid} />}<stop offset="1" stopColor={c2} /></linearGradient>
         <linearGradient id={id('F')} x1="0" y1="0" x2="0" y2="1">
           {shape.tint
             ? <><stop offset="0" stopColor={mix(tintFront, '#FFFFFF', 0.35)} stopOpacity=".62" /><stop offset="1" stopColor={tintFront} stopOpacity=".72" /></>
@@ -180,7 +183,7 @@ export default function GlassIcon({ kind, color, size = 44, date, className = ''
         <linearGradient id={id('E')} x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="1" /><stop offset=".6" stopColor="#fff" stopOpacity=".15" /><stop offset="1" stopColor="#fff" stopOpacity=".35" /></linearGradient>
         <linearGradient id={id('W')} x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity=".55" /></linearGradient>
         <linearGradient id={id('H')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".35" stopColor="#fff" stopOpacity="0" /></linearGradient>
-        <clipPath id={id('C')}><path d={shape.front} /></clipPath>
+        <clipPath id={id('C')}><path d={shape.front} transform={ft} /></clipPath>
         <filter id={id('B')} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5" /></filter>
         <filter id={id('S')} x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#000" floodOpacity=".28" /></filter>
       </defs>
@@ -191,9 +194,9 @@ export default function GlassIcon({ kind, color, size = 44, date, className = ''
         {/* Verre : le fond flouté à travers, la matière, le liseré */}
         <g filter={`url(#${id('S')})`}>
           <g clipPath={`url(#${id('C')})`}><g filter={`url(#${id('B')})`} fill={`url(#${id('G')})`}>{shape.back}</g></g>
-          <path d={shape.front} fill={`url(#${id('F')})`} />
+          <path d={shape.front} fill={`url(#${id('F')})`} transform={ft} />
         </g>
-        <path d={shape.front} fill="none" stroke={`url(#${id('E')})`} strokeWidth="1.8" />
+        <path d={shape.front} fill="none" stroke={`url(#${id('E')})`} strokeWidth="1.8" transform={ft} />
         {shape.deco}
       </IdScope>
     </svg>

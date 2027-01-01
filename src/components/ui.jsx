@@ -37,6 +37,8 @@ const PATHS = {
 };
 
 export function Icon({ name, size = 22, stroke = 1.8 }) {
+  // Icône en verre (catégories en Plein Jour)
+  if (typeof name === 'string' && name.startsWith('glass:')) return <GlassIcon kind={name.slice(6)} size={Math.round(size * 1.35)} />;
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">

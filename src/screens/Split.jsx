@@ -1,3 +1,6 @@
+import GlassIcon from '../components/GlassIcon.jsx';
+import { parseGlass } from '../components/GlassPicker.jsx';
+import { glassFor } from '../components/glassLib.jsx';
 import { isPJ, newColor } from '../lib/design.js';
 import { getPrefs } from '../lib/prefs.js';
 import { saveLook } from '../lib/store.js';
@@ -33,6 +36,9 @@ const DEFAULT_CATS = [['Courses', '#A6C888', 'ph:shopping-cart-fill'], ['Logemen
 /** Pastille d'une catégorie : son icône (ou son initiale) sur sa couleur grainée */
 function CatIco({ cat, size = 34, fallback = '' }) {
   const color = cat?.color || '#E4DDD3';
+  // Plein Jour : l'icône en verre de la catégorie, teintée de sa couleur
+  const gk = isPJ(getPrefs()) && cat?.icon ? (parseGlass(cat.icon)?.kind || glassFor(cat.icon)) : null;
+  if (gk) return <span className="sp-ico sp-ico-glass" style={{ width: size, height: size }} aria-hidden="true"><GlassIcon kind={gk} color={parseGlass(cat.icon)?.tint || color} size={size} /></span>;
   return (
     <span className="sp-ico" style={{ width: size, height: size, background: paint(color, 'grain'), color: inkFor(color) }} aria-hidden="true">
       {cat?.icon ? <DayIcon icon={cat.icon} color={inkFor(color)} size={size * 0.52} fallback={cat.name} /> : (cat?.name || fallback || '?').trim().charAt(0).toUpperCase()}

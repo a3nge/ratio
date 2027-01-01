@@ -446,7 +446,7 @@ export default function Settings({ sub = '', query = {} }) {
             {g.items.filter((i) => !(pjOn && i.id === 'grain')).map((i) => (
               <a key={i.id} className="item-row" href={href(i.to || '/reglages/' + i.id)}>
                 {pjOn && i.id.startsWith('r-') ? <GlassIcon kind={i.id.slice(2)} size={34} /> : <span className="settings-ico"><Icon name={i.icon} size={18} /></span>}
-                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Design Plein Jour · couleurs des onglets' : 'Design Original · couleur d’accent') : i.desc}</span></span>
+                <span className="grow"><b style={{ display: 'block', fontWeight: 600 }}>{i.label}</b><span className="muted small">{i.id === 'compte' && email ? email : i.id === 'apparence' ? (pjOn ? 'Design Plein Jour · couleurs des onglets' : 'Design Original · couleur d’accent') : (pjOn ? String(i.desc).replace(/, grain$/, '').replace(/, grain,/, ',') : i.desc)}</span></span>
                 <Icon name="right" size={16} />
               </a>
             ))}

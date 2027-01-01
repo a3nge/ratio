@@ -1,4 +1,4 @@
-import { HeadIcon } from './GlassIcon.jsx';
+import GlassIcon, { HeadIcon } from './GlassIcon.jsx';
 /* Ratio — Modules d'accueil des rubriques et sous-rubriques qui n'en avaient pas :
    Ménage, Partage, Voyages, Outils d'autiste ; Produits d'entretien, Valise, Personnes. */
 import { useMemo } from 'react';
@@ -184,12 +184,13 @@ export function ProduitsModule() {
 
 /** Outils d'autiste : accès protégé, aucune donnée privée affichée sur l'accueil */
 export function OutilsModule() {
+  const pjO = usePrefs()?.design === 'pleinjour';
   const links = [['/outils/personnes', 'Personnes', PEOPLE], ['/outils/trancher', 'Trancher', 'M12 3v18M5 8h14M7 8l-3 7h6zM17 8l-3 7h6z'], ['/outils/simulations', 'Simulations', 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6']];
   return (
     <section className="home-card">
       <Head icon={TOOLS_ICON} title="Outils d’autiste" to="/outils" />
       <div className="hm-links">
-        {links.map(([to, l, ic]) => <a key={to} className="hm-link" href={href(to)}><Icon name={ic} size={18} /><span>{l}</span></a>)}
+        {links.map(([to, l, ic], i) => <a key={to} className="hm-link" href={href(to)}>{pjO ? <GlassIcon kind={['partage', 'actions', 'rebours'][i]} size={30} /> : <Icon name={ic} size={18} />}<span>{l}</span></a>)}
       </div>
       <span className="muted small hm-lock"><Icon name={LOCK} size={13} />Protégé par ton code ou Face ID : rien de privé n’est affiché ici.</span>
     </section>

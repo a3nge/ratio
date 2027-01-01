@@ -288,7 +288,7 @@ html[data-design="pj"] .month-grid { border-radius: 22px; }
 /* ---------- Duo de couleurs (sélecteur) ---------- */
 .cf-duo { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line-soft, var(--line)); }
 .cf-duo .segmented { align-self: stretch; }
-.cf-duo-preview { display: block; height: 44px; border-radius: 16px; border: 1.5px solid rgba(255, 255, 255, .45); background: linear-gradient(110deg, var(--tile), var(--tile2)); }
+.cf-duo-preview { display: block; height: 44px; border-radius: 16px; border: 1.5px solid rgba(255, 255, 255, .45); background: linear-gradient(110deg, var(--tile), var(--tile2)); background: linear-gradient(110deg in var(--tsp, oklch), var(--tile), var(--tile2)); }
 .cf-duo-custom { position: relative; display: grid; place-items: center; background: var(--surface) !important; color: var(--text); border: 1px dashed var(--line); overflow: hidden; }
 .cf-duo-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
 /* Barre latérale : icônes en verre */
@@ -298,9 +298,7 @@ html[data-design="pj"] .month-grid { border-radius: 22px; }
 .tool .tile.tile-glass, .tile.tile-glass { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* Réglages : la roue toujours en dernier, en haut à droite */
 html[data-design="pj"] .settings-btn { order: 99; flex: none; }
-html[data-design="pj"] .day-header .settings-btn { order: 2; }
-html[data-design="pj"] .day-header .day-tools { order: 3; }
-@media (max-width: 899px) { html[data-design="pj"] .day-header .day-tools { width: 100%; } }
+@media (max-width: 899px) { html[data-design="pj"] .day-header .settings-btn { order: 2; } html[data-design="pj"] .day-header .day-tools { order: 3; width: 100%; } }
 .gi { display: block; flex: none; overflow: visible; }
 
 /* ---------- Réglages › Apparence (Plein Jour) ---------- */
@@ -311,7 +309,7 @@ html[data-design="pj"] .day-header .day-tools { order: 3; }
 .pja-head b { font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
 .pja-gear { width: 32px; height: 32px; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .25); }
 .pja-row { display: flex; gap: 12px; align-items: center; }
-.pja-card { flex: 1; height: 64px; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid rgba(255, 255, 255, .4); background: linear-gradient(135deg, var(--tile), var(--tile2)); }
+.pja-card { flex: 1; height: 64px; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid rgba(255, 255, 255, .4); background: linear-gradient(135deg, var(--tile), var(--tile2)); background: linear-gradient(135deg in var(--tsp, oklch), var(--tile), var(--tile2)); }
 .pja-card small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .pja-card b { font-family: var(--display); font-size: 22px; }
 .pja-dock { display: flex; gap: 8px; align-items: center; }
@@ -335,10 +333,11 @@ html[data-design="pj"] .day-header .day-tools { order: 3; }
 /* ---------- Cartes floues : une seule recette pour toutes les couleurs (pas de reflet blanc) ---------- */
 html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
 .ess-now, .ess-fill, .cdv {
+  background: linear-gradient(135deg, var(--tile), var(--tile2, var(--tile))) !important;
+  /* Dégradé en OKLCH : il tourne sur le cercle des teintes au lieu de traverser le gris (Oklab pour les gris) */
   background:
-    radial-gradient(75% 90% at 100% 100%, var(--tile2, var(--tile)) 0%, transparent 72%),
-    radial-gradient(70% 90% at 0% 0%, var(--tile) 0%, transparent 76%),
-    linear-gradient(135deg, var(--tile), var(--tile2, var(--tile))) !important;
+    radial-gradient(80% 100% at 100% 100%, color-mix(in oklch, var(--tile2, var(--tile)) 70%, transparent) 0%, transparent 70%),
+    linear-gradient(135deg in var(--tsp, oklch), var(--tile), var(--tile2, var(--tile))) !important;
   border: 1.5px solid color-mix(in oklab, white 38%, transparent) !important;
 }
 html[data-design="pj"] .pop.list-hero[style*="--tile"] { background: transparent !important; border: 0 !important; }
@@ -369,3 +368,40 @@ html[data-design="pj"] .hc-head .hc-glass { margin: -4px 0; }
   html[data-design="pj"] .tabbar .brand { padding: 4px 10px 20px; align-items: center; }
   html[data-design="pj"] .tabbar .brand img { width: 34px; height: 34px; }
 }
+.cdv.cdv-empty { background: var(--v-card, #17171c) !important; border: 1px dashed color-mix(in oklab, var(--text) 25%, transparent) !important; color: var(--text); }
+.cdv-empty .cdv-r { background: color-mix(in oklab, var(--text) 8%, transparent); }
+
+/* ---------- Choix d'une icône en verre ---------- */
+.gp { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.gp-head { display: flex; align-items: center; justify-content: space-between; }
+.gp-head b { font-family: var(--display); font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.gp-tints { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; flex: none; min-height: 48px; align-items: center; }
+.gp-tints::-webkit-scrollbar { display: none; }
+.gp-tint { flex: none; width: 40px; height: 40px; border-radius: 999px; padding: 0; border: 2px solid transparent; background: none; display: grid; place-items: center; }
+.gp-tint i { width: 30px; height: 30px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.gp-tint.on { border-color: var(--text); }
+.gp-auto { width: auto; padding: 0 14px; font: 700 13px Figtree, system-ui, sans-serif; color: var(--text); background: var(--v-card2, rgba(255, 255, 255, .08)); }
+.gp-body { display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+.gp-group { display: flex; flex-direction: column; gap: 8px; }
+.gp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.gp-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 18px; border: 1px solid transparent; background: none; color: var(--muted); font: 600 12px Figtree, system-ui, sans-serif; text-align: center; min-height: 84px; }
+.gp-item span { line-height: 1.15; }
+.gp-item.on { background: var(--v-card2, rgba(255, 255, 255, .08)); border-color: var(--pj-stroke, rgba(255, 255, 255, .2)); color: var(--text); }
+.gp-item:active { transform: scale(.95); }
+.gp-none { align-self: center; color: var(--muted); min-height: 44px; }
+.tr-glass { display: grid; place-items: center; width: 48px; height: 48px; flex: none; }
+html[data-design="pj"] .tool-wide[style*="--tile"] { background: linear-gradient(135deg, var(--tile), var(--tile2)) !important; background: linear-gradient(135deg in var(--tsp, oklch), var(--tile), var(--tile2, var(--tile))) !important; border: 1.5px solid color-mix(in oklab, white 38%, transparent); }
+html[data-design="pj"] .tool-wide-ico { background: none !important; }
+html[data-design="pj"] .hm-link { gap: 8px; }
+/* Pastilles qui contiennent une icône en verre : plus de fond, l'objet suffit */
+html[data-design="pj"] :is(.cat-ico, .settings-ico, .widget-ico, .simple-ico, .view-icon, .type-ico, .hc-ico, .pp-tool-ic, .smart-ico, .tx-ico, .up-ico, .rt-ico, .routine-ico, .ic, .now-ico, .hc-row .dot):has(> svg.gi:only-child) { background: none !important; border: 0 !important; box-shadow: none !important; }
+html[data-design="pj"] .sp-ico.sp-ico-glass { background: none !important; }
+html[data-design="pj"] .smart-ico:has(> svg.gi) { background: none !important; width: auto; height: auto; }
+/* Agenda : le titre (mois, semaine, jour) tient sur une ligne à côté des flèches */
+html[data-design="pj"] .screen > header > .between > h1:has(.ag-title) { font-size: clamp(22px, 6.2vw, 36px) !important; }
+/* Journée (mobile) : Méli-mélo et À caser l'un sous l'autre, les titres restent entiers */
+@media (max-width: 899px) { html[data-design="pj"] .mm-pair { display: flex !important; flex-direction: column; gap: 12px; } }
+@media (max-width: 899px) { html[data-design="pj"] .home-widget.w-maintenant { display: none; } }
+@media (min-width: 900px) { html[data-design="pj"] .day-now-pj { display: block; } }
+
+@media (max-width: 899px) { html[data-design="pj"] .mm-pair > * { width: 100%; box-sizing: border-box; } }

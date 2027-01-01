@@ -1,3 +1,7 @@
+import GlassIcon from '../components/GlassIcon.jsx';
+import { DayIcon } from '../components/DayParts.jsx';
+import { isPJ } from '../lib/design.js';
+import { getPrefs } from '../lib/prefs.js';
 import { newColor } from '../lib/design.js';
 import { NameLook } from '../components/DayParts.jsx';
 import { tileVars } from '../lib/colors.js';
@@ -45,6 +49,7 @@ export function TripForm({ trip, onDone }) {
   const [end, setEnd] = useState(trip?.end_date || today);
   const [budget, setBudget] = useState(trip?.budget ?? '');
   const [color, setColor] = useState(trip?.color || newColor());
+  const [icon, setIcon] = useState(trip?.icon || null);
   const [tbd, setTbd] = useState(!!trip?.dates_tbd);
   const categories = useStore((s) => s.categories);
   const span = useStore((s) => (trip ? s.events.find((e) => e.external_uid === 'trip:' + trip.id) : null));
@@ -59,6 +64,8 @@ export function TripForm({ trip, onDone }) {
     if (!name.trim()) { toast('Donne un nom au voyage.'); return; }
     if (end < start) { toast('Le retour doit être après le départ.'); return; }
     const row = { name: name.trim(), destination: destination?.label || null, start_date: start, end_date: end, budget: budget === '' ? null : Number(budget), color };
+    // Icône du voyage (colonne de 049_voyages_icone.sql) : envoyée seulement si elle a été choisie
+    if (icon || trip?.icon) row.icon = icon;
     if (tbd || trip?.dates_tbd) row.dates_tbd = tbd;
     // Coordonnées OpenStreetMap (colonnes de 011_listes_voyages.sql) : envoyées seulement si utiles
     if (destination?.lat != null || trip?.destination_lat != null) { row.destination_lat = destination?.lat ?? null; row.destination_lon = destination?.lon ?? null; }
@@ -90,7 +97,7 @@ export function TripForm({ trip, onDone }) {
             onPick={(p) => { setDestination(p); if (!nameTouched || !name.trim()) setName(p.name || p.label?.split(',')[0] || ''); }} onClear={() => setDestination(null)} />
         </div>
         <NameLook label="Nom du voyage" value={name} onName={(v) => { setName(v); setNameTouched(true); }} placeholder="Lisbonne, Week-end à Lyon…"
-          allowIcon={false} color={color} onLook={(p) => p.color && setColor(p.color)} />
+          icon={icon} color={color} onLook={(p) => { if (p.color) setColor(p.color); if ('icon' in p) setIcon(p.icon || null); }} />
       </div>
       <div className="q-sec">
         {isNew ? <h3 className="q-q">Quand ?</h3> : <span className="q-lab">Dates</span>}
@@ -173,7 +180,12 @@ function prepOf(t, st) {
   return { toReserve, packing, packed, items, unplaced, total, done };
 }
 
-const letterTile = (t) => <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true">{t.name.trim().charAt(0).toUpperCase()}</span>;
+/** Vignette d'un voyage : son icône ; en Plein Jour, une valise en verre à sa couleur s'il n'en a pas ; sinon son initiale */
+const letterTile = (t) => {
+  if (isPJ(getPrefs())) return <span className="tr-glass" aria-hidden="true">{t.icon ? <DayIcon icon={t.icon} size={46} /> : <GlassIcon kind="voyages" color={t.color} size={46} />}</span>;
+  if (t.icon) return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true"><DayIcon icon={t.icon} color={inkFor(t.color)} size={24} /></span>;
+  return <span className="tr-tile" style={{ background: t.color, color: inkFor(t.color) }} aria-hidden="true">{t.name.trim().charAt(0).toUpperCase()}</span>;
+};
 
 export default function Trips() {
   const trips = useStore((s) => s.trips);

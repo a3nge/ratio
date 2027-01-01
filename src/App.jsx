@@ -6,6 +6,7 @@ import { usePrefs } from './lib/prefs.js';
 import { inkFor, readableOnDark, setSameHueInk, setInkPairs, setDuos } from './lib/colors.js';
 import { isPJ, pjOf, applyPJ, tabOfRoute, objectColor, sameHueInk, RUB_ACCENT } from './lib/design.js';
 import Creer from './components/Creer.jsx';
+import { applyIconSet } from './lib/iconSet.js';
 import Dock from './components/Dock.jsx';
 import Plus from './screens/Plus.jsx';
 import { LoadScreen, SavingBadge } from './components/Loading.jsx';
@@ -185,6 +186,7 @@ export default function App() {
   setSameHueInk(pj ? sameHueInk : null);
   setInkPairs(allPrefs.inkPairs);
   setDuos(allPrefs.duos);
+  applyIconSet(pj);
   useEffect(() => { if (ready) migrateOldPairs(allPrefs); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const root = document.documentElement.style;
