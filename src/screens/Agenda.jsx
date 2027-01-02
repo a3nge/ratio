@@ -189,12 +189,30 @@ export default function Agenda({ query }) {
             <RubriqueGear id="agenda" className="icon-btn ghost" />
           </div>
         </div>
+        {pjDesign ? (
+          // Plein Jour : vue et outils sur une seule ligne, pour laisser la place au calendrier
+          <div className="ag-bar">
+            <div className="segmented light ag-views" role="tablist" aria-label="Vue">
+              {['mois', 'semaine', 'jour'].map((v) => (
+                <button key={v} role="tab" aria-selected={view === v} onClick={() => switchView(v)}>{v === 'semaine' ? 'Sem.' : cap(v)}</button>
+              ))}
+            </div>
+            <button className="icon-btn ag-ibtn" aria-label="Revenir à aujourd’hui" title="Aujourd’hui" onClick={() => { setSel(today); setCursor({ y: today.getFullYear(), m: today.getMonth() }); setWeek(mondayOf(today)); }}>
+              <span className="ag-today-ico" aria-hidden="true">{today.getDate()}</span>
+            </button>
+            <button className={'icon-btn ag-ibtn' + (filter.size ? ' on' : '')} aria-label={filter.size ? `Filtrer (${filter.size} actif${filter.size > 1 ? 's' : ''})` : 'Filtrer'} title="Filtrer" onClick={() => setFiltering(true)}>
+              <Icon name="M4 6h16M7 12h10M10 18h4" size={18} />{filter.size > 0 && <span className="ag-badge">{filter.size}</span>}
+            </button>
+            <a className="icon-btn ag-ibtn" href={href('/calendriers')} aria-label="Calendriers" title="Calendriers"><Icon name="layers" size={18} /></a>
+          </div>
+        ) : (
         <div className="segmented light ag-views" role="tablist" aria-label="Vue">
           {['mois', 'semaine', 'jour'].map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => switchView(v)}>{cap(v)}</button>
           ))}
         </div>
-        <div className="ag-tools">
+        )}
+        {!pjDesign && <div className="ag-tools">
           <button className="ag-chip" onClick={() => { setSel(today); setCursor({ y: today.getFullYear(), m: today.getMonth() }); setWeek(mondayOf(today)); }}>
             <Icon name="timer" size={16} />Aujourd’hui
           </button>
@@ -202,9 +220,9 @@ export default function Agenda({ query }) {
             <Icon name="M4 6h16M7 12h10M10 18h4" size={16} />{filter.size ? `Filtre · ${filter.size}` : 'Filtrer'}
           </button>
           <a className="ag-chip" href={href('/calendriers')}><Icon name="layers" size={16} />Calendriers</a>
-        </div>
+        </div>}
       </header>
-      <CalendarToggles calendars={calendars} />
+      {!pjDesign && <CalendarToggles calendars={calendars} />}
 
       {picking && <PeriodPicker view={view} sel={sel} cursor={cursor} week={week} onPick={(d) => { goTo(d); setPicking(false); }} onClose={() => setPicking(false)} />}
       <div className="ag-swipe" {...swipe}>

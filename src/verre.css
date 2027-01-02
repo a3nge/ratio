@@ -634,3 +634,34 @@ html[data-design="pj"] .afj-amount-in input { font-size: 40px !important; height
 html[data-design="pj"] .pjq-hero .btn { white-space: normal; height: auto; min-height: 44px; padding-top: 10px; padding-bottom: 10px; text-align: left; line-height: 1.3; }
 html[data-design="pj"] .mp-month { flex-wrap: wrap; row-gap: 8px; }
 html[data-design="pj"] .mp-month > .row:last-child { margin-left: auto; }
+
+/* ---------- Agenda (Plein Jour) : moins tassé ---------- */
+.ag-bar { display: flex; align-items: center; gap: 8px; }
+.ag-bar .ag-views { flex: 1; min-width: 0; }
+.ag-ibtn { position: relative; width: 44px; height: 44px; flex: none; }
+.ag-today-ico { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 2px solid currentColor; border-top-width: 5px; font-size: 11px; font-weight: 800; line-height: 1; }
+.ag-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent, #7AABFC); color: #0B1830; font-size: 10px; font-weight: 800; display: grid; place-items: center; padding: 0 3px; }
+/* Cases plus hautes (les étiquettes ont de la place), numéros plus lisibles */
+html[data-design="pj"] .month-grid .cell { height: clamp(64px, calc((100cqw - 24px) / 7 * 1.5), 104px) !important; padding: 5px 3px; gap: 3px; }
+html[data-design="pj"] .month-grid .cell .num { font-size: 13.5px; height: 22px; line-height: 22px; }
+/* Étiquettes des événements courts : plus lisibles, aussi posées sur les bandes des séjours */
+html[data-design="pj"] .pj-lab { font-size: 10px !important; line-height: 16px !important; border-radius: 5px !important; padding: 0 4px !important; }
+html[data-design="pj"] .month-grid .cell.long .pj-lab { width: 100% !important; height: auto !important; font-size: 10px !important; align-self: stretch !important; border-radius: 5px !important; box-shadow: 0 1px 2px rgba(0,0,0,.18) !important; background: var(--c) !important; color: var(--on-c) !important; margin-top: 0 !important; }
+html[data-design="pj"] .month-grid .cell.long .pj-lab + .pj-lab { display: block !important; }
+html[data-design="pj"] .month-grid .cell.long:not(.span-start) .pj-lab:first-of-type,
+html[data-design="pj"] .month-grid .cell.long.span-start:not(:has(.pj-long-t)) .pj-lab:first-of-type { margin-top: 15px !important; }
+html[data-design="pj"] .pj-long-t { font-size: 10.5px !important; line-height: 13px !important; }
+/* Bandes des séjours : pas de découpe « squircle » (elle coupait le titre et laissait un trait entre deux cases) */
+html[data-design="pj"] .month-grid .cell.long { clip-path: none !important; }
+html[data-design="pj"] .month-grid .cell.long::after { display: none !important; }
+/* Dans une bande : la première étiquette passe sous la ligne du titre ; rien ne déborde sur la semaine suivante */
+html[data-design="pj"] .month-grid .cell.long .num + .pj-lab { margin-top: 16px !important; }
+html[data-design="pj"] .month-grid .cell.long .pj-long-t + .pj-lab { margin-top: 0 !important; }
+html[data-design="pj"] .month-grid .cell { overflow-x: visible !important; overflow-y: clip !important; }
+html[data-design="pj"] .month-grid .cell.long:has(.pj-long-t) .pj-lab ~ .pj-lab { display: none !important; }
+/* Grille plus aérée : jours sans séjour sans fond, étiquettes presque bord à bord */
+html[data-design="pj"] .month-grid { gap: 3px !important; }
+html[data-design="pj"] .month-grid .cell:not(.long):not(.sel) { background: color-mix(in oklab, var(--text) 4%, transparent) !important; box-shadow: none !important; }
+html[data-design="pj"] .month-grid .cell { padding: 5px 2px !important; }
+html[data-design="pj"] .month-grid .cell.long:not(.span-end) { margin-right: -3px !important; }
+html[data-design="pj"] .pj-lab { padding: 0 3px !important; letter-spacing: -0.01em; text-overflow: clip !important; }
