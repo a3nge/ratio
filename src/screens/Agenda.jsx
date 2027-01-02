@@ -249,13 +249,27 @@ export default function Agenda({ query }) {
                 if (pjDesign) {
                   // Plein Jour : cases carrées, pastilles pour les événements, bande continue pour ceux de plusieurs jours
                   const prev = addDays(d, -1), next = addDays(d, 1);
-                  const startsHere = !style || longs.some((e) => spanOf(e)[0] === key) || d.getDay() === 1 || !eventsOnDay(events, prev, lookup).longs.some((e) => longs.includes(e) || longs.some((x) => x.id === e.id));
-                  const endsHere = !style || longs.some((e) => spanOf(e)[1] === key) || d.getDay() === 0 || !eventsOnDay(events, next, lookup).longs.some((e) => longs.some((x) => x.id === e.id));
+                  // Une bande ne se coupe pas quand un séjour en rejoint un autre : elle continue tant qu'un séjour se poursuit
+                  const prevL = eventsOnDay(events, prev, lookup).longs, nextL = eventsOnDay(events, next, lookup).longs;
+                  const has = (list, e) => list.some((x) => x.id === e.id);
+                  const startsHere = !style || d.getDay() === 1 || d.getDate() === 1 || !longs.some((e) => has(prevL, e));
+                  const endsHere = !style || d.getDay() === 0 || ymd(next).slice(0, 7) !== key.slice(0, 7) || !longs.some((e) => has(nextL, e));
+                  // Chevauchement : couleurs l'une au-dessus de l'autre, fondues avec le jour d'avant et d'après (pas de coupure nette)
+                  let cellStyle = style ? (one ? { ...style, ...tileVars(one), '--dow': (d.getDay() + 6) % 7 } : style) : undefined;
+                  if (style && !one) {
+                    const cont = longs.filter((e) => has(prevL, e));
+                    const stay = longs.filter((e) => has(nextL, e));
+                    const fades = [];
+                    if (cont.length && cont.length < longs.length && !startsHere) fades.push(`linear-gradient(90deg, ${lookup.color(cont[0])} 0%, transparent 75%)`);
+                    if (stay.length && stay.length < longs.length && !endsHere) fades.push(`linear-gradient(270deg, ${lookup.color(stay[0])} 0%, transparent 75%)`);
+                    cellStyle = { ...style, background: [...fades, style.background].join(', ') };
+                  }
+                  const startLab = labels.find((e) => spanOf(e)[0] === key) || labels[0];
                   return (
-                    <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style ? (one ? { ...style, ...tileVars(one), '--dow': (d.getDay() + 6) % 7 } : style) : undefined}
+                    <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '')} style={cellStyle}
                       aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d)}>
                       <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
-                      {labels.length > 0 && startsHere && (() => { const end = spanOf(labels[0])[1]; let n = 1; const t = new Date(d); while (t.getDay() !== 0 && n < 7) { t.setDate(t.getDate() + 1); if (ymd(t) > end || t.getMonth() !== d.getMonth()) break; n++; } return <span className="pj-long-t" lang="fr" style={{ '--span': n }}>{labels[0].title}</span>; })()}
+                      {labels.length > 0 && (startsHere || spanOf(startLab)[0] === key) && (() => { const end = spanOf(startLab)[1]; let n = 1; const t = new Date(d); while (t.getDay() !== 0 && n < 7) { t.setDate(t.getDate() + 1); if (ymd(t) > end || t.getMonth() !== d.getMonth()) break; n++; } return <span className="pj-long-t" lang="fr" style={{ '--span': n }}>{startLab.title}</span>; })()}
                       {timed.slice(0, 2).map((e) => { const c = lookup.color(e); return <span key={e.id} className="pj-lab" lang="fr" style={{ '--c': c, '--on-c': inkFor(c) }}>{e.title}</span>; })}
                       {timed.length > 2 && <span className="pj-more">+{timed.length - 2}</span>}
                     </button>
@@ -315,10 +329,13 @@ export default function Agenda({ query }) {
         <section className={'stack week-stack ' + dir} key={ymd(week)} style={{ gap: 1 }} aria-label={'Semaine du ' + heading}>
           {weekDays.map((d) => {
             const { longs, timed } = eventsOnDay(events, d, lookup);
-            const { style, mixed, soft } = dayStyle(longs, lookup);
+            const { style, mixed, soft, one } = dayStyle(longs, lookup);
             const isToday = sameDay(d, today);
+            // Plein Jour : même fondu que les autres blocs ; deux séjours à la fois, côte à côte (de gauche à droite)
+            const cols = [...new Set(longs.map((e) => lookup.color(e).toUpperCase()))];
+            const rowStyle = !style || !pjDesign ? style : one ? { ...style, ...tileVars(one) } : { ...style, background: `linear-gradient(90deg, ${cols.join(', ')})` };
             return (
-              <div key={ymd(d)} className="week-row" style={style || undefined}>
+              <div key={ymd(d)} className={'week-row' + (pjDesign && style ? (one ? ' wk-long' : ' wk-mixed') : '')} style={rowStyle || undefined}>
                 {style && <Grain />}
                 <button type="button" className={'day' + (isToday ? ' today' : '')} onClick={() => openDay(d)} aria-label={`Voir la journée du ${longDay(d)}`}><span>{JOURS_COURT[d.getDay()]}</span><b>{d.getDate()}</b></button>
                 <span className="items">
