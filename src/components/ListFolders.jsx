@@ -2,7 +2,7 @@
 import { isSharedRow, saveLook } from '../lib/store.js';
 import { useState } from 'react';
 import Sheet from './Sheet.jsx';
-import { Icon, Swatches } from './ui.jsx';
+import { Icon, Swatches, Toggle, DateInput } from './ui.jsx';
 import { DayIcon, IconPicker, NameLook } from './DayParts.jsx';
 import { Foot } from './Quick.jsx';
 import { TypeIcon } from './ListFields.jsx';
@@ -12,8 +12,8 @@ import { haptic } from '../lib/haptics.js';
 import { ask } from '../lib/ask.js';
 import { useLiveError, FieldError, checkEmail } from './LiveError.jsx';
 import { childFolders, createFolder, moveList, moveFolder, deleteFolder, shareFolder, unshareFolder, subtreeIds } from '../lib/folders.js';
-import { RULE_FIELDS, ruleField, matches, saveSmart, deleteSmart, hideBuiltin, ruleText } from '../lib/smartLists.js';
-import { useAllTypes, typeOfList } from '../lib/listTypes.js';
+import { RULE_FIELDS, RULE_GROUPS, ruleField, matches, saveSmart, deleteSmart, hideBuiltin, ruleText, customFields, customFamily, valuesOf, ruleComplete, NO_VALUE, HAS_OPTS, SORTS, optsOf } from '../lib/smartLists.js';
+import { useAllTypes, typeOfList, durText } from '../lib/listTypes.js';
 import { useTags } from '../lib/tags.js';
 
 export const FOLDER_ICON = 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z';
@@ -216,87 +216,178 @@ export function SmartStrip({ smart, onOpen }) {
   );
 }
 
-/** Créer ou modifier une liste intelligente : règles simples, nombre de résultats en direct */
+/** Créer ou modifier une liste intelligente : règles précises, options d'affichage, nombre de résultats en direct */
+const SPARK = 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z';
+const chipsRow = { flexWrap: 'wrap', marginRight: 0, paddingRight: 0 };
+function Multi({ options, values, onChange, render }) {
+  const flip = (v) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
+  return (
+    <div className="chips" style={chipsRow}>
+      {options.map((o) => <button key={o.id} type="button" aria-pressed={values.includes(o.id)} onClick={() => flip(o.id)} style={{ gap: 6 }}>{render ? render(o) : o.label}</button>)}
+      {!options.length && <span className="muted small">Rien à choisir pour l’instant.</span>}
+    </div>
+  );
+}
+function Days({ value, onChange, presets = [1, 3, 7, 14, 30] }) {
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="chips" style={chipsRow}>{presets.map((n) => <button key={n} type="button" aria-pressed={Number(value) === n} onClick={() => onChange(n)}>{n} j</button>)}</div>
+      <label className="rule-num"><input className="input" inputMode="numeric" value={value ?? ''} aria-label="Nombre de jours" onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))} /><span>jours</span></label>
+    </div>
+  );
+}
+function NumIn({ value, onChange, unit, label }) {
+  return <label className="rule-num"><input className="input" inputMode="decimal" value={value ?? ''} aria-label={label} placeholder="0" onChange={(e) => onChange(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''))} />{unit && <span>{unit}</span>}</label>;
+}
+
+function RuleValue({ r, f, set, ctx }) {
+  const op = r.op, vals = valuesOf(r), fam = r.field === 'custom' ? customFamily(f.cf?.kind) : null;
+  if (NO_VALUE.includes(op)) return null;
+  const multi = (options, render) => <Multi options={options} values={vals} onChange={(v) => set({ values: v, value: undefined })} render={render} />;
+  const range = (el) => (op === 'between' ? <div className="row rule-range">{el('value')}<span className="muted small">et</span>{el('value2')}</div> : el('value'));
+  if (r.field === 'tag') return multi(ctx.tags.map((t) => ({ id: t.name, label: '#' + t.name, color: t.color })), (o) => <><span className="dot" style={{ width: 8, height: 8, background: o.color || 'currentColor' }} aria-hidden="true" />{o.label}</>);
+  if (r.field === 'status') return multi(ctx.statusLabels.map((l) => ({ id: l, label: l })));
+  if (r.field === 'has') return multi(HAS_OPTS.map(([id, label]) => ({ id, label: label.replace(/^(un |une |des )/, '') })));
+  if (r.field === 'list') return multi(ctx.lists.map((l) => ({ id: l.id, label: l.name, color: l.color })), (o) => <><span className="dot" style={{ width: 8, height: 8, background: o.color }} aria-hidden="true" />{o.label}</>);
+  if (r.field === 'type') return multi(ctx.types.map((t) => ({ id: t.ref, label: t.name })));
+  if (fam === 'choice') return multi(f.cf.options.map((o) => ({ id: o.id, label: o.label })));
+  if (['within', 'last', 'older'].includes(op)) return <Days value={r.value} onChange={(v) => set({ value: v })} />;
+  if (r.field === 'due' || fam === 'date') return range((k) => <DateInput key={k} value={r[k]} label={k === 'value' ? 'Date' : 'Seconde date'} onChange={(v) => set({ [k]: v })} />);
+  if (r.field === 'text' || r.field === 'detail' || fam === 'text') return <input className="input" value={r.value ?? ''} placeholder="Mot ou expression" onChange={(e) => set({ value: e.target.value })} />;
+  const kind = r.field === 'custom' ? f.cf?.kind : r.field;
+  const unit = kind === 'price' ? '€' : kind === 'duration' ? 'min' : kind === 'rating' ? '★' : '';
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      {range((k) => <NumIn key={k} value={r[k]} unit={unit} label={k === 'value' ? 'Valeur' : 'Seconde valeur'} onChange={(v) => set({ [k]: v })} />)}
+      {kind === 'duration' && op !== 'between' && <div className="chips" style={chipsRow}>{[15, 30, 60, 120].map((n) => <button key={n} type="button" aria-pressed={Number(r.value) === n} onClick={() => set({ value: n })}>{durText(n)}</button>)}</div>}
+      {kind === 'rating' && op !== 'between' && <div className="chips" style={chipsRow}>{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-pressed={Number(r.value) === n} onClick={() => set({ value: n })}>{'★'.repeat(n)}</button>)}</div>}
+    </div>
+  );
+}
+
+const upgradeRule = (r) => {
+  const op = r.field === 'tag' ? ({ is: 'any', not: 'none' }[r.op] || r.op) : (r.field === 'status' || r.field === 'type') && r.op === 'is' ? 'in' : r.op;
+  return { ...r, op, ...(['in', 'notin', 'any', 'all', 'none'].includes(op) && !Array.isArray(r.values) ? { values: valuesOf(r), value: undefined } : {}) };
+};
 export function SmartSheet({ smart, onClose, onSaved }) {
   const types = useAllTypes();
   const tags = useTags();
   const folders = useStore((s) => s.list_folders);
+  const lists = useStore((s) => s.lists);
   useStore((s) => s.list_items);
+  const customs = customFields();
+  const o0 = optsOf(smart ? smart : { scope: { done: 'hide' } });
   const [name, setName] = useState(smart?.name || '');
-  const [rules, setRules] = useState(smart?.rules?.length ? smart.rules.map((r) => ({ ...r })) : [{ field: 'tag', op: 'is', value: '' }]);
-  const [scope, setScope] = useState(smart?.scope || {});
+  const [rules, setRules] = useState(smart?.rules?.length ? smart.rules.map(upgradeRule) : [{ field: 'tag', op: 'any', values: [] }]);
+  const [opts, setOpts] = useState(o0);
   const [color, setColor] = useState(smart?.color || '#7EC4EE');
-  const [icon, setIcon] = useState(smart?.icon || 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z');
+  const [icon, setIcon] = useState(smart?.icon || SPARK);
   const [picker, setPicker] = useState(false);
-  const preview = matches({ rules: rules.filter(complete), scope });
+  const [more, setMore] = useState(!!smart && (o0.sort !== 'list' || o0.limit || o0.subs || o0.done !== 'show'));
+  const setO = (p) => setOpts({ ...opts, ...p });
+  const scope = { ...(smart?.scope?.type_ref ? { type_ref: smart.scope.type_ref } : {}), match: opts.match, folder_ids: opts.folders, done: opts.done, sort: opts.sort, desc: opts.desc, limit: opts.limit || null, subs: opts.subs };
+  const okRules = rules.filter(ruleComplete);
+  const preview = matches({ rules: okRules, scope });
   const setRule = (i, p) => setRules(rules.map((r, j) => (j === i ? { ...r, ...p } : r)));
-  function complete(r) {
-    if (['late', 'today', 'set', 'done', 'open'].includes(r.op)) return true;
-    return r.value != null && r.value !== '';
+  const statusLabels = [...new Set(['À faire', 'Terminé', ...types.filter((t) => t.mode === 'status').flatMap((t) => t.statuses.map((x) => x.label))])];
+  const ctx = { tags, statusLabels, lists: [...lists].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), types };
+  function pickField(i, v) {
+    const [id, key] = v.split('::');
+    const nf = ruleField(id, key);
+    setRule(i, { field: id, key: key || undefined, op: nf.ops[0][0], value: undefined, value2: undefined, values: undefined });
   }
-  const statusLabels = [...new Set(types.filter((t) => t.mode === 'status').flatMap((t) => t.statuses.map((s) => s.label)))];
   async function submit(e) {
     e.preventDefault();
-    if (!name.trim() || !rules.some(complete)) return;
-    const row = { name: name.trim(), rules: rules.filter(complete), scope, color, icon: icon || 'M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z' };
+    if (!name.trim() || !okRules.length) return;
+    const row = { name: name.trim(), rules: okRules, scope, color, icon: icon || SPARK };
     const saved = await saveSmart(smart?.builtin ? null : smart, row);
     if (smart?.builtin) await hideBuiltin(smart, true);
     haptic();
     onSaved?.(saved);
     onClose();
   }
+  const listNames = [...new Set(preview.map((p) => p.list.name))];
   return (
     <Sheet title={smart ? 'Liste intelligente' : 'Nouvelle liste intelligente'} onClose={onClose}>
-      <form className="stack" style={{ gap: 14 }} onSubmit={submit}>
+      <form className="stack" style={{ gap: 16 }} onSubmit={submit}>
         <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={onClose}><Icon name="close" size={18} /></button><b>{smart ? 'Liste intelligente' : 'Nouvelle liste intelligente'}</b><span /></div>
         <NameLook label="Nom de la liste intelligente" value={name} onName={setName} placeholder="Week-end, urgent, à acheter…" autoFocus={!smart}
           icon={icon} color={color} onLook={(p) => { if ('icon' in p) setIcon(p.icon); if (p.color) setColor(p.color); }} />
-        <div className="field"><span className="field-label">Afficher les éléments qui…</span>
+
+        <div className="field"><span className="field-label">Règles</span>
+          {rules.length > 1 && (
+            <div className="segmented light" role="radiogroup" aria-label="Combinaison des règles" style={{ marginBottom: 8 }}>
+              <button type="button" role="radio" aria-checked={opts.match === 'all'} onClick={() => setO({ match: 'all' })}>Toutes les règles</button>
+              <button type="button" role="radio" aria-checked={opts.match === 'any'} onClick={() => setO({ match: 'any' })}>Au moins une</button>
+            </div>
+          )}
           <div className="stack" style={{ gap: 8 }}>
             {rules.map((r, i) => {
-              const f = ruleField(r.field);
+              const f = ruleField(r.field, r.key);
+              const done = ruleComplete(r);
               return (
-                <div key={i} className="rule-card">
+                <div key={i} className={'rule-card' + (done ? '' : ' todo')}>
+                  {i > 0 && <span className="rule-join">{opts.match === 'any' ? 'ou' : 'et'}</span>}
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    <select className="input rule-sel" value={r.field} aria-label="Critère" onChange={(e) => { const nf = ruleField(e.target.value); setRule(i, { field: nf.id, op: nf.ops[0][0], value: '' }); }}>
-                      {RULE_FIELDS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-                    </select>
-                    <select className="input rule-sel" value={r.op} aria-label="Condition" onChange={(e) => setRule(i, { op: e.target.value })}>
-                      {f.ops.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
+                    <select className="input rule-sel" value={r.field === 'custom' ? 'custom::' + r.key : r.field} aria-label="Critère" onChange={(e) => pickField(i, e.target.value)}>
+                      {RULE_GROUPS.map(([g, gl]) => {
+                        const opts2 = g === 'custom' ? customs.map((c) => ({ v: 'custom::' + c.key, l: c.label + (c.types.length === 1 ? ` (${c.types[0]})` : '') })) : RULE_FIELDS.filter((x) => x.group === g).map((x) => ({ v: x.id, l: x.label }));
+                        return opts2.length ? <optgroup key={g} label={gl}>{opts2.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</optgroup> : null;
+                      })}
                     </select>
                     {rules.length > 1 && <button type="button" className="icon-btn" aria-label="Retirer cette règle" onClick={() => setRules(rules.filter((_, j) => j !== i))}><Icon name="close" size={15} /></button>}
+                    <select className="input rule-sel rule-op" value={r.op} aria-label="Condition" onChange={(e) => setRule(i, { op: e.target.value })}>
+                      {f.ops.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
+                    </select>
                   </div>
-                  {r.field === 'tag' && (
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      {tags.map((t) => <button key={t.name} type="button" className="tag-chip tag-opt" aria-pressed={r.value === t.name} style={{ '--c': t.color, outline: r.value === t.name ? '2px solid var(--text)' : 'none' }} onClick={() => setRule(i, { value: t.name })}>#{t.name}</button>)}
-                      {!tags.length && <span className="muted small">Aucune étiquette pour l’instant.</span>}
-                    </div>
-                  )}
-                  {r.field === 'status' && r.op === 'is' && (
-                    <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>{statusLabels.map((l) => <button key={l} type="button" aria-pressed={r.value === l} onClick={() => setRule(i, { value: l })}>{l}</button>)}</div>
-                  )}
-                  {r.field === 'due' && r.op === 'within' && (
-                    <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>{[3, 7, 14, 30].map((n) => <button key={n} type="button" aria-pressed={Number(r.value) === n} onClick={() => setRule(i, { value: n })}>{n} jours</button>)}</div>
-                  )}
-                  {r.field === 'type' && (
-                    <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>{types.map((t) => <button key={t.ref} type="button" aria-pressed={r.value === t.ref} onClick={() => setRule(i, { value: t.ref })}>{t.name}</button>)}</div>
-                  )}
-                  {r.field === 'price' && <input className="input" inputMode="decimal" value={r.value ?? ''} placeholder="Montant en €" onChange={(e) => setRule(i, { value: e.target.value.replace(',', '.').replace(/[^0-9.]/g, '') })} />}
-                  {r.field === 'text' && <input className="input" value={r.value ?? ''} placeholder="Mot à chercher" onChange={(e) => setRule(i, { value: e.target.value })} />}
+                  <RuleValue r={r} f={f} set={(p) => setRule(i, p)} ctx={ctx} />
+                  {done ? <span className="rule-says small">{ruleText(r)}</span> : <span className="rule-says small muted">Choisis une valeur pour que la règle compte.</span>}
                 </div>
               );
             })}
           </div>
-          <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setRules([...rules, { field: 'due', op: 'within', value: 7 }])}><Icon name="plus" size={17} stroke={2.2} />Ajouter une règle</button>
+          <button type="button" className="btn" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => setRules([...rules, { field: 'due', op: 'within', value: 7 }])}><Icon name="plus" size={17} stroke={2.2} />Ajouter une règle</button>
         </div>
+
         <div className="field"><span className="field-label">Chercher dans</span>
-          <div className="chips" style={{ flexWrap: 'wrap', marginRight: 0, paddingRight: 0 }}>
-            <button type="button" aria-pressed={!scope.folder_id} onClick={() => setScope({})}>Toutes les listes</button>
-            {folders.map((f) => <button key={f.id} type="button" aria-pressed={scope.folder_id === f.id} onClick={() => setScope({ folder_id: f.id })} style={{ gap: 6 }}><Icon name={FOLDER_ICON} size={14} />{f.name}</button>)}
+          <div className="chips" style={chipsRow}>
+            <button type="button" aria-pressed={!opts.folders.length} onClick={() => setO({ folders: [] })}>Toutes les listes</button>
+            {folders.map((f) => <button key={f.id} type="button" aria-pressed={opts.folders.includes(f.id)} onClick={() => setO({ folders: opts.folders.includes(f.id) ? opts.folders.filter((x) => x !== f.id) : [...opts.folders, f.id] })} style={{ gap: 6 }}><Icon name={FOLDER_ICON} size={14} />{f.name}</button>)}
           </div>
         </div>
-        <div className="smart-preview" aria-live="polite"><b>{preview.length}</b> élément{preview.length > 1 ? 's' : ''} correspond{preview.length > 1 ? 'ent' : ''}{preview.length ? ' : ' + [...new Set(preview.map((p) => p.list.name))].slice(0, 3).join(', ') + (new Set(preview.map((p) => p.list.name)).size > 3 ? '…' : '') : ''}</div>
-        <Foot label={smart ? 'Enregistrer' : 'Créer la liste intelligente'} missing={!name.trim() ? 'Donne un nom à la liste intelligente.' : !rules.some(complete) ? 'Complète au moins une règle.' : null} />
+
+        <button type="button" className="rule-more" aria-expanded={more} onClick={() => setMore(!more)}>
+          <span className="grow">Affichage<small>{[SORTS.find(([k]) => k === opts.sort)?.[1], opts.done === 'hide' ? 'sans les terminés' : opts.done === 'only' ? 'terminés seulement' : 'avec les terminés', opts.limit ? `${opts.limit} max` : null, opts.subs ? 'sous-tâches comprises' : null].filter(Boolean).join(' · ')}</small></span>
+          <Icon name={more ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={18} />
+        </button>
+        {more && (
+          <div className="stack rule-opts" style={{ gap: 14 }}>
+            <div className="field"><span className="field-label">Éléments terminés</span>
+              <div className="segmented light" role="radiogroup" aria-label="Éléments terminés">
+                {[['hide', 'Masquer'], ['show', 'Afficher'], ['only', 'Seulement eux']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={opts.done === k} onClick={() => setO({ done: k })}>{l}</button>)}
+              </div>
+            </div>
+            <div className="field"><span className="field-label">Trier</span>
+              <div className="row" style={{ gap: 6 }}>
+                <select className="input rule-sel" value={opts.sort} aria-label="Trier par" onChange={(e) => setO({ sort: e.target.value })}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                {opts.sort !== 'list' && opts.sort !== 'position' && (
+                  <select className="input rule-sel" value={opts.desc ? 'd' : 'a'} aria-label="Sens du tri" onChange={(e) => setO({ desc: e.target.value === 'd' })}>
+                    <option value="a">{opts.sort === 'name' ? 'De A à Z' : opts.sort === 'price' ? 'Moins cher d’abord' : opts.sort === 'created' ? 'Plus ancien d’abord' : 'Plus proche d’abord'}</option>
+                    <option value="d">{opts.sort === 'name' ? 'De Z à A' : opts.sort === 'price' ? 'Plus cher d’abord' : opts.sort === 'created' ? 'Plus récent d’abord' : 'Plus lointain d’abord'}</option>
+                  </select>
+                )}
+              </div>
+              {opts.sort !== 'list' && <span className="muted small">Les éléments s’affichent en une seule liste, avec le nom de leur liste.</span>}
+            </div>
+            <div className="field"><span className="field-label">Nombre d’éléments</span>
+              <div className="chips" style={chipsRow}>{[0, 3, 5, 10, 20, 50].map((n) => <button key={n} type="button" aria-pressed={opts.limit === n} onClick={() => setO({ limit: n })}>{n ? `${n} max` : 'Tous'}</button>)}</div>
+            </div>
+            <Toggle checked={opts.subs} onChange={(v) => setO({ subs: v })} label="Inclure les sous-tâches" />
+          </div>
+        )}
+
+        <div className="smart-preview" aria-live="polite"><b>{preview.length}</b> élément{preview.length > 1 ? 's' : ''} correspond{preview.length > 1 ? 'ent' : ''}{preview.length ? ' : ' + listNames.slice(0, 3).join(', ') + (listNames.length > 3 ? '…' : '') : ''}</div>
+        <Foot label={smart ? 'Enregistrer' : 'Créer la liste intelligente'} missing={!name.trim() ? 'Donne un nom à la liste intelligente.' : !okRules.length ? 'Complète au moins une règle.' : null} />
       </form>
       {picker && <IconPicker value={/^M[\d.\s-]/.test(icon) ? null : icon} color={color} onPick={(v) => setIcon(v)} onClose={() => setPicker(false)} />}
     </Sheet>

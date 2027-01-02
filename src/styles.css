@@ -3173,3 +3173,17 @@ button.mp-card { width: 100%; text-align: left; font: inherit; }
 .tr-tile { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; flex: none; font: 800 18px var(--display); }
 /* Icône et couleur : la liste d’icônes défile (la bibliothèque est une colonne bornée) */
 .look-body .picker { display: flex; flex-direction: column; }
+/* Listes intelligentes : règles précises */
+.rule-card { position: relative; }
+.rule-card.todo { border-style: dashed; }
+.rule-join { position: absolute; top: -14px; left: 14px; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+.rule-says { color: var(--text); opacity: .85; }
+.rule-num { display: inline-flex; align-items: center; gap: 6px; }
+.rule-num .input { width: 96px; height: 44px; font-size: 16px; }
+.rule-num span { color: var(--muted); font-size: 14px; }
+.rule-range { gap: 8px; align-items: center; flex-wrap: wrap; }
+.rule-range .date-input { flex: 1 1 130px; }
+.rule-more { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: var(--text); text-align: left; font-size: 15px; font-weight: 600; }
+.rule-more small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+.smart-from { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; font-weight: 600; }
+.rule-card .rule-sel { flex: 1 1 0; min-width: 0; } .rule-card .rule-op { flex-basis: 100%; }
