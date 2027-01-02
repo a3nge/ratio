@@ -716,3 +716,4 @@ html[data-design="pj"] .week-stack .week-row.wk-long {
   background-size: 100% calc(var(--run, 1) * 100%) !important;
   background-position: 0 calc(var(--ri, 0) / max(1, var(--run, 1) - 1) * 100%) !important;
 }
+html[data-design="pj"] .week-row[style*="--chip-bg"] .zone-w b { opacity: .7 !important; }

@@ -6,15 +6,13 @@ import { useStore, update } from '../lib/store.js';
 import { href, go } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf, getTripAgendaColor, isLong } from '../lib/events.js';
-import { inkFor, tileVars, toOklch, fromOklch } from '../lib/colors.js';
+import { inkFor, tileVars, toOklch } from '../lib/colors.js';
 
-/** Teinte des étiquettes posées sur un séjour : plus foncée si le fond est clair, plus claire s'il est foncé (jamais noir ni blanc) */
-function chipOn(bg) {
+/** Étiquettes posées sur un séjour : voile noir peu opaque sur fond clair, blanc sur fond foncé ; texte de la couleur du bloc */
+function chipOn(bg, ink) {
   try {
-    const [L, C, H] = toOklch(String(bg).toUpperCase());
-    const l = L > 0.62 ? Math.max(0.3, L - 0.24) : Math.min(0.88, L + 0.24);
-    const chip = fromOklch(l, Math.min(0.2, C * 1.1 + 0.02), H);
-    return { '--chip-bg': chip, '--chip-ink': inkFor(chip) };
+    const [L] = toOklch(String(bg).toUpperCase());
+    return { '--chip-bg': L > 0.62 ? 'rgba(0, 0, 0, .12)' : 'rgba(255, 255, 255, .16)', '--chip-ink': ink || inkFor(bg) };
   } catch { return {}; }
 }
 import { Icon, Grain } from '../components/ui.jsx';
@@ -353,7 +351,7 @@ export default function Agenda({ query }) {
             const nextFlat = pjDesign && style && wi < 6 ? flat(eventsOnDay(events, weekDays[wi + 1], lookup).longs) : null;
             // Plein Jour : même fondu que les autres blocs ; deux séjours à la fois, côte à côte (de gauche à droite)
             const cols = [...new Set(longs.map((e) => lookup.color(e).toUpperCase()))];
-            const base = !style || !pjDesign ? null : { ...chipOn(one || cols[0]), ...(nextFlat && nextFlat !== flat(longs) ? { '--next-bg': nextFlat } : {}) };
+            const base = !style || !pjDesign ? null : { ...chipOn(one || cols[0], style.color), ...(nextFlat && nextFlat !== flat(longs) ? { '--next-bg': nextFlat } : {}) };
             const rowStyle = !style || !pjDesign ? style : one ? { ...style, ...tileVars(one), '--run': run[wi].n, '--ri': run[wi].i, ...base } : { ...style, background: cellBackground(cols).replace('180deg', '90deg'), ...base };
             const r = run[wi];
             return (
