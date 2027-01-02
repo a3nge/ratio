@@ -5,7 +5,9 @@ import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
-import { inkFor } from '../lib/colors.js';
+import { inkFor, tileVars } from '../lib/colors.js';
+import { isPJ } from '../lib/design.js';
+import { usePrefs } from '../lib/prefs.js';
 import { Icon, BackButton } from '../components/ui.jsx';
 import Sheet from '../components/Sheet.jsx';
 import ColorField from '../components/ColorField.jsx';
@@ -279,6 +281,7 @@ function expiryState(exp) {
 function Cards({ ok, accounts, sheet, setSheet }) {
   const cards = useStore((s) => s.bank_cards).slice().sort((a, b) => a.position - b.position);
   const [shown, setShown] = useState(null);   // carte dont le numéro est affiché en clair
+  const pj = isPJ(usePrefs());
   if (!ok) return <p className="banner">Pour enregistrer tes cartes, lance la migration <b>033_mes_rib_cartes.sql</b> dans Supabase (étape U du README).</p>;
   return (
     <>
@@ -290,7 +293,7 @@ function Cards({ ok, accounts, sheet, setSheet }) {
           const open = shown === c.id;
           const last4 = c.number ? digits(c.number).slice(-4) : c.last4;
           return (
-            <article key={c.id} className="bc-card" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 55%, #000))`, color: inkFor(c.color) }}>
+            <article key={c.id} className="bc-card" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 55%, #000))`, color: inkFor(c.color), ...(pj ? tileVars(c.color) : {}) }}>
               <span className="between" style={{ width: '100%' }}>
                 <b>{c.label}</b>
                 <span className="row" style={{ gap: 4 }}>

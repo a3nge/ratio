@@ -120,7 +120,7 @@ export function CategoryBars({ cats, total, onPick, limit = 7, prev = null }) {
               })()}
               <b>{money(c.total, 'EUR', true)}</b>
             </span>
-            <span className="cat-bar-track" aria-hidden="true"><i style={{ width: `${Math.max(2, (c.total / max) * 100)}%` }} /></span>
+            <span className="cat-bar-track" aria-hidden="true"><i style={{ width: `${Math.max(2, (c.total / max) * 100)}%`, ...(cat.color ? { background: cat.color } : {}) }} /></span>
           </button>
         );
       })}

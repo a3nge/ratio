@@ -16,7 +16,9 @@ import { useElapsed, phaseOf, LongTask } from '../components/Loading.jsx';
 import { Icon, Grain, BackButton, Toggle, Swatches } from '../components/ui.jsx';
 import { inkFor, tileVars } from '../lib/colors.js';
 import { isPJ } from '../lib/design.js';
-import { usePrefs } from '../lib/prefs.js';
+import { usePrefs, setPrefs } from '../lib/prefs.js';
+import { NameLook } from '../components/DayParts.jsx';
+import { bankCatDefault } from '../lib/iconSet.js';
 import Sheet from '../components/Sheet.jsx';
 import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
 import MonthPlan from '../components/MonthPlan.jsx';
@@ -444,6 +446,58 @@ function dayHead(iso) {
   return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
 }
 
+/* ---------- Catégories : nom, icône et couleur au choix (Plein Jour) ---------- */
+function CategoriesSheet({ onClose }) {
+  const prefs = usePrefs();
+  const custom = prefs.bankCats || {};
+  const [edit, setEdit] = useState(null);      // id de la catégorie ouverte
+  const [draft, setDraft] = useState(null);
+  const open = (c) => { const d = bankCatDefault(c.id); const o = custom[c.id] || {}; setEdit(c.id); setDraft({ label: o.label || '', icon: o.icon || d.icon, color: o.color || d.color, base: c }); };
+  const save = () => {
+    const d = bankCatDefault(edit);
+    const row = { ...(draft.label.trim() ? { label: draft.label.trim() } : {}), ...(draft.icon !== d.icon ? { icon: draft.icon } : {}), ...(draft.color !== d.color ? { color: draft.color } : {}) };
+    const next = { ...custom };
+    if (Object.keys(row).length) next[edit] = row; else delete next[edit];
+    setPrefs({ bankCats: next });
+    haptic('success');
+    setEdit(null);
+  };
+  const reset = () => { const next = { ...custom }; delete next[edit]; setPrefs({ bankCats: next }); setEdit(null); };
+  const groups = [['Dépenses', BANK_CATEGORIES.filter((c) => !c.income && !c.neutral)], ['Revenus et mouvements', BANK_CATEGORIES.filter((c) => c.income || c.neutral)]];
+  return (
+    <Sheet title="Catégories" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="q-head">
+          <button type="button" className="q-x" aria-label={edit ? 'Retour' : 'Fermer'} onClick={edit ? () => setEdit(null) : onClose}><Icon name={edit ? 'back' : 'close'} size={18} /></button>
+          <b>{edit ? 'Modifier la catégorie' : 'Catégories'}</b><span />
+        </div>
+        {!edit ? groups.map(([title, list]) => (
+          <section key={title} className="stack" style={{ gap: 8 }}>
+            <h2 className="caps">{title}</h2>
+            <div className="card-rows pjb-menu">
+              {list.map((c) => (
+                <button key={c.id} className="item-row" onClick={() => open(c)}>
+                  <span className="cat-ico lg" aria-hidden="true"><Icon name={c.icon} size={18} /></span>
+                  <span className="grow">{c.label}{custom[c.id] && <span className="muted small" style={{ display: 'block' }}>Personnalisée</span>}</span>
+                  <Icon name="right" size={16} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )) : (
+          <>
+            <NameLook label="Nom" value={draft.label} onName={(v) => setDraft({ ...draft, label: v })} placeholder={draft.base.label}
+              icon={draft.icon} color={draft.color} onLook={(p) => setDraft({ ...draft, ...(p.color ? { color: p.color } : {}), ...('icon' in p && p.icon ? { icon: p.icon } : {}) })} />
+            <p className="muted small" style={{ margin: 0 }}>Touche l’icône à gauche du nom pour changer l’icône et la couleur. La couleur sert aussi aux barres des graphiques.</p>
+            {custom[edit] && <button className="link" style={{ alignSelf: 'flex-start' }} onClick={reset}>Revenir à l’icône et la couleur d’origine</button>}
+            <div className="q-foot"><button className="btn primary q-main" onClick={save}>Enregistrer</button></div>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
 /* ---------- Écran Comptes ---------- */
 export default function Bank({ query }) {
   const pjOn = isPJ(usePrefs());
@@ -465,6 +519,10 @@ export default function Bank({ query }) {
   const [opsCat, setOpsCat] = useState('');
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(60);
+  // Plein Jour : 3 espaces, et des vues de détail dans Budget
+  const [pjTab, setPjTab] = useState(() => ({ operations: 'operations', plan: 'budget', depenses: 'budget', charges: 'budget', prevoir: 'budget', stats: 'budget', budget: 'budget' }[query.vue] || 'apercu'));
+  const [bView, setBView] = useState(() => (['plan', 'charges', 'prevoir', 'stats'].includes(query.vue) ? query.vue : null));
+  const [opsType, setOpsType] = useState('');
   const active = connections.filter((c) => accounts.some((a) => a.connection_id === c.id));
 
   const setTab = (t, extra = {}) => {
@@ -572,6 +630,298 @@ export default function Bank({ query }) {
     return { color: w.how === 'regul' ? OTHER_COLOR : w.block ? cur.colors[w.block] : PLAN_COLORS.reste, label: targetLabel(cur.plan.data, w), todo: sortIds.has(t.id) };
   } : null;
   const usedCats = BANK_CATEGORIES.filter((c) => scoped.some((t) => t.category === c.id));
+
+  /* ================= Plein Jour : Comptes en 3 espaces (Aperçu, Opérations, Budget) ================= */
+  if (pjOn) {
+    const goPJ = (t, view = null) => {
+      haptic(); setPjTab(t); setBView(view);
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/comptes' + (t === 'apercu' ? '' : '?vue=' + (view || t)));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const spent = thisMonth.spent;
+    const left = ltl.left;
+    const barTotal = Math.max(1, spent + Math.max(0, dueLeft) + Math.max(0, left));
+    const opsTyped = opsList.filter((t) => (opsType === 'out' ? t.amount < 0 : opsType === 'in' ? t.amount > 0 : true));
+    const untilLabel = ltl.nextIncome ? 'Jusqu’au salaire' : 'Jusqu’à la fin du mois';
+    const sub = (title, onBack = () => goPJ('budget')) => (
+      <button className="pjb-back" onClick={onBack}><Icon name="left" size={18} />{title}</button>
+    );
+    return (
+      <main className="screen pjb" style={{ gap: 16 }}>
+        <LongTask active={busy} label="Actualisation des comptes" expectedMs={(() => { try { return Number(localStorage.getItem('ratio-duree-sync')) || 20000; } catch { return 20000; } })()} />
+        <header className="between">
+          <h1 style={{ fontSize: 34 }}>Comptes</h1>
+          <div className="row" style={{ gap: 8 }}>
+            <button className={'icon-btn glass-btn' + (expiring.length ? ' badge-dot' : '')} aria-label="Plus d’actions : actualiser, banques, RIB et cartes, catégories" onClick={() => setSheet({ type: 'menu' })}>
+              <Icon name="M5 12h.01M12 12h.01M19 12h.01" size={22} stroke={3} />
+            </button>
+            <RubriqueGear id="comptes" />
+          </div>
+        </header>
+        <div className="segmented light pjb-tabs" role="tablist" aria-label="Espaces des comptes">
+          {[['apercu', 'Aperçu'], ['operations', 'Opérations'], ['budget', 'Budget']].map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={pjTab === id} onClick={() => goPJ(id)}>{label}</button>
+          ))}
+        </div>
+
+        {expiring.length > 0 && (
+          <button className="plan-alert compact" onClick={() => setRenew(expiring[0])}>
+            <b><Icon name="M12 8v5M12 16h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={16} />{expiring.map((c) => c.aspsp_name).join(', ')} : accès à renouveler</b>
+            <span>Touche pour te reconnecter et garder tes comptes à jour →</span>
+          </button>
+        )}
+
+        {/* ---------- Aperçu ---------- */}
+        {pjTab === 'apercu' && (
+          <>
+            <section className="pjb-total">
+              <span className="caps">Sur tes comptes · {lastSync ? `à jour ${ago(lastSync)}` : 'jamais actualisé'}</span>
+              <b>{money(total, 'EUR', true)}</b>
+              {savings > 0 && <span className="muted small">dont {money(savings, 'EUR', true)} d’épargne</span>}
+            </section>
+            <div className="pjb-accounts" role="list" aria-label="Mes comptes">
+              {byBank.flatMap(({ accs }) => accs).map((a) => {
+                const color = accountColor(a);
+                return (
+                  <a key={a.id} role="listitem" className={'account-card pjb-acc' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)} style={{ '--acc': color, ...tileVars(color), color: inkFor(color) }}>
+                    <span className="pjb-acc-name">{accountName(a)}<small>{isSavings(a) ? 'Épargne' : 'Courant'} · {a.bank_name}{a.hidden ? ' · masqué' : ''}</small></span>
+                    <b>{money(Number(a.balance), a.currency)}</b>
+                  </a>
+                );
+              })}
+              <button role="listitem" className="pjb-acc pjb-acc-add" aria-label="Relier une autre banque" onClick={() => setAdding(true)}><Icon name="plus" size={22} stroke={2.2} /></button>
+            </div>
+
+            <section className="view-card pjb-left">
+              <span className="caps">{untilLabel} · {shortDate(ltl.until)}</span>
+              <b className={'pjb-left-amount' + (left < 0 ? ' neg' : '')}>{left < 0 ? `${money(-left, 'EUR', true)} de dépassement` : `Il te reste ${money(left, 'EUR', true)}`}</b>
+              <span className="pjb-bar" aria-hidden="true">
+                <i style={{ width: `${(spent / barTotal) * 100}%`, background: 'var(--pjb-spent)' }} />
+                <i style={{ width: `${(Math.max(0, dueLeft) / barTotal) * 100}%`, background: 'var(--pjb-due)' }} />
+              </span>
+              <ul className="pjb-legend">
+                <li><span className="dot" style={{ background: 'var(--pjb-spent)' }} />Dépensé ce mois<b>{money(spent, 'EUR', true)}</b></li>
+                <li><span className="dot" style={{ background: 'var(--pjb-due)' }} />Prélèvements à venir<b>{money(dueLeft, 'EUR', true)}</b></li>
+                <li><span className="dot" style={{ background: 'var(--pjb-free)' }} />Par jour, d’ici là<b>{money(Math.max(0, ltl.perDay), 'EUR', true)}</b></li>
+              </ul>
+              <button className="btn pjb-afford" onClick={() => setSheet({ type: 'afford' })}><Icon name="M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0" size={18} />Puis-je me le permettre ?</button>
+            </section>
+
+            {cur && (
+              <button className="view-card pjb-link" onClick={() => goPJ('budget')}>
+                <span className="grow"><b>Plan de {MOIS[Number(cur.plan.month.slice(5)) - 1]}</b><span className="muted small">{sortIds.size ? `${sortIds.size} dépense${sortIds.size > 1 ? 's' : ''} à ranger` : 'Tout est rangé'}</span></span>
+                <Icon name="right" size={18} />
+              </button>
+            )}
+
+            {dueList.length > 0 && (
+              <section className="stack" style={{ gap: 8 }}>
+                <div className="between"><h2 className="caps">À venir</h2><button className="link" onClick={() => goPJ('budget', 'charges')}>Tout voir</button></div>
+                <div className="card-rows">{dueList.slice(0, 3).map((r) => <RegularRow key={r.key} r={r} onClick={() => setSheet({ type: 'recurring', item: r })} />)}</div>
+              </section>
+            )}
+            <section className="stack" style={{ gap: 8 }}>
+              <div className="between"><h2 className="caps">Dernières opérations</h2><button className="link" onClick={() => goPJ('operations')}>Tout voir</button></div>
+              <div className="card-rows">{scoped.slice(0, 5).map((t) => <TxRow key={t.id} t={t} account={visible.length > 1 ? accounts.find((a) => a.id === t.account_id) : null} tag={tagOf?.(t)} />)}</div>
+            </section>
+          </>
+        )}
+
+        {/* ---------- Opérations ---------- */}
+        {pjTab === 'operations' && (
+          <>
+            <label className="search-field">
+              <Icon name="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" size={18} />
+              <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un libellé, un montant…" aria-label="Chercher une opération" />
+            </label>
+            <div className="chips" role="group" aria-label="Filtrer les opérations">
+              <button aria-pressed={!opsType && opsFilter !== 'attribuer'} onClick={() => { setOpsType(''); setOpsFilter(''); }}>Toutes</button>
+              <button aria-pressed={opsType === 'out'} onClick={() => { setOpsType(opsType === 'out' ? '' : 'out'); setOpsFilter(''); }}>Dépenses</button>
+              <button aria-pressed={opsType === 'in'} onClick={() => { setOpsType(opsType === 'in' ? '' : 'in'); setOpsFilter(''); }}>Revenus</button>
+              {cur && <button aria-pressed={opsFilter === 'attribuer'} onClick={() => { setOpsType(''); setOpsFilter(opsFilter === 'attribuer' ? '' : 'attribuer'); }}>À ranger · {sortIds.size}</button>}
+            </div>
+            {(visible.length > 1 || usedCats.length > 1) && (
+              <div className="pjb-filters">
+                {visible.length > 1 && (
+                  <label className="pjb-select"><span>Compte</span>
+                    <select value={opsAccount} onChange={(e) => setOpsAccount(e.target.value)}>
+                      <option value="">Tous</option>{visible.map((a) => <option key={a.id} value={a.id}>{accountName(a)}</option>)}
+                    </select></label>
+                )}
+                {usedCats.length > 1 && (
+                  <label className="pjb-select"><span>Catégorie</span>
+                    <select value={opsCat} onChange={(e) => setOpsCat(e.target.value)}>
+                      <option value="">Toutes</option>{usedCats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select></label>
+                )}
+              </div>
+            )}
+            {opsFilter === 'attribuer' && cur ? (
+              <div className="view-card sort-card">
+                <p className="muted small" style={{ margin: 0 }}>Ces dépenses ne sont rangées dans aucune ligne de ton plan. ✓ garde le rangement proposé, ou touche pour choisir.</p>
+                {opsList.map((t) => (
+                  <SortRow key={t.id} t={t} data={cur.plan.data} where={cur.actual.where} colors={cur.colors}
+                    onConfirm={() => { haptic(); const w = cur.actual.where[t.id]; assignTx(cur.plan, t, w?.block ? 'block:' + w.block : 'vie'); }}
+                    onAssign={() => setSheet({ type: 'assign', item: t })} />
+                ))}
+                {!opsList.length && <p className="muted" style={{ margin: 0 }}>Tout est rangé. 🎉</p>}
+              </div>
+            ) : (
+              <>
+                <TxDays list={opsTyped} accounts={accounts} showAccount={visible.length > 1 && !opsAccount} tagOf={tagOf} limit={limit} onMore={() => setLimit((n) => n + 100)} />
+                {!opsTyped.length && <p className="empty">Aucune opération ne correspond.</p>}
+              </>
+            )}
+          </>
+        )}
+
+        {/* ---------- Budget : vue d'ensemble, puis détails au toucher ---------- */}
+        {pjTab === 'budget' && !bView && (
+          <>
+            {cur ? (
+              <PlanDashboard cur={cur} account={accounts.find((a) => a.id === cur.plan.data.account) || null} onEditPlan={() => goPJ('budget', 'plan')} onSeeAll={() => { setOpsFilter('attribuer'); goPJ('operations'); }} onDay={() => setSheet({ type: 'afford' })} />
+            ) : (
+              <button className="view-card plan-cta" onClick={() => goPJ('budget', 'plan')}>
+                <span className="cat-ico lg" style={{ background: PLAN_COLORS.ponctuel, color: '#1A1214' }} aria-hidden="true"><Icon name="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z" size={17} /></span>
+                <span className="grow" style={{ minWidth: 0 }}><b style={{ display: 'block' }}>{planHint.title}</b><span className="muted small">{planHint.text}</span></span>
+                <Icon name="right" size={18} />
+              </button>
+            )}
+
+            <section className="stack" style={{ gap: 8 }}>
+              <div className="between"><h2 className="caps">Mes enveloppes</h2><button className="link" onClick={() => setSheet({ type: 'budgets' })}>{envs.length ? 'Modifier' : 'Définir'}</button></div>
+              {envs.length ? <div className="view-card stack" style={{ gap: 14 }}>{envs.map((e) => <EnvelopeBar key={e.id} e={e} />)}</div>
+                : <button className="empty list-empty" style={{ padding: 18 }} onClick={() => setSheet({ type: 'budgets' })}>Fixe un montant par mois pour les courses, les sorties… et vois où tu en es.</button>}
+            </section>
+
+            <section className="stack" style={{ gap: 8 }}>
+              <div className="between"><h2 className="caps">Charges fixes · {money(totals.abonnement + totals.charge, 'EUR', true)} / mois</h2><button className="link" onClick={() => goPJ('budget', 'charges')}>Tout voir</button></div>
+              <div className="view-card stack" style={{ gap: 8 }}>
+                <span className="pjb-bar" aria-hidden="true"><i style={{ width: `${paid + dueLeft ? (paid / (paid + dueLeft)) * 100 : 0}%`, background: 'var(--pjb-spent)' }} /></span>
+                <ul className="pjb-legend">
+                  <li><span className="dot" style={{ background: 'var(--pjb-spent)' }} />Déjà payées ce mois<b>{money(paid, 'EUR', true)}</b></li>
+                  <li><span className="dot" style={{ background: 'var(--pjb-track)' }} />Encore à venir<b>{money(dueLeft, 'EUR', true)}</b></li>
+                </ul>
+              </div>
+            </section>
+
+            <section className="stack" style={{ gap: 8 }}>
+              <div className="between">
+                <h2 className="caps">Où part l’argent</h2>
+                <span className="pjb-month">
+                  <button className="icon-btn ghost sm" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="left" size={16} /></button>
+                  <b>{monthName(month)}</b>
+                  <button className="icon-btn ghost sm" aria-label="Mois suivant" disabled={month >= monthOf()} onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="right" size={16} /></button>
+                </span>
+              </div>
+              <div className="view-card stack" style={{ gap: 10 }}>
+                <ul className="pjb-legend pjb-kpis">
+                  <li>Dépensé<b>{money(stats.spent, 'EUR', true)}</b></li>
+                  <li>Reçu<b className="plus">{money(stats.earned, 'EUR', true)}</b></li>
+                  <li>Bilan<b className={stats.earned - stats.spent < 0 ? 'minus' : 'plus'}>{signed(stats.earned - stats.spent, true)}</b></li>
+                </ul>
+                <CategoryBars cats={stats.cats} total={stats.spent} prev={prevStats.cats} onPick={(id) => setSheet({ type: 'category', item: id })} />
+              </div>
+              <TopMerchants list={stats.list} />
+            </section>
+
+            <div className="pjb-more">
+              <button className="view-card pjb-link" onClick={() => goPJ('budget', 'prevoir')}><span className="grow"><b>Prévision</b><span className="muted small">Solde prévu {endLabel} : {money(fc.end, 'EUR', true)}</span></span><Icon name="right" size={18} /></button>
+              <button className="view-card pjb-link" onClick={() => goPJ('budget', 'stats')}><span className="grow"><b>Statistiques</b><span className="muted small">Tendances sur plusieurs mois</span></span><Icon name="right" size={18} /></button>
+            </div>
+          </>
+        )}
+        {pjTab === 'budget' && bView === 'plan' && (<>{sub('Budget')}<MonthPlan regular={items} plans={plans} txs={scoped} allTxs={txs} accounts={accounts} overrides={overrides} onTrack={() => goPJ('budget')} /></>)}
+        {pjTab === 'budget' && bView === 'stats' && (<>{sub('Budget')}<BankStats txs={txs} accounts={visible} items={items} /></>)}
+        {pjTab === 'budget' && bView === 'charges' && (
+          <>
+            {sub('Budget')}
+            <ul className="view-card pjb-legend pjb-kpis">
+              <li>Abonnements<b>{money(totals.abonnement, 'EUR', true)}</b><small>{money(totals.abonnement * 12, 'EUR', true)} / an</small></li>
+              <li>Charges fixes<b>{money(totals.charge, 'EUR', true)}</b><small>{money(totals.charge * 12, 'EUR', true)} / an</small></li>
+              <li>Revenus réguliers<b className="plus">{money(totals.revenu, 'EUR', true)}</b></li>
+            </ul>
+            {totals.revenu > 0 && <p className="muted small" style={{ margin: 0 }}>Après charges et abonnements, il reste ≈ {money(totals.resteApresCharges, 'EUR', true)} par mois sur tes revenus réguliers.</p>}
+            {RECUR_KINDS.map((k) => {
+              const list = items.filter((i) => i.kind === k.id);
+              return (
+                <section key={k.id} className="stack" style={{ gap: 8 }}>
+                  <h2 className="caps">{k.label}{list.length ? ` · ${money(list.reduce((s2, i) => s2 + Math.abs(i.amount), 0), 'EUR', true)} / mois` : ''}</h2>
+                  {list.length ? <div className="card-rows">{list.map((r) => <RegularRow key={r.key} r={r} onClick={() => setSheet({ type: 'recurring', item: r })} />)}</div>
+                    : <p className="muted small" style={{ margin: 0 }}>Rien de repéré pour l’instant.</p>}
+                </section>
+              );
+            })}
+            <button className="btn block" onClick={() => setSheet({ type: 'recurring' })}><Icon name="plus" size={18} stroke={2} />Ajouter une charge ou un revenu régulier</button>
+          </>
+        )}
+        {pjTab === 'budget' && bView === 'prevoir' && (
+          <>
+            {sub('Budget')}
+            <div className="chips" role="radiogroup" aria-label="Jusqu’à quand">
+              {HORIZONS.map((h) => (
+                <button key={h.id} role="radio" aria-checked={horizon === h.id} aria-pressed={horizon === h.id} disabled={h.id === 'salaire' && !ltl.nextIncome}
+                  onClick={() => { setHorizon(h.id); try { localStorage.setItem('ratio-horizon', h.id); } catch { /* */ } }}>{h.label}</button>
+              ))}
+            </div>
+            <section className="view-card stack" style={{ gap: 10 }}>
+              <span className="caps">Solde prévu {horizon === 'mois' ? `fin ${MOIS[now.getMonth()]}` : `au ${shortDate(until)}`}</span>
+              <b className={'pjb-left-amount' + (fc.end < 0 ? ' neg' : '')}>{money(fc.end, 'EUR', true)}</b>
+              <BalanceChart series={chartSeries} projectedFrom={history.length - 1} label="Solde des comptes courants, passé et prévu" />
+              <ul className="pjb-legend">
+                <li>Aujourd’hui<b>{money(fc.start, 'EUR', true)}</b></li>
+                <li>Point le plus bas · {shortDate(fc.low.date)}<b className={fc.low.value < 0 ? 'minus' : ''}>{money(fc.low.value, 'EUR', true)}</b></li>
+              </ul>
+            </section>
+            <div className="view-card stack" style={{ gap: 4 }}>
+              <Toggle label={`Compter mes dépenses habituelles (≈ ${money(perDay, 'EUR', true)} par jour)`} checked={usual} onChange={(v) => { setUsual(v); try { localStorage.setItem('ratio-hyp-courant', v ? '1' : '0'); } catch { /* */ } }} />
+            </div>
+            <div className="between"><h2 className="caps">Achats et rentrées à venir</h2><button className="link" onClick={() => setSheet({ type: 'plan' })}>+ Prévoir</button></div>
+            {plans.length ? (
+              <div className="card-rows">
+                {[...plans].sort((a, b) => a.date.localeCompare(b.date)).map((p) => (
+                  <div key={p.id} className={'item-row plan-row' + (p.active ? '' : ' off')}>
+                    <button className="grow plan-main" onClick={() => setSheet({ type: 'plan', item: p })}><span className="ellipsis" style={{ display: 'block', fontWeight: 600 }}>{p.label}</span><span className="muted small">{shortDate(p.date)}</span></button>
+                    <span className={'tx-amount' + (p.amount > 0 ? ' plus' : '')}>{signed(Number(p.amount))}</span>
+                    <label className="mini-switch" aria-label={`Compter « ${p.label} » dans la prévision`}><input type="checkbox" checked={p.active} onChange={() => update('bank_plans', p.id, { active: !p.active })} /><span className={'toggle' + (p.active ? ' on' : '')} aria-hidden="true" /></label>
+                  </div>
+                ))}
+              </div>
+            ) : <button className="empty list-empty" style={{ padding: 18 }} onClick={() => setSheet({ type: 'plan' })}>Un achat à venir, un voyage, une prime ? Ajoute-le pour voir son effet sur ton solde.</button>}
+          </>
+        )}
+
+        {sheet?.type === 'menu' && (
+          <Sheet title="Comptes" onClose={() => setSheet(null)}>
+            <div className="stack" style={{ gap: 10 }}>
+              <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setSheet(null)}><Icon name="close" size={18} /></button><b>Comptes</b><span /></div>
+              <div className="card-rows pjb-menu">
+                <button className="item-row" disabled={busy} onClick={() => { setSheet(null); refresh(); }}><Icon name="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" size={20} /><span className="grow">{busy ? 'Actualisation…' : 'Actualiser maintenant'}<span className="muted small" style={{ display: 'block' }}>{lastSync ? `Dernière fois ${ago(lastSync)}` : 'Se fait aussi tout seul à l’ouverture'}</span></span></button>
+                <button className="item-row" onClick={() => setSheet({ type: 'banks' })}><Icon name="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" size={20} /><span className="grow">Banques reliées{expiring.length ? <span className="minus small" style={{ display: 'block' }}>Accès à renouveler</span> : null}</span><Icon name="right" size={16} /></button>
+                <a className="item-row" href={href('/beneficiaires')} style={{ color: 'inherit', textDecoration: 'none' }}><Icon name="M4 7h16v11H4zM4 11h16M8 15h3" size={20} /><span className="grow">RIB et cartes</span><Icon name="right" size={16} /></a>
+                <button className="item-row" onClick={() => setSheet({ type: 'cats' })}><Icon name="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z" size={20} /><span className="grow">Catégories<span className="muted small" style={{ display: 'block' }}>Noms, icônes et couleurs</span></span><Icon name="right" size={16} /></button>
+              </div>
+            </div>
+          </Sheet>
+        )}
+        {sheet?.type === 'cats' && <CategoriesSheet onClose={() => setSheet(null)} />}
+        {sheet?.type === 'afford' && (
+          <Sheet title="Puis-je me le permettre ?" onClose={() => setSheet(null)}>
+            <div className="stack" style={{ gap: 12 }}>
+              <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setSheet(null)}><Icon name="close" size={18} /></button><b>Au quotidien</b><span /></div>
+              <Everyday cur={cur} ltl={ltl} accounts={visible} items={items} plans={plans} usual={perDay} savings={savings} txs={scoped} onPlan={() => { setSheet(null); goPJ('budget', 'plan'); }} />
+            </div>
+          </Sheet>
+        )}
+        {sheet?.type === 'banks' && <BanksSheet active={active} connections={connections} onClose={() => setSheet(null)} onAdd={() => { setSheet(null); setAdding(true); }} onRenew={(c) => { setSheet(null); setRenew(c); }} />}
+        {sheet?.type === 'assign' && cur && <AssignSheet plan={cur.plan} actual={cur.actual} colors={cur.colors} tx={sheet.item} onClose={() => setSheet(null)} />}
+        {sheet?.type === 'budgets' && <BudgetSheet budgets={budgets} onClose={() => setSheet(null)} />}
+        {sheet?.type === 'category' && <CategorySheet cat={sheet.item} month={month} txs={scoped} onClose={() => setSheet(null)} />}
+        {sheet?.type === 'recurring' && <RecurringSheet item={sheet.item || null} accounts={visible} onClose={() => setSheet(null)} />}
+        {sheet?.type === 'plan' && <PlanSheet plan={sheet.item || null} onClose={() => setSheet(null)} />}
+      </main>
+    );
+  }
 
   return (
     <main className="screen" style={{ gap: 16 }}>

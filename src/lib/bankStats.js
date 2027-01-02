@@ -1,6 +1,6 @@
 /* Ratio — statistiques bancaires avancées et prévisions fondées sur l'historique.
  * Tout est calculé ici, sur l'appareil, à partir des opérations comptabilisées. */
-import { isExpense, isIncome, isSavings, monthKey, monthOf, shiftMonth, ymdOf, bankCat, SPENDING } from './bank.js';
+import { isExpense, isIncome, isSavings, monthKey, monthOf, shiftMonth, ymdOf, bankCat, SPENDING, BANK_CATEGORIES } from './bank.js';
 
 const sum = (a) => a.reduce((s, x) => s + x, 0);
 const mean = (a) => (a.length ? sum(a) / a.length : 0);
@@ -130,6 +130,8 @@ export function analyze(txs, accounts, items, { months = 6, now = new Date() } =
 }
 
 export const catColor = (id) => {
+  const own = BANK_CATEGORIES.find((c) => c.id === id)?.color;
+  if (own) return own;
   const palette = ['#8EC3EC', '#FAD490', '#A6C888', '#EF98C0', '#D0B5ED', '#FF7C7D', '#D2B99B', '#86A1BC'];
   const i = SPENDING.findIndex((c) => c.id === id);
   return palette[(i < 0 ? 0 : i) % palette.length];

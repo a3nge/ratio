@@ -186,7 +186,7 @@ export default function App() {
   setSameHueInk(pj ? sameHueInk : null);
   setInkPairs(allPrefs.inkPairs);
   setDuos(allPrefs.duos);
-  applyIconSet(pj);
+  applyIconSet(pj, allPrefs.bankCats);
   useEffect(() => { if (ready) migrateOldPairs(allPrefs); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const root = document.documentElement.style;

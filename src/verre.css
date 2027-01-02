@@ -330,7 +330,7 @@ html[data-design="pj"] .settings-btn { order: 99; flex: none; }
 .pja-more { background: var(--v-card2, rgba(255, 255, 255, .08)); color: var(--text); border: 1px dashed rgba(255, 255, 255, .3); }
 
 /* ---------- Cartes floues : une seule recette pour toutes les couleurs (pas de reflet blanc) ---------- */
-html[data-design="pj"] :is(.account-card, .pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
+html[data-design="pj"] :is(.account-card, .bc-card, .pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
 .ess-now, .ess-fill, .cdv {
   /* Une seule couleur choisie, fondue avec trois nuances proches (plus claire, plus vive, plus profonde) :
      un flou doux qui donne texture et profondeur, sans jamais changer de couleur. */
@@ -528,3 +528,69 @@ html[data-design="pj"] .pj-cell.long[style*="--t1"] {
   background-position: calc(var(--dow) * 100% / 6) 0 !important;
 }
 html[data-design="pj"] .account-card :is(.muted, .acc-type) { color: inherit !important; opacity: 1 !important; }
+
+/* ---------- Comptes (Plein Jour) ---------- */
+.pjb { --pjb-spent: #F68675; --pjb-due: #F2B35B; --pjb-free: #8DDC7A; --pjb-track: color-mix(in oklab, var(--text) 18%, transparent); }
+.pjb-tabs { margin-top: -4px; }
+.pjb-total { display: flex; flex-direction: column; gap: 2px; }
+.pjb-total b { font-family: var(--display); font-size: 40px; line-height: 1.05; letter-spacing: -.02em; }
+.pjb-accounts { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -18px; padding: 2px 18px 6px; scrollbar-width: none; }
+.pjb-accounts::-webkit-scrollbar { display: none; }
+.pjb-acc { flex: none; width: 172px; min-height: 108px; border-radius: 22px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; scroll-snap-align: start; text-decoration: none; }
+.pjb-acc-name { display: flex; flex-direction: column; font-weight: 700; font-size: 14px; line-height: 1.25; min-width: 0; }
+.pjb-acc-name small { font-weight: 600; font-size: 12px; opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pjb-acc > b { font-family: var(--display); font-size: 21px; line-height: 1; white-space: nowrap; }
+.pjb-acc-add { width: 64px; align-items: center; justify-content: center; border: 1.5px dashed color-mix(in oklab, var(--text) 28%, transparent); background: none; color: var(--muted); cursor: pointer; }
+.pjb-left { display: flex; flex-direction: column; gap: 10px; }
+.pjb-left-amount { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+.pjb-left-amount.neg { color: #FF8A7A; }
+.pjb-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--pjb-track); }
+.pjb-bar i { display: block; height: 100%; }
+/* Légendes : une ligne par élément (pastille, libellé, montant aligné à droite) — jamais de texte qui court sous un graphique */
+.pjb-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pjb-legend li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); min-height: 22px; }
+.pjb-legend li .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.pjb-legend li b { margin-left: auto; color: var(--text); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pjb-legend li small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.pjb-kpis { flex-direction: row; gap: 8px; }
+.pjb-kpis li { flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12.5px; min-width: 0; }
+.pjb-kpis li b { margin-left: 0; font-size: 18px; font-family: var(--display); }
+ul.view-card.pjb-kpis { padding: 14px 16px; }
+.pjb-afford { align-self: flex-start; }
+.pjb-link { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.pjb-link b { display: block; }
+.pjb-more { display: flex; flex-direction: column; gap: 8px; }
+.pjb-back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: 44px; padding: 0 14px 0 8px; border: 0; border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.pjb-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.pjb-select { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 14px; background: var(--surface); font-size: 14px; color: var(--muted); }
+.pjb-select select { border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; min-height: 44px; }
+.pjb-month { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; text-transform: none; letter-spacing: 0; }
+.pjb-month b { min-width: 74px; text-align: center; }
+/* Comptes : textes des graphiques et tableaux qui ne débordent plus (Plein Jour) */
+html[data-design="pj"] .dash-cap { display: flex; flex-direction: column; gap: 2px; }
+html[data-design="pj"] .dash-cap small { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 600; opacity: .85; }
+html[data-design="pj"] .hero-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+html[data-design="pj"] .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-design="pj"] .kpi small { text-wrap: balance; }
+html[data-design="pj"] .chart-legend { gap: 6px 14px; }
+html[data-design="pj"] .chart-legend span { white-space: nowrap; }
+html[data-design="pj"] .chart-legend span.muted { flex-basis: 100%; white-space: normal; }
+html[data-design="pj"] .plan-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+html[data-design="pj"] .plan-legend span { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+/* Tableau des catégories : le nom en entier sur une ligne, les chiffres dessous, la tendance à droite */
+html[data-design="pj"] .cat-table .cat-row.head { display: none; }
+html[data-design="pj"] .cat-table .cat-row { display: grid; grid-template-columns: 1fr 1fr auto; grid-template-areas: "name name trend" "avg last trend"; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--text) 7%, transparent); align-items: center; }
+html[data-design="pj"] .cat-table .cat-row:last-child { border-bottom: 0; }
+html[data-design="pj"] .cat-table .cat-name { grid-area: name; font-weight: 600; }
+html[data-design="pj"] .cat-table .cat-name .ellipsis { white-space: normal; overflow: visible; }
+html[data-design="pj"] .cat-table .num { font-size: 13px; color: var(--muted); white-space: nowrap; text-align: left; }
+html[data-design="pj"] .cat-table .num:nth-child(2) { grid-area: avg; }
+html[data-design="pj"] .cat-table .num:nth-child(3) { grid-area: last; }
+html[data-design="pj"] .cat-table .num:nth-child(2)::before { content: "Moy. "; }
+html[data-design="pj"] .cat-table .num:nth-child(3)::before { content: "Dernier "; }
+html[data-design="pj"] .cat-table .trend { grid-area: trend; flex-direction: column; align-items: flex-end; gap: 2px; }
+html[data-design="pj"] .forecast-parts { display: flex; flex-direction: column; gap: 6px; }
+html[data-design="pj"] .forecast-parts span { display: flex; justify-content: space-between; gap: 10px; }
+html[data-design="pj"] .pjb-accounts { scroll-padding-inline: 18px; }
+.pjb-menu .item-row { text-align: left; gap: 12px; min-height: 56px; }
+.pjb-menu .item-row .grow { text-align: left; }

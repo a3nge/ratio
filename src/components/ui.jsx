@@ -38,6 +38,7 @@ const PATHS = {
 
 export function Icon({ name, size = 22, stroke = 1.8 }) {
   // Icône en verre (catégories en Plein Jour)
+  if (typeof name === 'string' && name.startsWith('em:')) return <span aria-hidden="true" style={{ fontSize: Math.round(size * 0.95), lineHeight: 1, width: size, height: size, display: 'inline-grid', placeItems: 'center' }}>{name.slice(3)}</span>;
   if (typeof name === 'string' && name.startsWith('gg:')) { const [ic, c] = name.slice(3).split('@'); return <GlassGlyph icon={ic} color={c} size={Math.round(size * 1.2)} />; }
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"

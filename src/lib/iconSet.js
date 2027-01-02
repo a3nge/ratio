@@ -10,16 +10,27 @@ const BANK = { courses: 'ph:shopping-cart-fill@#8DBC58', restaurants: 'ph:fork-k
 const ROUTINE = { soin: 'ph:drop-fill@#F59BB8', medicament: 'ph:pill-fill@#F68675', menage: 'ph:broom-fill@#4FD8D8', cheveux: 'ph:hair-dryer-fill@#B995F6', autre: 'ph:squares-four-fill@#A8A8B8' };
 const ORIG = new WeakMap();
 let last = null;
-function swap(list, map, pj) {
+/** Icône et couleur par défaut d'une catégorie de banque (Plein Jour) */
+export const bankCatDefault = (id) => { const [icon, color] = (BANK[id] || BANK.autres).split('@'); return { icon, color }; };
+// custom : réglages de l'utilisateur { id: { icon, color, label } } (Plein Jour seulement)
+function swap(list, map, pj, custom = {}) {
   for (const e of list) {
-    if (!ORIG.has(e)) ORIG.set(e, e.icon);
-    e.icon = pj && map[e.id] ? `gg:${map[e.id]}` : ORIG.get(e);
+    if (!ORIG.has(e)) ORIG.set(e, { icon: e.icon, label: e.label });
+    const o = ORIG.get(e);
+    const c = (pj && custom[e.id]) || {};
+    const [dIcon, dColor] = (map[e.id] || '').split('@');
+    const color = c.color || dColor || null;
+    const icon = c.icon || dIcon;
+    e.icon = pj && icon ? (/^(ph|mdi):/.test(icon) ? `gg:${icon}@${color}` : /^[a-z0-9-]+:/i.test(icon) ? `gg:${dIcon}@${color}` : `em:${icon}`) : o.icon;
+    e.color = pj ? color : null;
+    e.label = (pj && c.label) || o.label;
   }
 }
-export function applyIconSet(pj) {
-  if (last === pj) return;
-  last = pj;
-  swap(BANK_CATEGORIES, BANK, pj);
+export function applyIconSet(pj, bankCats = null) {
+  const key = pj + JSON.stringify(bankCats || {});
+  if (last === key) return;
+  last = key;
+  swap(BANK_CATEGORIES, BANK, pj, bankCats || {});
   swap(ROUTINE_KINDS, ROUTINE, pj);
 }
 /* Tracés des listes intelligentes intégrées → icône en verre */

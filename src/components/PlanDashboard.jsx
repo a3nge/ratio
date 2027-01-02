@@ -8,6 +8,8 @@ import { haptic } from '../lib/haptics.js';
 import { href } from '../lib/router.js';
 import { Icon, Grain, Toggle } from './ui.jsx';
 import Sheet from './Sheet.jsx';
+import { isPJ } from '../lib/design.js';
+import { usePrefs } from '../lib/prefs.js';
 
 const eur = (n) => money(n, 'EUR', true);
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -397,12 +399,15 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
   const toggle = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toneText = life.tone === 'over' ? 'Reste à vivre dépassé' : life.tone === 'fast' ? 'Un peu plus vite que prévu à ce stade' : 'Dans le rythme prévu';
   const [, mm] = plan.month.split('-').map(Number);
+  const pjD = isPJ(usePrefs());
 
   return (
     <div className="stack" style={{ gap: 16 }}>
       <section className="pop dash-hero" style={{ background: 'radial-gradient(130% 150% at 100% 0%, #E4DDD3 0%, #FCCCDC 50%, #E8A3B8 100%)', color: '#1A1214' }}>
         <Grain blend="multiply" />
-        <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Reste à vivre{account ? ` · ${accountName(account)}` : ''} · jusqu’au {dayLabel(period.end)}</span>
+        {pjD
+          ? <span className="caps dash-cap">Reste à vivre · jusqu’au {dayLabel(period.end)}{account && <small>{accountName(account)}</small>}</span>
+          : <span className="caps" style={{ color: '#1A1214', opacity: 0.7 }}>Reste à vivre{account ? ` · ${accountName(account)}` : ''} · jusqu’au {dayLabel(period.end)}</span>}
         <b className="big-money">{eur(life.left)}</b>
         <span className="small">{life.left > 0 ? <>≈ <b>{eur(perDay)}</b> par jour pendant {daysLeft} jour{daysLeft > 1 ? 's' : ''}</> : `Dépassé de ${eur(-life.left)}`}</span>
         <span className="hero-pace" role="img" aria-label={`${eur(life.spent)} dépensés sur ${eur(life.planned)} ; ${Math.round(alerts.elapsed * 100)} % de la période écoulée`}>
@@ -410,7 +415,7 @@ export default function PlanDashboard({ cur, account = null, onEditPlan, onSeeAl
           <em style={{ left: `${Math.min(100, alerts.elapsed * 100)}%` }} />
         </span>
         <span className="hero-foot small">
-          <span>{eur(life.spent)} dépensés sur {eur(life.planned)}</span>
+          <span>{pjD && life.planned <= 0 ? `${eur(life.spent)} dépensés · aucun budget prévu pour la vie courante` : `${eur(life.spent)} dépensés sur ${eur(life.planned)}`}</span>
           <span className={'pace-chip ' + life.tone}>{toneText}</span>
         </span>
       </section>
