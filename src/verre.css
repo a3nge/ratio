@@ -672,3 +672,26 @@ html[data-design="pj"] .week-stack .week-row.wk-long {
   background: radial-gradient(60% 140% at 0% 0%, var(--t1) 0%, transparent 70%), radial-gradient(55% 140% at 100% 10%, var(--t2) 0%, transparent 70%), radial-gradient(70% 140% at 55% 120%, var(--t3) 0%, transparent 72%), var(--tile) !important;
 }
 html[data-design="pj"] .week-stack .week-row.wk-mixed .grain, html[data-design="pj"] .week-stack .week-row.wk-long .grain { display: none; }
+/* Mois : le jour seul qui suit (ou précède) un chevauchement se fond dans la couleur unie, sans démarcation */
+html[data-design="pj"] .pj-cell.long.after-mix[style*="--t1"] {
+  background: linear-gradient(90deg, var(--tile) 0%, transparent 70%),
+    radial-gradient(22% 130% at 6% 0%, var(--t1) 0%, transparent 70%), radial-gradient(20% 120% at 38% 105%, var(--t2) 0%, transparent 70%),
+    radial-gradient(22% 130% at 70% 0%, var(--t2) 0%, transparent 72%), radial-gradient(18% 120% at 96% 100%, var(--t1) 0%, transparent 70%), var(--tile) !important;
+  background-size: 100% 100%, 700% 100%, 700% 100%, 700% 100%, 700% 100%, auto !important;
+  background-position: 0 0, calc(var(--dow) * 100% / 6) 0, calc(var(--dow) * 100% / 6) 0, calc(var(--dow) * 100% / 6) 0, calc(var(--dow) * 100% / 6) 0, 0 0 !important;
+}
+html[data-design="pj"] .pj-cell.long.before-mix[style*="--t1"] {
+  background: linear-gradient(270deg, var(--tile) 0%, transparent 70%),
+    radial-gradient(22% 130% at 6% 0%, var(--t1) 0%, transparent 70%), radial-gradient(20% 120% at 38% 105%, var(--t2) 0%, transparent 70%),
+    radial-gradient(22% 130% at 70% 0%, var(--t2) 0%, transparent 72%), radial-gradient(18% 120% at 96% 100%, var(--t1) 0%, transparent 70%), var(--tile) !important;
+  background-size: 100% 100%, 700% 100%, 700% 100%, 700% 100%, 700% 100%, auto !important;
+  background-position: 0 0, calc(var(--dow) * 100% / 6) 0, calc(var(--dow) * 100% / 6) 0, calc(var(--dow) * 100% / 6) 0, calc(var(--dow) * 100% / 6) 0, 0 0 !important;
+}
+/* Semaine : plusieurs jours du même séjour = un seul bloc, fondu continu (plus de case par jour qui fonce vers le bas) */
+html[data-design="pj"] .week-stack .week-row.wk-long {
+  background: radial-gradient(70% 45% at 0% 0%, var(--t1) 0%, transparent 70%), radial-gradient(60% 40% at 100% 35%, var(--t2) 0%, transparent 70%), radial-gradient(80% 45% at 40% 100%, var(--t2) 0%, transparent 72%), var(--tile) !important;
+  background-size: 100% calc(var(--run, 1) * 100%) !important;
+  background-position: 0 calc(var(--ri, 0) / max(1, var(--run, 1) - 1) * 100%) !important;
+}
+html[data-design="pj"] .week-stack .week-row.run-mid { border-top: 0 !important; margin-top: -1px; }
+html[data-design="pj"] .week-stack .week-row.run-cont { border-bottom: 0 !important; }

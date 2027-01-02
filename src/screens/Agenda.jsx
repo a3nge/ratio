@@ -265,8 +265,11 @@ export default function Agenda({ query }) {
                     cellStyle = { ...style, background: [...fades, style.background].join(', ') };
                   }
                   const startLab = labels.find((e) => spanOf(e)[0] === key) || labels[0];
+                  // Jour seul juste avant / après un chevauchement : son bord se fond dans la couleur unie du séjour
+                  const afterMix = !!one && !startsHere && prevL.length > 1;
+                  const beforeMix = !!one && !endsHere && nextL.length > 1;
                   return (
-                    <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '')} style={cellStyle}
+                    <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '') + (afterMix ? ' after-mix' : '') + (beforeMix ? ' before-mix' : '')} style={cellStyle}
                       aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d)}>
                       <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
                       {labels.length > 0 && (startsHere || spanOf(startLab)[0] === key) && (() => { const end = spanOf(startLab)[1]; let n = 1; const t = new Date(d); while (t.getDay() !== 0 && n < 7) { t.setDate(t.getDate() + 1); if (ymd(t) > end || t.getMonth() !== d.getMonth()) break; n++; } return <span className="pj-long-t" lang="fr" style={{ '--span': n }}>{startLab.title}</span>; })()}
@@ -327,15 +330,20 @@ export default function Agenda({ query }) {
         </div>
       ) : (
         <section className={'stack week-stack ' + dir} key={ymd(week)} style={{ gap: 1 }} aria-label={'Semaine du ' + heading}>
-          {weekDays.map((d) => {
+          {(() => {
+            // Séries de jours couverts par le même séjour (même couleur) : un seul bloc, fondu continu de haut en bas
+            const ones = weekDays.map((d) => dayStyle(eventsOnDay(events, d, lookup).longs, lookup).one || null);
+            const run = ones.map((o, i) => { if (!o) return null; let a = i; while (a > 0 && ones[a - 1] === o) a--; let b = i; while (b < 6 && ones[b + 1] === o) b++; return { n: b - a + 1, i: i - a }; });
+            return weekDays.map((d, wi) => {
             const { longs, timed } = eventsOnDay(events, d, lookup);
             const { style, mixed, soft, one } = dayStyle(longs, lookup);
             const isToday = sameDay(d, today);
             // Plein Jour : même fondu que les autres blocs ; deux séjours à la fois, côte à côte (de gauche à droite)
             const cols = [...new Set(longs.map((e) => lookup.color(e).toUpperCase()))];
-            const rowStyle = !style || !pjDesign ? style : one ? { ...style, ...tileVars(one) } : { ...style, background: `linear-gradient(90deg, ${cols.join(', ')})` };
+            const rowStyle = !style || !pjDesign ? style : one ? { ...style, ...tileVars(one), '--run': run[wi].n, '--ri': run[wi].i } : { ...style, background: cellBackground(cols).replace('180deg', '90deg') };
+            const r = run[wi];
             return (
-              <div key={ymd(d)} className={'week-row' + (pjDesign && style ? (one ? ' wk-long' : ' wk-mixed') : '')} style={rowStyle || undefined}>
+              <div key={ymd(d)} className={'week-row' + (pjDesign && style ? (one ? ' wk-long' + (r.i > 0 ? ' run-mid' : '') + (r.i < r.n - 1 ? ' run-cont' : '') : ' wk-mixed') : '')} style={rowStyle || undefined}>
                 {style && <Grain />}
                 <button type="button" className={'day' + (isToday ? ' today' : '')} onClick={() => openDay(d)} aria-label={`Voir la journée du ${longDay(d)}`}><span>{JOURS_COURT[d.getDay()]}</span><b>{d.getDate()}</b></button>
                 <span className="items">
@@ -367,7 +375,7 @@ export default function Agenda({ query }) {
                 </span>
               </div>
             );
-          })}
+          }); })()}
         </section>
       )}
       </div>
