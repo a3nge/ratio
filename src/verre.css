@@ -330,7 +330,7 @@ html[data-design="pj"] .settings-btn { order: 99; flex: none; }
 .pja-more { background: var(--v-card2, rgba(255, 255, 255, .08)); color: var(--text); border: 1px dashed rgba(255, 255, 255, .3); }
 
 /* ---------- Cartes floues : une seule recette pour toutes les couleurs (pas de reflet blanc) ---------- */
-html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
+html[data-design="pj"] :is(.account-card, .pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-house-card, .menu-pool-card, .list-card, .mn-room, .tr-hero, .trip-hero)[style*="--tile"],
 .ess-now, .ess-fill, .cdv {
   /* Une seule couleur choisie, fondue avec trois nuances proches (plus claire, plus vive, plus profonde) :
      un flou doux qui donne texture et profondeur, sans jamais changer de couleur. */
@@ -342,13 +342,6 @@ html[data-design="pj"] :is(.pop, .hero, .mn-room-head, .sp-hero, .sp-group, .mn-
   border: 1.5px solid color-mix(in oklab, white 38%, transparent) !important;
 }
 html[data-design="pj"] .pop.list-hero[style*="--tile"] { background: transparent !important; border: 0 !important; }
-html[data-design="pj"] .account-card {
-  background:
-    radial-gradient(70% 90% at 0% 0%, color-mix(in oklch, var(--acc) 84%, white) 0%, transparent 70%),
-    radial-gradient(65% 85% at 100% 12%, color-mix(in oklch, var(--acc) 88%, #E23E74) 0%, transparent 70%),
-    radial-gradient(85% 90% at 60% 112%, color-mix(in oklch, var(--acc) 85%, #000) 0%, transparent 72%),
-    var(--acc) !important;
-}
 
 /* ---------- Compte à rebours (Plein Jour) : une carte compacte ---------- */
 .cdv { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 24px; text-decoration: none; min-height: 0; }
@@ -522,3 +515,16 @@ html[data-design="pj"] .placed-row { gap: 10px; }
 .mc-row-main b { font-weight: 700; }
 .mc-row-main small { font-size: 12px; color: var(--muted); }
 .mc-row .drag-handle { min-width: 44px; min-height: 44px; display: grid; place-items: center; touch-action: none; color: var(--muted); }
+
+/* Événements de plusieurs jours (mois) : même fondu de nuances, continu d'une case à l'autre sur la semaine */
+html[data-design="pj"] .pj-cell.long[style*="--t1"] {
+  background:
+    radial-gradient(22% 130% at 6% 0%, var(--t1) 0%, transparent 70%),
+    radial-gradient(20% 120% at 38% 105%, var(--t2) 0%, transparent 70%),
+    radial-gradient(22% 130% at 70% 0%, var(--t2) 0%, transparent 72%),
+    radial-gradient(18% 120% at 96% 100%, var(--t1) 0%, transparent 70%),
+    var(--tile) !important;
+  background-size: 700% 100% !important;
+  background-position: calc(var(--dow) * 100% / 6) 0 !important;
+}
+html[data-design="pj"] .account-card :is(.muted, .acc-type) { color: inherit !important; opacity: 1 !important; }

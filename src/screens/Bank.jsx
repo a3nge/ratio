@@ -14,7 +14,9 @@ import { listBanks, connectBank, syncBanks, disconnectBank } from '../lib/bankAp
 import { haptic } from '../lib/haptics.js';
 import { useElapsed, phaseOf, LongTask } from '../components/Loading.jsx';
 import { Icon, Grain, BackButton, Toggle, Swatches } from '../components/ui.jsx';
-import { inkFor } from '../lib/colors.js';
+import { inkFor, tileVars } from '../lib/colors.js';
+import { isPJ } from '../lib/design.js';
+import { usePrefs } from '../lib/prefs.js';
 import Sheet from '../components/Sheet.jsx';
 import { Sparkline, CategoryBars, EnvelopeBar, BalanceChart } from '../components/BankCharts.jsx';
 import MonthPlan from '../components/MonthPlan.jsx';
@@ -444,6 +446,7 @@ function dayHead(iso) {
 
 /* ---------- Écran Comptes ---------- */
 export default function Bank({ query }) {
+  const pjOn = isPJ(usePrefs());
   const { connections, accounts, txs, budgets, available, plans, regular, overrides } = useBank();
   const [initTab, initSub] = tabFromQuery(query.vue);
   const [tab, setTabState] = useState(initTab);
@@ -649,7 +652,7 @@ export default function Bank({ query }) {
                 const series = balanceSeries(a.balance, txs.filter((t) => t.account_id === a.id), 30);
                 return (
                   <a key={a.id} className={'account-card' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)}
-                    style={{ '--acc': color, background: `linear-gradient(160deg, color-mix(in srgb, ${color} 26%, var(--surface)) 0%, var(--surface) 70%)` }}>
+                    style={{ '--acc': color, background: `linear-gradient(160deg, color-mix(in srgb, ${color} 26%, var(--surface)) 0%, var(--surface) 70%)`, ...(pjOn ? { ...tileVars(color), color: inkFor(color) } : {}) }}>
                     <span className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
                       <span className="acc-type"><span className="dot" style={{ background: color }} aria-hidden="true" />{isSavings(a) ? 'Épargne' : 'Courant'}{a.hidden ? ' · masqué' : ''}</span>
                       <Sparkline series={series} width={64} height={22} color={strokeOf(color)} />

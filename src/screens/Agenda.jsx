@@ -6,7 +6,7 @@ import { useStore, update } from '../lib/store.js';
 import { href, go } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf, getTripAgendaColor, isLong } from '../lib/events.js';
-import { inkFor } from '../lib/colors.js';
+import { inkFor, tileVars } from '../lib/colors.js';
 import { Icon, Grain } from '../components/ui.jsx';
 import AgendaDay from '../components/AgendaDay.jsx';
 import { usePrefs } from '../lib/prefs.js';
@@ -69,7 +69,7 @@ function dayStyle(longs, lookup) {
   const inks = [...new Set(colors.map(inkFor))];
   const mixed = inks.length > 1;
   const ink = mixed ? '#1A1214' : inks[0];
-  return { style: { background: bg, color: ink }, mixed, soft: ink === '#FFFFFF' ? 'soft-dark' : 'soft-light' };
+  return { style: { background: bg, color: ink }, mixed, soft: ink === '#FFFFFF' ? 'soft-dark' : 'soft-light', one: colors.length === 1 || new Set(colors.map((c) => c.toUpperCase())).size === 1 ? colors[0] : null };
 }
 
 /** Calendriers abonnés : un appui pour les montrer ou les masquer, directement depuis l'agenda */
@@ -223,7 +223,7 @@ export default function Agenda({ query }) {
                   return <span key={i} className={'cell out' + (i % 7 >= 5 ? ' we' : '')} aria-hidden="true"><span className="num">{od.getDate()}</span></span>;
                 }
                 const { longs, timed } = eventsOnDay(events, d, lookup);
-                const { style, soft } = dayStyle(longs, lookup);
+                const { style, soft, one } = dayStyle(longs, lookup);
                 const key = ymd(d);
                 const labels = longs.filter((e) => spanOf(e)[0] === key || d.getDay() === 1 || d.getDate() === 1);
                 const isSel = sameDay(d, sel);
@@ -234,7 +234,7 @@ export default function Agenda({ query }) {
                   const startsHere = !style || longs.some((e) => spanOf(e)[0] === key) || d.getDay() === 1 || !eventsOnDay(events, prev, lookup).longs.some((e) => longs.includes(e) || longs.some((x) => x.id === e.id));
                   const endsHere = !style || longs.some((e) => spanOf(e)[1] === key) || d.getDay() === 0 || !eventsOnDay(events, next, lookup).longs.some((e) => longs.some((x) => x.id === e.id));
                   return (
-                    <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style || undefined}
+                    <button key={i} className={'cell pj-cell' + (isSel ? ' sel' : '') + (style ? ' long' : '') + (startsHere ? ' span-start' : '') + (endsHere ? ' span-end' : '') + (sameDay(d, today) ? ' is-today' : '')} style={style ? (one ? { ...style, ...tileVars(one), '--dow': (d.getDay() + 6) % 7 } : style) : undefined}
                       aria-label={`${longDay(d)}${desc ? ' : ' + desc : ''}`} aria-pressed={isSel} onClick={() => openDay(d)}>
                       <span className={'num' + (sameDay(d, today) ? ' today' : '')}>{d.getDate()}</span>
                       {labels.length > 0 && startsHere && (() => { const end = spanOf(labels[0])[1]; let n = 1; const t = new Date(d); while (t.getDay() !== 0 && n < 7) { t.setDate(t.getDate() + 1); if (ymd(t) > end || t.getMonth() !== d.getMonth()) break; n++; } return <span className="pj-long-t" lang="fr" style={{ '--span': n }}>{labels[0].title}</span>; })()}

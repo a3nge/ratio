@@ -415,7 +415,7 @@ function Budget({ trip, onTab, onTrajet }) {
 
   return (
     <section className="stack" style={{ gap: 12 }}>
-      <div className="pop" style={{ borderRadius: 22, padding: 16, background: 'linear-gradient(140deg, var(--pink), color-mix(in oklab, var(--pink) 45%, #E4DDD3))', color: 'var(--on-pink)' }}>
+      <div className="pop" style={{ borderRadius: 22, padding: 16, background: 'linear-gradient(140deg, var(--pink), color-mix(in oklab, var(--pink) 45%, #E4DDD3))', color: 'var(--on-pink)', ...tileVars(trip.color) }}>
         <Grain />
         <div className="between" style={{ alignItems: 'flex-end' }}>
           <div>
