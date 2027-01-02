@@ -156,7 +156,9 @@ const fmt0 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR'
 export const money = (n, cur = 'EUR', round = false) => {
   if (n == null || isNaN(n)) return '—';
   if (cur !== 'EUR') return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: cur }).format(n);
-  return (round ? fmt0 : fmt).format(n);
+  // Plein Jour : aucun arrondi, les centimes sont toujours affichés
+  const pj = typeof document !== 'undefined' && document.documentElement.dataset.design === 'pj';
+  return (round && !pj ? fmt0 : fmt).format(n);
 };
 export const signed = (n, round = false) => (n > 0 ? '+' : '') + money(n, 'EUR', round);
 

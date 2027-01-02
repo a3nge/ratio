@@ -191,7 +191,7 @@ export default function BankStats({ txs, accounts, items }) {
             const max = Math.max(1, ...r.weekday.map((x) => x.total));
             return (
               <div key={w.day} className="wd" role="listitem" aria-label={`${JOURS[w.day]} : ${money(w.total, 'EUR', true)} en moyenne`}>
-                <span className="wd-val small">{Math.round(w.total)}</span>
+                <span className="wd-val small">{document.documentElement.dataset.design === 'pj' ? w.total.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(w.total)}</span>
                 <span className="wd-bar"><i style={{ height: `${(w.total / max) * 100}%`, background: w.total === max ? C_OUT : 'var(--muted)' }} /></span>
                 <span className="muted small">{JOURS[w.day]}</span>
               </div>

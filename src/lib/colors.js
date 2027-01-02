@@ -249,6 +249,22 @@ function nearInks(hex) {
       : [make(0.97, 0.03, -18), make(0.9, 0.09, 20), make(0.95, 0.05, 0)];
   } catch { return [ink, ink, ink]; }
 }
+/** Texte d'un bloc fondu : clair ou foncé (dans la teinte du bloc), celui qui se lit le mieux sur TOUTES ses nuances.
+ *  Une couleur de texte choisie (ensemble texte/fond) est gardée. */
+export function blockInk(hex) {
+  const custom = customInkOf(hex);
+  if (custom) return custom;
+  try {
+    const up = String(hex).toUpperCase();
+    const [, C, H] = toOklch(up);
+    const bgs = [up, ...nearShades(up)];
+    const worst = (x) => Math.min(...bgs.map((b) => contrastOf(x, b)));
+    const dark = fromOklch(0.22, Math.min(0.08, C * 0.6), H);
+    const light = fromOklch(0.98, Math.min(0.03, C * 0.25), H);
+    return worst(dark) >= worst(light) ? dark : light;
+  } catch { return inkFor(hex); }
+}
+
 export const tileVars = (hex) => {
   if (!hex) return {};
   const [t1, t2, t3] = nearShades(hex);

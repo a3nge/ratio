@@ -14,7 +14,7 @@ import { listBanks, connectBank, syncBanks, disconnectBank } from '../lib/bankAp
 import { haptic } from '../lib/haptics.js';
 import { useElapsed, phaseOf, LongTask } from '../components/Loading.jsx';
 import { Icon, Grain, BackButton, Toggle, Swatches } from '../components/ui.jsx';
-import { inkFor, tileVars } from '../lib/colors.js';
+import { inkFor, tileVars, blockInk } from '../lib/colors.js';
 import { isPJ } from '../lib/design.js';
 import { usePrefs, setPrefs } from '../lib/prefs.js';
 import { NameLook } from '../components/DayParts.jsx';
@@ -520,8 +520,8 @@ export default function Bank({ query }) {
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(60);
   // Plein Jour : 3 espaces, et des vues de détail dans Budget
-  const [pjTab, setPjTab] = useState(() => ({ operations: 'operations', plan: 'budget', depenses: 'budget', charges: 'budget', prevoir: 'budget', stats: 'budget', budget: 'budget' }[query.vue] || 'apercu'));
-  const [bView, setBView] = useState(() => (['plan', 'charges', 'prevoir', 'stats'].includes(query.vue) ? query.vue : null));
+  const [pjTab, setPjTab] = useState(() => ({ quotidien: 'apercu', operations: 'operations', plan: 'budget', depenses: 'budget', charges: 'budget', prevoir: 'budget', stats: 'budget', budget: 'budget' }[query.vue] || 'apercu'));
+  const [bView, setBView] = useState(() => (['plan', 'charges', 'prevoir', 'stats', 'quotidien'].includes(query.vue) ? query.vue : null));
   const [opsType, setOpsType] = useState('');
   const active = connections.filter((c) => accounts.some((a) => a.connection_id === c.id));
 
@@ -672,7 +672,14 @@ export default function Bank({ query }) {
         )}
 
         {/* ---------- Aperçu ---------- */}
-        {pjTab === 'apercu' && (
+        {pjTab === 'apercu' && bView === 'quotidien' && (
+          <>
+            {sub('Aperçu', () => goPJ('apercu'))}
+            <h2 style={{ fontSize: 26, margin: 0 }}>Au quotidien</h2>
+            <Everyday cur={cur} ltl={ltl} accounts={visible} items={items} plans={plans} usual={perDay} savings={savings} txs={scoped} onPlan={() => goPJ('budget', 'plan')} />
+          </>
+        )}
+        {pjTab === 'apercu' && !bView && (
           <>
             <section className="pjb-total">
               <span className="caps">Sur tes comptes · {lastSync ? `à jour ${ago(lastSync)}` : 'jamais actualisé'}</span>
@@ -683,7 +690,7 @@ export default function Bank({ query }) {
               {byBank.flatMap(({ accs }) => accs).map((a) => {
                 const color = accountColor(a);
                 return (
-                  <a key={a.id} role="listitem" className={'account-card pjb-acc' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)} style={{ '--acc': color, ...tileVars(color), color: inkFor(color) }}>
+                  <a key={a.id} role="listitem" className={'account-card pjb-acc' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)} style={{ '--acc': color, ...tileVars(color), color: blockInk(color) }}>
                     <span className="pjb-acc-name">{accountName(a)}<small>{isSavings(a) ? 'Épargne' : 'Courant'} · {a.bank_name}{a.hidden ? ' · masqué' : ''}</small></span>
                     <b>{money(Number(a.balance), a.currency)}</b>
                   </a>
@@ -704,7 +711,7 @@ export default function Bank({ query }) {
                 <li><span className="dot" style={{ background: 'var(--pjb-due)' }} />Prélèvements à venir<b>{money(dueLeft, 'EUR', true)}</b></li>
                 <li><span className="dot" style={{ background: 'var(--pjb-free)' }} />Par jour, d’ici là<b>{money(Math.max(0, ltl.perDay), 'EUR', true)}</b></li>
               </ul>
-              <button className="btn pjb-afford" onClick={() => setSheet({ type: 'afford' })}><Icon name="M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0" size={18} />Puis-je me le permettre ?</button>
+              <button className="btn pjb-afford" onClick={() => goPJ('apercu', 'quotidien')}><Icon name="M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0" size={18} />Puis-je me le permettre ?</button>
             </section>
 
             {cur && (
@@ -779,7 +786,7 @@ export default function Bank({ query }) {
         {pjTab === 'budget' && !bView && (
           <>
             {cur ? (
-              <PlanDashboard cur={cur} account={accounts.find((a) => a.id === cur.plan.data.account) || null} onEditPlan={() => goPJ('budget', 'plan')} onSeeAll={() => { setOpsFilter('attribuer'); goPJ('operations'); }} onDay={() => setSheet({ type: 'afford' })} />
+              <PlanDashboard cur={cur} account={accounts.find((a) => a.id === cur.plan.data.account) || null} onEditPlan={() => goPJ('budget', 'plan')} onSeeAll={() => { setOpsFilter('attribuer'); goPJ('operations'); }} onDay={() => goPJ('apercu', 'quotidien')} />
             ) : (
               <button className="view-card plan-cta" onClick={() => goPJ('budget', 'plan')}>
                 <span className="cat-ico lg" style={{ background: PLAN_COLORS.ponctuel, color: '#1A1214' }} aria-hidden="true"><Icon name="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z" size={17} /></span>
@@ -1002,7 +1009,7 @@ export default function Bank({ query }) {
                 const series = balanceSeries(a.balance, txs.filter((t) => t.account_id === a.id), 30);
                 return (
                   <a key={a.id} className={'account-card' + (a.hidden ? ' hidden-acc' : '')} href={href('/compte/' + a.id)}
-                    style={{ '--acc': color, background: `linear-gradient(160deg, color-mix(in srgb, ${color} 26%, var(--surface)) 0%, var(--surface) 70%)`, ...(pjOn ? { ...tileVars(color), color: inkFor(color) } : {}) }}>
+                    style={{ '--acc': color, background: `linear-gradient(160deg, color-mix(in srgb, ${color} 26%, var(--surface)) 0%, var(--surface) 70%)`, ...(pjOn ? { ...tileVars(color), color: blockInk(color) } : {}) }}>
                     <span className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
                       <span className="acc-type"><span className="dot" style={{ background: color }} aria-hidden="true" />{isSavings(a) ? 'Épargne' : 'Courant'}{a.hidden ? ' · masqué' : ''}</span>
                       <Sparkline series={series} width={64} height={22} color={strokeOf(color)} />

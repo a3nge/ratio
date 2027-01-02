@@ -33,10 +33,10 @@ export default function Everyday({ cur, ltl, accounts, items, plans, usual, savi
     return (
       <div className="stack" style={{ gap: 18 }}>
         {cur ? (
-          <div className="today-row">
-            <TodayCard b={budget} period={cur.period} />
+          <>
+            <TodayPJ b={budget} period={cur.period} />
             <AheadCard b={budget} period={cur.period} />
-          </div>
+          </>
         ) : (
           <section className="view-card pjq-hero">
             <span className="caps">Aujourd’hui, tu peux dépenser</span>
@@ -73,6 +73,34 @@ export default function Everyday({ cur, ltl, accounts, items, plans, usual, savi
       <Afford cur={cur} budget={budget} ltl={ltl} accounts={accounts} items={items} plans={plans} usual={usual} savings={savings} />
       <Reimbursements txs={txs} />
     </div>
+  );
+}
+
+/* ---------- Plein Jour : aujourd'hui, avec un plan ---------- */
+const LEVEL = {
+  ok: { tone: 'ok', label: 'Dans ton plan' },
+  careful: { tone: 'careful', label: 'Avec prudence' },
+  spent: { tone: 'careful', label: 'Budget du jour atteint' },
+  stop: { tone: 'stop', label: 'Reste à vivre épuisé' },
+};
+function TodayPJ({ b, period }) {
+  const L = LEVEL[b.level] || LEVEL.ok;
+  const left = Math.max(0, b.todayLeft);
+  const fill = b.perDay > 0 ? Math.min(100, (b.spentToday / b.perDay) * 100) : 100;
+  return (
+    <section className="view-card pjq-hero">
+      <div className="between"><span className="caps" style={{ whiteSpace: 'nowrap' }}>Aujourd’hui · jour {b.idx + 1}/{b.N}</span><span className={'pjq-chip ' + L.tone}>{L.label}</span></div>
+      <b className="pjq-big">{money(left, 'EUR')}</b>
+      <span className="muted small" style={{ marginTop: -6 }}>encore à dépenser aujourd’hui</span>
+      <span className="pjb-bar" aria-hidden="true"><i style={{ width: `${fill}%`, background: fill >= 100 ? '#FF8A7A' : 'var(--pjb-spent, #F68675)' }} /></span>
+      <ul className="pjb-legend">
+        <li><span className="dot" style={{ background: 'var(--pjb-spent, #F68675)' }} />Dépensé aujourd’hui<b>{money(b.spentToday, 'EUR')}</b></li>
+        <li><span className="dot" style={{ background: 'var(--pjb-track)' }} />Budget du jour<b>{money(b.perDay, 'EUR')}</b></li>
+        <li>Prévu par le plan<b>{money(b.base, 'EUR')} / jour</b></li>
+        <li>{b.ahead >= 0 ? 'En avance sur le plan' : 'En retard sur le plan'}<b className={b.ahead >= 0 ? 'plus' : 'minus'}>{money(Math.abs(b.ahead), 'EUR')}</b></li>
+      </ul>
+      <span className="muted small">Période du {short(period.start)} au {short(period.end)} · {b.D} jour{b.D > 1 ? 's' : ''} restant{b.D > 1 ? 's' : ''}.</span>
+    </section>
   );
 }
 
@@ -150,6 +178,76 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings, pj =
     non: { tone: 'stop', icon: 'M6 6l12 12M18 6L6 18', title: when > r.end ? 'Pas sur la période qui vient' : 'Pas ce mois-ci' },
   }[r.level];
   const canAbsorb = r && Number.isFinite(r.zeroDays) && r.zeroDays <= r.days;
+
+  if (pj) {
+    // Plein Jour : une carte calculatrice ; le prix d'abord, puis quand et comment ; la réponse en bandeau, les chiffres alignés
+    const when7 = addDays(today, 7);
+    const custom = when !== today && when !== when7;
+    const tips = r ? [
+      parts > 1 && r.now > 0 && `Calcul fait sur le premier versement (${eur(part)}). Les suivants pèseront sur les mois d’après.`,
+      r.now === 0 && `Le premier versement tombe après le ${short(r.end)} : ton budget actuel ne change pas.`,
+      r.level === 'serre' && !r.overdraft && `${eur(r.perDayAfter)} par jour, c’est moins que ${cur ? 'ce que prévoit ton plan' : 'ce que tu dépenses d’habitude'} (${eur(r.base)}).`,
+      r.level === 'non' && r.margins > 1 && `Les marges de tes enveloppes (${eur(r.margins)}) pourraient couvrir ${r.margins >= -r.left ? 'la différence' : 'une partie'}.`,
+      r.level === 'non' && savings >= X && `Ton épargne (${eur(savings)}) le couvrirait sans toucher à ton budget.`,
+      r.level === 'non' && parts === 1 && X > 50 && `En 3 fois, ce serait ${eur(X / 3)} par mois.`,
+      r.level === 'non' && ltl.nextIncome && `Ou après ta prochaine paie, le ${short(ltl.nextIncome.next)}.`,
+    ].filter(Boolean) : [];
+    return (
+      <section className="view-card afj2" aria-labelledby="afford-h">
+        <h2 id="afford-h" className="caps">Puis-je me le permettre ?</h2>
+        <label className="afj-amount-in">
+          <input className="big-input" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,\s]/g, ''))} placeholder="0" inputMode="decimal" aria-label="Prix de l’achat" />
+          <span aria-hidden="true">€</span>
+        </label>
+        <input className="input afj-name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nom de l’achat (facultatif)" aria-label="Nom de l’achat" />
+        <div className="afj-row">
+          <span className="afj-k">Quand</span>
+          <div className="segmented light afj-seg" role="radiogroup" aria-label="Quand">
+            <button role="radio" aria-checked={when === today} onClick={() => setWhen(today)}>Aujourd’hui</button>
+            <button role="radio" aria-checked={when === when7} onClick={() => setWhen(when7)}>Dans 7 j</button>
+            <label className={'afj-date' + (custom ? ' on' : '')}><input type="date" value={when} min={today} onChange={(e) => setWhen(e.target.value || today)} aria-label="Autre date" /><span>{custom ? short(when) : 'Date…'}</span></label>
+          </div>
+        </div>
+        <div className="afj-row">
+          <span className="afj-k">Paiement</span>
+          <div className="segmented light afj-seg" role="radiogroup" aria-label="Paiement">
+            {PARTS.map((n) => <button key={n} role="radio" aria-checked={parts === n} onClick={() => setParts(n)}>{n === 1 ? '1×' : `${n}×`}</button>)}
+          </div>
+        </div>
+
+        {!r && <p className="muted small" style={{ margin: 0 }}>Entre un prix : Ratio te dit si ça passe, et comment, charges à venir comprises.</p>}
+        {r && (
+          <>
+            <div className={'afj-verdict ' + V.tone} role="status">
+              <span className="afj-vico" aria-hidden="true"><Icon name={V.icon} size={20} stroke={2.6} /></span>
+              <span className="grow"><b>{V.title}</b>
+                <span className="small">{r.level === 'non' ? `Il manque ${eur(-r.left)} d’ici le ${short(r.end)}` : r.inToday ? `Il te restera ${eur(Math.max(0, budget.todayLeft - r.now))} pour aujourd’hui.` : r.now === 0 ? 'Rien n’est pris sur la période en cours.' : `Il te restera ${eur(r.left)} jusqu’au ${short(r.end)}`}</span>
+              </span>
+            </div>
+            <ul className="pjb-legend">
+              {parts > 1 && <li>Par versement<b>{eur(part)} × {parts}</b></li>}
+              <li>Reste à vivre après l’achat<b className={r.left < 0 ? 'minus' : ''}>{eur(r.left)}</b></li>
+              {r.now > 0 && r.level !== 'non' && !r.inToday && <li>Par jour ensuite<b>{eur(r.perDayAfter)} <small>au lieu de {eur(r.perDay)}</small></b></li>}
+              {r.now > 0 && r.level !== 'non' && !r.inToday && <li>Ou sans aucune dépense<b>{canAbsorb ? `${plural(r.zeroDays, 'jour')}` : 'impossible'}</b></li>}
+              {r.low && <li>Solde au plus bas · {short(r.low.date)}<b className={r.low.value < 0 ? 'minus' : ''}>{eur(r.low.value)}</b></li>}
+            </ul>
+            {r.overdraft && <p className="minus small" style={{ margin: 0 }}>Ton compte courant passerait à découvert vers le {short(r.low.date)}</p>}
+            {tips.length > 0 && <ul className="afj-tips small">{tips.map((t) => <li key={t}>{t}</li>)}</ul>}
+            <div className="afj-actions">
+              <button className="btn primary" onClick={plan}><Icon name="M3 6h18v13H3zM3 10h18M8 3v4M16 3v4" size={16} />Prévoir cet achat</button>
+              <div className="afj-list">
+                <select className="input" value={listId || buyLists[0]?.id || 'new'} onChange={(e) => setListId(e.target.value)} aria-label="Liste d’achats">
+                  {buyLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  <option value="new">Nouvelle liste « Achats prévus »</option>
+                </select>
+                <button className="btn" onClick={toList}><Icon name="M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0" size={16} />Ajouter</button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="stack" style={{ gap: 10 }} aria-labelledby="afford-h">

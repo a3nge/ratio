@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { useStore, insert, update, remove, toast } from '../lib/store.js';
 import { go } from '../lib/router.js';
 import { haptic } from '../lib/haptics.js';
-import { inkFor, tileVars } from '../lib/colors.js';
+import { inkFor, tileVars, blockInk } from '../lib/colors.js';
 import { isPJ } from '../lib/design.js';
 import { usePrefs } from '../lib/prefs.js';
 import { Icon, BackButton } from '../components/ui.jsx';
@@ -293,7 +293,7 @@ function Cards({ ok, accounts, sheet, setSheet }) {
           const open = shown === c.id;
           const last4 = c.number ? digits(c.number).slice(-4) : c.last4;
           return (
-            <article key={c.id} className="bc-card" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 55%, #000))`, color: inkFor(c.color), ...(pj ? tileVars(c.color) : {}) }}>
+            <article key={c.id} className="bc-card" style={{ background: `linear-gradient(135deg, ${c.color}, color-mix(in srgb, ${c.color} 55%, #000))`, color: pj ? blockInk(c.color) : inkFor(c.color), ...(pj ? tileVars(c.color) : {}) }}>
               <span className="between" style={{ width: '100%' }}>
                 <b>{c.label}</b>
                 <span className="row" style={{ gap: 4 }}>

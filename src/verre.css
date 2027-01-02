@@ -236,14 +236,13 @@ html[data-design="pj"] .list-hero h1 { font-size: clamp(34px, 11vw, 46px) !impor
 /* ---------- Comptes : chaque compte est une carte floue de sa couleur ---------- */
 html[data-design="pj"] .account-card {
   position: relative; overflow: hidden; border-radius: 18px !important; min-height: 112px;
-  color: color-mix(in oklab, var(--acc) 22%, #111113) !important;
   border: 1.5px solid rgba(255, 255, 255, .5) !important;
   background:
     radial-gradient(60% 90% at 0% 0%, color-mix(in oklab, var(--acc) 70%, white) 0%, transparent 72%),
     radial-gradient(70% 90% at 100% 100%, color-mix(in oklab, var(--acc) 80%, #8B6CF0) 0%, transparent 72%),
     linear-gradient(135deg, color-mix(in oklab, var(--acc) 85%, white), var(--acc)) !important;
 }
-html[data-design="pj"] .account-card :is(.muted, .acc-type, small) { color: inherit !important; opacity: .8; }
+html[data-design="pj"] .account-card :is(.muted, .acc-type, small) { color: inherit !important; opacity: 1; }
 html[data-design="pj"] .account-card svg :is(path, polyline) { stroke: currentColor !important; }
 /* Messages : au-dessus de la barre du bas */
 @media (max-width: 899px) { html[data-design="pj"] .app.with-nav ~ .toast, html[data-design="pj"] .toast { bottom: calc(var(--safe-bottom) + 146px); border-radius: 999px; } }
@@ -719,3 +718,33 @@ html[data-design="pj"] .week-stack .week-row.wk-long {
 html[data-design="pj"] .week-row[style*="--chip-bg"] .zone-w b { opacity: .7 !important; }
 html[data-design="pj"] .week-row .long.long-multi { display: flex; align-items: center; gap: 8px; }
 html[data-design="pj"] .week-row .long.long-multi .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px color-mix(in oklab, currentColor 45%, transparent); }
+
+/* ---------- Au quotidien (Plein Jour, v2) ---------- */
+.pjq-chip { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+.pjq-chip.ok { background: color-mix(in oklab, #8DDC7A 20%, transparent); color: #B9EFA8; }
+.pjq-chip.careful { background: color-mix(in oklab, #F2B35B 22%, transparent); color: #F8D49A; }
+.pjq-chip.stop { background: color-mix(in oklab, #FF8A7A 22%, transparent); color: #FFB4A8; }
+.afj2 { display: flex; flex-direction: column; gap: 12px; }
+.afj2 .afj-amount-in { justify-content: flex-start; }
+.afj2 .afj-amount-in input { text-align: left !important; max-width: none !important; }
+.afj-row { display: flex; align-items: center; gap: 10px; }
+.afj-k { width: 72px; flex: none; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.afj-seg { flex: 1; min-width: 0; }
+.afj-seg button, .afj-date { flex: 1; min-width: 0; padding-left: 4px !important; padding-right: 4px !important; white-space: nowrap; }
+.afj-date { position: relative; display: grid; place-items: center; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); min-height: 38px; cursor: pointer; }
+.afj-date.on { background: var(--text); color: var(--bg); }
+.afj-date input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.afj-verdict { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 18px; }
+.afj-verdict b { display: block; font-size: 16px; margin-bottom: 2px; }
+.afj-verdict .small { display: block; opacity: .9; }
+.afj-verdict.ok { background: color-mix(in oklab, #8DDC7A 18%, transparent); }
+.afj-verdict.careful { background: color-mix(in oklab, #F2B35B 20%, transparent); }
+.afj-verdict.stop { background: color-mix(in oklab, #FF8A7A 20%, transparent); }
+.afj-vico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(255,255,255,.12); }
+.afj-verdict.ok .afj-vico { color: #B9EFA8; } .afj-verdict.careful .afj-vico { color: #F8D49A; } .afj-verdict.stop .afj-vico { color: #FFB4A8; }
+.afj-tips { margin: 0; padding-left: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+.afj-actions { display: flex; flex-direction: column; gap: 8px; }
+.afj-actions > .btn { width: 100%; justify-content: center; }
+.afj-list { display: flex; gap: 8px; }
+.afj-list select { flex: 1; min-width: 0; }
+.afj2 .pjb-legend li b small { font-weight: 500; color: var(--muted); margin-left: 4px; }

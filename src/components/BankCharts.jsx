@@ -115,7 +115,7 @@ export function CategoryBars({ cats, total, onPick, limit = 7, prev = null }) {
               <span className="grow ellipsis">{cat.label}</span>
               {prev && c.id !== '_rest' && (() => {
                 const before = prev.find((x) => x.id === c.id)?.total || 0;
-                const d = Math.round(c.total - before);
+                const d = Math.round((c.total - before) * 100) / 100;
                 return Math.abs(d) >= 5 ? <span className={'bar-delta ' + (d > 0 ? 'up' : 'down')} title="par rapport au mois précédent">{d > 0 ? '+' : '−'}{money(Math.abs(d), 'EUR', true)}</span> : null;
               })()}
               <b>{money(c.total, 'EUR', true)}</b>
