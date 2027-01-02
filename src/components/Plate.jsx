@@ -71,9 +71,28 @@ function tintShades(hex) {
   try {
     const [L, C, H] = toOklch(String(hex).toUpperCase());
     const d = Math.PI / 180;
-    const mk = (dl, dc, dh) => fromOklch(Math.max(0.3, Math.min(0.92, L + dl)), Math.min(0.3, C * dc), H + dh * d);
-    return { main: [mk(0, 1.1, 0), mk(-0.2, 1.15, 16), mk(0.13, 0.9, -18), mk(-0.32, 1.05, 8), mk(0.06, 1.25, 30), mk(-0.1, 0.8, -30)], bed: mk(-0.26, 0.9, 6), dollop: mk(0.16, 0.7, -10), top: mk(-0.36, 1.1, 20) };
+    // Clarté fixée (pas relative) pour que deux aliments voisins soient toujours très différents : foncé / clair / moyen…
+    const mk = (l, dc, dh) => fromOklch(l, Math.min(0.32, Math.max(0.06, C * dc)), H + dh * d);
+    return { main: [mk(0.72, 1.15, 0), mk(0.4, 1.2, 10), mk(0.9, 0.7, -18), mk(0.56, 1.3, -32), mk(0.82, 1, 32), mk(0.32, 1, -10)], bed: mk(0.36, 0.9, 10), dollop: mk(0.93, 0.5, -10), top: mk(0.26, 1.1, 25) };
   } catch { return { main: [hex], bed: hex, dollop: hex, top: hex }; }
+}
+/* Une nuance par aliment : relief gardé (niveaux de gris), remappé autour de la nuance —
+   la clarté de l'aliment suit donc vraiment sa nuance, d'où des voisins bien distincts */
+function shadeFilter(id, hex) {
+  const [r, g, b] = hexRgb(hex);
+  const lo = [r * 0.38, g * 0.38, b * 0.38], hi = [r + (1 - r) * 0.55, g + (1 - g) * 0.55, b + (1 - b) * 0.55];
+  const t = (i) => `${lo[i].toFixed(3)} ${[r, g, b][i].toFixed(3)} ${[r, g, b][i].toFixed(3)} ${hi[i].toFixed(3)}`;
+  return (
+    <filter key={id} id={id} colorInterpolationFilters="sRGB" x="-10%" y="-10%" width="120%" height="120%">
+      <feColorMatrix type="saturate" values="0" />
+      <feComponentTransfer result="k"><feFuncR type="table" tableValues={t(0)} /><feFuncG type="table" tableValues={t(1)} /><feFuncB type="table" tableValues={t(2)} /></feComponentTransfer>
+      {/* liseré sombre : la silhouette de l'aliment se détache de ses voisins, même de loin */}
+      <feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="d" />
+      <feFlood floodColor="#1A1214" floodOpacity=".55" result="o" />
+      <feComposite in="o" in2="d" operator="in" result="e" />
+      <feMerge><feMergeNode in="e" /><feMergeNode in="k" /></feMerge>
+    </filter>
+  );
 }
 function tintFilter(id, hex, mode) {
   if (mode === 'duo') {
@@ -93,7 +112,12 @@ function tintFilter(id, hex, mode) {
       <feBlend in="f" in2="SourceGraphic" mode="color" result="b" />
       <feComposite in="b" in2="SourceGraphic" operator="in" result="c" />
       {/* un peu plus de contraste dans chaque aliment, pour garder ses détails lisibles */}
-      {mode === 'color' && <feComponentTransfer in="c"><feFuncR type="linear" slope="1.25" intercept="-.1" /><feFuncG type="linear" slope="1.25" intercept="-.1" /><feFuncB type="linear" slope="1.25" intercept="-.1" /></feComponentTransfer>}
+      {mode === 'color' && <feComponentTransfer in="c" result="k"><feFuncR type="linear" slope="1.35" intercept="-.15" /><feFuncG type="linear" slope="1.35" intercept="-.15" /><feFuncB type="linear" slope="1.35" intercept="-.15" /></feComponentTransfer>}
+      {/* liseré sombre autour de l'aliment : sa silhouette se détache de ses voisins, même de loin */}
+      {mode === 'color' && <feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="d" />}
+      {mode === 'color' && <feFlood floodColor="#1A1214" floodOpacity=".55" result="o" />}
+      {mode === 'color' && <feComposite in="o" in2="d" operator="in" result="e" />}
+      {mode === 'color' && <feMerge><feMergeNode in="e" /><feMergeNode in="k" /></feMerge>}
       {mode === 'wash' && <feComposite in="c" in2="SourceGraphic" operator="arithmetic" k2=".55" k3=".45" />}
     </filter>
   );
@@ -131,8 +155,8 @@ export default function Plate({ items = [], size = 160, label, tint = null, tint
       <circle cx={C} cy={C} r={W} fill="#FFFFFF" />
       {/* reflet en aplat sur le marli */}
       <path d={`M ${C - R * 0.8} ${C - R * 0.34} A ${R * 0.87} ${R * 0.87} 0 0 1 ${C - R * 0.3} ${C - R * 0.8}`} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
-      {tint && <defs>{tintFilter(uid + 'tint', tint, tintMode)}{tintMode === 'color' && (() => { const sh = tintShades(tint); return [
-        ...sh.main.map((c, k) => tintFilter(`${uid}tm${k}`, c, 'color')), tintFilter(`${uid}tb`, sh.bed, 'color'), tintFilter(`${uid}td`, sh.dollop, 'color'), tintFilter(`${uid}tt`, sh.top, 'color')]; })()}</defs>}
+      {tint && <defs>{tintMode !== 'color' && tintFilter(uid + 'tint', tint, tintMode)}{tintMode === 'color' && (() => { const sh = tintShades(tint); return [
+        ...sh.main.map((c, k) => shadeFilter(`${uid}tm${k}`, c)), shadeFilter(`${uid}tb`, sh.bed), shadeFilter(`${uid}td`, sh.dollop), shadeFilter(`${uid}tt`, sh.top)]; })()}</defs>}
       <g filter={tint && tintMode !== 'color' ? `url(#${uid}tint)` : undefined}>
       {beds.map((x, k) => { const p = bedAt(k); return <g key={'bg' + x.i} filter={tf('tb')}><Art key={'b' + x.i} item={x.it} spec={x.spec} {...p} seed={x.it.n + x.i} id={`${uid}b${x.i}`} emoji={emoji} /></g>; })}
       {mains.map((x, k) => k < places.length && <g key={'m' + x.i} filter={tf('tm' + (k % 6))}><Art item={x.it} spec={x.spec} {...places[k]} seed={x.it.n + x.i} id={`${uid}m${x.i}`} emoji={emoji} /></g>)}
