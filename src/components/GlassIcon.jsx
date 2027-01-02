@@ -105,6 +105,28 @@ export function GlassGlyph({ icon, d, vb: vbIn, color = '#F59BB8', size = 24, cl
   );
 }
 
+/** Émoji en verre : reflet clair en haut, limité à la forme de l'émoji, et ombre portée douce */
+export function EmojiGlass({ char, size = 24, color = '#ffffff' }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const id = (n) => `${n}${uid}`;
+  const t = <text x="50" y="54" textAnchor="middle" dominantBaseline="central" fontSize="78">{char}</text>;
+  return (
+    <svg className="gi" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ overflow: 'visible', flex: 'none' }}>
+      <defs>
+        <filter id={id('W')}><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" /></filter>
+        <mask id={id('M')} maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><g filter={`url(#${id('W')})`}>{t}</g></mask>
+        <linearGradient id={id('H')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".6" /><stop offset=".45" stopColor="#fff" stopOpacity=".1" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id={id('R')} x1="0" y1="0" x2="1" y2="1"><stop offset=".2" stopColor="#fff" stopOpacity="0" /><stop offset=".42" stopColor="#fff" stopOpacity=".55" /><stop offset=".62" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <filter id={id('B')} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4" /></filter>
+        <filter id={id('S')} x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="4" floodColor={color} floodOpacity=".45" /></filter>
+      </defs>
+      <g filter={`url(#${id('S')})`}>{t}</g>
+      <rect x="-10" y="-10" width="120" height="120" fill={`url(#${id('H')})`} mask={`url(#${id('M')})`} />
+      <g mask={`url(#${id('M')})`}><rect x="-10" y="-10" width="120" height="120" fill={`url(#${id('R')})`} filter={`url(#${id('B')})`} /></g>
+    </svg>
+  );
+}
+
 /** Icône d'une rubrique (ou d'un objet de Ratio) en verre */
 export default function GlassIcon({ kind, icon, color, size = 44, className = '', sheen = false }) {
   const prefs = usePrefs();

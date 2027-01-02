@@ -21,7 +21,7 @@ function swap(list, map, pj, custom = {}) {
     const [dIcon, dColor] = (map[e.id] || '').split('@');
     const color = c.color || dColor || null;
     const icon = c.icon || dIcon;
-    e.icon = pj && icon ? (/^(ph|mdi):/.test(icon) ? `gg:${icon}@${color}` : /^[a-z0-9-]+:/i.test(icon) ? `gg:${dIcon}@${color}` : `em:${icon}`) : o.icon;
+    e.icon = pj && icon ? (/^(ph|mdi):/.test(icon) ? `gg:${icon}@${color}` : /^[a-z0-9-]+:/i.test(icon) ? `gg:${dIcon}@${color}` : `em:${icon}@${color}`) : o.icon;
     e.color = pj ? color : null;
     e.label = (pj && c.label) || o.label;
   }

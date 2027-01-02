@@ -11,6 +11,8 @@ import { href } from '../lib/router.js';
 import { Icon, Grain, DateInput, AutoText } from './ui.jsx';
 import Sheet from './Sheet.jsx';
 import { TodayCard, AheadCard } from './PlanDashboard.jsx';
+import { isPJ } from '../lib/design.js';
+import { usePrefs } from '../lib/prefs.js';
 
 const eur = (n) => money(n, 'EUR');
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -25,6 +27,33 @@ const num = (v) => Number(String(v || '').replace(/\s/g, '').replace(',', '.')) 
  */
 export default function Everyday({ cur, ltl, accounts, items, plans, usual, savings, txs, onPlan }) {
   const budget = cur ? dayBudget(cur.alerts, cur.actual, cur.period) : null;
+  const pj = isPJ(usePrefs());
+  if (pj) {
+    // Plein Jour : une réponse d'abord (combien aujourd'hui), puis la question « puis-je ? », puis ce qu'on attend
+    return (
+      <div className="stack" style={{ gap: 18 }}>
+        {cur ? (
+          <div className="today-row">
+            <TodayCard b={budget} period={cur.period} />
+            <AheadCard b={budget} period={cur.period} />
+          </div>
+        ) : (
+          <section className="view-card pjq-hero">
+            <span className="caps">Aujourd’hui, tu peux dépenser</span>
+            <b className="pjq-big">{money(Math.max(0, ltl.perDay), 'EUR')}</b>
+            <ul className="pjb-legend">
+              <li>Reste à vivre jusqu’au {short(ltl.until)}<b>{money(ltl.left, 'EUR', true)}</b></li>
+              <li>Jours restants<b>{ltl.days}</b></li>
+            </ul>
+            <span className="muted small">Charges et prélèvements à venir déjà déduits.</span>
+            <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={onPlan}><Icon name="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z" size={15} />Préparer un plan du mois, pour un budget du jour plus juste</button>
+          </section>
+        )}
+        <Afford cur={cur} budget={budget} ltl={ltl} accounts={accounts} items={items} plans={plans} usual={usual} savings={savings} pj />
+        <Reimbursements txs={txs} />
+      </div>
+    );
+  }
   return (
     <div className="stack" style={{ gap: 18 }}>
       {cur ? (
@@ -50,7 +79,7 @@ export default function Everyday({ cur, ltl, accounts, items, plans, usual, savi
 /* ---------- Puis-je me le permettre ? ---------- */
 const PARTS = [1, 2, 3, 4, 10];
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
-function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
+function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings, pj = false }) {
   const today = ymdOf(new Date());
   const lists = useStore((s) => s.lists);
   const listItems = useStore((s) => s.list_items);
@@ -125,7 +154,27 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
   return (
     <section className="stack" style={{ gap: 10 }} aria-labelledby="afford-h">
       <h2 id="afford-h" className="caps">Puis-je me le permettre ?</h2>
-      <div className="card stack" style={{ gap: 10 }}>
+      <div className={'card stack' + (pj ? ' afj' : '')} style={{ gap: pj ? 14 : 10 }}>
+        {pj && (
+          <>
+            <label className="afj-amount">
+              <span className="field-label">Combien ça coûte ?</span>
+              <span className="afj-amount-in"><input className="big-input" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,\s]/g, ''))} placeholder="0" inputMode="decimal" aria-label="Prix" /><span aria-hidden="true">€</span></span>
+            </label>
+            <label className="field"><span className="field-label">Pour quoi ? (facultatif)</span>
+              <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Un manteau, un week-end…" /></label>
+            <div className="field"><span className="field-label">Quand ?</span>
+              <div className="chips" role="group" aria-label="Quand" style={{ marginRight: 0, flexWrap: 'wrap' }}>
+                {[[today, 'Aujourd’hui'], [addDays(today, 7), 'Dans 1 semaine']].map(([v, l]) => <button key={l} type="button" aria-pressed={when === v} onClick={() => setWhen(v)}>{l}</button>)}
+                <label className="af-date"><input type="date" value={when} min={today} onChange={(e) => setWhen(e.target.value || today)} aria-label="Date de l’achat" /></label>
+              </div></div>
+            <div className="field"><span className="field-label">Comment tu paies ?</span>
+              <div className="chips" role="group" aria-label="Paiement" style={{ marginRight: 0, flexWrap: 'wrap' }}>
+                {PARTS.map((n) => <button key={n} type="button" aria-pressed={parts === n} onClick={() => setParts(n)}>{n === 1 ? 'En une fois' : `En ${n} fois`}</button>)}
+              </div></div>
+          </>
+        )}
+        {!pj && <>
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow" style={{ flex: 2 }}><span className="field-label">Quoi ?</span>
             <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Un manteau, un week-end…" /></label>
@@ -139,6 +188,7 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
         <div className="chips" role="group" aria-label="Paiement" style={{ marginRight: 0, flexWrap: 'wrap' }}>
           {PARTS.map((n) => <button key={n} type="button" aria-pressed={parts === n} onClick={() => setParts(n)}>{n === 1 ? 'Comptant' : `En ${n} fois`}</button>)}
         </div>
+        </>}
 
         {r && (
           <div className={'af-verdict ' + V.tone} role="status">
@@ -193,7 +243,8 @@ function Afford({ cur, budget, ltl, accounts, items, plans, usual, savings }) {
             </div>
           </div>
         )}
-        {!r && <p className="muted small" style={{ margin: 0 }}>Indique un prix : Ratio te dit combien de jours ne rien dépenser, ou combien dépenser par jour à la place, en tenant compte de tes charges à venir.</p>}
+        {!r && pj && <p className="muted small" style={{ margin: 0 }}>Ratio te dira si ça passe, et comment : combien de jours sans dépense, ou combien dépenser par jour à la place. Tes charges à venir sont comptées.</p>}
+        {!r && !pj && <p className="muted small" style={{ margin: 0 }}>Indique un prix : Ratio te dit combien de jours ne rien dépenser, ou combien dépenser par jour à la place, en tenant compte de tes charges à venir.</p>}
       </div>
     </section>
   );

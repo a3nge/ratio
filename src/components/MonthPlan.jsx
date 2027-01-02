@@ -1,5 +1,6 @@
 import { isPJ } from '../lib/design.js';
-import { getPrefs } from '../lib/prefs.js';
+import { getPrefs, usePrefs } from '../lib/prefs.js';
+import { tileVars, inkFor } from '../lib/colors.js';
 /* Ratio — plan du mois, en deux temps : Préparer (répartir le salaire dans des enveloppes) puis Suivre.
    Le plan ne touche jamais aux comptes. Familles : épargne d'abord, fixe, quotidien, à mettre de côté. */
 import { ask } from '../lib/ask.js';
@@ -511,6 +512,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
   const alerts = useMemo(() => (tracking ? planAlerts(data, actual, now, period) : null), [tracking, data, actual, period?.start]); // eslint-disable-line
   const day = useMemo(() => (alerts ? dayBudget(alerts, actual, period, now) : null), [alerts]); // eslint-disable-line
   const mode = tracking ? (modeChoice || 'suivre') : 'preparer';
+  const pj = isPJ(usePrefs());
 
   const save = (next) => update('bank_month_plans', plan.id, { data: next });
   const mutate = (fn) => { const next = structuredClone(data); fn(next); save(next); };
@@ -615,7 +617,7 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
 
   /* ---------- Préparer ---------- */
   const lineRow = (it, zone, isIncome) => (
-    <button key={it.id} className="mp-line" onClick={() => setSheet({ type: 'item', it, zone, isIncome })}>
+    <button key={it.id} className="mp-line" onClick={() => setSheet((cur) => ({ type: 'item', it, zone, isIncome, back: cur?.type === 'env' ? cur : null }))}>
       <span className="grow" style={{ minWidth: 0 }}>
         <span className="ellipsis" style={{ display: 'block' }}>{it.label}</span>
         {it.annual ? <span className="muted small">{eur(it.annual.amount)} en {MOIS[it.annual.month]} · lissé sur 12 mois</span>
@@ -712,6 +714,71 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
     );
   };
 
+  /* ---------- Préparer, en Plein Jour : l'équation du mois, puis les enveloppes en tuiles ---------- */
+  const preparePJ = () => {
+    const segs = blocksByFamily(data.blocks).flatMap((f) => f.blocks).map((b) => ({ id: b.id, label: b.title, value: totals.blocks.find((x) => x.id === b.id).budget, color: colors[b.id] })).filter((x) => x.value > 0);
+    const base = Math.max(totals.income, totals.spend, 1);
+    return (
+      <>
+        <section className="view-card mpj-hero">
+          <span className="caps">Reste à vivre prévu</span>
+          <b className={'mpj-big' + (totals.left < 0 ? ' minus' : '')}>{eur(totals.left)}</b>
+          <div className="pjb-bar mpj-bar" role="img" aria-label={`Répartition : ${segs.map((x) => `${x.label} ${eur(x.value)}`).join(', ')}, reste à vivre ${eur(totals.left)}`}>
+            {segs.map((x) => <i key={x.id} style={{ width: `${(x.value / base) * 100}%`, background: x.color }} />)}
+          </div>
+          <ul className="pjb-legend mpj-eq">
+            <li><span className="mpj-op">+</span>Revenus<b className="plus">{eur(totals.income)}</b></li>
+            <li><span className="mpj-op">−</span>Enveloppes<b>{eur(totals.spend)}</b></li>
+            <li className="mpj-eq-total"><span className="mpj-op">=</span>Reste à vivre<b className={totals.left < 0 ? 'minus' : ''}>{eur(totals.left)}</b></li>
+          </ul>
+          {target != null ? (
+            <button className={'mp-state ' + (totals.left >= target ? 'good' : 'warn')} onClick={() => setSheet({ type: 'target' })}>
+              <Icon name={totals.left >= target ? CHECK : ALERT} size={18} stroke={2.4} />
+              <span className="grow" style={{ textAlign: 'left' }}>{totals.left >= target ? <>Objectif {eur(target)} tenu : <b>{eur(totals.left - target)} de marge</b></> : <>Il manque <b>{eur(target - totals.left)}</b> pour ton objectif de {eur(target)}</>}</span>
+              <Icon name="right" size={16} />
+            </button>
+          ) : <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setSheet({ type: 'target' })}><Icon name={CHECK} size={15} />Fixer un objectif</button>}
+        </section>
+
+        <section className="stack" style={{ gap: 8 }}>
+          <div className="between"><h2 className="caps">Revenus</h2><b className="num plus">{eur(totals.income)}</b></div>
+          <div className="mp-card">
+            {data.incomes.map((it) => lineRow(it, 'incomes', true))}
+            <button className="mp-line mp-add" onClick={() => setSheet({ type: 'add', preset: { isIncome: true } })}><Icon name="plus" size={17} stroke={2.2} />Ajouter un revenu</button>
+          </div>
+        </section>
+
+        {blocksByFamily(data.blocks).filter((f) => f.blocks.length).map((f) => (
+          <section key={f.id} className="stack" style={{ gap: 8 }}>
+            <div className="between"><h2 className="caps">{f.label}</h2><span className="num muted small">{eur(f.blocks.reduce((t, b) => t + totals.blocks.find((x) => x.id === b.id).budget, 0))}</span></div>
+            <div className="mpj-grid">
+              {f.blocks.map((b) => {
+                const t = totals.blocks.find((x) => x.id === b.id);
+                const c = colors[b.id];
+                return (
+                  <button key={b.id} className="mpj-env" style={{ ...tileVars(c), color: inkFor(c) }} onClick={() => setSheet({ type: 'env', id: b.id })} aria-label={`${b.title} : ${eur(t.budget)}, ${b.items.length} ligne${b.items.length > 1 ? 's' : ''}. Ouvrir`}>
+                    <span className="mpj-env-t">{b.title}</span>
+                    <b>{eur(t.budget)}</b>
+                    <small>{b.items.length ? b.items.map((i) => i.label).join(', ') : 'vide : touche pour ajouter'}</small>
+                    {t.overLimit > 0 && <small className="mpj-warn">Dépasse le plafond de {eur(t.overLimit)}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+        <button className="mpj-new" onClick={() => setSheet({ type: 'block', b: newBlock('perso'), isNew: true })}><Icon name="plus" size={18} stroke={2.2} />Nouvelle enveloppe</button>
+        <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>Rien ne bouge sur tes comptes : c’est un plan.</p>
+        <div className="q-foot mpj-foot">
+          {plan.status === 'draft'
+            ? <button className="btn primary q-main" onClick={() => setSheet({ type: 'launch' })}>Lancer le plan</button>
+            : tracking ? <button className="btn primary q-main" onClick={() => setMode('suivre')}>Voir le suivi</button>
+              : <button className="btn q-main" onClick={() => setSheet({ type: 'launch', relaunch: true })}>Suivi dès le {dayLabel(period.start)}</button>}
+        </div>
+      </>
+    );
+  };
+
   /* ---------- Suivre ---------- */
   const follow = () => {
     const life = alerts.life;
@@ -804,12 +871,12 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
           <button className="icon-btn ghost sm" aria-label="Mois suivant" onClick={() => { setMonth(shiftMonth(month, 1)); setMode(null); }}><Icon name="right" size={18} /></button>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          {status && <span className="muted small" style={{ textAlign: 'right' }}>{status}</span>}
+          {status && <span className={pj ? 'mpj-status' + (plan?.status === 'draft' ? ' draft' : '') : 'muted small'} style={pj ? undefined : { textAlign: 'right' }}>{status}</span>}
           {plan && <button className="icon-btn" aria-label="Réglages du plan" title="Réglages du plan" onClick={() => setSheet({ type: 'settings' })}>{isPJ(getPrefs()) ? <Icon name="gear" size={20} /> : <Icon name={DOTS} size={20} stroke={2.6} />}</button>}
         </div>
       </div>
 
-      {plan && data && (
+      {plan && data && (!pj || tracking) && (
         <div className="segmented" role="tablist" aria-label="Mode du plan">
           <button role="tab" aria-selected={mode === 'preparer'} onClick={() => setMode('preparer')}>Préparer</button>
           <button role="tab" aria-selected={mode === 'suivre'} aria-disabled={!tracking}
@@ -828,15 +895,42 @@ export default function MonthPlan({ regular, plans, txs, allTxs = txs, accounts 
       )}
 
       {!plan && <CreateView month={month} accounts={accounts} prev={prev?.data?.blocks ? prev : null} onCreate={create} />}
-      {plan && data && (mode === 'suivre' ? follow() : prepare())}
+      {plan && data && (mode === 'suivre' ? follow() : pj ? preparePJ() : prepare())}
 
+      {sheet?.type === 'env' && data && (() => {
+        const b = data.blocks.find((x) => x.id === sheet.id);
+        if (!b) return null;
+        const t = totals.blocks.find((x) => x.id === b.id);
+        return (
+          <Sheet title={b.title} onClose={() => setSheet(null)}>
+            <div className="stack" style={{ gap: 12 }}>
+              <div className="q-head"><button type="button" className="q-x" aria-label="Fermer" onClick={() => setSheet(null)}><Icon name="close" size={18} /></button><b>{b.title}</b><button className="icon-btn ghost" aria-label="Modifier l’enveloppe" onClick={() => setSheet({ type: 'block', b })}><Icon name={PEN} size={18} /></button></div>
+              <div className="mpj-env big" style={{ ...tileVars(colors[b.id]), color: inkFor(colors[b.id]) }}>
+                <span className="mpj-env-t">{FAMILIES.find((f) => f.id === familyOf(b))?.label || 'Enveloppe'}</span>
+                <b>{eur(t.budget)}</b>
+                <small>{b.limit != null ? `${t.limit != null && t.items < t.limit ? 'Budget' : 'Plafond'} ${eur(t.limit)} · ` : ''}{b.items.length} ligne{b.items.length > 1 ? 's' : ''}</small>
+              </div>
+              {b.goal && (
+                <div className="view-card stack" style={{ gap: 6 }}>
+                  <span className="between small"><span>{b.goal.label}</span><b>{eur(b.goal.saved)} / {eur(b.goal.target)}</b></span>
+                  <span className="pjb-bar"><i style={{ width: `${Math.min(100, (b.goal.saved / Math.max(1, b.goal.target)) * 100)}%`, background: colors[b.id] }} /></span>
+                </div>
+              )}
+              <div className="mp-card">
+                {b.items.map((it) => lineRow(it, b.id, false))}
+                <button className="mp-line mp-add" onClick={() => setSheet({ type: 'add', preset: { blockId: b.id }, back: sheet })}><Icon name="plus" size={17} stroke={2.2} />Ajouter une ligne</button>
+              </div>
+            </div>
+          </Sheet>
+        );
+      })()}
       {sheet?.type === 'item' && (
-        <ItemSheet item={sheet.it} isIncome={sheet.isIncome} blocks={data.blocks} blockId={sheet.zone} colors={colors} onClose={() => setSheet(null)}
+        <ItemSheet item={sheet.it} isIncome={sheet.isIncome} blocks={data.blocks} blockId={sheet.zone} colors={colors} onClose={() => setSheet(sheet.back || null)}
           onSave={(it, to) => saveItem(sheet.zone, it, to)}
           onDelete={() => mutate((d) => { const list = sheet.isIncome ? d.incomes : d.blocks.find((b) => b.id === sheet.zone).items; list.splice(list.findIndex((x) => x.id === sheet.it.id), 1); })} />
       )}
       {sheet?.type === 'add' && (
-        <AddSheet data={data} regular={accRegular} usedRefs={usedRefs} preset={sheet.preset} colors={colors} left={totals.left} onClose={() => setSheet(null)}
+        <AddSheet data={data} regular={accRegular} usedRefs={usedRefs} preset={sheet.preset} colors={colors} left={totals.left} onClose={() => setSheet(sheet.back || null)}
           onAdd={(it, isIncome, blockId) => { if (it.ref) usedRefs.add(it.ref); mutate((d) => { (isIncome ? d.incomes : (d.blocks.find((b) => b.id === blockId) || d.blocks[0]).items).push(it); }); }} />
       )}
       {sheet?.type === 'block' && (

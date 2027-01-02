@@ -594,3 +594,43 @@ html[data-design="pj"] .forecast-parts span { display: flex; justify-content: sp
 html[data-design="pj"] .pjb-accounts { scroll-padding-inline: 18px; }
 .pjb-menu .item-row { text-align: left; gap: 12px; min-height: 56px; }
 .pjb-menu .item-row .grow { text-align: left; }
+
+/* ---------- Plan du mois (Plein Jour) ---------- */
+.mpj-status { font-size: 12.5px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: color-mix(in oklab, #8DDC7A 20%, transparent); color: #B9EFA8; white-space: nowrap; }
+.mpj-status.draft { background: color-mix(in oklab, #F2B35B 22%, transparent); color: #F8D49A; }
+.mpj-hero { display: flex; flex-direction: column; gap: 12px; }
+.mpj-big { font-family: var(--display); font-size: 40px; line-height: 1; letter-spacing: -.02em; }
+.mpj-big.minus { color: #FF8A7A; }
+.mpj-bar { height: 12px; }
+.mpj-op { width: 18px; text-align: center; font-weight: 800; color: var(--text); flex: none; }
+.mpj-eq .mpj-eq-total { border-top: 1px solid color-mix(in oklab, var(--text) 12%, transparent); padding-top: 8px; margin-top: 2px; color: var(--text); font-weight: 700; }
+.mpj-eq .mpj-eq-total b { font-size: 17px; }
+.mpj-hero .mp-state { border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.mpj-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mpj-env { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 112px; padding: 14px; border-radius: 22px; border: 1.5px solid color-mix(in oklab, white 38%, transparent); text-align: left; font: inherit; cursor: pointer;
+  background: radial-gradient(70% 90% at 0% 0%, var(--t1) 0%, transparent 70%), radial-gradient(65% 85% at 100% 12%, var(--t2) 0%, transparent 70%), radial-gradient(85% 90% at 60% 112%, var(--t3) 0%, transparent 72%), var(--tile); }
+.mpj-env-t { font-weight: 700; font-size: 14.5px; line-height: 1.2; }
+.mpj-env > b { font-family: var(--display); font-size: 22px; line-height: 1.05; margin-top: auto; white-space: nowrap; }
+.mpj-env small { font-size: 12px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mpj-env .mpj-warn { font-weight: 700; }
+.mpj-env.big { min-height: 0; cursor: default; }
+.mpj-env.big > b { font-size: 30px; margin-top: 4px; }
+.mpj-new { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 18px; border: 1.5px dashed color-mix(in oklab, var(--text) 25%, transparent); background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.mpj-foot { margin-top: 4px; }
+
+/* ---------- Au quotidien (Plein Jour) ---------- */
+.pjq-hero { display: flex; flex-direction: column; gap: 10px; }
+.pjq-big { font-family: var(--display); font-size: 44px; line-height: 1; letter-spacing: -.02em; }
+.afj-amount { display: flex; flex-direction: column; gap: 6px; }
+.afj-amount-in { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 18px; background: var(--bg); border: 1px solid color-mix(in oklab, var(--text) 12%, transparent); }
+.afj-amount-in input { width: 100%; max-width: 220px; border: 0; background: none; color: var(--text); font-family: var(--display); font-size: 40px; font-weight: 800; text-align: right; outline: none; }
+.afj-amount-in span { font-family: var(--display); font-size: 30px; font-weight: 800; color: var(--muted); }
+.afj-amount-in:focus-within { border-color: var(--accent, #F2B35B); }
+html[data-design="pj"] .afj .af-verdict { border-radius: 20px; }
+html[data-design="pj"] .afj .af-options { display: grid; grid-template-columns: 1fr; gap: 8px; }
+html[data-design="pj"] .afj .af-actions { display: flex; flex-direction: column; gap: 8px; }
+html[data-design="pj"] .afj .af-actions .row { flex-wrap: wrap; }
+html[data-design="pj"] .afj-amount-in input { font-size: 40px !important; height: auto !important; min-height: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; line-height: 1.1 !important; }
+html[data-design="pj"] .pjq-hero .btn { white-space: normal; height: auto; min-height: 44px; padding-top: 10px; padding-bottom: 10px; text-align: left; line-height: 1.3; }
+html[data-design="pj"] .mp-month { flex-wrap: wrap; row-gap: 8px; }
+html[data-design="pj"] .mp-month > .row:last-child { margin-left: auto; }
