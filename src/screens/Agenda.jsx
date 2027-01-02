@@ -6,7 +6,17 @@ import { useStore, update } from '../lib/store.js';
 import { href, go } from '../lib/router.js';
 import { MOIS, MOIS_COURT, JOURS_COURT, cap, ymd, parseYmd, addDays, mondayOf, sameDay, hhmm, monthCells, longDay } from '../lib/dates.js';
 import { makeLookup, eventsOnDay, spanOf, cellBackground, transportSummary, legsOf, getTripAgendaColor, isLong } from '../lib/events.js';
-import { inkFor, tileVars } from '../lib/colors.js';
+import { inkFor, tileVars, toOklch, fromOklch } from '../lib/colors.js';
+
+/** Teinte des étiquettes posées sur un séjour : plus foncée si le fond est clair, plus claire s'il est foncé (jamais noir ni blanc) */
+function chipOn(bg) {
+  try {
+    const [L, C, H] = toOklch(String(bg).toUpperCase());
+    const l = L > 0.62 ? Math.max(0.3, L - 0.24) : Math.min(0.88, L + 0.24);
+    const chip = fromOklch(l, Math.min(0.2, C * 1.1 + 0.02), H);
+    return { '--chip-bg': chip, '--chip-ink': inkFor(chip) };
+  } catch { return {}; }
+}
 import { Icon, Grain } from '../components/ui.jsx';
 import AgendaDay from '../components/AgendaDay.jsx';
 import { usePrefs } from '../lib/prefs.js';
@@ -338,9 +348,13 @@ export default function Agenda({ query }) {
             const { longs, timed } = eventsOnDay(events, d, lookup);
             const { style, mixed, soft, one } = dayStyle(longs, lookup);
             const isToday = sameDay(d, today);
+            // Fond « à plat » de ce jour et du suivant : le bas de chaque jour se fond dans le jour d'après (pas de démarcation)
+            const flat = (lg) => { const cs = [...new Set(lg.map((e) => lookup.color(e).toUpperCase()))]; return !cs.length ? null : cs.length === 1 ? `linear-gradient(${cs[0]}, ${cs[0]})` : cellBackground(cs).replace('180deg', '90deg'); };
+            const nextFlat = pjDesign && style && wi < 6 ? flat(eventsOnDay(events, weekDays[wi + 1], lookup).longs) : null;
             // Plein Jour : même fondu que les autres blocs ; deux séjours à la fois, côte à côte (de gauche à droite)
             const cols = [...new Set(longs.map((e) => lookup.color(e).toUpperCase()))];
-            const rowStyle = !style || !pjDesign ? style : one ? { ...style, ...tileVars(one), '--run': run[wi].n, '--ri': run[wi].i } : { ...style, background: cellBackground(cols).replace('180deg', '90deg') };
+            const base = !style || !pjDesign ? null : { ...chipOn(one || cols[0]), ...(nextFlat && nextFlat !== flat(longs) ? { '--next-bg': nextFlat } : {}) };
+            const rowStyle = !style || !pjDesign ? style : one ? { ...style, ...tileVars(one), '--run': run[wi].n, '--ri': run[wi].i, ...base } : { ...style, background: cellBackground(cols).replace('180deg', '90deg'), ...base };
             const r = run[wi];
             return (
               <div key={ymd(d)} className={'week-row' + (pjDesign && style ? (one ? ' wk-long' + (r.i > 0 ? ' run-mid' : '') + (r.i < r.n - 1 ? ' run-cont' : '') : ' wk-mixed') : '')} style={rowStyle || undefined}>
