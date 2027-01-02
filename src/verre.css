@@ -717,3 +717,5 @@ html[data-design="pj"] .week-stack .week-row.wk-long {
   background-position: 0 calc(var(--ri, 0) / max(1, var(--run, 1) - 1) * 100%) !important;
 }
 html[data-design="pj"] .week-row[style*="--chip-bg"] .zone-w b { opacity: .7 !important; }
+html[data-design="pj"] .week-row .long.long-multi { display: flex; align-items: center; gap: 8px; }
+html[data-design="pj"] .week-row .long.long-multi .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px color-mix(in oklab, currentColor 45%, transparent); }

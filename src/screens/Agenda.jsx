@@ -365,6 +365,10 @@ export default function Agenda({ query }) {
                     const range = a === b ? ' · journée'
                       : A.getMonth() === Bd.getMonth() ? ` · ${A.getDate()}–${Bd.getDate()} ${MOIS_COURT[Bd.getMonth()]}`
                       : ` · ${A.getDate()} ${MOIS_COURT[A.getMonth()]} – ${Bd.getDate()} ${MOIS_COURT[Bd.getMonth()]}`;
+                    if (pjDesign && mixed) {
+                      // Plein Jour : plusieurs séjours le même jour, écrits comme un séjour seul (pas en étiquette), avec une pastille de leur couleur
+                      return <a key={e.id} className="long long-multi" href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}><span className="dot" style={{ background: lookup.color(e) }} aria-hidden="true" />{e.title}{range}</a>;
+                    }
                     return <a key={e.id} className={mixed ? 'timed ' + soft : 'long'} style={mixed ? { fontWeight: 700 } : undefined} href={href('/evenement/' + e.id + (e.occurrence ? '?date=' + e.occurrence : ''))}>{e.title}{range}</a>;
                   })}
                   {timed.length > 0 && (
